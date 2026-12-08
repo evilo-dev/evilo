@@ -1,54 +1,711 @@
 package crow.evilo.feature.library
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import crow.evilo.app.resources.*
+import crow.evilo.feature.browse.HomeCapsuleClearance
+import crow.evilo.feature.browse.homeNavigation
+import crow.evilo.feature.browse.mediaKindLabel
+import crow.evilo.feature.browse.observeHomeCapsuleScroll
+import crow.evilo.model.MediaKind
+import crow.evilo.ui.EviloEmptyState
+import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloLoadingState
 import crow.evilo.ui.EviloSpacing
-import crow.evilo.app.resources.Res
-import crow.evilo.app.resources.library_empty_description
-import crow.evilo.app.resources.library_empty_title
-import crow.evilo.app.resources.library_title
+import crow.evilo.ui.LocalEviloPageActive
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
 
+/** [completed] and [total] describe the running check. Nullable counts describe the last completed check. */
+internal data class MyUpdatesPresentation(
+    val running: Boolean = false,
+    val completed: Int = 0,
+    val total: Int = 0,
+    val failures: List<MyUpdateFailure> = emptyList(),
+    val newChapterCount: Int? = null,
+    val failureCount: Int? = null,
+    val storageError: String? = null,
+    val otherCheckRunning: Boolean = false,
+    val otherCheckKind: String? = null,
+)
+
+/** Display-ready text and an optional action supplied by the refresh owner. */
+internal data class MyUpdateFailure(
+    val label: String,
+    val message: String,
+    val actionLabel: String? = null,
+    val onAction: (() -> Unit)? = null,
+)
+
+/** The caller owns the AppBar and saves this page under its own destination and type. */
 @Composable
-fun LibraryScreen(state: LibraryUiState, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(EviloLayout.PagePadding),
-        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
-    ) {
-        Text(
-            text = stringResource(Res.string.library_title),
-            style = MaterialTheme.typography.titleLarge,
-        )
-        if (state.manga.isEmpty()) {
-            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(EviloLayout.BorderWidth, MaterialTheme.colorScheme.outlineVariant)) {
-                Column(Modifier.padding(EviloSpacing.ExtraLarge), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    Text(stringResource(Res.string.library_empty_title), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(Res.string.library_empty_description), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun MyLibraryScreen(
+    section: MyLibrarySection,
+    kind: MediaKind,
+    library: MediaLibraryStore,
+    onOpen: (MediaLibraryWorkSnapshot, MediaLibraryOpenTarget) -> Unit,
+    refresh: MyUpdatesPresentation = MyUpdatesPresentation(),
+    onRefresh: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val active = enabled && LocalEviloPageActive.current
+    key(section, kind) {
+        when (section) {
+            MyLibrarySection.HISTORY -> MyHistory(kind, library, onOpen, active, modifier)
+            MyLibrarySection.FAVORITES -> MyFavorites(kind, library, onOpen, active, modifier)
+            MyLibrarySection.UPDATES -> MyUpdates(kind, library, onOpen, refresh, onRefresh, active, modifier)
+        }
+    }
+}
+
+private const val PAGE_SIZE = 30
+private const val STORE_PAGE_LIMIT = 500
+private val ReadingKinds = setOf(MediaKind.MANGA, MediaKind.NOVEL)
+
+@Composable
+private fun MyHistory(
+    kind: MediaKind,
+    library: MediaLibraryStore,
+    onOpen: (MediaLibraryWorkSnapshot, MediaLibraryOpenTarget) -> Unit,
+    enabled: Boolean,
+    modifier: Modifier,
+) {
+    if (kind !in ReadingKinds) {
+        MyLibraryList(modifier, rememberLazyListState(), loading = false, enabled = enabled) {
+            item("video-history-empty") {
+                EviloEmptyState(EviloIcons.History, stringResource(Res.string.my_video_history_empty),
+                    stringResource(Res.string.my_video_history_description))
+            }
+        }
+        return
+    }
+    val paging = rememberMyPaging()
+    val query = rememberMyQuery(library, kind, paging.limit) { limit ->
+        myWindowFlow(limit, { entry: MediaLibraryHistoryEntry -> entry.work.key }) { size, offset ->
+            library.history(kind, size, offset)
+        }
+    }
+    val rows = query.page?.rows.orEmpty()
+    val groups = remember(rows) { rows.groupBy { it.readAtEpochMillis.utcDay() } }
+    val removal = remember(library) { MyRemovalState() }
+    MyLibraryList(modifier, paging.list, query.initialLoad, enabled, removal) {
+        if (rows.isNotEmpty()) item("history-controls") {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { query.page?.let { MyCaption(it.countLabel()) } }
+                TextButton(onClick = { removal.request = MyRemoval.ClearHistory(kind) }, enabled = enabled) {
+                    Icon(EviloIcons.Delete, null, Modifier.size(EviloLayout.InlineIconSize))
+                    Text(stringResource(Res.string.my_history_clear), Modifier.padding(start = EviloSpacing.Small))
                 }
             }
+        }
+        if (rows.isEmpty() && !query.loading && !query.failed) item("history-empty") {
+            EviloEmptyState(EviloIcons.History, stringResource(Res.string.my_history_empty),
+                stringResource(Res.string.my_history_empty_description))
+        }
+        groups.forEach { (day, entries) ->
+            item("history-day:$day") {
+                Text(stringResource(Res.string.my_history_day, day), Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium)
+            }
+            items(entries, key = { "history:${it.work.key.savedKey()}" }) { entry ->
+                MyWorkCard(entry.work, onClick = { onOpen(entry.work, MediaLibraryOpenTarget.Details) },
+                    actionLabel = stringResource(Res.string.my_open_details), enabled = enabled,
+                    timestamp = entry.readAtEpochMillis.utcTime(),
+                    onResume = { onOpen(entry.work, MediaLibraryOpenTarget.Resume) },
+                    onRemove = { removal.request = MyRemoval.History(entry.work) },
+                    removeDescription = stringResource(Res.string.my_history_remove_work, entry.work.displayTitle()))
+            }
+        }
+        myQueryStatus("history", query, enabled, paging::loadMore)
+    }
+    MyRemovalDialog(removal, library, enabled)
+}
+
+@Composable
+private fun MyFavorites(
+    kind: MediaKind,
+    library: MediaLibraryStore,
+    onOpen: (MediaLibraryWorkSnapshot, MediaLibraryOpenTarget) -> Unit,
+    enabled: Boolean,
+    modifier: Modifier,
+) {
+    if (!kind.homeNavigation.chapterBookmarks) {
+        MyFavoriteWorks(kind, library, onOpen, shelf = false, enabled = enabled, modifier = modifier)
+        return
+    }
+    var chapters by rememberSaveable { mutableStateOf(false) }
+    val savedLists = rememberSaveableStateHolder()
+    Column(modifier.fillMaxSize()) {
+        MyFavoritesTabs(chapters, enabled) { chapters = it }
+        savedLists.SaveableStateProvider(if (chapters) "chapters" else "bookshelf") {
+            if (chapters) MyChapterBookmarks(kind, library, onOpen, enabled, Modifier.weight(1f))
+            else MyFavoriteWorks(kind, library, onOpen, shelf = true, enabled = enabled, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MyFavoritesTabs(chapters: Boolean, enabled: Boolean, onSelect: (Boolean) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+        FlowRow(Modifier.widthIn(max = EviloLayout.ContentMaxWidth).fillMaxWidth().padding(horizontal = padding).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            FilterChip(selected = !chapters, onClick = { onSelect(false) }, enabled = enabled,
+                label = { Text(stringResource(Res.string.my_shelf)) }, leadingIcon = { Icon(EviloIcons.Book, null) })
+            FilterChip(selected = chapters, onClick = { onSelect(true) }, enabled = enabled,
+                label = { Text(stringResource(Res.string.my_chapter_bookmarks)) }, leadingIcon = { Icon(EviloIcons.Bookmark, null) })
+        }
+    }
+}
+
+@Composable
+private fun MyFavoriteWorks(
+    kind: MediaKind,
+    library: MediaLibraryStore,
+    onOpen: (MediaLibraryWorkSnapshot, MediaLibraryOpenTarget) -> Unit,
+    shelf: Boolean,
+    enabled: Boolean,
+    modifier: Modifier,
+) {
+    val paging = rememberMyPaging()
+    val query = rememberMyQuery(library, kind, paging.limit) { limit ->
+        myWindowFlow(limit, { entry: MediaLibraryFavorite -> entry.work.key }) { size, offset -> library.favorites(kind, size, offset) }
+    }
+    val rows = query.page?.rows.orEmpty()
+    val removal = remember(library) { MyRemovalState() }
+    MyLibraryList(modifier, paging.list, query.initialLoad, enabled, removal) {
+        myCount("favorites", query.page)
+        if (rows.isEmpty() && !query.loading && !query.failed) item("favorites-empty") {
+            EviloEmptyState(if (shelf) EviloIcons.Book else EviloIcons.Favorite,
+                stringResource(if (shelf) Res.string.my_shelf_empty else Res.string.my_favorites_empty),
+                stringResource(Res.string.my_favorites_empty_description))
+        }
+        items(rows, key = { "favorite:${it.work.key.savedKey()}" }) { entry ->
+            MyFavoriteRow(library, entry.work, onOpen, enabled) { removal.request = MyRemoval.Favorite(entry.work) }
+        }
+        myQueryStatus("favorites", query, enabled, paging::loadMore)
+    }
+    MyRemovalDialog(removal, library, enabled)
+}
+
+@Composable
+private fun MyChapterBookmarks(
+    kind: MediaKind,
+    library: MediaLibraryStore,
+    onOpen: (MediaLibraryWorkSnapshot, MediaLibraryOpenTarget) -> Unit,
+    enabled: Boolean,
+    modifier: Modifier,
+) {
+    val paging = rememberMyPaging()
+    val query = rememberMyQuery(library, kind, paging.limit) { limit ->
+        myWindowFlow(limit, { entry: MediaLibraryBookmark -> entry.work.key to entry.chapter.id }) { size, offset ->
+            library.bookmarks(kind, size, offset)
+        }
+    }
+    val rows = query.page?.rows.orEmpty()
+    val removal = remember(library) { MyRemovalState() }
+    MyLibraryList(modifier, paging.list, query.initialLoad, enabled, removal) {
+        myCount("bookmarks", query.page)
+        if (rows.isEmpty() && !query.loading && !query.failed) item("bookmarks-empty") {
+            EviloEmptyState(EviloIcons.Bookmark, stringResource(Res.string.my_chapter_bookmarks_empty),
+                stringResource(Res.string.my_chapter_bookmarks_hint))
+        }
+        items(rows, key = { "bookmark:${it.work.key.savedKey()}:${it.chapter.id}" }) { entry ->
+            val chapterTitle = entry.displayChapterTitle()
+            MyWorkCard(entry.work, onClick = { onOpen(entry.work, MediaLibraryOpenTarget.Chapter(entry.chapter.id)) },
+                actionLabel = stringResource(Res.string.my_chapter_bookmark_open), enabled = enabled, subtitle = chapterTitle,
+                timestamp = stringResource(Res.string.my_history_day, entry.addedAtEpochMillis.utcDay()),
+                onRemove = { removal.request = MyRemoval.Bookmark(entry) },
+                removeDescription = stringResource(Res.string.my_chapter_bookmark_remove_named, chapterTitle))
+        }
+        myQueryStatus("bookmarks", query, enabled, paging::loadMore)
+    }
+    MyRemovalDialog(removal, library, enabled)
+}
+
+@Composable
+private fun MyUpdates(
+    kind: MediaKind,
+    library: MediaLibraryStore,
+    onOpen: (MediaLibraryWorkSnapshot, MediaLibraryOpenTarget) -> Unit,
+    refresh: MyUpdatesPresentation,
+    onRefresh: (() -> Unit)?,
+    enabled: Boolean,
+    modifier: Modifier,
+) {
+    val paging = rememberMyPaging()
+    val query = rememberMyQuery(library, kind, paging.limit) { limit ->
+        myWindowFlow(limit, { entry: MediaLibraryUpdate -> entry.work.key to entry.chapter.id }) { size, offset ->
+            library.updates(kind, size, offset)
+        }
+    }
+    val rows = query.page?.rows.orEmpty()
+    var showFailures by rememberSaveable { mutableStateOf(false) }
+    MyLibraryList(modifier, paging.list, query.initialLoad, enabled) {
+        item("updates-controls") {
+            Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                if (onRefresh != null) OutlinedButton(onClick = onRefresh,
+                    enabled = enabled && !refresh.running && !refresh.otherCheckRunning) {
+                    Icon(EviloIcons.Refresh, null, Modifier.size(EviloLayout.InlineIconSize))
+                    Text(stringResource(Res.string.my_updates_refresh), Modifier.padding(start = EviloSpacing.Small))
+                }
+                when {
+                    refresh.running -> MyUpdateProgress(refresh)
+                    refresh.otherCheckRunning -> MyCaption(
+                        refresh.otherCheckKind?.let { stringResource(Res.string.my_updates_checking_other_kind, it) }
+                            ?: stringResource(Res.string.my_updates_checking),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    else -> MyUpdateSummary(refresh)
+                }
+                refresh.storageError?.takeIf { it.isNotBlank() }?.let { error ->
+                    Text(error, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        if (refresh.failures.size > 2) item("updates-toggle-failures") {
+            TextButton(onClick = { showFailures = !showFailures }, enabled = enabled) {
+                Text(stringResource(if (showFailures) Res.string.my_updates_hide_failures else Res.string.my_updates_show_failures))
+            }
+        }
+        val visibleFailures = if (showFailures) refresh.failures else refresh.failures.take(2)
+        items(visibleFailures) { failure -> MyUpdateFailureRow(failure, enabled && !refresh.running) }
+        myCount("updates", query.page)
+        if (rows.isEmpty() && !query.loading && !query.failed && !refresh.running) item("updates-empty") {
+            EviloEmptyState(EviloIcons.Refresh, stringResource(Res.string.my_updates_empty),
+                stringResource(Res.string.my_updates_empty_description))
+        }
+        items(rows, key = { "update:${it.work.key.savedKey()}:${it.chapter.id}" }) { entry ->
+            val reading = kind in ReadingKinds
+            val chapter = entry.chapter.title
+            val label = if (chapter.isBlank()) {
+                stringResource(if (reading) Res.string.my_updates_new_chapter else Res.string.my_updates_new_episode)
+            } else stringResource(if (reading) Res.string.my_updates_chapter_title else Res.string.my_updates_episode_title, chapter)
+            MyWorkCard(entry.work, onClick = { onOpen(entry.work, MediaLibraryOpenTarget.Chapter(entry.chapter.id)) },
+                actionLabel = stringResource(Res.string.my_open_update), enabled = enabled,
+                subtitle = label, caption = stringResource(Res.string.my_updates_found_on, entry.discoveredAtEpochMillis.utcDay()))
+        }
+        myQueryStatus("updates", query, enabled, paging::loadMore)
+    }
+}
+
+@Composable
+private fun MyUpdateSummary(refresh: MyUpdatesPresentation) {
+    val newChapters = refresh.newChapterCount?.coerceAtLeast(0)
+    val failures = refresh.failureCount?.coerceAtLeast(0) ?: refresh.failures.size.takeIf { it > 0 }
+    val label = when {
+        newChapters != null -> stringResource(Res.string.my_updates_last_check, newChapters, failures ?: 0)
+        failures != null -> stringResource(Res.string.my_updates_last_check_failures, failures)
+        else -> return
+    }
+    MyCaption(label, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+@Composable
+private fun MyUpdateProgress(refresh: MyUpdatesPresentation) {
+    val total = refresh.total.coerceAtLeast(0)
+    val completed = refresh.completed.coerceIn(0, total)
+    val label = if (total > 0) stringResource(Res.string.my_updates_progress, completed, total)
+        else stringResource(Res.string.my_updates_checking)
+    if (total > 0) LinearProgressIndicator(progress = { completed.toFloat() / total }, modifier = Modifier.fillMaxWidth())
+    else LinearProgressIndicator(Modifier.fillMaxWidth())
+    MyCaption(label, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+@Composable
+private fun MyUpdateFailureRow(failure: MyUpdateFailure, enabled: Boolean) {
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
+        Column(Modifier.padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            val color = MaterialTheme.colorScheme.onErrorContainer
+            Text(failure.label, style = MaterialTheme.typography.titleSmall, color = color)
+            Text(failure.message, style = MaterialTheme.typography.bodyMedium, color = color)
+            val action = failure.onAction
+            val actionLabel = failure.actionLabel
+            if (action != null && !actionLabel.isNullOrBlank()) OutlinedButton(onClick = action, enabled = enabled) { Text(actionLabel) }
+        }
+    }
+}
+
+@Composable
+private fun MyLibraryList(
+    modifier: Modifier,
+    state: LazyListState,
+    loading: Boolean,
+    enabled: Boolean,
+    removal: MyRemovalState? = null,
+    content: LazyListScope.() -> Unit,
+) {
+    var mounted by remember { mutableStateOf(false) }
+    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        // A list first measured with no rows would clamp the saved index when returning from a work.
+        if (!mounted && loading) {
+            EviloLoadingState(stringResource(Res.string.my_loading))
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-                items(state.manga) { manga ->
-                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(EviloLayout.BorderWidth, MaterialTheme.colorScheme.outlineVariant)) {
-                        Text(manga.title, Modifier.padding(EviloSpacing.Large), style = MaterialTheme.typography.titleMedium)
-                    }
+            SideEffect { mounted = true }
+            val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+            val focusModifier = if (removal == null) Modifier else Modifier.focusRequester(removal.listFocus).focusable(enabled)
+            LazyColumn(Modifier.widthIn(max = EviloLayout.ContentMaxWidth).fillMaxSize().then(focusModifier)
+                .observeHomeCapsuleScroll(enabled) { !state.canScrollBackward },
+                state = state, userScrollEnabled = enabled,
+                contentPadding = PaddingValues(start = padding, end = padding, top = padding, bottom = padding + HomeCapsuleClearance),
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium), content = content)
+            if (removal != null) LaunchedEffect(removal, removal.restoreListFocus, enabled) {
+                if (removal.restoreListFocus && enabled) {
+                    withFrameNanos { }
+                    removal.listFocus.requestFocus()
+                    removal.restoreListFocus = false
                 }
             }
         }
     }
 }
+
+private class MyPaging(val list: LazyListState, private val pageSize: MutableIntState) {
+    val limit: Int get() = pageSize.intValue
+
+    fun loadMore() {
+        pageSize.intValue = (limit.toLong() + PAGE_SIZE).coerceAtMost(Int.MAX_VALUE.toLong() - 1).toInt()
+    }
+}
+
+@Composable
+private fun rememberMyPaging(): MyPaging {
+    val list = rememberLazyListState()
+    val pageSize = rememberSaveable { mutableIntStateOf(PAGE_SIZE) }
+    return remember(list, pageSize) { MyPaging(list, pageSize) }
+}
+
+private class MyPage<T>(values: List<T>, limit: Int) {
+    val rows: List<T> = if (values.size <= limit) values else values.take(limit)
+    val hasMore: Boolean = values.size > limit
+
+    @Composable
+    fun countLabel(): String = stringResource(if (hasMore) Res.string.my_shown_count else Res.string.my_total_count, rows.size)
+}
+
+private class MyQuery<T> {
+    var page by mutableStateOf<MyPage<T>?>(null)
+    var loading by mutableStateOf(true)
+    var failed by mutableStateOf(false)
+    var attempt by mutableIntStateOf(0)
+    val initialLoad: Boolean get() = page == null && loading
+}
+
+@Composable
+private fun <T> rememberMyQuery(library: MediaLibraryStore, kind: MediaKind, limit: Int, read: (Int) -> Flow<List<T>>): MyQuery<T> {
+    val query = remember(library, kind) { MyQuery<T>() }
+    LaunchedEffect(query, limit, query.attempt) {
+        query.failed = false
+        query.loading = true
+        try {
+            read(limit + 1).collect { values ->
+                query.page = MyPage(values, limit)
+                query.loading = false
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            query.failed = true
+            query.loading = false
+        }
+    }
+    return query
+}
+
+private fun <T, K : Any> myWindowFlow(limit: Int, identity: (T) -> K, read: (Int, Int) -> Flow<List<T>>): Flow<List<T>> {
+    if (limit <= STORE_PAGE_LIMIT) return read(limit, 0)
+    val stride = STORE_PAGE_LIMIT - 1
+    val windows = buildList {
+        var offset = 0
+        while (offset < limit - 1) {
+            val size = minOf(STORE_PAGE_LIMIT, limit - offset)
+            add(read(size, offset))
+            offset += size - 1
+        }
+    }
+    // Keep the last joined rows while Room has not delivered matching boundaries to adjacent collectors.
+    val joined: Flow<List<T>?> = combine(windows) { pages ->
+        val rows = pages.first().toMutableList()
+        val seen = rows.mapTo(HashSet(), identity)
+        for (index in 1 until pages.size) {
+            val page = pages[index]
+            val boundary = rows.getOrNull(index * stride)
+            if (boundary == null) {
+                if (page.isNotEmpty()) return@combine null
+            } else {
+                if (page.isEmpty() || identity(boundary) != identity(page.first())) return@combine null
+                for (entry in page.drop(1)) {
+                    if (!seen.add(identity(entry))) return@combine null
+                    rows.add(entry)
+                }
+            }
+        }
+        rows
+    }
+    return joined.filterNotNull()
+}
+
+private fun LazyListScope.myCount(id: String, page: MyPage<*>?) {
+    if (page != null && page.rows.isNotEmpty()) item("$id-count") { MyCaption(page.countLabel()) }
+}
+
+private fun LazyListScope.myQueryStatus(id: String, query: MyQuery<*>, enabled: Boolean, loadMore: () -> Unit) {
+    when {
+        query.loading -> item("$id-loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        query.failed -> item("$id-error") {
+            Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                Text(stringResource(Res.string.my_load_error), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                TextButton(onClick = { query.attempt++ }, enabled = enabled) { Text(stringResource(Res.string.my_retry)) }
+            }
+        }
+        query.page?.hasMore == true -> item("$id-more") {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                OutlinedButton(onClick = loadMore, enabled = enabled) { Text(stringResource(Res.string.my_load_more)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MyCaption(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun MyFavoriteRow(
+    library: MediaLibraryStore,
+    work: MediaLibraryWorkSnapshot,
+    onOpen: (MediaLibraryWorkSnapshot, MediaLibraryOpenTarget) -> Unit,
+    enabled: Boolean,
+    onRemove: () -> Unit,
+) {
+    val resumable = if (work.key.mediaId.kind in ReadingKinds) {
+        val flow = remember(library, work.key) { library.position(work.key).catch { emit(null) } }
+        flow.collectAsState(initial = null).value != null
+    } else false
+    MyWorkCard(work, onClick = { onOpen(work, MediaLibraryOpenTarget.Details) },
+        actionLabel = stringResource(Res.string.my_open_details), enabled = enabled,
+        onResume = if (resumable) ({ onOpen(work, MediaLibraryOpenTarget.Resume) }) else null,
+        onRemove = onRemove, removeDescription = stringResource(Res.string.my_favorites_remove_work, work.displayTitle()))
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MyWorkCard(
+    work: MediaLibraryWorkSnapshot,
+    onClick: () -> Unit,
+    actionLabel: String,
+    enabled: Boolean,
+    timestamp: String? = null,
+    subtitle: String? = null,
+    caption: String? = null,
+    onResume: (() -> Unit)? = null,
+    onRemove: (() -> Unit)? = null,
+    removeDescription: String? = null,
+) {
+    val kind = work.key.mediaId.kind
+    val title = work.displayTitle()
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surface,
+        border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant)) {
+        Column {
+            Row(Modifier.fillMaxWidth().clickable(enabled = enabled, onClickLabel = actionLabel, role = Role.Button, onClick = onClick)
+                .padding(EviloSpacing.Medium), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                Surface(Modifier.size(EviloLayout.AvatarSize), shape = MaterialTheme.shapes.small,
+                    color = colors.surfaceContainerHighest, contentColor = colors.primary) {
+                    Box(contentAlignment = Alignment.Center) { Icon(EviloIcons.kind(kind), null) }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                    val kindLabel = mediaKindLabel(kind)
+                    MyCaption(if (timestamp == null) kindLabel else stringResource(Res.string.my_kind_and_time, kindLabel, timestamp))
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val detail = subtitle ?: work.authors.joinToString().takeIf { it.isNotBlank() }
+                    if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (caption != null) MyCaption(caption)
+                }
+                Icon(EviloIcons.ChevronRight, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.onSurfaceVariant)
+            }
+            if (onResume != null || onRemove != null) {
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Small), horizontalArrangement = Arrangement.End) {
+                    if (onResume != null) {
+                        val description = stringResource(Res.string.my_continue_work, title)
+                        TextButton(onClick = onResume, enabled = enabled, modifier = Modifier.semantics { contentDescription = description }) {
+                            Text(stringResource(Res.string.my_continue_reading))
+                        }
+                    }
+                    if (onRemove != null) IconButton(onClick = onRemove, enabled = enabled) { Icon(EviloIcons.Delete, removeDescription) }
+                }
+            }
+        }
+    }
+}
+
+private sealed interface MyRemoval {
+    data class ClearHistory(val kind: MediaKind) : MyRemoval
+    data class History(val work: MediaLibraryWorkSnapshot) : MyRemoval
+    data class Favorite(val work: MediaLibraryWorkSnapshot) : MyRemoval
+    data class Bookmark(val entry: MediaLibraryBookmark) : MyRemoval
+}
+
+private class MyRemovalState {
+    val listFocus = FocusRequester()
+    var request by mutableStateOf<MyRemoval?>(null)
+    var restoreListFocus by mutableStateOf(false)
+}
+
+@Composable
+private fun MyRemovalDialog(state: MyRemovalState, library: MediaLibraryStore, enabled: Boolean) {
+    val scope = rememberCoroutineScope()
+    val request = state.request
+    var busy by remember(request) { mutableStateOf(false) }
+    var failed by remember(request) { mutableStateOf(false) }
+    if (request == null || !enabled) return
+    val colors = MaterialTheme.colorScheme
+    val onDismiss = { state.request = null }
+    val title = when (request) {
+        is MyRemoval.ClearHistory -> stringResource(Res.string.my_history_clear_title, mediaKindLabel(request.kind))
+        is MyRemoval.History -> stringResource(Res.string.my_history_remove_title)
+        is MyRemoval.Favorite -> stringResource(Res.string.my_favorites_remove_title)
+        is MyRemoval.Bookmark -> stringResource(Res.string.my_chapter_bookmark_remove)
+    }
+    val description = when (request) {
+        is MyRemoval.ClearHistory -> stringResource(Res.string.my_history_clear_description, mediaKindLabel(request.kind))
+        is MyRemoval.History -> stringResource(Res.string.my_history_remove_description, request.work.displayTitle())
+        is MyRemoval.Favorite -> stringResource(Res.string.my_favorites_remove_description, request.work.displayTitle())
+        is MyRemoval.Bookmark -> stringResource(Res.string.my_chapter_bookmark_remove_confirm, request.entry.displayChapterTitle())
+    }
+    AlertDialog(onDismissRequest = { if (!busy) onDismiss() }, containerColor = colors.surface,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                Text(description)
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (failed) Text(stringResource(when (request) {
+                    is MyRemoval.Favorite -> Res.string.my_favorites_change_error
+                    is MyRemoval.Bookmark -> Res.string.my_chapter_bookmark_change_error
+                    else -> Res.string.my_history_change_error
+                }), color = colors.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                if (!busy) {
+                    busy = true
+                    failed = false
+                    scope.launch {
+                        try {
+                            when (request) {
+                                is MyRemoval.ClearHistory -> library.clearHistory(request.kind)
+                                is MyRemoval.History -> library.removeHistory(request.work.key)
+                                is MyRemoval.Favorite -> library.removeFavorite(request.work.key)
+                                is MyRemoval.Bookmark -> library.removeBookmark(request.entry.work.key, request.entry.chapter.id)
+                            }
+                            onDismiss()
+                            state.restoreListFocus = true
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            failed = true
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError)) {
+                Text(stringResource(when (request) {
+                    is MyRemoval.ClearHistory -> Res.string.my_history_clear
+                    is MyRemoval.History -> Res.string.my_history_remove
+                    is MyRemoval.Favorite -> Res.string.my_favorites_remove
+                    is MyRemoval.Bookmark -> Res.string.my_chapter_bookmark_remove
+                }))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(Res.string.my_cancel)) } })
+}
+
+@Composable
+private fun MediaLibraryWorkSnapshot.displayTitle(): String = title.ifBlank { stringResource(Res.string.my_untitled_work) }
+
+@Composable
+private fun MediaLibraryBookmark.displayChapterTitle(): String = chapter.title.ifBlank { stringResource(Res.string.my_untitled_chapter) }
+
+// A String key can be saved on Android. Length prefixes keep arbitrary provider IDs unambiguous.
+private fun MediaLibraryWorkKey.savedKey(): String = buildString {
+    listOf(sourceId, publisherId, mediaId.pluginId, mediaId.kind.name, mediaId.value).forEach { value ->
+        append(value.length).append(':').append(value)
+    }
+}
+
+private fun Long.utcDay(): String = Instant.fromEpochMilliseconds(this).toString().substringBefore('T')
+private fun Long.utcTime(): String = Instant.fromEpochMilliseconds(this).toString().substringAfter('T').take(5)

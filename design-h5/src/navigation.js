@@ -1,20 +1,27 @@
-import { browseLocation } from './locations.js'
-import { defaultKind } from './mock-data.js'
+import { defaultKind, kinds } from './mock-data.js'
 
-// Order and placement describe this design, not the media type or list contents.
-// Keep More reachable when moving a destination into it; retired routes can redirect separately.
-const destinations = [
-  { id: 'browse', label: '浏览', icon: 'browse', placement: 'primary' },
-  { id: 'history', label: '历史', icon: 'history', placement: 'primary' },
-  { id: 'favorites', label: '收藏', icon: 'bookmark', placement: 'primary' },
-  { id: 'more', label: '更多', icon: 'more', placement: 'primary' },
+const browse = { id: 'browse', label: '浏览', icon: 'browse' }
+const history = { id: 'history', label: '历史', icon: 'history' }
+const updates = { id: 'updates', label: '作品更新', shortLabel: '更新', icon: 'refresh' }
+const favorites = { id: 'favorites', label: '收藏', icon: 'bookmark' }
+const readingFavoriteViews = [
+  { id: 'favorites', label: '书架', icon: 'shelf' },
+  { id: 'chapters', label: '章节', icon: 'list' },
 ]
 
-export const primaryDestinations = destinations.filter(({ placement }) => placement === 'primary')
-export const moreDestinations = destinations.filter(({ id, placement }) => id !== 'more' && placement === 'more')
-export const destinationById = (id) => destinations.find((destination) => destination.id === id)
-export const startupDestinationId = primaryDestinations.find(({ id }) => id === 'browse')?.id ?? primaryDestinations[0]?.id ?? 'more'
+const navigationByKind = new Map(kinds.map((kind) => [kind.id, {
+  kind,
+  items: [browse, history, updates, favorites],
+  defaultId: browse.id,
+  historyLabel: kind.units ? '阅读历史' : '观看历史',
+  favoriteViews: kind.onShelf ? readingFavoriteViews : [],
+}]))
 
-export function destinationLocation(id, kind = defaultKind) {
-  return id === 'browse' ? browseLocation(kind) : { name: id }
+export const navigationForKind = (kind) => navigationByKind.get(kind) ?? navigationByKind.get(defaultKind)
+
+export function destinationLocation(id, kindId, favoriteView) {
+  const { kind, items, defaultId, favoriteViews } = navigationForKind(kindId)
+  const destination = items.some((item) => item.id === id) ? id : defaultId
+  const view = destination === 'favorites' ? favoriteViews.find(({ id }) => id === favoriteView) : null
+  return { name: view?.id ?? destination, params: { kind: kind.id } }
 }

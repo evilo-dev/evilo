@@ -973,6 +973,7 @@ class PluginCatalogRepositoryTest {
         var bundled: PluginCatalog,
         val records: PluginCatalogStore = MemoryPluginCatalogStore(),
         val preferences: EviloPreferencesRepository = EviloPreferencesRepository(MemoryDataStore(EviloPreferences())),
+        val host: HostDescriptor = HostDescriptor("1.0.0", 1, capabilities = setOf(HOST_MEDIA_CAPABILITY)),
     ) {
         var custom: PluginCatalog = bundled
         var customJson: String? = null
@@ -980,7 +981,6 @@ class PluginCatalogRepositoryTest {
         var statusByUrl: Map<String, HttpStatusCode> = emptyMap()
         var beforeRequest: suspend (String) -> Unit = {}
         val requests = mutableListOf<String>()
-        val host = HostDescriptor("1.0.0", 1, capabilities = setOf(HOST_MEDIA_CAPABILITY))
         val transport = BoundedHttpTransport(HttpClient(MockEngine { request ->
             val url = request.url.toString()
             requests += url

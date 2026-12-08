@@ -1,5 +1,6 @@
 package crow.evilo.feature.reader
 
+import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.model.MediaChapter
 import crow.evilo.model.MediaContent
 import crow.evilo.model.MediaItem
@@ -16,6 +17,9 @@ import crow.evilo.plugin.api.PluginInteractionLocation
 interface MediaSourceSession {
     val source: MediaSource
     val verifiedManifestSha256: String? get() = null
+    val verifiedPublisherId: String? get() = null
+    val officialPublisher: Boolean get() = false
+    val libraryReferencesEnabled: Boolean get() = false
     fun approveImageRequest(url: String, headers: Map<String, String>): SourceRequest
     suspend fun imageBytes(url: String, headers: Map<String, String>): ByteArray
     suspend fun imageBytes(url: String, headers: Map<String, String>, onProgress: (crow.evilo.network.ktor.HttpTransferProgress) -> Unit): ByteArray =
@@ -76,10 +80,14 @@ sealed interface MediaBrowserIntent {
     data object RetryInteractionOpen : MediaBrowserIntent
     data object LoadMore : MediaBrowserIntent
     data class OpenItem(val item: MediaItem) : MediaBrowserIntent
+    data class OpenSaved(val launch: crow.evilo.feature.library.MediaLibraryLaunch) : MediaBrowserIntent
     data class OpenChapter(val index: Int) : MediaBrowserIntent
+    data class ResumeWork(val key: MediaLibraryWorkKey) : MediaBrowserIntent
     data object Retry : MediaBrowserIntent
     data object Back : MediaBrowserIntent
 }
+
+data class ResumePositionFailure(val key: MediaLibraryWorkKey, val returnToOrigin: Boolean)
 
 data class MediaBrowserState(
     val kind: MediaKind,
@@ -114,6 +122,14 @@ data class MediaBrowserState(
     val requestedChapterIndex: Int? = null,
     /** Access notices from details; a chapter access response belongs only to the reader. */
     val accessBeforeReader: List<PluginAccessState> = emptyList(),
+    val savedEntry: Boolean = false,
+    val returnFromReaderToOrigin: Boolean = false,
+    val savedChapterMissing: Boolean = false,
+    val savedReferenceUnavailable: Boolean = false,
+    val savedChapterListIncomplete: Boolean = false,
+    val chapterListComplete: Boolean = false,
+    val detailsResponseComplete: Boolean = false,
+    val resumePositionFailure: ResumePositionFailure? = null,
 ) {
     fun listSnapshot() = MediaListSnapshot(query, searchPage, items, hasNextPage, error, filters,
         listRequest, itemsIdentity, access, listNeedsReload)
@@ -125,14 +141,25 @@ data class MediaBrowserState(
         listNeedsReload = snapshot.needsReload,
         selectedItem = null, chapters = emptyList(), chapterIndex = null, requestedChapterIndex = null, content = null,
         readerTextBlocks = emptyList(), detailsLoaded = false, accessBeforeReader = emptyList(),
+        savedEntry = false, returnFromReaderToOrigin = false, savedChapterMissing = false, savedReferenceUnavailable = false,
+        savedChapterListIncomplete = false, chapterListComplete = false, detailsResponseComplete = false, resumePositionFailure = null,
     )
 
-    /** A renderable back destination, without cancelling work or publishing navigation. */
+    val hasNestedBack: Boolean get() = when (page) {
+        MediaBrowserPage.CATALOG -> false
+        MediaBrowserPage.SEARCH -> true
+        MediaBrowserPage.DETAILS -> !savedEntry
+        MediaBrowserPage.READER -> !returnFromReaderToOrigin
+    }
+
+    /** Null means that Back belongs to the caller's origin, not another media page. */
     fun backDestination(): MediaBrowserState? = when (page) {
         MediaBrowserPage.CATALOG -> null
         MediaBrowserPage.SEARCH -> showList(MediaBrowserPage.CATALOG, catalogue)
-        MediaBrowserPage.DETAILS -> showList(listOrigin, if (listOrigin == MediaBrowserPage.SEARCH) searchResults else catalogue)
-        MediaBrowserPage.READER -> copy(page = MediaBrowserPage.DETAILS, chapterIndex = null, requestedChapterIndex = null, content = null,
-            readerTextBlocks = emptyList(), busy = false, error = null, access = accessBeforeReader, accessBeforeReader = emptyList())
+        MediaBrowserPage.DETAILS -> if (savedEntry) null else
+            showList(listOrigin, if (listOrigin == MediaBrowserPage.SEARCH) searchResults else catalogue)
+        MediaBrowserPage.READER -> if (returnFromReaderToOrigin) null else
+            copy(page = MediaBrowserPage.DETAILS, chapterIndex = null, requestedChapterIndex = null, content = null,
+                readerTextBlocks = emptyList(), busy = false, error = null, access = accessBeforeReader, accessBeforeReader = emptyList())
     }
 }

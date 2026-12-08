@@ -1,151 +1,189 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Sheet from '../components/Sheet.vue'
 import WorkCover from '../components/WorkCover.vue'
-import { allKinds, isReadable, isShelfWork, kindById, kinds, pluginById, readingKinds, readingPosition, workById } from '../mock-data.js'
-import { browseLocation, workLocation } from '../locations.js'
+import { isReadable } from '../mock-data.js'
+import { browseLocation, updateChapterLocation, workLocation } from '../locations.js'
+import { destinationLocation, navigationForKind } from '../navigation.js'
 import { usePreview } from '../prototype.js'
 import { usePageSheet } from '../usePageSheet.js'
 
 const route = useRoute()
-const { browseKind, favorites, favoritesFilter, historyFilter, progress, historyVisits, removeHistory, clearHistory,
-  startReading, pluginUnavailableReason, notify } = usePreview()
+const { favorites, savedPosition, savedChapters, removeChapterBookmark, readingHistory, removeHistory, clearHistory,
+  startReading, notify, focusPage, workUpdates, workUpdateIssues, workUpdateReports, checkingWorkUpdates } = usePreview()
 const { sheet, openSheet, closeSheet } = usePageSheet()
-const inHistory = computed(() => route.meta.screen === 'history')
-const onShelf = computed(() => route.meta.screen === 'shelf')
-const shelf = computed(() => favorites.value.filter(isShelfWork))
-const filteredFavorites = computed(() => favorites.value.filter((work) => matches(work, favoritesFilter.value)))
-const history = computed(() => Object.entries(historyVisits)
-  .map(([id, updatedAt]) => ({ work: workById(id), updatedAt, cursor: progress[id]?.cursor }))
-  .filter(({ work, cursor }) => isReadable(work) && cursor !== undefined)
-  .map((entry) => ({ ...entry, unavailable: pluginUnavailableReason(pluginById(entry.work.plugin)) }))
-  .sort((a, b) => b.updatedAt - a.updatedAt || a.work.id.localeCompare(b.work.id)))
-const removing = computed(() => history.value.find(({ work }) => sheet.value === `remove-history:${work.id}`)?.work)
+const { screen, origin } = route.meta
+const { kind, historyLabel, favoriteViews } = navigationForKind(route.params.kind)
+const inHistory = screen === 'history'
+const inFavorites = route.meta.primary === 'favorites'
+const belongsToKind = (work) => work.kind === kind.id
+const kindFavorites = computed(() => favorites.value.filter(belongsToKind))
+const kindChapters = computed(() => savedChapters.value.filter(({ work }) => belongsToKind(work)))
+const kindHistory = computed(() => readingHistory.value.filter(({ work }) => belongsToKind(work)))
+const removing = computed(() => kindHistory.value.find(({ work }) => sheet.value === `remove-history:${work.id}`)?.work)
 const date = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'long' })
 const time = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const dateTime = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
 const historyGroups = computed(() => {
   const groups = new Map()
-  for (const entry of history.value) {
-    if (!matches(entry.work, historyFilter.value)) continue
+  for (const entry of kindHistory.value) {
     const day = date.format(entry.updatedAt)
     if (!groups.has(day)) groups.set(day, [])
     groups.get(day).push(entry)
   }
-  return [...groups.entries()]
+  return [...groups]
 })
-
-function matches(work, filter) {
-  return filter === 'all' || work.kind === filter
-}
+const kindUpdates = computed(() => workUpdates.value.filter(({ work }) => belongsToKind(work)))
+const kindIssues = computed(() => workUpdateIssues.value.filter(({ work }) => belongsToKind(work)))
+const checking = computed(() => checkingWorkUpdates.has(kind.id))
+const updateUnit = kind.units ? '章节' : kind.id === 'anime' ? '剧集' : '正片'
+const updateStatus = computed(() => {
+  if (checking.value) return `正在检查已收藏的${kind.label}…`
+  const report = workUpdateReports.get(kind.id)
+  if (!report) return ''
+  const issues = kindIssues.value.length ? `，${kindIssues.value.length} 部作品未能检查` : ''
+  return `检查完成：发现 ${report.found} 条更新，为 ${report.baselines} 部作品建立初始记录${issues}。`
+})
 
 function confirmHistoryRemoval() {
   if (sheet.value === 'clear-history') {
-    clearHistory()
-    notify('已清空阅读历史')
+    clearHistory(kind.id)
+    notify(`已清空${kind.label}历史`)
   } else if (removing.value) {
     removeHistory(removing.value.id)
     notify('已从历史移除')
   }
   closeSheet()
 }
+
+function removeSavedChapter(row) {
+  const entry = kindChapters.value[row]
+  const next = kindChapters.value[row + 1] ?? kindChapters.value[row - 1]
+  removeChapterBookmark(entry.work, entry.chapterId)
+  notify('已取消收藏章节')
+  nextTick(() => focusPage(next ? `saved-chapter-${next.work.id}-${next.chapterId}` : 'favorite-view-chapters'))
+}
 </script>
 
 <template>
-  <template v-if="inHistory">
-    <fieldset class="filter-bar">
-      <legend class="visually-hidden">筛选阅读历史</legend>
-      <label v-for="kind in [allKinds, ...readingKinds]" :key="kind.id" class="choice-chip">
-        <input v-model="historyFilter" type="radio" name="history-kind" :value="kind.id" />
-        <span>{{ kind.label }}</span>
-      </label>
-    </fieldset>
-    <section v-for="[day, entries] in historyGroups" :key="day" class="history-section">
-      <h2>{{ day }}</h2>
-      <ul class="history-list">
-        <li v-for="{ work, cursor, updatedAt, unavailable } in entries" :key="work.id" class="history-card">
-          <RouterLink class="history-work" :to="workLocation('history', work)" :data-return-focus="`history-work-${work.id}`">
-            <WorkCover :work="work" />
-            <div class="row-copy">
-              <span class="entry-eyebrow">{{ kindById(work.kind).label }} <span aria-hidden="true">·</span> <time :datetime="new Date(updatedAt).toISOString()">{{ time.format(updatedAt) }}</time></span>
-              <strong>{{ work.title }}</strong>
-              <span>{{ readingPosition(work, cursor).label }}</span>
-              <span v-if="unavailable">{{ unavailable }}</span>
+  <section v-if="inHistory" :aria-label="historyLabel">
+    <template v-if="kind.units">
+      <div v-for="[day, entries] in historyGroups" :key="day" class="history-section">
+        <h2>{{ day }}</h2>
+        <ul class="history-list">
+          <li v-for="{ work, position, updatedAt, unavailable } in entries" :key="work.id" class="history-card">
+            <RouterLink class="history-work" :to="workLocation(origin, work)" :data-return-focus="`history-work-${work.id}`">
+              <WorkCover :work="work" />
+              <div class="row-copy">
+                <span class="entry-eyebrow"><time :datetime="new Date(updatedAt).toISOString()">{{ time.format(updatedAt) }}</time></span>
+                <strong>{{ work.title }}</strong>
+                <span>{{ position.label }}</span>
+                <span v-if="unavailable">{{ unavailable }}</span>
+              </div>
+            </RouterLink>
+            <div class="history-actions">
+              <button type="button" class="button soft continue-button" :aria-label="`继续阅读：${work.title}`"
+                :disabled="Boolean(unavailable)" :data-return-focus="`continue-${work.id}`" @click="startReading(work)">继续阅读</button>
+              <button type="button" class="icon-button" :aria-label="`从历史移除：${work.title}`" aria-haspopup="dialog"
+                :data-return-focus="`remove-history-${work.id}`" @click="openSheet(`remove-history:${work.id}`)"><AppIcon name="delete" /></button>
             </div>
+          </li>
+        </ul>
+      </div>
+      <EmptyState v-if="!kindHistory.length" icon="history" :title="`还没有${kind.label}阅读记录`">
+        <RouterLink class="button outline" :to="browseLocation(kind.id)">去浏览</RouterLink>
+      </EmptyState>
+      <Sheet v-if="(sheet === 'clear-history' && kindHistory.length) || removing"
+        :title="removing ? '从历史移除' : `清空${kind.label}历史`" @dismiss="closeSheet">
+        <p class="sheet-copy">{{ removing ? `从历史移除「${removing.title}」？` : `清空${kind.label}的阅读历史？` }}收藏和上次阅读位置会保留。</p>
+        <div class="form-actions">
+          <button type="button" class="button outline" data-sheet-focus @click="closeSheet">取消</button>
+          <button type="button" class="button danger-fill" @click="confirmHistoryRemoval">{{ removing ? '移除' : '清空' }}</button>
+        </div>
+      </Sheet>
+    </template>
+    <EmptyState v-else icon="history" :title="`还没有${kind.label}观看记录`"
+      description="外部播放器不会向原型回传观看记录。此处仅模拟打开提示，不启动播放器，也不写入观看历史。" />
+  </section>
+
+  <section v-else-if="inFavorites" :aria-label="screen === 'chapters' ? '已收藏章节' : '已收藏作品'">
+    <nav v-if="favoriteViews.length" class="favorite-switch" aria-label="收藏视图">
+      <RouterLink v-for="view in favoriteViews" :key="view.id" class="button outline"
+        :class="{ soft: screen === view.id }" :to="destinationLocation('favorites', kind.id, view.id)"
+        :data-return-focus="`favorite-view-${view.id}`">
+        <AppIcon :name="view.icon" />{{ view.label }}
+      </RouterLink>
+    </nav>
+    <template v-if="screen === 'chapters'">
+      <ul v-if="kindChapters.length" class="history-list">
+        <li v-for="({ work, chapterId, title }, row) in kindChapters" :key="`${work.id}:${chapterId}`" class="history-card">
+          <RouterLink class="history-work" :to="workLocation('chapters', work, true, chapterId)"
+            :data-return-focus="`saved-chapter-${work.id}-${chapterId}`">
+            <WorkCover :work="work" />
+            <div class="row-copy"><strong>{{ title }}</strong><span>{{ work.title }}</span></div>
+            <AppIcon class="arrow-icon" name="chevron" />
           </RouterLink>
-          <div class="history-actions">
-            <button type="button" class="button soft continue-button" :aria-label="`继续阅读：${work.title}`"
-              :disabled="Boolean(unavailable)" :data-return-focus="`continue-${work.id}`" @click="startReading(work)">继续阅读</button>
-            <button type="button" class="icon-button" :aria-label="`从历史移除：${work.title}`" aria-haspopup="dialog"
-              @click="openSheet(`remove-history:${work.id}`)"><AppIcon name="delete" /></button>
-          </div>
+          <button type="button" class="icon-button" :aria-label="`取消收藏章节：${work.title} · ${title}`"
+            title="取消收藏章节" @click="removeSavedChapter(row)"><AppIcon name="delete" /></button>
         </li>
       </ul>
-    </section>
-    <EmptyState v-if="!history.length" icon="history" title="还没有阅读历史">
-      <RouterLink class="button outline" :to="browseLocation(browseKind)">去浏览</RouterLink>
-    </EmptyState>
-    <EmptyState v-else-if="!historyGroups.length" icon="history" title="此类型暂无阅读记录">
-      <button type="button" class="button outline" @click="historyFilter = 'all'">查看全部</button>
-    </EmptyState>
-    <Sheet v-if="(sheet === 'clear-history' && history.length) || removing"
-      :title="removing ? '从历史移除' : '清空阅读历史'" @dismiss="closeSheet">
-      <p class="sheet-copy">{{ removing ? `从历史移除「${removing.title}」？` : '清空所有类型的阅读历史？' }}收藏和上次阅读位置会保留。</p>
-      <div class="form-actions">
-        <button type="button" class="button outline" data-sheet-focus @click="closeSheet">取消</button>
-        <button type="button" class="button danger-fill" @click="confirmHistoryRemoval">{{ removing ? '移除' : '清空' }}</button>
-      </div>
-    </Sheet>
-  </template>
-
-  <template v-else-if="onShelf">
-    <ul v-if="shelf.length" class="work-grid">
-      <li v-for="work in shelf" :key="work.id">
-        <RouterLink class="work-tile" :to="workLocation('shelf', work)" :data-return-focus="`shelf-${work.id}`">
+      <EmptyState v-else icon="bookmark" title="还没有收藏章节" description="用作品详情或阅读器中的书签按钮收藏章节，不必先收藏作品。" />
+    </template>
+    <ul v-else-if="kindFavorites.length && favoriteViews.length" class="work-grid">
+      <li v-for="work in kindFavorites" :key="work.id">
+        <RouterLink class="work-tile" :to="workLocation(origin, work)" :data-return-focus="`favorite-${work.id}`">
           <WorkCover :work="work" />
           <span class="tile-name">{{ work.title }}</span>
-          <span class="tile-caption">{{ progress[work.id] ? readingPosition(work, progress[work.id].cursor).label : '尚未阅读' }}</span>
+          <span class="tile-caption">{{ savedPosition(work)?.label ?? '尚未阅读' }}</span>
         </RouterLink>
       </li>
     </ul>
-    <EmptyState v-else icon="shelf" title="书架还没有作品" description="收藏漫画或小说后，它就会出现在书架里。" />
-  </template>
+    <ul v-else-if="kindFavorites.length" class="favorite-grid">
+      <li v-for="work in kindFavorites" :key="work.id">
+        <RouterLink class="favorite-card" :to="workLocation(origin, work)" :data-return-focus="`favorite-${work.id}`">
+          <div class="favorite-art"><WorkCover :work="work" /></div>
+          <div class="row-copy"><strong>{{ work.title }}</strong><span v-if="work.author">{{ work.author }}</span></div>
+          <AppIcon class="arrow-icon" name="chevron" />
+        </RouterLink>
+      </li>
+    </ul>
+    <EmptyState v-else :icon="favoriteViews.length ? 'shelf' : 'bookmark'" :title="`还没有收藏${kind.label}`">
+      <RouterLink class="button outline" :to="browseLocation(kind.id)">去浏览</RouterLink>
+    </EmptyState>
+  </section>
 
-  <template v-else>
-    <RouterLink class="shelf-link" :to="{ name: 'shelf' }" data-return-focus="shelf">
-      <span class="entry-icon"><AppIcon name="shelf" /></span>
-      <div class="row-copy"><strong>书架</strong><span>{{ shelf.length }} 部漫画和小说</span></div>
-      <AppIcon name="chevron" class="arrow-icon" />
-    </RouterLink>
-    <section class="favorites-section" aria-label="已收藏作品">
-      <fieldset class="filter-bar">
-        <legend class="visually-hidden">筛选收藏</legend>
-        <label v-for="kind in [allKinds, ...kinds]" :key="kind.id" class="choice-chip">
-          <input v-model="favoritesFilter" type="radio" name="favorite-kind" :value="kind.id" />
-          <span>{{ kind.label }}</span>
-        </label>
-      </fieldset>
-      <ul v-if="filteredFavorites.length" class="favorite-grid">
-        <li v-for="work in filteredFavorites" :key="work.id">
-          <RouterLink class="favorite-card" :to="workLocation('favorites', work)" :data-return-focus="`favorite-${work.id}`">
-            <div class="favorite-art"><WorkCover :work="work" /></div>
-            <div class="row-copy">
-              <span class="entry-eyebrow">{{ kindById(work.kind).label }}</span>
-              <strong>{{ work.title }}</strong>
-              <span v-if="work.author">{{ work.author }}</span>
-            </div>
-            <AppIcon name="chevron" class="arrow-icon" />
+  <template v-else-if="screen === 'updates'">
+    <p class="inline-state"><AppIcon name="info" />仅手动检查已收藏的{{ kind.label }}示例，不访问插件源。首次成功检查只记录已有内容；再次检查可能加入新的{{ updateUnit }}。</p>
+    <p class="update-status" role="status">{{ updateStatus }}</p>
+    <ul v-if="kindUpdates.length" class="history-list" :aria-label="`新增${updateUnit}`">
+      <li v-for="{ work, chapterId, title, discoveredAt } in kindUpdates" :key="`${work.id}:${chapterId}`" class="history-card">
+        <RouterLink class="history-work" :to="updateChapterLocation(work, chapterId)" :data-return-focus="`update-${work.id}-${chapterId}`">
+          <WorkCover :work="work" />
+          <div class="row-copy">
+            <span class="entry-eyebrow"><time :datetime="new Date(discoveredAt).toISOString()">{{ dateTime.format(discoveredAt) }}</time></span>
+            <strong>{{ work.title }}</strong><span>新增{{ updateUnit }}：{{ title }}</span>
+          </div>
+          <AppIcon class="arrow-icon" :name="isReadable(work) ? 'chevron' : 'external'" />
+        </RouterLink>
+      </li>
+    </ul>
+    <EmptyState v-else-if="!kindFavorites.length" icon="bookmark" :title="`还没有收藏${kind.label}`"
+      :description="收藏作品后，才能检查这部作品的${updateUnit}。">
+      <RouterLink class="button outline" :to="browseLocation(kind.id)">去浏览</RouterLink>
+    </EmptyState>
+    <EmptyState v-else-if="!checking" icon="refresh" :title="`暂无新增${updateUnit}`" />
+    <section v-if="kindIssues.length" class="update-issues" aria-label="未能检查的作品">
+      <h2 class="list-label">未能检查的作品</h2>
+      <ul class="menu-list">
+        <li v-for="{ work, reason } in kindIssues" :key="work.id">
+          <RouterLink class="menu-card" :to="workLocation('updates', work)" :data-return-focus="`update-issue-${work.id}`">
+            <AppIcon name="info" /><span class="row-copy"><strong>{{ work.title }}</strong><span>{{ reason }}</span></span><AppIcon class="arrow-icon" name="chevron" />
           </RouterLink>
         </li>
       </ul>
-      <EmptyState v-else-if="!favorites.length" icon="bookmark" title="还没有收藏">
-        <RouterLink class="button outline" :to="browseLocation(browseKind)">去浏览</RouterLink>
-      </EmptyState>
-      <EmptyState v-else icon="bookmark" title="此类型暂无收藏">
-        <button type="button" class="button outline" @click="favoritesFilter = 'all'">查看全部</button>
-      </EmptyState>
     </section>
   </template>
 </template>

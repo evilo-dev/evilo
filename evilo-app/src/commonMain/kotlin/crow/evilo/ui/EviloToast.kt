@@ -39,7 +39,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import crow.evilo.app.resources.Res
@@ -99,10 +101,11 @@ internal val LocalEviloToastState = staticCompositionLocalOf<EviloToastState> {
 }
 
 @Composable
-internal fun EviloToastHost(state: EviloToastState, expanded: Boolean) {
+internal fun EviloToastHost(state: EviloToastState, expanded: Boolean, bottomClearance: Dp = 0.dp) {
     val message = state.current
     val transition = updateTransition(message, label = "toast")
     val margin = with(LocalDensity.current) { EviloSpacing.Small.roundToPx() }
+    val clearance = with(LocalDensity.current) { bottomClearance.roundToPx() }
     LaunchedEffect(message?.id) {
         val id = message?.id ?: return@LaunchedEffect
         delay(EviloMotion.ToastDurationMillis)
@@ -113,7 +116,7 @@ internal fun EviloToastHost(state: EviloToastState, expanded: Boolean) {
         key(message?.id ?: transition.currentState?.id) {
             Popup(
                 alignment = if (expanded) Alignment.BottomEnd else Alignment.BottomCenter,
-                offset = IntOffset(0, -margin),
+                offset = IntOffset(0, -margin - clearance),
                 properties = PopupProperties(focusable = false, dismissOnBackPress = false, dismissOnClickOutside = false),
             ) {
                 transition.AnimatedContent(

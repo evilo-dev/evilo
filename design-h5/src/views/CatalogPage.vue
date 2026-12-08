@@ -7,13 +7,13 @@ import EmptyState from '../components/EmptyState.vue'
 import SearchField from '../components/SearchField.vue'
 import Sheet from '../components/Sheet.vue'
 import WorkCover from '../components/WorkCover.vue'
-import { browseLocation, catalogLocation, workLocation } from '../locations.js'
+import { catalogLocation, workLocation } from '../locations.js'
 import { kindById, pluginById, works, workTags } from '../mock-data.js'
 import { usePreview } from '../prototype.js'
 import { usePageSheet } from '../usePageSheet.js'
 
 const route = useRoute()
-const { catalogList, pluginSettings, isAvailable } = usePreview()
+const { catalogList, pluginSettings, isAvailable, goBack } = usePreview()
 const { sheet, openSheet, closeSheet } = usePageSheet()
 const plugin = pluginById(route.params.pluginId)
 const kind = kindById(route.params.kind)
@@ -91,7 +91,7 @@ function applySort() {
 
 <template>
   <EmptyState v-if="!isAvailable(plugin)" icon="browse" title="插件当前不可用" description="请先安装此插件并启用它的来源。">
-    <RouterLink class="button outline" :to="browseLocation(kind.id)">返回浏览</RouterLink>
+    <button type="button" class="button outline" @click="goBack">返回</button>
   </EmptyState>
   <section v-else ref="page" class="catalog-page" :class="{ 'catalog-search-page': search }" aria-label="作品目录">
     <template v-if="search">

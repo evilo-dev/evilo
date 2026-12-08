@@ -6,11 +6,19 @@ import androidx.datastore.core.DataStore
 import crow.evilo.app.AppPluginController
 import crow.evilo.app.PluginSessionConnector
 import crow.evilo.app.TestPluginSession
+import crow.evilo.feature.library.MediaLibraryLaunch
+import crow.evilo.feature.library.MediaLibraryOpenTarget
+import crow.evilo.feature.library.MediaLibraryReopenReference
+import crow.evilo.feature.library.MediaLibraryWorkKey
+import crow.evilo.feature.library.MediaLibraryWorkSnapshot
+import crow.evilo.model.MediaId
+import crow.evilo.model.MediaKind
 import crow.evilo.plugin.catalog.BUNDLED_SOURCE_ID
 import crow.evilo.plugin.catalog.CatalogPlugin
 import crow.evilo.plugin.catalog.PluginCatalog
 import crow.evilo.plugin.catalog.PluginCatalogRepositoryTest.RepositoryFixture
 import crow.evilo.plugin.catalog.PluginRelease
+import crow.evilo.plugin.catalog.PluginSigningIdentity
 import crow.evilo.plugin.catalog.catalogPlugin
 import crow.evilo.plugin.catalog.descriptor
 import crow.evilo.plugin.catalog.pluginCatalog
@@ -80,8 +88,9 @@ class PluginHomeStoreTest {
             fixture.initialize()
             fixture.installAll()
             val initial = fixture.store.state.value
-            fixture.store.dispatch(PluginHomeIntent.ShowAbout)
             fixture.store.dispatch(PluginHomeIntent.ShowContentKinds)
+            assertEquals(HomeOverlay.ContentKinds, fixture.store.state.value.overlay)
+            fixture.store.dispatch(PluginHomeIntent.ShowAbout)
             val navigated = fixture.store.state.value
             assertSame(initial.entries, navigated.entries)
             assertSame(initial.browse, navigated.browse)
@@ -189,6 +198,7 @@ class PluginHomeStoreTest {
         try {
             first.initialize(seedBundledCatalog = false)
             assertEquals(crow.evilo.model.MediaKind.MANGA, first.store.state.value.displayedKind)
+            first.store.dispatch(PluginHomeIntent.ShowContentKinds)
             first.store.dispatch(PluginHomeIntent.SelectKind(crow.evilo.model.MediaKind.NOVEL))
             first.awaitIdle()
             assertEquals(crow.evilo.model.MediaKind.NOVEL, first.store.state.value.displayedKind)
@@ -200,6 +210,90 @@ class PluginHomeStoreTest {
             assertEquals(crow.evilo.model.MediaKind.NOVEL, reopened.store.state.value.displayedKind)
             assertNull(reopened.store.state.value.pendingKind)
         } finally { reopened.close() }
+    }
+
+    @Test
+    fun capsuleKindAndMoreMenusKeepTheRootDestination() = runTest {
+        val fixture = HomeFixture(this)
+        try {
+            fixture.initialize(seedBundledCatalog = false)
+            val store = fixture.store
+            store.dispatch(PluginHomeIntent.Navigate(HomeDestination.FAVORITES))
+            store.dispatch(PluginHomeIntent.ShowContentKinds)
+            assertEquals(HomeOverlay.ContentKinds, store.state.value.overlay)
+            store.dispatch(PluginHomeIntent.SelectKind(crow.evilo.model.MediaKind.NOVEL))
+            fixture.awaitIdle()
+            assertEquals(crow.evilo.model.MediaKind.NOVEL, store.state.value.displayedKind)
+            assertEquals(HomeDestination.FAVORITES, store.state.value.rootDestination)
+            assertNull(store.state.value.overlay)
+            assertNull(store.state.value.page)
+            assertTrue(fixture.sessions.isEmpty())
+
+            store.dispatch(PluginHomeIntent.ShowMore)
+            assertEquals(HomeOverlay.More, store.state.value.overlay)
+            store.dispatch(PluginHomeIntent.DismissExpectedOverlay(HomeOverlay.ContentKinds))
+            store.dispatch(PluginHomeIntent.SelectKind(crow.evilo.model.MediaKind.FILM))
+            store.dispatch(PluginHomeIntent.Navigate(HomeDestination.HISTORY))
+            assertEquals(HomeOverlay.More, store.state.value.overlay)
+            assertEquals(crow.evilo.model.MediaKind.NOVEL, store.state.value.displayedKind)
+            assertEquals(HomeDestination.FAVORITES, store.state.value.rootDestination)
+            store.dispatch(PluginHomeIntent.Back)
+            assertNull(store.state.value.overlay)
+            store.dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.SETTINGS))
+            assertNull(store.state.value.page)
+            store.dispatch(PluginHomeIntent.ShowMore)
+            store.dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.PLUGINS))
+            assertEquals(HomePage.InstalledPlugins, store.state.value.page)
+            assertNull(store.state.value.overlay)
+            store.dispatch(PluginHomeIntent.ShowContentKinds)
+            store.dispatch(PluginHomeIntent.Navigate(HomeDestination.HISTORY))
+            assertNull(store.state.value.overlay)
+            assertEquals(HomePage.InstalledPlugins, store.state.value.page)
+            store.dispatch(PluginHomeIntent.Back)
+            assertNull(store.state.value.page)
+            assertEquals(HomeDestination.FAVORITES, store.state.value.rootDestination)
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun openingAnExactSavedChapterReturnsToTheSameFavoritesRoot() = runTest {
+        val plugin = catalogPlugin()
+        val release = plugin.latestRelease.copy(signing = PluginSigningIdentity("publisher-test", "02".repeat(32)),
+            manifestSha256 = "d".repeat(64))
+        val fixture = HomeFixture(this, pluginCatalog(listOf(plugin.copy(availableVersions = listOf(release)))))
+        try {
+            fixture.initialize()
+            fixture.installAll()
+            val installation = fixture.repository.state.value.installed.single()
+            val publisher = assertNotNull(fixture.repository.expectedPublisherId(installation))
+            fixture.connect = { installed, version -> TestPluginSession(installed.descriptor(version), verifiedPublisherId = publisher) }
+            val work = MediaLibraryWorkSnapshot(
+                MediaLibraryWorkKey(installation.sourceId, MediaId(plugin.id, MediaKind.MANGA, "work"), publisher), "Work",
+                reopenReference = assertNotNull(MediaLibraryReopenReference.parse("https://media.example.com/work")),
+            )
+            val launch = MediaLibraryLaunch(work, MediaLibraryOpenTarget.Chapter("saved-chapter"))
+            val store = fixture.store
+            store.dispatch(PluginHomeIntent.Navigate(HomeDestination.FAVORITES))
+            store.dispatch(PluginHomeIntent.OpenSavedWork(launch))
+            fixture.awaitIdle()
+            assertEquals(HomePage.PluginBrowser(installation.key, rememberSourceOnOpen = false,
+                targetKind = MediaKind.MANGA, saved = launch), store.state.value.page)
+            assertSame(fixture.sessions.single(), store.state.value.connection.active?.session)
+            assertNull(store.state.value.libraryIssue)
+            store.dispatch(PluginHomeIntent.Back)
+            fixture.awaitIdle()
+            assertNull(store.state.value.page)
+            assertEquals(MediaKind.MANGA, store.state.value.displayedKind)
+            assertEquals(HomeDestination.FAVORITES, store.state.value.rootDestination)
+            assertEquals(1, fixture.sessions.single().closeCalls)
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun destinationResolutionUsesTheKindDefaultOnlyForMissingSlots() {
+        val navigation = HomeNavigation(listOf(HomeDestination.FAVORITES, HomeDestination.HISTORY), default = HomeDestination.HISTORY)
+        assertEquals(HomeDestination.FAVORITES, navigation.resolve(HomeDestination.FAVORITES))
+        assertEquals(HomeDestination.HISTORY, navigation.resolve(HomeDestination.UPDATES))
     }
 
     @Test
@@ -625,6 +719,7 @@ class PluginHomeStoreTest {
             val target = crow.evilo.model.MediaKind.entries.first { it != previous }
             val cached = fixture.store.state.value.browseByKind.getValue(target)
             gateWrites = true
+            fixture.store.dispatch(PluginHomeIntent.ShowContentKinds)
             fixture.store.dispatch(PluginHomeIntent.SelectKind(target))
             assertEquals(target, fixture.store.state.value.displayedKind)
             assertEquals(previous, fixture.store.state.value.catalog.selectedKind)

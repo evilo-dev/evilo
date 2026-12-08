@@ -50,7 +50,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun SourceCatalogScreen(state: PluginHomeState, id: String, images: EviloImages, dispatch: (PluginHomeIntent) -> Unit) {
-    EviloContentTransition(state, Modifier.fillMaxSize(), contentKey = { it.displayedKind to (it.sourceFilters[id] ?: CatalogFilter.ALL) },
+    EviloContentTransition(state, Modifier.fillMaxSize(), contentKey = { it.sourceFilters[id] ?: CatalogFilter.ALL },
         label = "source-catalog-filter") { displayed -> SourceCatalogContent(displayed, id, images, dispatch) }
 }
 
@@ -71,7 +71,7 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
     }
     val showPullProgress = pullRefreshing && checking && error == null
     // Computed per input change, not per recomposition: the transition animates this screen.
-    val projection = remember(state.entries, state.catalog, state.displayedKind, state.sourceFilters[id], state.sourceQueries[id], id) {
+    val projection = remember(state.entries, state.catalog, state.sourceFilters[id], state.sourceQueries[id], id) {
         projectSourceCatalog(state, id)
     }
     val presentation = sourceCatalogPresentation(projection.entries.isNotEmpty(), check, snapshot,

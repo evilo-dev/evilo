@@ -1,15 +1,28 @@
 package crow.evilo.feature.reader
 
+import crow.evilo.feature.library.MediaLibraryPosition
+import crow.evilo.feature.library.MediaLibraryStore
+import crow.evilo.feature.library.MediaLibraryWorkKey
+import crow.evilo.feature.library.MediaLibraryWorkSnapshot
+import crow.evilo.feature.library.mediaLibraryEpochMillis
+import crow.evilo.feature.library.mediaLibraryOpaqueId
+import crow.evilo.model.MediaKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -25,6 +38,7 @@ data class ReaderExperienceState(
     val storageError: Boolean = false,
     /** Host-owned diagnostic: no exception message, provider URL, or token is published. */
     val error: String? = null,
+    val libraryWriteError: Boolean = false,
 ) {
     fun forWork(work: ReaderWorkKey): ReaderReadingProgress? = positions.firstOrNull { it.work == work }
 }
@@ -33,9 +47,15 @@ data class ReaderExperienceState(
 class ReaderExperienceStore(
     private val repository: ReaderReadingProgressRepository,
     parentScope: CoroutineScope,
+    private val guideRepository: ReaderGuideRepository = repository as? ReaderGuideRepository
+        ?: error("Reader guide persistence is unavailable."),
+    private val library: MediaLibraryStore? = null,
 ) {
-    private val guideRepository = repository as? ReaderGuideRepository
-        ?: error("Reader guide persistence is unavailable.")
+    private class LibraryReading(val work: MediaLibraryWorkSnapshot, val position: MediaLibraryPosition)
+    private data class LibraryQueue(
+        val open: Boolean = true,
+        val readings: Map<MediaLibraryWorkKey, LibraryReading> = emptyMap(),
+    )
     private val lifetime = SupervisorJob(parentScope.coroutineContext[Job])
     private val scope = CoroutineScope(parentScope.coroutineContext + lifetime)
     private val mutex = Mutex()
@@ -44,6 +64,63 @@ class ReaderExperienceStore(
     private val pending = MutableStateFlow<Map<ReaderWorkKey, ReaderReadingProgress>>(emptyMap())
     private var debounce: Job? = null
     private var restored = false
+
+    private val libraryMutex = Mutex()
+    private val libraryQueue = MutableStateFlow(LibraryQueue())
+    private val libraryWakeUp = Channel<Unit>(Channel.CONFLATED)
+
+    @OptIn(FlowPreview::class)
+    private fun observeLibraryQueue() = scope.launch {
+        libraryWakeUp.receiveAsFlow().debounce(750L).collect {
+            drainLibrary()
+        }
+    }
+
+    init { if (library != null) observeLibraryQueue() }
+
+    /** Read only the verified library key, committing the queued viewport before a quick reopen. */
+    suspend fun loadLibraryPosition(key: MediaLibraryWorkKey): MediaLibraryPosition? {
+        val store = library ?: return null
+        scope.async {
+            libraryMutex.withLock {
+                try {
+                    commitLibraryReading(store, key)
+                    if (libraryQueue.value.readings.isEmpty()) mutable.update { it.copy(libraryWriteError = false) }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    mutable.update { it.copy(libraryWriteError = true) }
+                    throw failure
+                }
+            }
+        }.await()
+        return store.position(key).first()
+    }
+
+    /** Called by a live viewport, with the wall clock captured when the content was seen. */
+    fun recordReading(work: MediaLibraryWorkSnapshot?, chapterId: String, readAtEpochMillis: Long,
+        textCharacter: Int? = null, imageIndex: Int? = null, offset: Int = 0) {
+        if (library == null || work == null || !lifetime.isActive || !mediaLibraryOpaqueId(chapterId) ||
+            !mediaLibraryEpochMillis(readAtEpochMillis)) return
+        val position = when (work.key.mediaId.kind) {
+            MediaKind.MANGA -> MediaLibraryPosition(chapterId, imageIndex = imageIndex?.takeIf { it >= 0 } ?: return,
+                offset = offset.coerceIn(0, 1_000_000), updatedAtEpochMillis = readAtEpochMillis)
+            MediaKind.NOVEL -> MediaLibraryPosition(chapterId, textCharacter = textCharacter?.takeIf { it >= 0 } ?: return,
+                updatedAtEpochMillis = readAtEpochMillis)
+            else -> return
+        }
+        val reading = LibraryReading(work, position)
+        libraryQueue.update { queue ->
+            val key = work.key
+            if (!queue.open || (queue.readings[key]?.position?.updatedAtEpochMillis ?: -1L) > readAtEpochMillis) queue
+            else {
+                val readings = queue.readings - key + (key to reading)
+                queue.copy(readings = if (readings.size <= ReaderProgressLimits.MAX_ENTRIES) readings else
+                    readings - readings.minBy { it.value.position.updatedAtEpochMillis }.key)
+            }
+        }
+        libraryWakeUp.trySend(Unit)
+    }
 
     suspend fun initialize() = mutex.withLock {
         mutable.update { it.copy(saving = true) }
@@ -107,6 +184,36 @@ class ReaderExperienceStore(
         }
     }
 
+    fun flushLibraryWrites() {
+        if (lifetime.isActive && libraryQueue.value.readings.isNotEmpty()) scope.launch { drainLibrary() }
+    }
+
+    private suspend fun commitLibraryReading(store: MediaLibraryStore, key: MediaLibraryWorkKey) {
+        val reading = libraryQueue.value.readings[key] ?: return
+        withContext(NonCancellable) {
+            store.writeReading(reading.work, reading.position, readAtEpochMillis = reading.position.updatedAtEpochMillis)
+            libraryQueue.update { queue ->
+                if (queue.readings[key] === reading) queue.copy(readings = queue.readings - key) else queue
+            }
+        }
+    }
+
+    private suspend fun drainLibrary(): Boolean {
+        val store = library ?: return true
+        return libraryMutex.withLock {
+            try {
+                for (key in libraryQueue.value.readings.keys) commitLibraryReading(store, key)
+                mutable.update { it.copy(libraryWriteError = false) }
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                mutable.update { it.copy(libraryWriteError = true) }
+                false
+            }
+        }
+    }
+
     private suspend fun drain(): Boolean = mutex.withLock {
         if (!restored) return@withLock false
         mutable.update { it.copy(saving = true) }
@@ -128,10 +235,14 @@ class ReaderExperienceStore(
         } finally { mutable.update { it.copy(saving = false) } }
     }
 
-    /** Shutdown drains the last displayed positions before DataStore closes; failure is not hidden. */
+    /** Shutdown drains the last displayed positions before storage closes; failure is not hidden. */
     suspend fun close() = withContext(NonCancellable) {
+        libraryQueue.update { it.copy(open = false) }
         lifetime.cancelAndJoin()
-        if (pending.value.isNotEmpty() && !drain()) error("Reading position could not be saved at shutdown.")
+        libraryWakeUp.cancel()
+        val librarySaved = libraryQueue.value.readings.isEmpty() || drainLibrary()
+        val legacySaved = pending.value.isEmpty() || drain()
         mutable.update { it.copy(saving = false) }
+        check(librarySaved && legacySaved) { "Reading position could not be saved at shutdown." }
     }
 }

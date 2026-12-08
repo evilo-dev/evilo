@@ -124,19 +124,81 @@ abstract class RoomPluginCatalogStore : PluginCatalogStore {
 
 @Database(
     entities = [CatalogSourceEntity::class, CatalogCacheEntity::class, PluginInstallationEntity::class,
-        PluginUpdateFloorEntity::class, PluginDataDeletionEntity::class, PluginManifestCacheEntity::class],
-    version = 2,
+        PluginUpdateFloorEntity::class, PluginDataDeletionEntity::class, PluginManifestCacheEntity::class,
+        MediaLibraryWorkEntity::class, MediaLibraryFavoriteEntity::class, MediaLibraryPositionEntity::class,
+        MediaLibraryHistoryEntity::class, MediaLibraryChapterEntity::class, MediaLibraryStateEntity::class,
+        MediaLibraryBookmarkEntity::class],
+    version = 4,
     exportSchema = true,
 )
 @ConstructedBy(EviloDatabaseConstructor::class)
 abstract class EviloDatabase : RoomDatabase() {
     abstract fun catalogs(): RoomPluginCatalogStore
     abstract fun manifests(): RoomPluginManifestCache
+    abstract fun library(): RoomMediaLibraryStore
 
     companion object {
         val MIGRATION_1_2: Migration = object : Migration(1, 2) {
             override suspend fun migrate(connection: SQLiteConnection) {
                 connection.executeSQL("CREATE TABLE IF NOT EXISTS `plugin_manifest_cache` (`manifestSha256` TEXT NOT NULL, `bytes` BLOB NOT NULL, `sizeBytes` INTEGER NOT NULL, `lastUsedEpochMillis` INTEGER NOT NULL, PRIMARY KEY(`manifestSha256`))")
+            }
+        }
+
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `media_library_works` (`workKey` TEXT NOT NULL, `kind` TEXT NOT NULL,
+                        `title` TEXT NOT NULL, `authorsJson` TEXT NOT NULL, `reopenUrl` TEXT,
+                        `snapshotAtEpochMillis` INTEGER NOT NULL, PRIMARY KEY(`workKey`))
+                """)
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `media_library_favorites` (`workKey` TEXT NOT NULL,
+                        `addedAtEpochMillis` INTEGER NOT NULL, `generation` INTEGER NOT NULL, `hasBaseline` INTEGER NOT NULL,
+                        PRIMARY KEY(`workKey`))
+                """)
+                connection.executeSQL("""
+                    CREATE INDEX IF NOT EXISTS `index_media_library_favorites_addedAtEpochMillis_workKey`
+                    ON `media_library_favorites` (`addedAtEpochMillis` DESC, `workKey` ASC)
+                """)
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `media_library_positions` (`workKey` TEXT NOT NULL, `chapterId` TEXT NOT NULL,
+                        `textCharacter` INTEGER NOT NULL, `imageIndex` INTEGER, `scrollOffset` INTEGER NOT NULL,
+                        `updatedAtEpochMillis` INTEGER NOT NULL, PRIMARY KEY(`workKey`))
+                """)
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `media_library_history` (`workKey` TEXT NOT NULL,
+                        `readAtEpochMillis` INTEGER NOT NULL, PRIMARY KEY(`workKey`))
+                """)
+                connection.executeSQL("""
+                    CREATE INDEX IF NOT EXISTS `index_media_library_history_readAtEpochMillis_workKey`
+                    ON `media_library_history` (`readAtEpochMillis` DESC, `workKey` ASC)
+                """)
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `media_library_chapters` (`workKey` TEXT NOT NULL, `chapterId` TEXT NOT NULL,
+                        `title` TEXT, `discoveredAtEpochMillis` INTEGER, PRIMARY KEY(`workKey`, `chapterId`))
+                """)
+                connection.executeSQL("""
+                    CREATE INDEX IF NOT EXISTS `index_media_library_chapters_discoveredAtEpochMillis_workKey_chapterId`
+                    ON `media_library_chapters` (`discoveredAtEpochMillis` DESC, `workKey` ASC, `chapterId` ASC)
+                """)
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `media_library_state` (`key` TEXT NOT NULL, `value` INTEGER NOT NULL,
+                        PRIMARY KEY(`key`))
+                """)
+            }
+        }
+
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `media_library_bookmarks` (`workKey` TEXT NOT NULL,
+                        `chapterId` TEXT NOT NULL, `chapterTitle` TEXT NOT NULL, `addedAtEpochMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`workKey`, `chapterId`))
+                """)
+                connection.executeSQL("""
+                    CREATE INDEX IF NOT EXISTS `index_media_library_bookmarks_addedAtEpochMillis_workKey_chapterId`
+                    ON `media_library_bookmarks` (`addedAtEpochMillis` DESC, `workKey` ASC, `chapterId` ASC)
+                """)
             }
         }
     }

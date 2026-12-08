@@ -7,8 +7,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import crow.evilo.feature.browse.contentSelectorMorphTarget
-import crow.evilo.model.MediaKind
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -49,13 +47,6 @@ class EviloDockGeometryTest {
                 assertEquals(128f, bounds.bottom)
             }
         }
-    }
-
-    @Test
-    fun everyMediaKindHasADistinctSelectionShape() {
-        val targets = MediaKind.entries.map(::contentSelectorMorphTarget)
-        assertEquals(MediaKind.entries.size, targets.toSet().size)
-        assertTrue(targets.all { it in 0f..1f })
     }
 
     @Test

@@ -3,6 +3,14 @@ package crow.evilo.feature.reader
 import crow.evilo.architecture.LatestOperation
 import crow.evilo.architecture.MviStore
 import crow.evilo.architecture.closeResources
+import crow.evilo.feature.library.MediaLibraryLaunch
+import crow.evilo.feature.library.MediaLibraryOpenTarget
+import crow.evilo.feature.library.MediaLibraryPosition
+import crow.evilo.feature.library.MediaLibraryWorkKey
+import crow.evilo.feature.library.installationKey
+import crow.evilo.feature.library.mediaLibraryOpaqueId
+import crow.evilo.feature.library.reopenItem
+import crow.evilo.feature.library.supportsCompleteChapterList
 import crow.evilo.model.MediaChapter
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaItem
@@ -29,6 +37,7 @@ import crow.evilo.plugin.api.validatePluginFilterOptionsResult
 import crow.evilo.plugin.api.validatePluginFormSubmission
 import crow.evilo.plugin.api.validatePluginInteractionRequest
 import crow.evilo.plugin.api.validatePluginInteractionResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +50,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 class MediaBrowserController(private val session: MediaSourceSession, kind: MediaKind, parentScope: CoroutineScope,
-    private val preparationDispatcher: CoroutineDispatcher = Dispatchers.Default) :
+    private val preparationDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val loadSavedPosition: suspend (MediaLibraryWorkKey) -> MediaLibraryPosition? = { null },
+    private val installationKey: String = "") :
     MviStore<MediaBrowserState, MediaBrowserIntent> {
     private val mutableState = MutableStateFlow(MediaBrowserState(kind))
     override val state = mutableState.asStateFlow()
@@ -56,6 +67,8 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
     private var closed = false
     private val credentials = mutableMapOf<String, PluginCredentialReference>()
     private var credentialRevision = 0L
+    private var savedLaunch: MediaLibraryLaunch? = null
+    private var savedReferenceItem: MediaItem? = null
 
     /** A successful grant means host session authorization, not provider login verification. */
     fun grantCredential(actionId: String, accountId: String, secret: String) {
@@ -110,7 +123,7 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
 
     private fun operation(kind: PluginOperationKind, item: MediaItem? = null, chapter: MediaChapter? = null,
         query: String = "", page: Int = 1, providerFilters: Map<String, PluginFilterValue>? = null,
-        filterSurface: PluginFilterSurface? = filterSurface(state.value.listOrigin)): PluginOperation =
+        filterSurface: PluginFilterSurface? = if (state.value.savedEntry) null else filterSurface(state.value.listOrigin)): PluginOperation =
         PluginOperation(kind, state.value.kind, query, page, item, chapter,
             filters = providerFilters ?: resolvePluginFilters(session.pluginConfiguration.forFilterSurface(filterSurface),
                 state.value.filters, PluginFilterScope.PROVIDER),
@@ -173,7 +186,14 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
             val origin = current.page.takeIf { it in listPages } ?: current.listOrigin
             val invalidated = current.copy(catalogue = catalog, searchResults = search,
                 accountGeneration = if (accountChanged) current.accountGeneration + 1 else current.accountGeneration)
-            if (accountChanged || current.page in listPages)
+            if (accountChanged && current.savedEntry) invalidated.copy(page = MediaBrowserPage.DETAILS,
+                selectedItem = savedReferenceItem, busy = false, detailsLoaded = false, chapters = emptyList(),
+                chapterIndex = null, requestedChapterIndex = null, content = null, readerTextBlocks = emptyList(),
+                filters = emptyMap(), access = emptyList(), accessBeforeReader = emptyList(), error = null,
+                returnFromReaderToOrigin = false, savedChapterMissing = false,
+                savedChapterListIncomplete = false, chapterListComplete = false, detailsResponseComplete = false,
+                resumePositionFailure = null)
+            else if (accountChanged || current.page in listPages)
                 invalidated.showList(origin, if (origin == MediaBrowserPage.SEARCH) search else catalog)
             else invalidated
         }
@@ -197,7 +217,11 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
             }
             return
         }
+        if (state.value.savedEntry && intent !is MediaBrowserIntent.OpenSaved && intent !is MediaBrowserIntent.OpenChapter &&
+            intent !is MediaBrowserIntent.ResumeWork && intent !is MediaBrowserIntent.OpenInteraction &&
+            intent != MediaBrowserIntent.Retry && intent != MediaBrowserIntent.Back) return
         when (intent) {
+            is MediaBrowserIntent.OpenSaved -> openSaved(intent.launch)
             is MediaBrowserIntent.OpenInteraction -> openInteraction(intent)
             is MediaBrowserIntent.SubmitInteraction, MediaBrowserIntent.CloseInteraction, MediaBrowserIntent.RetryInteractionOpen -> Unit
             is MediaBrowserIntent.Search -> searchCatalogue(intent.query)
@@ -210,6 +234,7 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
             MediaBrowserIntent.LoadMore -> loadMore()
             is MediaBrowserIntent.OpenItem -> openItem(intent.item)
             is MediaBrowserIntent.OpenChapter -> openChapter(intent.index)
+            is MediaBrowserIntent.ResumeWork -> resumeFromDetails(intent.key)
             MediaBrowserIntent.Retry -> retry()
             MediaBrowserIntent.Back -> back()
         }
@@ -295,7 +320,10 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
                     }
                     PluginInteractionEffect.RETRY_ORIGIN -> when (request.location) {
                         PluginInteractionLocation.ACCESS -> retry()
-                        PluginInteractionLocation.WORK_DETAILS -> { state.value.selectedItem?.let(::openItem); Unit }
+                        PluginInteractionLocation.WORK_DETAILS -> {
+                            val launch = savedLaunch
+                            if (launch != null) openSaved(launch) else state.value.selectedItem?.let { openItem(it) }
+                        }
                         PluginInteractionLocation.CATALOG, PluginInteractionLocation.SEARCH -> refreshList()
                     }
                 }
@@ -406,7 +434,18 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
         requestList(request)
     }
 
-    private fun openItem(item: MediaItem) {
+    private fun openSaved(launch: MediaLibraryLaunch) {
+        savedLaunch = launch
+        val item = launch.work.takeIf { matchesWork(it.key, it.key.mediaId) }?.reopenItem(session)
+        savedReferenceItem = item
+        if (item == null) replace(busy = false, begin = {
+            MediaBrowserState(it.kind, page = MediaBrowserPage.DETAILS, savedEntry = true,
+                savedReferenceUnavailable = true, accountGeneration = it.accountGeneration)
+        }) {}
+        else openItem(item, launch)
+    }
+
+    private fun openItem(item: MediaItem, launch: MediaLibraryLaunch? = null) {
         val current = state.value
         val origin = when (current.page) {
             MediaBrowserPage.SEARCH -> MediaBrowserPage.SEARCH
@@ -415,52 +454,118 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
         }
         replace(begin = { retainList(it).copy(page = MediaBrowserPage.DETAILS, listOrigin = origin,
             selectedItem = item, chapters = emptyList(), chapterIndex = null, requestedChapterIndex = null, content = null,
-            readerTextBlocks = emptyList(), detailsLoaded = false, access = emptyList(), accessBeforeReader = emptyList()) }) {
+            readerTextBlocks = emptyList(), detailsLoaded = false, access = emptyList(), accessBeforeReader = emptyList(),
+            savedEntry = launch != null, returnFromReaderToOrigin = false, savedChapterMissing = false,
+            savedReferenceUnavailable = false, savedChapterListIncomplete = false, chapterListComplete = false,
+            detailsResponseComplete = false, resumePositionFailure = null) }) {
             val request = operation(PluginOperationKind.DETAILS, item = item)
             val revision = credentialRevision
             val result = session.source.execute(request)
             currentCoroutineContext().ensureActive()
             if (!publishAccess(result.access, request, revision)) return@replace
-            val details = result.details ?: if (result.access.any { it.status != PluginAccessStatus.READY })
-                error("This work requires an action from the plugin.") else error("The provider returned no work details.")
-            mutableState.update { it.copy(selectedItem = details, detailsLoaded = true) }
-            fetchChapters(details)
+            val needsAccess = result.access.any { it.status != PluginAccessStatus.READY }
+            if (needsAccess && result.details == null) return@replace
+            val details = result.details ?: error("The provider returned no work details.")
+            require(details.id == item.id) { "The provider returned a different work." }
+            val detailsComplete = !result.hasNextPage && !needsAccess
+            mutableState.update { it.copy(selectedItem = details, detailsLoaded = true, detailsResponseComplete = detailsComplete) }
+            if (launch != null && needsAccess) return@replace
+            if (!fetchChapters(details, detailsComplete)) return@replace
+            if (launch == null || state.value.access.any { it.status != PluginAccessStatus.READY }) return@replace
+            when (val target = launch.target) {
+                MediaLibraryOpenTarget.Details -> Unit
+                MediaLibraryOpenTarget.Resume -> resumePosition(launch.work.key, details, returnToOrigin = true)
+                is MediaLibraryOpenTarget.Chapter -> openSavedChapter(details, target.id, returnToOrigin = true)
+            }
         }
     }
 
-    private suspend fun fetchChapters(item: MediaItem) {
+    private fun matchesWork(key: MediaLibraryWorkKey, itemId: MediaId): Boolean =
+        key.installationKey == installationKey && key.mediaId == itemId && itemId.kind == state.value.kind &&
+            itemId.pluginId == session.source.descriptor.id && key.publisherId == session.verifiedPublisherId
+
+    private fun resumeFromDetails(key: MediaLibraryWorkKey, returnToOrigin: Boolean = false) {
+        val current = state.value
+        val item = current.selectedItem ?: return
+        if (current.page != MediaBrowserPage.DETAILS || !current.detailsLoaded || current.busy ||
+            current.kind !in setOf(MediaKind.MANGA, MediaKind.NOVEL) || !matchesWork(key, item.id) ||
+            current.access.any { it.status != PluginAccessStatus.READY }) return
+        replace(begin = { it.copy(resumePositionFailure = null, savedChapterMissing = false, savedChapterListIncomplete = false) }) {
+            resumePosition(key, item, returnToOrigin)
+        }
+    }
+
+    private suspend fun resumePosition(key: MediaLibraryWorkKey, item: MediaItem, returnToOrigin: Boolean) {
+        val position = try { loadSavedPosition(key) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) {
+            currentCoroutineContext().ensureActive()
+            mutableState.update { it.copy(resumePositionFailure = ResumePositionFailure(key, returnToOrigin)) }
+            return
+        }
+        currentCoroutineContext().ensureActive()
+        if (position != null) openSavedChapter(item, position.chapterId, returnToOrigin)
+    }
+
+    private suspend fun openSavedChapter(item: MediaItem, chapterId: String, returnToOrigin: Boolean) {
+        val current = state.value
+        if (current.page != MediaBrowserPage.DETAILS || current.selectedItem?.id != item.id) return
+        val index = current.chapters.indexOfFirst { it.id == chapterId && it.itemId == item.id && mediaLibraryOpaqueId(it.id) }
+        if (index < 0) {
+            mutableState.update { it.copy(savedChapterMissing = it.chapterListComplete, savedChapterListIncomplete = !it.chapterListComplete) }
+            return
+        }
+        mutableState.update { it.beginChapter(index).copy(returnFromReaderToOrigin = returnToOrigin) }
+        loadChapterContent(index, item, current.chapters[index])
+    }
+
+    /** Access results remain visible; a partial list cannot establish that a chapter disappeared. */
+    private suspend fun fetchChapters(item: MediaItem, detailsComplete: Boolean): Boolean {
         val request = operation(PluginOperationKind.CHAPTERS, item = item)
         val revision = credentialRevision
         val result = session.source.execute(request)
         currentCoroutineContext().ensureActive()
-        if (!publishAccess(result.access, request, revision)) return
-        mutableState.update { it.copy(chapters = result.chapters) }
-        if (result.access.any { it.status != PluginAccessStatus.READY } && result.chapters.isEmpty())
-            error("Chapter access needs attention.")
+        if (!publishAccess(result.access, request, revision)) return false
+        require(result.chapters.all { it.itemId == item.id } && result.chapters.distinctBy { it.id }.size == result.chapters.size) {
+            "The chapter list does not match this work."
+        }
+        val complete = detailsComplete && result.access.none { it.status != PluginAccessStatus.READY } && !result.hasNextPage &&
+            session.supportsCompleteChapterList(item.id.kind) && result.chapters.all { mediaLibraryOpaqueId(it.id) }
+        mutableState.update { it.copy(chapters = result.chapters, chapterListComplete = complete) }
+        return true
+    }
+
+    private fun MediaBrowserState.beginChapter(index: Int): MediaBrowserState {
+        val wasReader = page == MediaBrowserPage.READER
+        val retainContent = wasReader && content != null
+        return copy(page = MediaBrowserPage.READER, requestedChapterIndex = index,
+            chapterIndex = if (retainContent) chapterIndex else index,
+            content = if (retainContent) content else null,
+            readerTextBlocks = if (retainContent) readerTextBlocks else emptyList(), access = emptyList(),
+            accessBeforeReader = if (wasReader) accessBeforeReader else access,
+            returnFromReaderToOrigin = wasReader && returnFromReaderToOrigin, savedChapterMissing = false,
+            savedChapterListIncomplete = false, resumePositionFailure = null)
     }
 
     private fun openChapter(index: Int) {
         val current = state.value
-        if (current.busy && current.page == MediaBrowserPage.READER) return
+        if (current.busy && (current.savedEntry || current.page == MediaBrowserPage.READER)) return
         val chapter = current.chapters.getOrNull(index) ?: return
-        val retainContent = current.page == MediaBrowserPage.READER && current.content != null
-        replace(begin = { it.copy(page = MediaBrowserPage.READER, requestedChapterIndex = index,
-            chapterIndex = if (retainContent) it.chapterIndex else index,
-            content = if (retainContent) it.content else null,
-            readerTextBlocks = if (retainContent) it.readerTextBlocks else emptyList(), access = emptyList(),
-            accessBeforeReader = if (it.page == MediaBrowserPage.READER) it.accessBeforeReader else it.access) }) {
-            val request = operation(PluginOperationKind.CONTENT, item = current.selectedItem, chapter = chapter)
-            val revision = credentialRevision
-            val result = session.source.execute(request)
-            currentCoroutineContext().ensureActive()
-            if (!publishAccess(result.access, request, revision)) return@replace
-            val content = result.content ?: if (result.access.any { it.status != PluginAccessStatus.READY })
-                error("This chapter requires an action from the plugin.") else error("The provider returned no chapter content.")
-            val blocks = withContext(preparationDispatcher) { readerTextBlocks(content.text.orEmpty()) }
-            currentCoroutineContext().ensureActive()
-            mutableState.update { it.copy(chapterIndex = index, requestedChapterIndex = null,
-                content = content, readerTextBlocks = blocks) }
-        }
+        replace(begin = { it.beginChapter(index) }) { loadChapterContent(index, current.selectedItem, chapter) }
+    }
+
+    private suspend fun loadChapterContent(index: Int, item: MediaItem?, chapter: MediaChapter) {
+        val request = operation(PluginOperationKind.CONTENT, item = item, chapter = chapter)
+        val revision = credentialRevision
+        val result = session.source.execute(request)
+        currentCoroutineContext().ensureActive()
+        if (!publishAccess(result.access, request, revision)) return
+        val content = result.content ?: if (result.access.any { it.status != PluginAccessStatus.READY })
+            error("This chapter requires an action from the plugin.") else error("The provider returned no chapter content.")
+        val blocks = withContext(preparationDispatcher) { readerTextBlocks(content.text.orEmpty()) }
+        currentCoroutineContext().ensureActive()
+        mutableState.update { it.copy(chapterIndex = index, requestedChapterIndex = null,
+            content = content, readerTextBlocks = blocks) }
     }
 
     private fun retry() {
@@ -471,15 +576,25 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
                 if (current.page == MediaBrowserPage.SEARCH && !current.searchSubmitted) return
                 requestList(current.listRequest ?: listRequest(current.query, current.filters, 1))
             }
-            MediaBrowserPage.DETAILS -> current.selectedItem?.let { item ->
-                if (current.detailsLoaded) replace { fetchChapters(item) } else openItem(item)
+            MediaBrowserPage.DETAILS -> {
+                val positionFailure = current.resumePositionFailure
+                val launch = savedLaunch.takeIf { current.savedEntry }
+                if (positionFailure != null) resumeFromDetails(positionFailure.key, positionFailure.returnToOrigin)
+                else if (launch != null) openSaved(launch)
+                else current.selectedItem?.let { item ->
+                    if (current.detailsLoaded && current.detailsResponseComplete) {
+                        replace(begin = { it.copy(savedChapterMissing = false, savedChapterListIncomplete = false) }) {
+                            fetchChapters(item, current.detailsResponseComplete)
+                        }
+                    } else openItem(item)
+                }
             }
             MediaBrowserPage.READER -> (current.requestedChapterIndex ?: current.chapterIndex)?.let(::openChapter)
         }
     }
 
     private fun back() {
-        if (state.value.page == MediaBrowserPage.CATALOG) return
+        if (!state.value.hasNestedBack) return
         replace(busy = false, clearError = false, begin = { retainList(it).backDestination() ?: it }) {}
         loadInvalidatedList()
     }

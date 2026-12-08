@@ -142,18 +142,12 @@ data class SourceCatalogProjection(val entries: List<PluginEntry>, val hiddenNsf
 
 fun projectSourceCatalog(state: PluginHomeState, sourceId: String): SourceCatalogProjection {
     val filter = state.sourceFilters[sourceId] ?: CatalogFilter.ALL
-    val kind = state.displayedKind
     val showNsfw = state.catalog.showNsfw
     val query = state.sourceQueries[sourceId].orEmpty().trim()
     var hidden = 0
     val visible = ArrayList<Pair<PluginEntry, String>>()
     for (entry in state.entries.values) {
         if (entry.sourceId != sourceId) continue
-        val matchesKind = when (filter) {
-            CatalogFilter.INSTALLED -> entry.installation?.release?.kinds?.contains(kind) == true
-            CatalogFilter.ALL -> kind in entry.plugin.kinds || entry.installation?.release?.kinds?.contains(kind) == true
-        }
-        if (!matchesKind) continue
         if (filter == CatalogFilter.INSTALLED && entry.installation == null) continue
         if (!showNsfw && (entry.plugin.nsfw || state.catalog.isPluginNsfw(entry.plugin.id))) {
             hidden++

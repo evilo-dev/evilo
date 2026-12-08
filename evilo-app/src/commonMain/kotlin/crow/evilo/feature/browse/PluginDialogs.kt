@@ -35,7 +35,8 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun PluginReleaseReviewDialog(entry: PluginEntry, release: PluginRelease, busy: Boolean, blocked: String?,
-    openAfterInstall: Boolean, sharedPluginData: Boolean, onDismiss: () -> Unit, onApprove: (Boolean) -> Unit) {
+    openAfterInstall: Boolean, sharedPluginData: Boolean, onDismiss: () -> Unit, onApprove: (Boolean) -> Unit,
+    targetKind: crow.evilo.model.MediaKind? = null) {
     val installed = entry.installation
     val update = installed != null && release.versionCode > installed.release.versionCode
     val official = entry.releases.firstOrNull { it.release == release }?.officialSigner == true
@@ -54,6 +55,7 @@ internal fun PluginReleaseReviewDialog(entry: PluginEntry, release: PluginReleas
                     Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Icon(EviloIcons.Add, null)
                         PluginBadge(stringResource(Res.string.plugin_version, release.version))
+                        if (targetKind != null) PluginBadge(mediaKindLabel(targetKind))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Icon(EviloIcons.Link, null)

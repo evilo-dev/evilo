@@ -79,7 +79,7 @@ internal class ReaderThemeOwner {
         val page = currentHome.page as? HomePage.PluginBrowser ?: return null
         val active = currentHome.connection.active?.takeIf { it.installationKey == page.key } ?: return null
         return registrations.lastOrNull { it.installationKey == page.key && it.session === active.session &&
-            it.kind == currentHome.catalog.selectedKind }
+            it.kind == page.targetKind }
     }
 }
 

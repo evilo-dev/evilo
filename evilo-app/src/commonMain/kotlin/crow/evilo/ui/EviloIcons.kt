@@ -45,6 +45,10 @@ internal object EviloIcons {
     val Novel = glyph("Novel", "M6,3h10a2,2 0,0 1,2 2v16H6a2,2 0,0 1,-2 -2V5a2,2 0,0 1,2 -2z M4,17h14 M8,7h6 M8,11h6")
     val Anime = glyph("Anime", "M5,5h14a2,2 0,0 1,2 2v10a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2V7a2,2 0,0 1,2 -2z M10,8.7q0,-.7 .6,-.3l4.8,3.1q.7,.5 0,1l-4.8,3.1q-.6,.4 -.6,-.3z")
     val Film = glyph("Film", "M3,9h18v10a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2z M3,9L2.4,5.3q-.2,-1 .8,-1.2L19.1,1.6q1,-.2 1.2,.8l.6,3.1q.2,1 -.8,1.2z M7,3.5l2,4 M13,2.5l2,4 M10,12.7q0,-.7 .6,-.3l3.8,2.2q.7,.4 0,.8l-3.8,2.2q-.6,.4 -.6,-.3z")
+    val Favorite = glyph("Favorite", "M5,5a4,4 0,0 1,7 1.5A4,4 0,0 1,19 5q3.5,3.5 0,7L12,19l-7,-7q-3.5,-3.5 0,-7z")
+    private const val BookmarkPath = "M7,3.5h10a1,1 0,0 1,1 1V20l-6,-4l-6,4V4.5a1,1 0,0 1,1 -1z"
+    val Bookmark = glyph("Bookmark", BookmarkPath)
+    val BookmarkChecked = glyph("BookmarkChecked", "$BookmarkPath M9.5,10.5l1.7,1.7l3.3,-3.3")
     val Save = glyph("Save", "M5,3h12l4,4v12q0,2 -2,2H5q-2,0 -2,-2V5q0,-2 2,-2z M7,3v6h9V3 M7,21v-7h10v7")
     val Download = glyph("Download", "M12,3v12 M7.5,10.5L11.3,14.3Q12,15 12.7,14.3L16.5,10.5 M4,16v3q0,1 1,1h14q1,0 1,-1v-3")
     val Share = glyph("Share", "M18,3a3,3 0,1 0,0 6a3,3 0,1 0,0 -6z M6,9a3,3 0,1 0,0 6a3,3 0,1 0,0 -6z M18,15a3,3 0,1 0,0 6a3,3 0,1 0,0 -6z M8.6,10.5l6.8,-3 M8.6,13.5l6.8,3")

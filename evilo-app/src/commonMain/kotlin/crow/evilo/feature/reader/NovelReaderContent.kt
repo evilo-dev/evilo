@@ -21,9 +21,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -32,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -45,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import crow.evilo.app.resources.*
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -68,6 +70,7 @@ internal fun NovelReaderContent(
     trailingUnitCount: Int = 0,
     trailingUnit: @Composable (Int) -> Unit = {},
     userScrollEnabled: Boolean = active,
+    onVisibleText: ((Int) -> Unit)? = null,
 ) {
     val normalized = settings.normalized()
     val density = LocalDensity.current
@@ -76,6 +79,7 @@ internal fun NovelReaderContent(
         lineHeight = (normalized.textSizeSp * normalized.textLineHeightPercent / 100f).sp,
         color = MaterialTheme.colorScheme.onBackground)
     val latestPosition by rememberUpdatedState(onPosition)
+    val latestVisibleText by rememberUpdatedState(onVisibleText)
     val latestAnchor by rememberUpdatedState(anchor)
     var retained by remember(contentRevision) { mutableStateOf(anchor) }
     var hasRetainedAnchor by remember(contentRevision) { mutableStateOf(false) }
@@ -151,17 +155,33 @@ internal fun NovelReaderContent(
                         consumedRequest = requestedPage
                     }
                 }
-                LaunchedEffect(pages, paged, active, positioned) {
+                val trackText = onVisibleText != null && remember(text) { text.isNotBlank() }
+                val drawnTextPages = remember(pages, paged, normalized.direction, trackText) { mutableStateMapOf<Int, Any>() }
+                LaunchedEffect(pages, paged, active, positioned, trackText) {
                     if (!active || !positioned) return@LaunchedEffect
                     val restoredAnchor = retained
                     val restoredPage = anchorPage(restoredAnchor)
                     var movedFromRestoredPage = false
                     var firstReport = true
-                    snapshotFlow { if (paged) pager.currentPage to 0 else list.firstVisibleItemIndex to
-                        (if (normalized.direction == ReaderDirection.VERTICAL) list.firstVisibleItemScrollOffset else 0) }
-                        .distinctUntilChanged().collect { (index, scrollOffset) ->
+                    var reportedViewport: Pair<Int, Int>? = null
+                    snapshotFlow {
+                        val index = if (paged) pager.currentPage else list.firstVisibleItemIndex
+                        val offset = if (!paged && normalized.direction == ReaderDirection.VERTICAL) list.firstVisibleItemScrollOffset else 0
+                        val visible = if (!trackText || index !in drawnTextPages) false else if (paged) {
+                            val layout = pager.layoutInfo
+                            layout.visiblePagesInfo.any { it.index == index &&
+                                readerIntersectsViewport(it.offset, layout.pageSize, layout.viewportStartOffset, layout.viewportEndOffset) }
+                        } else {
+                            val layout = list.layoutInfo
+                            layout.visibleItemsInfo.any { it.index == index &&
+                                readerIntersectsViewport(it.offset, it.size, layout.viewportStartOffset, layout.viewportEndOffset) }
+                        }
+                        Triple(index, offset, visible)
+                    }.collect { (index, scrollOffset, visible) ->
+                        val page = pages.pages.getOrNull(index)
+                        val viewport = index to scrollOffset
+                        if (viewport != reportedViewport) {
                             if (index != restoredPage) movedFromRestoredPage = true
-                            val page = pages.pages.getOrNull(index)
                             val logical = if ((paged || firstReport) && !movedFromRestoredPage && index == restoredPage) restoredAnchor
                             else if (page == null) NovelReaderAnchor(text.length, index - textCount) else {
                                 val fragment = page.fragments.lastOrNull { it.topPx <= scrollOffset } ?: page.fragments.first()
@@ -170,16 +190,33 @@ internal fun NovelReaderContent(
                                 NovelReaderAnchor(readerTextAnchor(text, fragment.start + result.getLineStart(line)))
                             }
                             firstReport = false
+                            reportedViewport = viewport
                             retained = logical
                             latestPosition(NovelReaderPosition(index, count, logical))
                         }
+                        if (visible && page != null && retained.trailingUnitIndex == null) {
+                            latestVisibleText?.invoke(retained.textCharacter)
+                        }
+                    }
                 }
                 val pageContent: @Composable (Int) -> Unit = { index ->
                     val page = pages.pages.getOrNull(index)
                     if (page == null) trailingUnit(index - textCount)
-                    else NovelTextPageContent(text, page, style, height,
-                        Modifier.fillMaxWidth().height(with(density) { height.toDp() })
-                            .pointerInput(active, onTap) { detectTapGestures(onTap = { if (active) onTap() }) })
+                    else {
+                        val owner = remember(page, drawnTextPages) { Any() }
+                        if (trackText) DisposableEffect(owner) {
+                            onDispose { if (drawnTextPages[index] === owner) drawnTextPages.remove(index) }
+                        }
+                        val readingDraw = if (!trackText) Modifier else Modifier.drawWithContent {
+                            drawContent()
+                            if (size.width > 0f && size.height > 0f && drawnTextPages[index] !== owner) {
+                                drawnTextPages[index] = owner
+                            }
+                        }
+                        NovelTextPageContent(text, page, style, height,
+                            Modifier.fillMaxWidth().height(with(density) { height.toDp() })
+                                .then(readingDraw).pointerInput(active, onTap) { detectTapGestures(onTap = { if (active) onTap() }) })
+                    }
                 }
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     when {

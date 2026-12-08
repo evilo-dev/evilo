@@ -10,20 +10,24 @@ import { usePageSheet } from '../usePageSheet.js'
 
 const route = useRoute()
 const router = useRouter()
-const { browseKind, sourceFor, installations, install, uninstall, notify } = usePreview()
+const { browseKind, sourceFor, installations, pendingVersion, install, uninstall, notify } = usePreview()
 const { sheet, openSheet, closeSheet } = usePageSheet()
 const plugin = pluginById(route.params.pluginId)
 const source = computed(() => sourceFor(plugin.source))
 const installed = computed(() => installations[plugin.id])
 const latest = plugin.releases[0]
-const version = ref(latest)
+const version = ref(plugin.releases.includes(route.query.version) ? route.query.version : latest)
 const approved = ref(false)
-const kind = route.params.kind || (plugin.kinds.includes(browseKind.value) ? browseKind.value : plugin.kinds[0])
+const preferredKind = route.name === 'browse-plugin' ? route.params.kind : browseKind.value
+const kind = plugin.kinds.includes(preferredKind) ? preferredKind : plugin.kinds[0]
 const catalog = catalogLocation(kind, plugin.id)
 const canChangeVersion = computed(() => source.value?.enabled && version.value !== installed.value)
 const releaseAction = computed(() => !installed.value ? '安装' : version.value === latest ? '更新' : '切换版本')
 
 watch(sheet, () => { approved.value = false })
+watch(() => route.query.version, (release) => {
+  if (plugin.releases.includes(release)) version.value = release
+})
 
 async function confirmInstall(open = false) {
   if (!canChangeVersion.value || (plugin.thirdParty && !approved.value)) return
@@ -51,7 +55,7 @@ function confirmUninstall() {
         <div class="tag-row">
           <span v-for="id in plugin.kinds" :key="id" class="plugin-badge"><AppIcon :name="kindById(id).icon" />{{ kindById(id).label }}</span>
           <span v-if="installed" class="plugin-badge installed-badge">已安装</span>
-          <span v-if="installed && installed !== latest" class="plugin-badge">有更新</span>
+          <span v-if="route.name !== 'browse-plugin' && pendingVersion(plugin)" class="plugin-badge">可更新至 v{{ pendingVersion(plugin) }}</span>
         </div>
         <p>{{ plugin.description }}</p>
       </div>

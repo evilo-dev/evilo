@@ -16,10 +16,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -27,6 +25,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import crow.evilo.ui.eviloImeVisible
+import crow.evilo.ui.eviloOrdinaryAppBarSpace
 import crow.evilo.ui.rememberEviloBackAction
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +52,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -64,8 +66,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -85,6 +91,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -93,6 +100,17 @@ import crow.evilo.app.SessionImages
 import crow.evilo.app.LocalAppDiagnostics
 import crow.evilo.app.PluginLoadTiming
 import crow.evilo.feature.browse.PluginLoadDiagnosticsDialog
+import crow.evilo.feature.browse.libraryIssueLabel
+import crow.evilo.feature.browse.libraryRecoveryLabel
+import crow.evilo.feature.library.LibraryFailure
+import crow.evilo.feature.library.LibraryIssue
+import crow.evilo.feature.library.MediaLibraryLaunch
+import crow.evilo.feature.library.MediaLibraryPosition
+import crow.evilo.feature.library.MediaLibraryStore
+import crow.evilo.feature.library.MediaLibraryWorkKey
+import crow.evilo.feature.library.MediaLibraryWorkSnapshot
+import crow.evilo.feature.library.libraryBookmarkFor
+import crow.evilo.feature.library.libraryWorkSnapshot
 import crow.evilo.architecture.closeResources
 import crow.evilo.model.MediaItem
 import crow.evilo.model.MediaKind
@@ -119,11 +137,14 @@ import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloToastState
 import crow.evilo.app.resources.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlin.time.TimeSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
@@ -134,7 +155,8 @@ import org.koin.core.parameter.parametersOf
 fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: () -> Unit, modifier: Modifier = Modifier,
     onReopen: () -> Unit = onClose, onPluginDetails: (() -> Unit)? = null, loadTimings: List<PluginLoadTiming> = emptyList(),
     pluginName: String = "", pluginVersion: String = "", connecting: Boolean = false, connectionError: String? = null,
-    installationKey: String = "") {
+    installationKey: String = "", chromeKey: String? = null, saved: MediaLibraryLaunch? = null,
+    libraryIssue: LibraryIssue? = null, onLibraryRecovery: (LibraryIssue) -> Unit = {}) {
     val imageLoader = koinInject<EviloImages>()
     val sessionOwner = koinInject<crow.evilo.app.AppPluginController>()
     val browserSession = remember(session, sessionOwner) {
@@ -150,7 +172,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     val coverStatusBar = remember(session) { MutableStateFlow(false) }
     val imeVisible = eviloImeVisible()
     val controller = if (browserSession != null) {
-        val parameters = remember(browserSession, kind) { parametersOf(browserSession, kind) }
+        val parameters = remember(browserSession, kind, installationKey) { parametersOf(browserSession, kind, installationKey) }
         koinInject<MediaBrowserController>(parameters = { parameters })
     } else null
     val stateFlow = remember(controller, kind) { controller?.state ?: MutableStateFlow(MediaBrowserState(kind, busy = connecting)) }
@@ -161,8 +183,15 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     var previewOpen by remember(session, kind, accountGeneration) { mutableStateOf(false) }
     val previewTransition = updateTransition(previewOpen, label = "cover-preview")
     val previewRetained = mediaCoverPreviewRetained(previewTransition.currentState, previewTransition.targetState, previewTransition.isRunning)
-    val rawState = mediaRouteState(observed, kind, sessionReady = session != null, connecting = connecting, connectionError = connectionError)
+    val rawState = mediaRouteState(observed, kind, sessionReady = browserSession != null, connecting = connecting, connectionError = connectionError)
     val state = rememberMediaLoadingPresentation(rawState, (controller ?: kind) to accountGeneration)
+    val savedPending = saved != null && !observed.savedEntry
+    val savedIssue = libraryIssue ?: when {
+        saved == null -> null
+        observed.savedReferenceUnavailable -> LibraryIssue(LibraryFailure.NO_PUBLIC_REFERENCE)
+        savedPending && controller == null && (!connecting || connectionError != null) -> LibraryIssue(LibraryFailure.REQUEST_FAILED)
+        else -> null
+    }
     val interactionFlow = remember(controller) { controller?.interaction ?: MutableStateFlow(PluginInteractionState()) }
     val pluginInteraction by key(controller) { interactionFlow.collectAsState() }
     val interactionScreen = pluginInteraction.screen
@@ -172,7 +201,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     val readerWork = remember(installationKey, state.selectedItem?.id) { readerWorkKey(installationKey, state) }
     val effectiveReaderSettings = readerSettings.forWork(readerWork)
     val experienceStore = koinInject<ReaderExperienceStore>()
-    val experience by experienceStore.state.collectAsState()
+    val library = koinInject<MediaLibraryStore>()
     val guideSession = remember(experienceStore) { ReaderGuideSession() }
     var accessOpen by remember(session) { mutableStateOf(false) }
     val connectedFlow = remember(images) { images?.connected ?: MutableStateFlow(false) }
@@ -191,15 +220,18 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     // A session or account replacement cannot inherit a transition holding the old media.
     val backTransition = key(session, kind, accountGeneration) { rememberEviloBackTransition(state, ::mediaPageKey) }
     val parentBackOwner = crow.evilo.ui.LocalEviloBrowserBackOwner.current
+    val browserBackKey = chromeKey ?: installationKey
+    val ownsBack = parentBackOwner?.canHandle(browserBackKey) != false
     val focus = remember { FocusRequester() }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val pageActive = LocalEviloPageActive.current && !crow.evilo.ui.LocalEviloThemeReveal.current.running
+    val routeActive = LocalEviloPageActive.current
+    val pageActive = routeActive && ownsBack && !crow.evilo.ui.LocalEviloThemeReveal.current.running
     val preferredHeaderMode = catalogDisplay.preferences.effective(installationKey).detailHeaderMode
     val headerMode = previewTarget?.headerMode?.takeIf { previewRetained } ?: preferredHeaderMode
     androidx.compose.runtime.SideEffect {
         coverStatusBar.value = pageActive && connected && (previewRetained ||
-            state.page == MediaBrowserPage.DETAILS && headerMode == DetailHeaderMode.FULL_WIDTH)
+            state.page == MediaBrowserPage.DETAILS && !state.savedReferenceUnavailable && headerMode == DetailHeaderMode.FULL_WIDTH)
     }
     if (accessOpen && pageActive && connected && controller != null && legacyAccessAvailable) PluginFilterSheet(
         configuration, emptyMap(), MediaCatalogSort.SOURCE, "", "",
@@ -250,13 +282,15 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     if (showLoadDiagnostics) PluginLoadDiagnosticsDialog(loadTimings) { showLoadDiagnostics = false }
     val errorTitle = mediaFailureTitle(state.page)
     val retryLabel = stringResource(Res.string.source_retry)
-    val nestedBack = connected && state.page != MediaBrowserPage.CATALOG
+    val nestedBack = connected && state.hasNestedBack && libraryIssue == null
     val overlayOpen = showLoadDiagnostics || settingsOpen || catalogSettingsOpen || accessOpen || interactionOpen || previewRetained
     val latestOverlayOpen by rememberUpdatedState(overlayOpen)
     val currentMediaKey = mediaPageKey(state)
     val nestedStillCurrent: () -> Boolean = {
-        !latestOverlayOpen && (parentBackOwner?.canHandle(installationKey) != false) && connectedFlow.value &&
-            controller?.state?.value?.let { mediaPageKey(it) == currentMediaKey && it.accountGeneration == accountGeneration } == true
+        !latestOverlayOpen && (parentBackOwner?.canHandle(browserBackKey) != false) && connectedFlow.value &&
+            controller?.state?.value?.let {
+                it.hasNestedBack && mediaPageKey(it) == currentMediaKey && it.accountGeneration == accountGeneration
+            } == true
     }
     val performBack: () -> Unit = {
         releaseSearchFocus()
@@ -268,7 +302,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     // Close belongs only to the parent page transition. Do not enqueue a second
     // media handle waiting for a media key that closing the home route cannot change.
     val close: () -> Unit = {
-        if (pageActive && parentBackOwner?.canHandle(installationKey) != false && !overlayOpen) {
+        if (pageActive && parentBackOwner?.canHandle(browserBackKey) != false && !overlayOpen) {
             releaseSearchFocus()
             (parentBackOwner?.close ?: onClose)()
         }
@@ -280,7 +314,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
         else if (settingsOpen) settingsOpen = false
         else if (catalogSettingsOpen) catalogSettingsOpen = false
         else if (nestedBack) pageBack()
-        else if (pageActive && parentBackOwner?.canHandle(installationKey) != false) {
+        else if (pageActive && parentBackOwner?.canHandle(browserBackKey) != false) {
             releaseSearchFocus()
             (parentBackOwner?.back ?: onClose)()
         }
@@ -305,41 +339,48 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
             onWorkSettings = { readerSettingsStore.setWorkSettings(readerWork, it) },
             onClearWorkSettings = { readerSettingsStore.clearWorkSettings(readerWork) })
     }
-    // Catalog/disconnected Back belongs to the home stack and its ordinary page transition.
+    // Direct saved launches and catalog/disconnected Back use the home transition.
+    val browserBackEnabled = pageActive && !nestedBack && !overlayOpen
+    val ownership = remember(browserBackEnabled, backTransition, currentMediaKey, connected) { Any() }
+    val latestOwnership by rememberUpdatedState(ownership)
+    val latestBrowserBackEnabled by rememberUpdatedState(browserBackEnabled)
     val latestParentBackOwner by rememberUpdatedState(parentBackOwner)
-    val latestBrowserActive by rememberUpdatedState(pageActive)
-    val latestBrowserKey by rememberUpdatedState(installationKey)
+    val latestBrowserKey by rememberUpdatedState(browserBackKey)
     val latestController by rememberUpdatedState(controller)
     val latestConnectedFlow by rememberUpdatedState(connectedFlow)
     val latestOnClose by rememberUpdatedState(onClose)
     if (!androidx.compose.ui.platform.LocalInspectionMode.current) {
         androidx.compose.ui.backhandler.PredictiveBackHandler(
-            enabled = pageActive && !nestedBack && !overlayOpen,
+            enabled = browserBackEnabled,
             onBack = remember {
                 { progress ->
                     val startedKey = latestBrowserKey
-                    fun current(): Boolean = latestBrowserActive && !latestOverlayOpen && latestBrowserKey == startedKey &&
-                        latestParentBackOwner?.canHandle(startedKey) != false &&
-                        (!latestConnectedFlow.value || latestController?.state?.value?.page == MediaBrowserPage.CATALOG)
-                    if (current()) {
-                        val owner = latestParentBackOwner
-                        if (owner != null) owner.predictiveBack(kotlinx.coroutines.flow.flow {
-                            progress.collect { next ->
-                                if (!current()) throw kotlinx.coroutines.CancellationException("Browser Back replaced")
-                                emit(crow.evilo.ui.EviloBackEvent(next.progress, next.touchY, next.swipeEdge == 1))
-                            }
-                            if (!current()) throw kotlinx.coroutines.CancellationException("Browser Back replaced")
-                        }) else {
-                            progress.collect { }
-                            if (current()) latestOnClose()
-                        }
-                    } else progress.collect { }
+                    val startedOwnership = latestOwnership
+                    val startedController = latestController
+                    val startedMedia = startedController?.state?.value
+                    val startedConnected = latestConnectedFlow.value
+                    val owner = latestParentBackOwner
+                    fun current(): Boolean {
+                        val live = latestController?.state?.value
+                        return latestBrowserBackEnabled && latestOwnership === startedOwnership &&
+                            latestBrowserKey == startedKey && latestController === startedController &&
+                            latestParentBackOwner === owner && owner?.canHandle(startedKey) != false &&
+                            latestConnectedFlow.value == startedConnected && (!startedConnected || live?.hasNestedBack != true) &&
+                            live?.accountGeneration == startedMedia?.accountGeneration &&
+                            live?.let(::mediaPageKey) == startedMedia?.let(::mediaPageKey)
+                    }
+                    if (owner != null) owner.predictiveBack(
+                        progress.map { crow.evilo.ui.EviloBackEvent(it.progress, it.touchY, it.swipeEdge == 1) }, isOwner = ::current,
+                    ) else {
+                        progress.collect { }
+                        if (current()) latestOnClose()
+                    }
                 }
             })
     }
     EviloPredictiveBackHandler(pageActive && nestedBack && !overlayOpen,
         backTransition, state, navigationKey = session to currentMediaKey, onBack = performBack,
-        canHandle = nestedStillCurrent)
+        previewDestination = { controller?.state?.value?.backDestination() }, canHandle = nestedStillCurrent)
     LaunchedEffect(controller, state.page, pageActive, overlayOpen) {
         if (pageActive && !overlayOpen && state.page != MediaBrowserPage.SEARCH && !imeVisible) focus.requestFocus()
     }
@@ -358,19 +399,46 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     DisposableEffect(toasts) { onDispose { errorToastId?.let { toasts.dismiss(it, notify = false) } } }
     DisposableEffect(images) { onDispose { images?.close() } }
     LaunchedEffect(controller, browserSession) {
-        try {
-            controller?.dispatch(MediaBrowserIntent.Search(""))
-            awaitCancellation()
-        } finally {
-            closeResources({ controller?.close() }, { browserSession?.close() })
+        try { awaitCancellation() }
+        finally { closeResources({ controller?.close() }, { browserSession?.close() }) }
+    }
+    var opened by remember(controller, saved) { mutableStateOf(false) }
+    LaunchedEffect(controller, saved, routeActive) {
+        if (controller != null && routeActive && !opened) {
+            opened = true
+            controller.dispatch(if (saved == null) MediaBrowserIntent.Search("") else MediaBrowserIntent.OpenSaved(saved))
         }
     }
-    // A single focus target survives AnimatedContent's incoming/outgoing copies.
-    Box(modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent {
-        if (pageActive && it.key == Key.Escape && it.type == KeyEventType.KeyUp) {
-            if (!imeVisible) { back(); true } else false
+    val escape: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = {
+        if (pageActive && !imeVisible && it.key == Key.Escape && it.type == KeyEventType.KeyUp) {
+            back(); true
         } else false
-    }) {
+    }
+    val host = LocalMediaBrowserBarHost.current
+    val hosted = host != null && chromeKey != null
+    val ordinaryBar = mediaUsesOrdinaryBar(state, connected, headerMode, previewRetained)
+    val readyForBarActions = pageActive && !overlayOpen
+    val barContent: @Composable () -> Unit = {
+        MediaBrowserBar(state, saved, pluginName.ifBlank { browserSession?.source?.descriptor?.name.orEmpty() },
+            pluginVersion.ifBlank { browserSession?.source?.descriptor?.version.orEmpty() },
+            enabled = readyForBarActions, connected = connected, configuration = configuration,
+            onBack = back, onSettings = { releaseSearchFocus(); catalogSettingsOpen = true },
+            onInteraction = { entry, location -> openInteraction(entry, location, null) },
+            onAccess = if (legacyAccessAvailable) ({ releaseSearchFocus(); accessOpen = true }) else null,
+            onDiagnostics = if (loadTimings.isNotEmpty()) ({ showLoadDiagnostics = true }) else null,
+            modifier = Modifier.onPreviewKeyEvent(escape))
+    }
+    val latestBarContent by rememberUpdatedState(barContent)
+    val stableBarContent: @Composable () -> Unit = remember { { latestBarContent() } }
+    val barOwner = remember(chromeKey) { Any() }
+    DisposableEffect(host, barOwner) { onDispose { host?.remove(barOwner) } }
+    SideEffect {
+        if (host != null && chromeKey != null && routeActive) {
+            host.publish(chromeKey, barOwner, if (ordinaryBar) stableBarContent else null)
+        } else host?.remove(barOwner)
+    }
+    // A single focus target survives AnimatedContent's incoming/outgoing copies.
+    Box(modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent(escape)) {
     // Recreate the transition observer with the new session's SeekableTransitionState.
     // Pending -> connected must not reuse an observer bound to the pending owner.
     key(session, kind, accountGeneration) {
@@ -396,63 +464,24 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
         LocalMediaCoverTransitionContext provides coverContext,
         LocalMediaCoverPreview provides MediaCoverPreviewContext(previewOpen, previewRetained)) {
     val reading = readerHasPage(displayed, connected)
+    val sceneOrdinary = mediaUsesOrdinaryBar(displayed, connected, headerMode, previewRetained = false)
+    val topSpace = if (hosted && sceneOrdinary) Modifier.eviloOrdinaryAppBarSpace() else Modifier
     ReaderPageSurface(if (reading) displayedReaderSettings.background else ReaderBackground.THEME) {
-    BoxWithConstraints(Modifier.fillMaxSize().eviloTransitionInput(displayedActive)
+    BoxWithConstraints(Modifier.fillMaxSize().eviloTransitionInput(displayedActive).then(topSpace)
         .then(if (reading) Modifier else Modifier.windowInsetsPadding(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))) {
         val pagePadding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
         Column(Modifier.fillMaxSize()) {
-            if ((displayed.page != MediaBrowserPage.READER && displayed.page != MediaBrowserPage.DETAILS) || !connected) {
-            Surface(shadowElevation = crow.evilo.ui.EviloElevation.AppBar,
+            if (!hosted && sceneOrdinary) Surface(shadowElevation = crow.evilo.ui.EviloElevation.AppBar,
                 color = crow.evilo.ui.eviloAppBarColor(MaterialTheme.colorScheme)) {
-            Column(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)) {
-            TopAppBar(
-                title = {
-                    Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                        Text(pluginName.ifBlank { session?.source?.descriptor?.name.orEmpty() }, style = MaterialTheme.typography.titleLarge,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(stringResource(Res.string.source_plugin_version, pluginVersion.ifBlank { session?.source?.descriptor?.version.orEmpty() }),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = back) {
-                        Icon(EviloIcons.Back, stringResource(Res.string.source_back))
-                    }
-                },
-                actions = {
-                    if (surface != null && connected && controller != null) {
-                        val location = if (displayed.page == MediaBrowserPage.SEARCH) PluginInteractionLocation.SEARCH else PluginInteractionLocation.CATALOG
-                        val entries = configuration.entries.filter { location in it.locations }
-                        PluginInteractionMenu(entries, enabled = displayedActive && !observed.busy && !overlayOpen,
-                            onOpen = { openInteraction(it, location, null) },
-                            onLegacyAccess = if (legacyAccessAvailable) ({ releaseSearchFocus(); accessOpen = true }) else null)
-                    }
-                    if (displayed.page in setOf(MediaBrowserPage.CATALOG, MediaBrowserPage.DETAILS)) IconButton(
-                        onClick = {
-                            if (displayedActive) {
-                                releaseSearchFocus()
-                                catalogSettingsOpen = true
-                            }
-                        }, enabled = displayedActive && connected && controller != null) {
-                        Icon(EviloIcons.Settings, stringResource(if (displayed.page == MediaBrowserPage.DETAILS)
-                            Res.string.detail_settings_title else Res.string.catalog_display_title))
-                    }
-                    if (LocalAppDiagnostics.current && loadTimings.isNotEmpty()) IconButton(onClick = { showLoadDiagnostics = true }) {
-                        Icon(EviloIcons.Info, stringResource(Res.string.plugin_debug_timings))
-                    }
-                    if (displayed.page != MediaBrowserPage.CATALOG && displayed.page != MediaBrowserPage.SEARCH) IconButton(onClick = close) { Icon(EviloIcons.Close,
-                        stringResource(if (connecting) Res.string.home_cancel else Res.string.source_disconnect)) }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent),
-                windowInsets = WindowInsets(0, 0, 0, 0),
-            )
+                Box(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)) { barContent() }
             }
-            }
-            }
-            if (session == null) {
+            if (saved != null && (savedIssue != null || !displayed.savedEntry || !connected)) {
+                val issue = savedIssue ?: LibraryIssue(LibraryFailure.REQUEST_FAILED).takeIf {
+                    session != null && !connected
+                }
+                SavedWorkUnavailable(saved.work, issue, onReopen, onLibraryRecovery, Modifier.weight(1f), pagePadding)
+            } else if (session == null) {
                 PendingPluginCatalog(connecting, connectionError, kind,
                     pagePadding, onReopen, onPluginDetails, Modifier.weight(1f))
             } else if (!connected) {
@@ -481,6 +510,9 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                                     }) null
                                 else PluginFilterOptionLoader { query, draft -> controller.queryFilterOptions(surface, query, draft) }
                             }
+                            val work = remember(browserSession, installationKey, displayed.selectedItem) {
+                                displayed.selectedItem?.let { browserSession?.libraryWorkSnapshot(installationKey, it) }
+                            }
                             when (displayed.page) {
                                 MediaBrowserPage.CATALOG, MediaBrowserPage.SEARCH -> MediaCatalog(displayed, images, historyScope,
                                     displaySettings = catalogDisplay.preferences.effective(installationKey),
@@ -506,10 +538,11 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                                     coverTransitions = coverTransitions, shareCovers = true)
                                 MediaBrowserPage.DETAILS -> MediaDetails(displayed, images,
                                     { if (displayedActive) controller.dispatch(MediaBrowserIntent.OpenChapter(it)) }, pagePadding, onPluginDetails, retry,
+                                    onResume = { if (displayedActive) controller.dispatch(MediaBrowserIntent.ResumeWork(it)) },
                                     coverTransitions = coverTransitions, shareCovers = true,
                                     configuration = configuration, onAccess = openAccess, onAccessInteraction = openAccessInteraction,
                                     onInteraction = { entry -> if (displayedActive) openInteraction(entry, PluginInteractionLocation.WORK_DETAILS, null) },
-                                    resume = experience.positions.firstOrNull { it.work == readerWorkKey(installationKey, displayed) },
+                                    library = library, work = work.takeIf { displayed.detailsLoaded },
                                     headerMode = headerMode, sourceName = pluginName.ifBlank { session.source.descriptor.name },
                                     onBack = back, onSettings = { if (displayedActive) catalogSettingsOpen = true },
                                     onCover = { target -> if (displayedActive && !backTransition.ordinaryTransitionRunning && !coverTransitions.isTransitionActive) {
@@ -521,7 +554,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                                     onSettings = { if (displayedActive) settingsOpen = true }, onPluginDetails = onPluginDetails,
                                     onRetry = retry, installationKey = installationKey,
                                     onAccess = openAccess, guideSession = guideSession, onAccessInteraction = openAccessInteraction,
-                                    guideEnabled = !settingsOpen && !accessOpen && !interactionOpen)
+                                    guideEnabled = !settingsOpen && !accessOpen && !interactionOpen, libraryWork = work)
                             }
                         }
                     }
@@ -553,6 +586,80 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     }
     }
     }
+    }
+}
+
+internal fun mediaUsesOrdinaryBar(state: MediaBrowserState, connected: Boolean, headerMode: DetailHeaderMode,
+    previewRetained: Boolean): Boolean = !previewRetained && (!connected || when (state.page) {
+    MediaBrowserPage.CATALOG, MediaBrowserPage.SEARCH -> true
+    MediaBrowserPage.DETAILS -> state.savedReferenceUnavailable || headerMode == DetailHeaderMode.COMPACT
+    MediaBrowserPage.READER -> false
+})
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MediaBrowserBar(state: MediaBrowserState, saved: MediaLibraryLaunch?, pluginName: String, version: String,
+    enabled: Boolean, connected: Boolean, configuration: PluginConfiguration, onBack: () -> Unit, onSettings: () -> Unit,
+    onInteraction: (String, PluginInteractionLocation) -> Unit, onAccess: (() -> Unit)?, onDiagnostics: (() -> Unit)?,
+    modifier: Modifier = Modifier) {
+    val details = state.page == MediaBrowserPage.DETAILS
+    val search = state.page == MediaBrowserPage.SEARCH
+    val location = when (state.page) {
+        MediaBrowserPage.CATALOG -> PluginInteractionLocation.CATALOG.takeIf { saved == null }
+        MediaBrowserPage.SEARCH -> PluginInteractionLocation.SEARCH
+        else -> null
+    }
+    TopAppBar(
+        modifier = modifier,
+        title = {
+            val title = state.selectedItem?.title ?: saved?.work?.title ?: if (search)
+                stringResource(Res.string.source_search) else pluginName
+            Column {
+                crow.evilo.ui.EviloAnimatedText(title, style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, label = "media-title")
+                if (!details && !search && saved == null && version.isNotBlank()) {
+                    Text(stringResource(Res.string.source_plugin_version, version),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        },
+        navigationIcon = {
+            IconButton(onClick = onBack, enabled = enabled) { Icon(EviloIcons.Back, stringResource(Res.string.source_back)) }
+        },
+        actions = {
+            if (location != null && connected) {
+                PluginInteractionMenu(configuration.entries.filter { location in it.locations }, enabled = enabled && !state.busy,
+                    onOpen = { onInteraction(it, location) }, onLegacyAccess = onAccess)
+            }
+            if (connected && !state.savedReferenceUnavailable && (details || state.page == MediaBrowserPage.CATALOG && saved == null)) {
+                IconButton(onClick = onSettings, enabled = enabled) {
+                    Icon(EviloIcons.Settings, stringResource(if (details) Res.string.detail_settings_title else Res.string.catalog_display_title))
+                }
+            }
+            if (LocalAppDiagnostics.current && onDiagnostics != null) IconButton(onClick = onDiagnostics, enabled = enabled) {
+                Icon(EviloIcons.Info, stringResource(Res.string.plugin_debug_timings))
+            }
+        },
+        expandedHeight = crow.evilo.ui.eviloOrdinaryAppBarHeight(),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
+        windowInsets = WindowInsets(0, 0, 0, 0),
+    )
+}
+
+@Composable
+private fun SavedWorkUnavailable(work: MediaLibraryWorkSnapshot, issue: LibraryIssue?, onRetry: () -> Unit,
+    onRecovery: (LibraryIssue) -> Unit, modifier: Modifier, pagePadding: Dp) {
+    val active = LocalEviloPageActive.current
+    Box(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(pagePadding), contentAlignment = Alignment.Center) {
+        if (issue == null) EviloLoadingState(stringResource(Res.string.source_loading_content))
+        else EviloEmptyState(EviloIcons.kind(work.key.mediaId.kind), stringResource(Res.string.library_unavailable), libraryIssueLabel(issue)) {
+            val retry = issue.reason in setOf(LibraryFailure.REQUEST_FAILED, LibraryFailure.SOURCE_CHANGED, LibraryFailure.STORAGE_FAILED)
+            if (retry) OutlinedButton(onClick = onRetry, enabled = active) { Text(stringResource(Res.string.source_retry)) }
+            libraryRecoveryLabel(issue)?.let { label ->
+                TextButton(onClick = { onRecovery(issue) }, enabled = active) { Text(label) }
+            }
+        }
     }
 }
 
@@ -674,8 +781,8 @@ internal fun mediaContentEntrance(hasContent: Boolean): Modifier {
 private fun MediaDetails(state: MediaBrowserState, images: SessionImages, onChapter: (Int) -> Unit, pagePadding: Dp,
     onPluginDetails: (() -> Unit)?, onRetry: () -> Unit, coverTransitions: SharedTransitionScope, shareCovers: Boolean,
     configuration: PluginConfiguration, onAccess: () -> Unit, onAccessInteraction: (String, String) -> Unit,
-    onInteraction: (String) -> Unit,
-    resume: ReaderReadingProgress? = null, headerMode: DetailHeaderMode = DetailHeaderMode.FULL_WIDTH,
+    onInteraction: (String) -> Unit, onResume: (MediaLibraryWorkKey) -> Unit,
+    library: MediaLibraryStore, work: MediaLibraryWorkSnapshot?, headerMode: DetailHeaderMode = DetailHeaderMode.FULL_WIDTH,
     sourceName: String = "", onBack: () -> Unit = {}, onSettings: () -> Unit = {},
     onCover: (MediaCoverPreviewTarget) -> Unit = {}) {
     val item = state.selectedItem ?: return
@@ -691,28 +798,39 @@ private fun MediaDetails(state: MediaBrowserState, images: SessionImages, onChap
     val countKnown = state.chapters.isNotEmpty() || (state.detailsLoaded && !state.busy && state.error == null)
     val chapterCount = if (countKnown) stringResource(if (video) Res.string.source_episodes else Res.string.source_chapters,
         state.chapters.size) else null
+    val resume by key(work?.key) {
+        produceState<MediaLibraryPosition?>(null, library, work?.key) {
+            val workKey = work?.key ?: return@produceState
+            try { library.position(workKey).collect { value = it } }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { value = null }
+        }
+    }
+    val detailScope = rememberCoroutineScope()
+    val bookmarkWrites = remember(work?.key) { mutableStateMapOf<String, Unit>() }
+    var savingFavorite by remember(work?.key) { mutableStateOf(false) }
+    var favoriteRetry by remember(work?.key) { mutableStateOf(0) }
+    var favoriteReadFailed by remember(work?.key) { mutableStateOf(false) }
+    val favorited by key(work?.key) {
+        produceState<Boolean?>(null, library, work?.key, favoriteRetry) {
+            val workKey = work?.key ?: return@produceState
+            try { library.favorite(workKey).collect { value = it != null } }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { value = null; favoriteReadFailed = true }
+        }
+    }
+    val toasts = LocalEviloToastState.current
+    val favoriteFailure = stringResource(Res.string.library_favorite_save_failed)
     val listState = rememberLazyListState()
     val chapterProjection = remember(state.chapters) { chapterGroups(state.chapters) }
     var selectedGroup by remember(item.id) { mutableStateOf<ChapterGroupId?>(null) }
     val effectiveGroup = effectiveChapterGroup(chapterProjection.groups, selectedGroup)
     val chapters = chapterProjection.entriesFor(effectiveGroup)
     val headerKey = Triple(item.id, state.listOrigin, LocalMediaCoverTransitionContext.current?.sourceKey)
-    // The toolbar, cover and text use the same mode transition and retain both endpoints.
+    // Compact controls live in the fixed AppBar; the cover and its controls stay here.
     val headerTransition = updateTransition(headerMode, label = "detail-header-layout")
     val headerRetained = headerTransition.currentState != headerTransition.targetState || headerTransition.isRunning
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize()) {
-    headerTransition.AnimatedVisibility(visible = { it == DetailHeaderMode.COMPACT },
-        enter = expandVertically(EviloMotion.spatialSpec(), expandFrom = Alignment.Top, clip = false),
-        exit = shrinkVertically(EviloMotion.spatialSpec(), shrinkTowards = Alignment.Top, clip = false)) {
-        val toolbarActive = active && headerMode == DetailHeaderMode.COMPACT
-        DetailCompactToolbar(item.title, onBack, onSettings, toolbarActive,
-            modifier = Modifier.eviloTransitionInput(toolbarActive),
-            surfaceModifier = Modifier.animateEnterExit(fadeIn(EviloMotion.spatialSpec()), fadeOut(EviloMotion.spatialSpec())),
-            backModifier = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.BACK, this),
-            settingsModifier = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.SETTINGS, this))
-    }
-    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(Modifier.fillMaxSize().eviloVerticalEdgeFade(top = listState.canScrollBackward,
             bottom = listState.canScrollForward), state = listState,
             contentPadding = PaddingValues(bottom = pagePadding),
@@ -767,6 +885,27 @@ private fun MediaDetails(state: MediaBrowserState, images: SessionImages, onChap
                     ExpandableMediaDescription(description, item.id.toString())
                 }
             } }
+            if (work != null) item(key = "favorite") {
+                val selected = favorited
+                if (favoriteReadFailed) OutlinedButton(onClick = { favoriteReadFailed = false; favoriteRetry++ },
+                    modifier = Modifier.padding(horizontal = pagePadding), enabled = active) {
+                    Text(stringResource(Res.string.library_storage_failed))
+                } else OutlinedButton(onClick = {
+                    if (selected != null && active && !savingFavorite) {
+                        savingFavorite = true
+                        detailScope.launch {
+                            try { library.setFavorite(work, !selected) }
+                            catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { toasts.show(favoriteFailure, error = true) }
+                            finally { savingFavorite = false }
+                        }
+                    }
+                }, modifier = Modifier.padding(horizontal = pagePadding), enabled = active && selected != null && !savingFavorite) {
+                    Icon(if (selected == true) EviloIcons.Check else EviloIcons.Favorite, null)
+                    Spacer(Modifier.width(EviloSpacing.Small))
+                    Text(stringResource(if (selected == true) Res.string.library_favorite_remove else Res.string.library_favorite_add))
+                }
+            }
             val entries = configuration.entries.filter { PluginInteractionLocation.WORK_DETAILS in it.locations }
             if (entries.isNotEmpty()) item(key = "plugin-actions") {
                 androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = pagePadding),
@@ -784,15 +923,32 @@ private fun MediaDetails(state: MediaBrowserState, images: SessionImages, onChap
                     PluginAccessNotice(state, configuration, onAccess, onInteraction = onAccessInteraction)
                 }
             }
-            if (resume != null && state.detailsLoaded && !state.busy) item(key = "resume") {
-                val chapterIndex = readerResumeChapter(state.chapters.map { it.id }, resume)
-                Box(Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
-                    placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())) {
-                    if (chapterIndex != null) OutlinedButton(onClick = { onChapter(chapterIndex) }, enabled = active) {
-                        Icon(EviloIcons.Book, null)
-                        Text(stringResource(Res.string.reader_resume_action))
-                    } else Text(stringResource(Res.string.reader_resume_missing_chapter), style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant)
+            val needsAccess = state.access.any { it.status != PluginAccessStatus.READY }
+            if (state.savedChapterMissing || state.savedChapterListIncomplete) item(key = "saved-chapter-status") {
+                Column(Modifier.padding(horizontal = pagePadding), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    Text(stringResource(if (state.savedChapterMissing) Res.string.library_saved_chapter_missing
+                        else Res.string.library_incomplete_chapters), style = MaterialTheme.typography.bodyMedium)
+                    if (state.savedChapterListIncomplete) OutlinedButton(onClick = onRetry, enabled = active && !state.busy) {
+                        Text(stringResource(Res.string.source_retry))
+                    }
+                }
+            }
+            if (state.resumePositionFailure != null && !needsAccess) item(key = "resume-failure") {
+                Column(Modifier.padding(horizontal = pagePadding), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    Text(stringResource(Res.string.library_resume_load_failed), style = MaterialTheme.typography.bodyMedium)
+                    OutlinedButton(onClick = onRetry, enabled = active && !state.busy) {
+                        Text(stringResource(Res.string.source_retry))
+                    }
+                }
+            }
+            if (!video && work != null && resume != null && state.detailsLoaded && !needsAccess &&
+                state.resumePositionFailure == null && !state.savedChapterMissing && !state.savedChapterListIncomplete) item(key = "resume") {
+                OutlinedButton(onClick = { onResume(work.key) }, enabled = active && !state.busy,
+                    modifier = Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())) {
+                    Icon(EviloIcons.Book, null)
+                    Spacer(Modifier.width(EviloSpacing.Small))
+                    Text(stringResource(Res.string.reader_resume_action))
                 }
             }
             // Edge-to-edge row: its own content padding aligns the first choice with the page.
@@ -802,7 +958,7 @@ private fun MediaDetails(state: MediaBrowserState, images: SessionImages, onChap
                         fadeOutSpec = EviloMotion.exitSpec()),
                     enabled = active && !state.busy, horizontalPadding = pagePadding)
             }
-            if (state.chapters.isEmpty()) item(key = "chapter-status") {
+            if (state.chapters.isEmpty() && !needsAccess && !state.savedChapterMissing && !state.savedChapterListIncomplete) item(key = "chapter-status") {
                 MediaLoadStateTransition(state, hasContent = false, label = "chapter-load-state",
                     modifier = Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
                         placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())) { displayed ->
@@ -815,27 +971,45 @@ private fun MediaDetails(state: MediaBrowserState, images: SessionImages, onChap
             }
             itemsIndexed(chapters, key = { _, entry -> "${entry.sourceIndex}:${entry.chapter.id}" }) { index, entry ->
                 val chapter = entry.chapter
-                Surface(onClick = { onChapter(entry.sourceIndex) }, enabled = active && !state.busy,
+                val bookmark = work?.let { chapter.libraryBookmarkFor(it.key) }
+                val rowEnabled = active && !state.busy
+                Surface(Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                    placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
                     shape = MaterialTheme.shapes.medium, color = colors.surface,
-                    modifier = Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
-                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
                     border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant)) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget).padding(EviloSpacing.Large),
-                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = MaterialTheme.shapes.small, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
-                            Text((index + 1).toString().padStart(2, '0'),
-                                Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall), style = MaterialTheme.typography.labelMedium)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).clickable(enabled = rowEnabled, role = Role.Button) { onChapter(entry.sourceIndex) }
+                            .heightIn(min = EviloLayout.MinimumTouchTarget).padding(EviloSpacing.Large),
+                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(shape = MaterialTheme.shapes.small, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
+                                Text((index + 1).toString().padStart(2, '0'),
+                                    Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall), style = MaterialTheme.typography.labelMedium)
+                            }
+                            EviloEllipsisText(if (effectiveGroup == null) chapter.title else entry.displayTitle,
+                                Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                                identity = item.id to chapter.id, enabled = rowEnabled)
+                            if (bookmark == null) Icon(EviloIcons.ChevronRight, null, tint = colors.onSurfaceVariant)
                         }
-                        EviloEllipsisText(if (effectiveGroup == null) chapter.title else entry.displayTitle,
-                            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2,
-                            identity = item.id to chapter.id, enabled = active, onClick = { onChapter(entry.sourceIndex) })
-                        Icon(EviloIcons.ChevronRight, null, tint = colors.onSurfaceVariant)
+                        if (work != null && bookmark != null) {
+                            val name = if (effectiveGroup == null) chapter.title else entry.displayTitle
+                            val failure = stringResource(Res.string.my_chapter_bookmark_change_error)
+                            ChapterBookmarkButton(library, work.key, bookmark.id, name,
+                                saving = bookmark.id in bookmarkWrites, enabled = rowEnabled) { selected ->
+                                if (bookmark.id !in bookmarkWrites) {
+                                    bookmarkWrites[bookmark.id] = Unit
+                                    detailScope.launch {
+                                        try { library.setBookmark(work, bookmark, selected) }
+                                        catch (cancelled: CancellationException) { throw cancelled }
+                                        catch (_: Exception) { toasts.show(failure, error = true) }
+                                        finally { bookmarkWrites.remove(bookmark.id) }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
-    }
-    }
         headerTransition.AnimatedVisibility(visible = { it == DetailHeaderMode.FULL_WIDTH },
             modifier = Modifier.align(Alignment.TopCenter), enter = EnterTransition.None, exit = ExitTransition.None) {
             val toolbarActive = active && headerMode == DetailHeaderMode.FULL_WIDTH
@@ -846,6 +1020,38 @@ private fun MediaDetails(state: MediaBrowserState, images: SessionImages, onChap
                     .then(mediaCoverChrome(coverTransitions, fadeWithHeader = false)),
                 settingsModifier = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.SETTINGS, this)
                     .then(mediaCoverChrome(coverTransitions, fadeWithHeader = false)))
+        }
+    }
+}
+
+@Composable
+private fun ChapterBookmarkButton(
+    library: MediaLibraryStore,
+    work: MediaLibraryWorkKey,
+    chapterId: String,
+    chapterTitle: String,
+    saving: Boolean,
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit,
+) = key(library, work, chapterId) {
+    var retry by remember { mutableStateOf(0) }
+    var readFailed by remember { mutableStateOf(false) }
+    val checked by produceState<Boolean?>(null, retry) {
+        value = null
+        try { library.bookmark(work, chapterId).collect { value = it != null } }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { value = null; readFailed = true }
+    }
+    val name = chapterTitle.ifBlank { stringResource(Res.string.my_untitled_chapter) }
+    if (readFailed) {
+        IconButton(onClick = { readFailed = false; retry++ }, enabled = enabled && !saving) {
+            Icon(EviloIcons.Refresh, stringResource(Res.string.my_chapter_bookmark_load_error))
+        }
+    } else {
+        val selected = checked == true
+        IconToggleButton(checked = selected, onCheckedChange = onChange, enabled = enabled && !saving && checked != null) {
+            Icon(if (selected) EviloIcons.BookmarkChecked else EviloIcons.Bookmark,
+                stringResource(if (selected) Res.string.my_chapter_bookmark_remove_named else Res.string.my_chapter_bookmark_add, name))
         }
     }
 }

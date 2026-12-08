@@ -10,6 +10,7 @@ import crow.evilo.model.MediaKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ReaderImageLayoutTest {
@@ -34,6 +35,22 @@ class ReaderImageLayoutTest {
         val state = imageState(3).copy(readerTextBlocks = listOf(ReaderTextBlock(0, 1)))
         assertEquals(listOf(listOf(0), listOf(1, 2), listOf(3)), readerDisplayGroups(state,
             ReaderSettings(layout = ReaderLayout.PAGED, spread = ReaderSpread.DOUBLE), true))
+    }
+
+    @Test fun restoreMapsAStoredSourceImageRatherThanAViewportIndex() {
+        val state = imageState(3).copy(readerTextBlocks = listOf(ReaderTextBlock(0, 2)))
+        val unit = readerSourceImageUnit(state, 2)
+        assertEquals(3, unit)
+        assertEquals(ReaderUnitPosition(ReaderUnitKind.IMAGE, 2), readerUnitPosition(state, requireNotNull(unit)))
+        assertNull(readerSourceImageUnit(state, 3))
+    }
+
+    @Test fun onlyItemsWithAreaInsideTheViewportAreVisible() {
+        assertTrue(readerIntersectsViewport(-30, 31, 0, 100))
+        assertTrue(readerIntersectsViewport(99, 10, 0, 100))
+        assertFalse(readerIntersectsViewport(-30, 30, 0, 100))
+        assertFalse(readerIntersectsViewport(100, 10, 0, 100))
+        assertFalse(readerIntersectsViewport(50, 0, 0, 100))
     }
 
     @Test fun zoomClampsScaleAndPanAndResetReturnsToOrigin() {

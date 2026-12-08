@@ -44,6 +44,7 @@ internal class WasmlineMediaSource(
     private val wasmline: Wasmline,
     private val host: crow.evilo.plugin.api.HostDescriptor,
     private val credentials: PluginSessionCredentials? = null,
+    private val chapterCheck: Boolean = false,
 ) : MediaSource {
     private val calls = Mutex()
     private var closed = false
@@ -68,6 +69,8 @@ internal class WasmlineMediaSource(
 
     private suspend fun executeSnapshot(input: PluginOperation): PluginResult {
         val operation = validateOperation(input)
+        if (chapterCheck) require(operation.operation in setOf(PluginOperationKind.DETAILS, PluginOperationKind.CHAPTERS) &&
+            operation.credentialRefs.isEmpty()) { "Chapter checks only load work and chapter metadata without session credentials." }
         val auxiliary = operation.operation == PluginOperationKind.FILTER_OPTIONS || operation.operation == PluginOperationKind.INTERACTION
         if (!auxiliary) missingAccess(operation).takeIf { it.isNotEmpty() }?.let { return PluginResult(access = it) }
         val operationJson = PluginJson.encodeToString(operation)
@@ -82,6 +85,12 @@ internal class WasmlineMediaSource(
                     batch.filterOptions == null && batch.interaction == null) {
                     "Only chapter operations may return intermediate chapter batches."
                 }
+                if (chapterCheck || supports(crow.evilo.feature.library.HOST_MEDIA_LIBRARY_CAPABILITY)) {
+                    if (batch.access.any { it.status != PluginAccessStatus.READY }) {
+                        return PluginResult(access = batch.access).also { validateResult(it, operation) }
+                    }
+                    if (batch.hasNextPage) return PluginResult(hasNextPage = true)
+                }
                 chapters += checkedChapters(batch.chapters, operation)
                 require(chapters.size <= 20_000) { "Too many chapters." }
             }
@@ -95,6 +104,12 @@ internal class WasmlineMediaSource(
                 "Plugin continuation limit exceeded."
             }
             val request = requireNotNull(step.request)
+            if (chapterCheck && request.accessRequirementId != null) {
+                val requirement = descriptor.configuration.access.singleOrNull { it.id == request.accessRequirementId }
+                    ?: error("Undeclared chapter access requirement.")
+                return PluginResult(access = listOf(PluginAccessState(requirement.id, PluginAccessStatus.MISSING,
+                    actionId = requirement.actionId)))
+            }
             if (operation.operation == PluginOperationKind.FILTER_OPTIONS ||
                 operation.operation == PluginOperationKind.INTERACTION && operation.interaction?.submission == null) {
                 require(request.method == "GET" && request.body == null) { "Loading plugin pages or options only supports GET." }

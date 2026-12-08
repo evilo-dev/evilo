@@ -11,7 +11,9 @@ import crow.evilo.plugin.catalog.CatalogListing
 import crow.evilo.plugin.catalog.InstalledPlugin
 import crow.evilo.plugin.catalog.PluginCatalogRepository
 import crow.evilo.plugin.catalog.PluginRelease
+import crow.evilo.plugin.catalog.browseKind
 import crow.evilo.feature.reader.MediaSourceSession
+import crow.evilo.model.MediaKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -23,7 +25,8 @@ import kotlinx.coroutines.withContext
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-data class ActivePlugin(val installationKey: String, val session: MediaSourceSession)
+data class ActivePlugin(val installationKey: String, val session: MediaSourceSession,
+    val kind: MediaKind = MediaKind.MANGA, val installation: InstalledPlugin? = null)
 data class InstallationCompletion(val serial: Long, val key: String)
 
 data class PluginConnectionState(
@@ -61,47 +64,55 @@ class AppPluginController(
     private var loadStarted: TimeMark? = null
 
     fun install(listing: CatalogListing, release: PluginRelease, openAfterInstall: Boolean = false,
-        publisherApproved: Boolean = false) = replace(key = listing.key) { token ->
+        publisherApproved: Boolean = false, targetKind: MediaKind? = if (openAfterInstall)
+            release.browseKind(repository.state.value.selectedKind) else null) = replace(key = listing.key) { token ->
         val current = repository.state.value.listings.firstOrNull { it.key == listing.key }
             ?: error("This plugin source is no longer available.")
-        require(repository.releaseBlockReason(current, release) == null) { repository.releaseBlockReason(current, release).orEmpty() }
+        val kind = if (openAfterInstall) requireNotNull(targetKind) else null
+        repository.releaseBlockReason(current, release, kind)?.let { error(it) }
         require(repository.officialRelease(release) || publisherApproved) {
             "Explicit publisher approval is required for this third-party release."
         }
         repository.prepareInstallation(current.plugin.id, release)
         val existing = repository.state.value.installed.firstOrNull { it.key == current.key }
         val pinned = existing?.approvedManifestSha256?.takeIf { existing.release.versionCode == release.versionCode }
-        val key = acquire(current.plugin, release, current.snapshot.subscription.allowHttp, token, openAfterInstall,
+        val installation = acquire(current.plugin, release, current.snapshot.subscription.allowHttp, token, kind,
             approvedManifestSha256 = pinned) { session ->
             phase(token, PluginLoadPhase.RECORDING_INSTALLATION)
             require(pinned == null || pinned == session.verifiedManifestSha256) {
                 "The signed manifest changed without a new version."
             }
+            repository.releaseBlockReason(current, release, kind)?.let { error(it) }
             val installed = repository.state.value.installed.firstOrNull { it.key == current.key && it.release == release }
-            if (installed == null || installed.approvedManifestSha256 == null)
+            if (installed?.approvedManifestSha256 == null)
                 repository.recordInstallation(current, release, session.source.descriptor, session.verifiedManifestSha256)
-            else require(repository.installationBlockReason(installed) == null) { repository.installationBlockReason(installed).orEmpty() }
+            val accepted = repository.state.value.installed.firstOrNull { it.key == current.key && it.release == release }
+                ?: error("This plugin was uninstalled.")
+            require(accepted.approvedManifestSha256 == session.verifiedManifestSha256) { "The signed manifest differs from the installed approval." }
+            repository.installationBlockReason(accepted, kind)?.let { error(it) }
             if (openAfterInstall) repository.selectPreferredInstallation(current.key)
-            current.key
+            accepted
         }
         currentCoroutineContext().ensureActive()
-        mutableState.update { it.copy(completedInstallation = InstallationCompletion(token, key)) }
+        mutableState.update { it.copy(completedInstallation = InstallationCompletion(token, installation.key)) }
     }
 
-    fun open(installation: InstalledPlugin, rememberSource: Boolean = false) = replace(key = installation.key) { token ->
+    fun open(installation: InstalledPlugin, rememberSource: Boolean = false,
+        targetKind: MediaKind = repository.state.value.selectedKind, publisherId: String? = null) = replace(key = installation.key) { token ->
         val current = repository.state.value.installed.firstOrNull { it.key == installation.key }
             ?: error("This plugin was uninstalled.")
-        require(repository.installationBlockReason(current) == null) { repository.installationBlockReason(current).orEmpty() }
-        if (rememberSource && repository.state.value.preferredInstallations[current.plugin.id] != current.key)
-            repository.selectPreferredInstallation(current.key)
-        currentCoroutineContext().ensureActive()
-        acquire(current.plugin, current.release, current.allowHttp, token, activate = true,
+        repository.installationBlockReason(current, targetKind)?.let { error(it) }
+        require(publisherId == null || repository.expectedPublisherId(current) == publisherId) { "This work belongs to a different publisher." }
+        acquire(current.plugin, current.release, current.allowHttp, token, targetKind,
             approvedManifestSha256 = current.approvedManifestSha256) { session ->
             require(current.approvedManifestSha256 == session.verifiedManifestSha256) {
                 "The signed manifest differs from the installed approval."
             }
-            require(repository.installationBlockReason(current) == null) { repository.installationBlockReason(current).orEmpty() }
-            current.key
+            require(publisherId == null || session.verifiedPublisherId == publisherId) { "This work belongs to a different publisher." }
+            require(repository.isCurrentInstallation(current, targetKind)) { "The installed release is no longer available." }
+            if (rememberSource && repository.state.value.preferredInstallations[current.plugin.id] != current.key)
+                repository.selectPreferredInstallation(current.key)
+            current
         }
     }
 
@@ -170,6 +181,9 @@ class AppPluginController(
             override suspend fun close() = this@SessionLease.close()
         }
         override val verifiedManifestSha256 get() = owner.session.verifiedManifestSha256
+        override val verifiedPublisherId get() = owner.session.verifiedPublisherId
+        override val officialPublisher get() = owner.session.officialPublisher
+        override val libraryReferencesEnabled get() = owner.session.libraryReferencesEnabled
         override fun approveImageRequest(url: String, headers: Map<String, String>): crow.evilo.plugin.api.SourceRequest {
             ensureAvailable()
             return owner.session.approveImageRequest(url, headers)
@@ -228,8 +242,8 @@ class AppPluginController(
     }
 
     private suspend fun acquire(plugin: crow.evilo.plugin.catalog.CatalogPlugin, release: PluginRelease,
-        allowHttp: Boolean, token: Long, activate: Boolean, approvedManifestSha256: String? = null,
-        accept: suspend (MediaSourceSession) -> String): String {
+        allowHttp: Boolean, token: Long, targetKind: MediaKind?, approvedManifestSha256: String? = null,
+        accept: suspend (MediaSourceSession) -> InstalledPlugin): InstalledPlugin {
         closeSession()
         var acquired: MediaSourceSession? = null
         var retained = false
@@ -240,24 +254,24 @@ class AppPluginController(
             else sessions.connect(plugin, release, allowHttp) { phase(token, it) }
             acquired = session
             currentCoroutineContext().ensureActive()
-            require(repository.state.value.selectedKind in session.source.descriptor.kinds) { "This release does not support the selected content type." }
-            val key = accept(session)
+            require(targetKind == null || targetKind in session.source.descriptor.kinds) {
+                "This release does not support the requested content type."
+            }
+            val installation = accept(session)
             currentCoroutineContext().ensureActive()
             sessions.cacheVerifiedManifest(session)
             currentCoroutineContext().ensureActive()
-            if (activate) {
-                val installation = repository.state.value.installed.firstOrNull { it.key == key } ?: error("This plugin was uninstalled.")
-                require(repository.installationBlockReason(installation) == null) { repository.installationBlockReason(installation).orEmpty() }
-                require(repository.state.value.selectedKind in session.source.descriptor.kinds) { "The content type changed." }
+            if (targetKind != null) {
+                require(repository.isCurrentInstallation(installation, targetKind)) { "The installed release is no longer available." }
                 sessionLock.withLock {
-                    val owner = SessionOwner(key, session)
+                    val owner = SessionOwner(installation.key, session)
                     ownedSessions += owner
                     active = owner
                 }
-                mutableState.update { it.copy(active = ActivePlugin(key, session)) }
+                mutableState.update { it.copy(active = ActivePlugin(installation.key, session, targetKind, installation)) }
                 retained = true
             }
-            return key
+            return installation
         } catch (caught: Throwable) {
             failure = caught
             throw caught

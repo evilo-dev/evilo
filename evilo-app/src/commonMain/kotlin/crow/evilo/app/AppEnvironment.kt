@@ -16,6 +16,8 @@ import crow.evilo.search.SearchHistoryStore
 import crow.evilo.di.eviloCoreModule
 import crow.evilo.di.eviloUiModule
 import crow.evilo.feature.browse.PluginHomeStore
+import crow.evilo.feature.library.HOST_MEDIA_LIBRARY_CAPABILITY
+import crow.evilo.feature.library.MediaLibraryUpdates
 import crow.evilo.network.ktor.BoundedHttpTransport
 import crow.evilo.plugin.api.HOST_HTTP_CAPABILITY
 import crow.evilo.plugin.api.HOST_MEDIA_CAPABILITY
@@ -46,6 +48,7 @@ internal class AppEnvironment private constructor(
     private val connections: AppPluginController,
     private val images: EviloImages,
     private val transport: BoundedHttpTransport,
+    private val libraryUpdates: MediaLibraryUpdates,
     private val storage: AppStorage,
     private val lifetime: Job,
 ) {
@@ -56,6 +59,7 @@ internal class AppEnvironment private constructor(
         closed = true
         closeResources(
             { home.close() },
+            { libraryUpdates.close() },
             { appearance.close() },
             { readerSettings.close() },
             { imageSettings.close() },
@@ -92,19 +96,21 @@ internal class AppEnvironment private constructor(
             var readerExperience: ReaderExperienceStore? = null
             var catalogDisplay: crow.evilo.feature.reader.CatalogDisplaySettingsStore? = null
             var searchHistory: SearchHistoryStore? = null
+            var libraryUpdates: MediaLibraryUpdates? = null
             try {
                 currentCoroutineContext().ensureActive()
                 val backend = factory.create(scope).also { storage = it }
                 val host = HostDescriptor(GeneratedEviloConfiguration.APP_VERSION, GeneratedEviloConfiguration.APP_VERSION_CODE,
                     capabilities = setOf(HOST_MEDIA_CAPABILITY, HOST_HTTP_CAPABILITY, HOST_STORAGE_CAPABILITY,
-                        HOST_FILTER_CAPABILITY, HOST_SCOPED_FILTER_CAPABILITY, HOST_ACCESS_CAPABILITY, HOST_INTERACTION_CAPABILITY))
+                        HOST_FILTER_CAPABILITY, HOST_SCOPED_FILTER_CAPABILITY, HOST_ACCESS_CAPABILITY, HOST_INTERACTION_CAPABILITY,
+                        HOST_MEDIA_LIBRARY_CAPABILITY))
                 val trustedKeys = WasmlineTrustedKeys { algorithm, keyId ->
                     if (algorithm == "Ed25519" && keyId == GeneratedEviloConfiguration.PLUGIN_KEY_ID)
                         GeneratedEviloConfiguration.PLUGIN_PUBLIC_KEY_HEX.hexToByteArray() else null
                 }
                 val container = koinApplication {
                     modules(eviloCoreModule(host, trustedKeys, backend.preferences, backend.catalogs, scope, debugDiagnostics,
-                        manifests = backend.manifests), eviloUiModule(context, backend.fonts, scope))
+                        manifests = backend.manifests, mediaLibrary = backend.mediaLibrary), eviloUiModule(context, backend.fonts, scope))
                 }.also { application = it }
                 val http = container.koin.get<BoundedHttpTransport>().also { transport = it }
                 val imageLoader = container.koin.get<EviloImages>().also { images = it }
@@ -118,6 +124,7 @@ internal class AppEnvironment private constructor(
                 val experienceStore = container.koin.get<ReaderExperienceStore>().also { readerExperience = it }
                 val catalogStore = container.koin.get<crow.evilo.feature.reader.CatalogDisplaySettingsStore>().also { catalogDisplay = it }
                 val historyStore = container.koin.get<SearchHistoryStore>().also { searchHistory = it }
+                val updates = container.koin.get<MediaLibraryUpdates>().also { libraryUpdates = it }
                 historyStore.initialize()
                 appearanceStore.initialize()
                 readerStore.initialize()
@@ -130,11 +137,13 @@ internal class AppEnvironment private constructor(
                 fontStore.startCatalogSync()
                 container.koin.get<PluginCatalogRepository>().initialize()
                 currentCoroutineContext().ensureActive()
-                return AppEnvironment(container, homeStore, fontStore, loader, appearanceStore, readerStore, imageStore, experienceStore, catalogStore, historyStore, controller, imageLoader, http, backend, lifetime)
+                return AppEnvironment(container, homeStore, fontStore, loader, appearanceStore, readerStore, imageStore,
+                    experienceStore, catalogStore, historyStore, controller, imageLoader, http, updates, backend, lifetime)
             } catch (failure: Throwable) {
                 try {
                     closeResources(
-                        { home?.close() }, { appearance?.close() }, { readerSettings?.close() }, { imageSettings?.close() }, { readerExperience?.close() }, { catalogDisplay?.close() }, { searchHistory?.close() },
+                        { home?.close() }, { libraryUpdates?.close() }, { appearance?.close() }, { readerSettings?.close() },
+                        { imageSettings?.close() }, { readerExperience?.close() }, { catalogDisplay?.close() }, { searchHistory?.close() },
                         { fonts?.close() }, { fontLoader?.close() },
                         { connections?.close() }, { images?.close() }, { transport?.close() },
                         { lifetime.cancelAndJoin() }, { storage?.close() }, { application?.close() },

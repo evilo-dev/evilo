@@ -7,6 +7,10 @@ import crow.evilo.search.SearchHistoryStore
 import crow.evilo.app.AppPluginController
 import crow.evilo.app.PluginSessionFactory
 import crow.evilo.feature.browse.PluginHomeStore
+import crow.evilo.feature.library.MediaLibraryStore
+import crow.evilo.feature.library.MediaLibraryUpdates
+import crow.evilo.feature.reader.ReaderExperienceStore
+import crow.evilo.storage.MemoryMediaLibraryStore
 import crow.evilo.feature.reader.MediaBrowserController
 import crow.evilo.feature.reader.MediaSourceSession
 import crow.evilo.model.MediaKind
@@ -31,17 +35,22 @@ fun eviloCoreModule(
     appScope: CoroutineScope,
     debugDiagnostics: Boolean = false,
     manifests: PluginManifestCache = MemoryPluginManifestCache(),
+    mediaLibrary: MediaLibraryStore = MemoryMediaLibraryStore(),
 ) = module {
     single { host }
     single { trustedKeys }
     single<DataStore<EviloPreferences>> { preferences }
     single<PluginCatalogStore> { catalogs }
     single<PluginManifestCache> { manifests }
+    single<MediaLibraryStore> { mediaLibrary }
     single { EviloPreferencesRepository(get()) }
     single { AppearanceSettingsStore(get<EviloPreferencesRepository>(), appScope) }
     single { ReaderSettingsStore(get<EviloPreferencesRepository>(), appScope) }
     single { crow.evilo.feature.reader.ImageSettingsStore(get<EviloPreferencesRepository>(), appScope) }
-    single { crow.evilo.feature.reader.ReaderExperienceStore(get<EviloPreferencesRepository>(), appScope) }
+    single {
+        val repository = get<EviloPreferencesRepository>()
+        ReaderExperienceStore(repository, appScope, guideRepository = repository, library = get<MediaLibraryStore>())
+    }
     single { crow.evilo.feature.reader.CatalogDisplaySettingsStore(get<EviloPreferencesRepository>(), appScope) }
     single { SearchHistoryStore(get<EviloPreferencesRepository>(), appScope) }
     single { createEviloHttpClient() }
@@ -50,5 +59,10 @@ fun eviloCoreModule(
     single { PluginSessionFactory(get(), get(), get(), get(), get()) }
     single { AppPluginController(get(), get<PluginSessionFactory>(), appScope, debugDiagnostics) }
     single { PluginHomeStore(get(), get(), appScope) }
-    factory { (session: MediaSourceSession, kind: MediaKind) -> MediaBrowserController(session, kind, appScope) }
+    single { MediaLibraryUpdates(get(), get(), get<PluginSessionFactory>(), appScope) }
+    factory { (session: MediaSourceSession, kind: MediaKind, installationKey: String) ->
+        val reader = get<ReaderExperienceStore>()
+        MediaBrowserController(session, kind, appScope, loadSavedPosition = reader::loadLibraryPosition,
+            installationKey = installationKey)
+    }
 }

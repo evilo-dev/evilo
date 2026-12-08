@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.Color
 
 /** One application-level treatment; a provider can tune every existing sheet together. */
 internal data class EviloSheetStyle(
-    val containerOpacity: Float = 0.82f,
+    val containerOpacity: Float = 0.94f,
     val scrimOpacity: Float = 0.24f,
     val groupOpacity: Float = 0.24f,
     val highlightOpacity: Float = 0.18f,

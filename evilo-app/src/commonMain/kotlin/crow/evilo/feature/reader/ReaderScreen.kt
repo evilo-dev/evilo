@@ -44,9 +44,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,14 +57,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.collectAsState
+import crow.evilo.feature.library.MediaLibraryPosition
+import crow.evilo.feature.library.MediaLibraryWorkSnapshot
+import crow.evilo.feature.library.installationKey
 import crow.evilo.font.FontSettingsStore
+import crow.evilo.plugin.api.PluginAccessStatus
 import crow.evilo.model.MediaKind
 import org.koin.compose.koinInject
 import kotlin.time.Clock
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.input.key.Key
@@ -98,8 +107,26 @@ import crow.evilo.ui.eviloImeVisible
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+
+private data class ReaderLibraryResume(val position: MediaLibraryPosition? = null, val failed: Boolean = false)
+private data class ReaderMangaViewport(val imageIndex: Int, val offset: Int)
+private data class ReaderContinuousAnchor(val unit: Int, val offset: Int, val horizontal: Boolean)
+private enum class ReaderImageReadiness { DECODED, UNAVAILABLE }
+private class ReaderImageLoad(unavailable: Boolean) {
+    var decoded by mutableStateOf(false)
+    var drawn by mutableStateOf(false)
+    var unavailable by mutableStateOf(unavailable)
+    val visibleContent: Boolean get() = !unavailable && decoded && drawn
+    val readiness: ReaderImageReadiness? get() = when {
+        visibleContent -> ReaderImageReadiness.DECODED
+        unavailable -> ReaderImageReadiness.UNAVAILABLE
+        else -> null
+    }
+}
 
 /** Visible pages, bounded thumbnails and optional lookahead use approved session requests. */
 @Composable
@@ -107,7 +134,8 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
     settings: ReaderSettings, onChapter: (Int) -> Unit, onBack: () -> Unit, onClose: () -> Unit,
     onSettings: () -> Unit, onPluginDetails: (() -> Unit)?, onRetry: () -> Unit,
     installationKey: String = "", onAccess: () -> Unit = {}, guideSession: ReaderGuideSession? = null,
-    guideEnabled: Boolean = true, onAccessInteraction: (String, String) -> Unit = { _, _ -> }) {
+    guideEnabled: Boolean = true, onAccessInteraction: (String, String) -> Unit = { _, _ -> },
+    libraryWork: MediaLibraryWorkSnapshot? = null) {
     val index = state.chapterIndex ?: return
     val chapter = state.chapters.getOrNull(index) ?: return
     val imageSettingsStore = koinInject<ImageSettingsStore>()
@@ -116,7 +144,12 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
     val experience by experienceStore.state.collectAsState()
     val fontState by koinInject<FontSettingsStore>().state.collectAsState()
     val work = remember(installationKey, state.selectedItem?.id) { readerWorkKey(installationKey, state) }
-    val resume = experience.positions.firstOrNull { it.work == work && it.chapterId == chapter.id }
+    val verifiedWork = libraryWork?.takeIf {
+        it.key.mediaId == state.selectedItem?.id && it.key.mediaId == chapter.itemId && it.key.mediaId.kind == state.kind &&
+            it.key.installationKey == installationKey && it.key.publisherId == session.verifiedPublisherId &&
+            (state.kind == MediaKind.MANGA || state.kind == MediaKind.NOVEL)
+    }
+    val verifiedKey = verifiedWork?.key
     val localGuideSession = remember(experienceStore) { ReaderGuideSession() }
     val guide = guideSession ?: localGuideSession
     var guideSaveAttempted by remember { mutableStateOf(false) }
@@ -128,21 +161,52 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
         var chrome by rememberSaveable { mutableStateOf(true) }
         val active = LocalEviloPageActive.current
         val chapterContent = state.content
-        val novel = state.kind == MediaKind.NOVEL && !state.content?.text.isNullOrEmpty()
-        val baseUnitCount = readerUnitCount(state)
-        var wideViewport by remember { mutableStateOf(false) }
-        val displayGroups = remember(state.content, state.readerTextBlocks, settings.layout, settings.spread, wideViewport) {
-            readerDisplayGroups(state, settings, wideViewport)
+        val novel = state.kind == MediaKind.NOVEL && !chapterContent?.text.isNullOrEmpty()
+        var libraryResume by remember(experienceStore, verifiedKey, chapter.id) {
+            mutableStateOf<ReaderLibraryResume?>(if (verifiedKey == null) ReaderLibraryResume() else null)
         }
-        val attempts = remember(chapter.id, images) { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
-        val zoomedPages = remember(chapter.id, images) { androidx.compose.runtime.mutableStateMapOf<Int, Boolean>() }
-        var restored by rememberSaveable(chapter.id) { mutableStateOf(false) }
+        var resumeRetry by remember(verifiedKey, chapter.id) { mutableIntStateOf(0) }
+        LaunchedEffect(experienceStore, verifiedKey, chapter.id, active, chapterContent != null, resumeRetry) {
+            if (!active || verifiedKey == null || chapterContent == null || libraryResume != null) return@LaunchedEffect
+            libraryResume = try {
+                ReaderLibraryResume(experienceStore.loadLibraryPosition(verifiedKey)?.takeIf { it.chapterId == chapter.id })
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { ReaderLibraryResume(failed = true) }
+        }
+        val readingVisible = active && guideEnabled && !chapterPicker && !imeVisible && chapterContent != null &&
+            !state.busy && state.error == null && state.access.none { it.status != PluginAccessStatus.READY } &&
+            libraryResume?.failed == false
+        val latestReadingWork by rememberUpdatedState(verifiedWork.takeIf { readingVisible && libraryResume?.failed == false })
+        if (active && verifiedKey != null) DisposableEffect(experienceStore, verifiedKey, chapter.id) {
+            onDispose { experienceStore.flushLibraryWrites() }
+        }
+        val resume = libraryResume?.position
+        val viewportReady = libraryResume != null
+        val baseUnitCount = readerUnitCount(state)
+        var wideViewport by remember { mutableStateOf<Boolean?>(null) }
+        val displayGroups = remember(chapterContent, state.readerTextBlocks, settings.layout, settings.spread, wideViewport) {
+            readerDisplayGroups(state, settings, wideViewport == true)
+        }
+        val attempts = remember(chapter.id, images) { mutableStateMapOf<Int, Int>() }
+        val zoomedPages = remember(chapter.id, images) { mutableStateMapOf<Int, Boolean>() }
+        val imageReadiness = remember(verifiedKey, chapter.id, chapterContent, images) {
+            if (verifiedKey?.mediaId?.kind == MediaKind.MANGA) mutableStateMapOf<Int, ReaderImageLoad>() else null
+        }
+        val reloadPage: (Int) -> Unit = { image ->
+            imageReadiness?.remove(image)
+            attempts[image] = (attempts[image] ?: 0) + 1
+        }
+        var restored by remember(work, verifiedKey, chapter.id, resumeRetry) { mutableStateOf(false) }
         var zoomRevision by remember(chapter.id) { mutableIntStateOf(0) }
-        var novelPosition by remember(state.content) { mutableStateOf(NovelReaderPosition(0, 0, NovelReaderAnchor())) }
-        var novelSeek by remember { mutableStateOf<Int?>(null) }
+        var novelPosition by remember(chapterContent, verifiedKey, chapter.id, resumeRetry) {
+            mutableStateOf(NovelReaderPosition(0, 0, NovelReaderAnchor()))
+        }
+        var novelSeek by remember(verifiedKey, chapter.id, resumeRetry) { mutableStateOf<Int?>(null) }
         val unitCount = if (novel) novelPosition.pageCount else baseUnitCount
-        val position = rememberSaveable(chapter.id) { mutableIntStateOf(0) }
-        var retainedOffset by rememberSaveable(chapter.id) { mutableIntStateOf(0) }
+        val position = remember(work, verifiedKey, chapter.id) { mutableIntStateOf(0) }
+        var continuousAnchor by remember(work, verifiedKey, chapter.id) { mutableStateOf<ReaderContinuousAnchor?>(null) }
+        var lastMangaRead by remember(verifiedKey, chapter.id) { mutableStateOf<ReaderMangaViewport?>(null) }
+        var lastNovelRead by remember(verifiedKey, chapter.id) { mutableStateOf<Int?>(null) }
         LaunchedEffect(novelPosition) { if (novel) position.intValue = novelPosition.pageIndex }
         val toasts = LocalEviloToastState.current
         val systemBars = rememberReaderSystemBarsEffects()
@@ -174,14 +238,18 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
         val pager = rememberPagerState { if (novel) unitCount else displayGroups.size }
         val scope = rememberCoroutineScope()
         val paged = settings.layout == ReaderLayout.PAGED
+        val horizontal = readerUsesHorizontalAxis(settings)
         val latestPaged by rememberUpdatedState(paged)
         val goTo: (Int) -> Unit = { target ->
-            if (active && unitCount > 0) scope.launch {
+            if (active && viewportReady && unitCount > 0) scope.launch {
                 val page = target.coerceIn(0, unitCount - 1)
                 zoomRevision++
                 zoomedPages.clear()
                 if (novel) novelSeek = page
-                else if (latestPaged) pager.scrollToPage(readerDisplayIndex(displayGroups, page)) else list.scrollToItem(page)
+                else if (latestPaged) {
+                    pager.scrollToPage(readerDisplayIndex(displayGroups, page))
+                    position.intValue = page
+                } else list.scrollToItem(page)
             }
         }
         val turnPage: (Int) -> Unit = { delta ->
@@ -191,30 +259,87 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             } else position.intValue + delta
             goTo(target)
         }
-        // Read scrolling in this collector, not in the screen's composition or image items.
-        LaunchedEffect(paged, settings.direction, settings.fit, settings.crop, displayGroups, novel, chapter.id, active, experience.initialized) {
-            if (!active) return@LaunchedEffect
-            if (unitCount > 0 && !novel && experience.initialized) {
-                val initial = if (!restored) resume?.imageIndex?.let {
-                    state.readerTextBlocks.size + state.content?.streams.orEmpty().size + it
+        // Restore/layout changes move the viewport before it can report a read.
+        val viewportPositioned = remember(verifiedKey, chapter.id, chapterContent, resumeRetry, settings.layout, settings.direction,
+            settings.fit, settings.crop, displayGroups) { mutableStateOf(false) }
+        LaunchedEffect(viewportPositioned, viewportReady, wideViewport != null, novel, active) {
+            viewportPositioned.value = false
+            if (!active || !viewportReady || novel || unitCount == 0 || paged && wideViewport == null) return@LaunchedEffect
+            val initial = if (!restored) resume?.imageIndex?.let { readerSourceImageUnit(state, it) } else null
+            val retained = (initial ?: position.intValue).coerceIn(0, unitCount - 1)
+            val offset = when {
+                paged -> 0
+                initial != null -> resume?.offset ?: 0
+                restored -> continuousAnchor?.takeIf { it.unit == retained && it.horizontal == horizontal }?.offset ?: 0
+                else -> 0
+            }
+            if (paged) {
+                pager.scrollToPage(readerDisplayIndex(displayGroups, retained))
+            } else {
+                // The placeholder can be shorter than the saved offset. Wait for the
+                // target image to draw before applying the offset within that item.
+                val image = if (offset > 0 && imageReadiness != null) {
+                    readerUnitPosition(state, retained)?.takeIf { it.kind == ReaderUnitKind.IMAGE }?.index
                 } else null
-                val retained = (initial ?: position.intValue).coerceIn(0, unitCount - 1)
-                val offset = if (!restored) resume?.offset ?: 0 else if (paged) 0 else retainedOffset
-                if (paged) pager.scrollToPage(readerDisplayIndex(displayGroups, retained)) else list.scrollToItem(retained, offset)
-                restored = true
-                snapshotFlow {
-                    if (paged) (displayGroups.getOrNull(pager.currentPage)?.firstOrNull() ?: 0) to 0
-                    else list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
-                }.distinctUntilChanged().collect { (unit, scrollOffset) ->
+                val restoreRevision = zoomRevision
+                list.scrollToItem(retained, if (image != null) 0 else offset)
+                if (image != null) {
+                    val measuredOffset = snapshotFlow {
+                        val item = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == retained }
+                        if (item == null || list.isScrollInProgress || zoomRevision != restoreRevision) 0
+                        else when (imageReadiness?.get(image)?.readiness) {
+                            ReaderImageReadiness.DECODED -> offset.coerceAtMost((item.size - 1).coerceAtLeast(0))
+                            ReaderImageReadiness.UNAVAILABLE -> 0
+                            null -> null
+                        }
+                    }.filterNotNull().first()
+                    if (measuredOffset > 0) list.scrollToItem(retained, measuredOffset)
+                }
+            }
+            position.intValue = retained
+            restored = true
+            viewportPositioned.value = true
+            snapshotFlow {
+                if (paged) displayGroups.getOrNull(pager.currentPage)?.firstOrNull()?.let { it to 0 }
+                else list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+            }.filterNotNull().collect { (unit, scrollOffset) ->
+                if (paged) {
+                    val group = displayGroups.getOrNull(readerDisplayIndex(displayGroups, unit)).orEmpty()
+                    if (position.intValue !in group) position.intValue = unit
+                } else {
                     position.intValue = unit
-                    retainedOffset = scrollOffset
-                    if (active && work.isValid()) {
-                        val address = readerUnitPosition(state, unit)
-                        experienceStore.record(ReaderReadingProgress(work, chapter.id,
-                            textCharacter = if (address?.kind == ReaderUnitKind.TEXT) state.readerTextBlocks[address.index].start else 0,
-                            imageIndex = address?.index?.takeIf { address.kind == ReaderUnitKind.IMAGE },
-                            offset = scrollOffset, updatedAtEpochMillis = Clock.System.now().toEpochMilliseconds()))
+                    continuousAnchor = ReaderContinuousAnchor(unit, scrollOffset, horizontal)
+                }
+            }
+        }
+        LaunchedEffect(viewportPositioned, imageReadiness, readingVisible, viewportReady) {
+            if (imageReadiness == null || !readingVisible || !viewportReady) return@LaunchedEffect
+            snapshotFlow {
+                if (!viewportPositioned.value) null else if (paged) {
+                    val layout = pager.layoutInfo
+                    val page = layout.visiblePagesInfo.firstOrNull { it.index == pager.currentPage &&
+                        readerIntersectsViewport(it.offset, layout.pageSize, layout.viewportStartOffset, layout.viewportEndOffset) }
+                    val group = page?.let { displayGroups.getOrNull(it.index) }.orEmpty()
+                    (listOf(position.intValue).filter { it in group } + group).firstNotNullOfOrNull { unit ->
+                        val image = readerUnitPosition(state, unit)?.takeIf { it.kind == ReaderUnitKind.IMAGE }?.index
+                        image?.takeIf { imageReadiness[it]?.visibleContent == true }
+                            ?.let { ReaderMangaViewport(it, 0) }
                     }
+                } else {
+                    val layout = list.layoutInfo
+                    layout.visibleItemsInfo.firstNotNullOfOrNull { item ->
+                        val image = readerUnitPosition(state, item.index)?.takeIf { it.kind == ReaderUnitKind.IMAGE }?.index
+                        if (image != null && imageReadiness[image]?.visibleContent == true &&
+                            readerIntersectsViewport(item.offset, item.size, layout.viewportStartOffset, layout.viewportEndOffset))
+                            ReaderMangaViewport(image, (layout.viewportStartOffset - item.offset).coerceAtLeast(0)) else null
+                    }
+                }
+            }.filterNotNull().collect { next ->
+                val workToSave = latestReadingWork ?: return@collect
+                if (next != lastMangaRead) {
+                    experienceStore.recordReading(workToSave, chapter.id, Clock.System.now().toEpochMilliseconds(),
+                        imageIndex = next.imageIndex, offset = next.offset)
+                    lastMangaRead = next
                 }
             }
         }
@@ -244,7 +369,6 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             val landscape = maxWidth > maxHeight
             val readerWidth = minOf(maxWidth, EviloLayout.ReaderMaxWidth)
             val tap: () -> Unit = { if (active) chrome = !chrome }
-            val horizontal = readerUsesHorizontalAxis(settings)
             // Reader direction is explicit and must not be reversed a second time by UI language.
             val entrance = mediaContentEntrance(state.content != null)
             // Content keeps the same bounds when Android bars appear, including transient swipes.
@@ -273,8 +397,9 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                     ReaderUnit(state, unit, session, images, settings, unitWidth, viewportHeight,
                         fixedViewport = paged || horizontal, onTap = tap, onPluginDetails = onPluginDetails,
                         pageFade = imageSettings.settings.pageFade, attempt = { attempts[it] ?: 0 },
-                        onReload = { attempts[it] = (attempts[it] ?: 0) + 1 }, zoomRevision = zoomRevision,
-                        onZoomed = { image, zoomed -> if (zoomed) zoomedPages[image] = true else zoomedPages.remove(image) })
+                        onReload = reloadPage, zoomRevision = zoomRevision,
+                        onZoomed = { image, zoomed -> if (zoomed) zoomedPages[image] = true else zoomedPages.remove(image) },
+                        imageReadiness = imageReadiness)
                 }
                 val displayContent: @Composable (Int) -> Unit = { displayIndex ->
                     val units = displayGroups.getOrNull(displayIndex).orEmpty()
@@ -291,19 +416,24 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                                 stringResource(Res.string.source_load_failed_hint), onRetry, Modifier.padding(EviloSpacing.Large))
                         }
                     }
+                    !viewportReady -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator()
+                    }
                     novel -> NovelReaderContent(chapterContent.text.orEmpty(), chapter.id, settings,
-                        fontState.selectedFont.sha256, anchor = NovelReaderAnchor(resume?.textCharacter ?: 0,
-                            resume?.imageIndex?.let { chapterContent.streams.size + it }),
-                        requestedPage = novelSeek, active = active && experience.initialized,
+                        fontState.selectedFont.sha256, anchor = NovelReaderAnchor(textCharacter = resume?.textCharacter ?: 0),
+                        requestedPage = novelSeek, active = active,
                         userScrollEnabled = zoomedPages.isEmpty(),
                         onPosition = { next ->
                             novelPosition = next
                             if (novelSeek == next.pageIndex) novelSeek = null
-                            if (active && work.isValid()) experienceStore.record(ReaderReadingProgress(work, chapter.id,
-                                textCharacter = next.anchor.textCharacter,
-                                imageIndex = next.anchor.trailingUnitIndex?.minus(chapterContent.streams.size)?.takeIf { it >= 0 },
-                                updatedAtEpochMillis = Clock.System.now().toEpochMilliseconds()))
-                        }, onTap = tap, modifier = Modifier.fillMaxSize(),
+                        }, onVisibleText = if (readingVisible && verifiedKey != null) ({ character ->
+                            val workToSave = latestReadingWork
+                            if (workToSave != null && character != lastNovelRead) {
+                                experienceStore.recordReading(workToSave, chapter.id, Clock.System.now().toEpochMilliseconds(),
+                                    textCharacter = character)
+                                lastNovelRead = character
+                            }
+                        }) else null, onTap = tap, modifier = Modifier.fillMaxSize(),
                         trailingUnitCount = chapterContent.streams.size + chapterContent.images.size,
                         trailingUnit = { trailingIndex -> BoxWithConstraints(Modifier.fillMaxSize()) {
                             ReaderUnit(state, state.readerTextBlocks.size + trailingIndex, session, images, settings, maxWidth, maxHeight,
@@ -337,12 +467,17 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             if (state.access.isNotEmpty()) PluginAccessNotice(state, session.pluginConfiguration, onAccess,
                 Modifier.align(Alignment.Center).widthIn(max = EviloLayout.PageStateMaxWidth).padding(EviloSpacing.Large),
                 onInteraction = onAccessInteraction)
-            if (experience.storageError && !experience.guide.needsGuide()) Surface(
-                Modifier.align(Alignment.Center).widthIn(max = EviloLayout.PageStateMaxWidth),
-                shape = MaterialTheme.shapes.medium, color = scheme.errorContainer) {
-                Column(Modifier.padding(EviloSpacing.Medium)) {
-                    Text(stringResource(Res.string.reader_resume_failed))
-                    androidx.compose.material3.TextButton(onClick = experienceStore::retry) { Text(stringResource(Res.string.source_retry)) }
+            if (active && (libraryResume?.failed == true || verifiedKey != null && experience.libraryWriteError)) {
+                val loadFailed = libraryResume?.failed == true
+                Surface(Modifier.align(Alignment.Center).widthIn(max = EviloLayout.PageStateMaxWidth),
+                    shape = MaterialTheme.shapes.medium, color = scheme.errorContainer) {
+                    Column(Modifier.padding(EviloSpacing.Medium).verticalScroll(rememberScrollState())) {
+                        Text(stringResource(if (loadFailed) Res.string.library_position_load_failed else Res.string.reader_resume_failed))
+                        androidx.compose.material3.TextButton(onClick = {
+                            if (loadFailed) { libraryResume = null; resumeRetry++ }
+                            else experienceStore.flushLibraryWrites()
+                        }) { Text(stringResource(Res.string.source_retry)) }
+                    }
                 }
             }
             AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), enter = fadeIn(EviloMotion.componentSpec()),
@@ -478,7 +613,7 @@ private fun ReaderChapterButton(onClick: () -> Unit, enabled: Boolean, content: 
 private fun ReaderUnit(state: MediaBrowserState, unit: Int, session: MediaSourceSession, images: SessionImages,
     settings: ReaderSettings, width: Dp, height: Dp, fixedViewport: Boolean, onTap: () -> Unit, onPluginDetails: (() -> Unit)?,
     pageFade: Boolean, attempt: (Int) -> Int, onReload: (Int) -> Unit, zoomRevision: Int,
-    onZoomed: (Int, Boolean) -> Unit) {
+    onZoomed: (Int, Boolean) -> Unit, imageReadiness: SnapshotStateMap<Int, ReaderImageLoad>? = null) {
     val content = state.content ?: return
     val address = remember(state.readerTextBlocks, content, unit) { readerUnitPosition(state, unit) } ?: return
     val latestTap by rememberUpdatedState(onTap)
@@ -521,7 +656,8 @@ private fun ReaderUnit(state: MediaBrowserState, unit: Int, session: MediaSource
                 chapter.title, attempt(address.index), onReload = { onReload(address.index) },
                 onTap = onTap, pageFade = pageFade, crop = settings.crop,
                 identity = listOf(chapter.id, address.index, settings.fit, settings.crop, settings.layout, settings.direction, width, height, attempt(address.index), zoomRevision),
-                fixedViewport = fixedViewport, onZoomed = { onZoomed(address.index, it) })
+                fixedViewport = fixedViewport, onZoomed = { onZoomed(address.index, it) },
+                sourceIndex = address.index, imageReadiness = imageReadiness)
         }
     }
 }
@@ -530,7 +666,8 @@ private fun ReaderUnit(state: MediaBrowserState, unit: Int, session: MediaSource
 private fun ReaderPageImage(url: String?, headers: Map<String, String>, images: SessionImages, description: String,
     modifier: Modifier, width: Dp, height: Dp, wholePage: Boolean, pageNumber: Int, onPluginDetails: (() -> Unit)?,
     chapterTitle: String, attempt: Int, onReload: () -> Unit, onTap: () -> Unit, pageFade: Boolean,
-    crop: ReaderCrop, identity: Any, fixedViewport: Boolean, onZoomed: (Boolean) -> Unit) {
+    crop: ReaderCrop, identity: Any, fixedViewport: Boolean, onZoomed: (Boolean) -> Unit,
+    sourceIndex: Int, imageReadiness: SnapshotStateMap<Int, ReaderImageLoad>?) {
     val active = LocalEviloPageActive.current
     var actions by remember(images, url, headers) { mutableStateOf(false) }
     var zoomed by remember(identity) { mutableStateOf(false) }
@@ -540,6 +677,25 @@ private fun ReaderPageImage(url: String?, headers: Map<String, String>, images: 
     val request = remember(url, headers, images, attempt, widthPx, heightPx, wholePage) {
         readerImageRequest(images, url, headers, attempt, widthPx, heightPx, wholePage)
     }
+    val load = remember(imageReadiness, request, sourceIndex) {
+        if (imageReadiness != null) ReaderImageLoad(unavailable = request == null) else null
+    }
+    val drawingRequest = remember(request, load) {
+        if (request == null || load == null) request else request.newBuilder().listener(
+            onStart = { load.unavailable = false; load.decoded = false; load.drawn = false },
+            // Coil rethrows cancellation without publishing a painter error.
+            onCancel = { load.unavailable = true },
+            onError = { _, _ -> load.unavailable = true },
+        ).build()
+    }
+    if (load != null && imageReadiness != null) DisposableEffect(load, imageReadiness, sourceIndex) {
+        imageReadiness[sourceIndex] = load
+        onDispose { if (imageReadiness[sourceIndex] === load) imageReadiness.remove(sourceIndex) }
+    }
+    val readingDraw = if (load == null) Modifier else Modifier.drawWithContent {
+        drawContent()
+        if (load.decoded && size.width > 0f && size.height > 0f) load.drawn = true
+    }
     ReaderImageGestureSurface(identity, active, modifier, onTap, onLongPress = { actions = true },
         onZoomed = { zoomed = it; onZoomed(it) }) {
         val imageModifier = when {
@@ -547,10 +703,16 @@ private fun ReaderPageImage(url: String?, headers: Map<String, String>, images: 
             fixedViewport -> Modifier.width(width).height(height).verticalScroll(rememberScrollState(), enabled = active && !zoomed)
             else -> Modifier.fillMaxWidth()
         }
-        EviloAsyncImage(request, images.loader, description, imageModifier, naturalSize = !wholePage,
-            contentScale = if (crop == ReaderCrop.EDGE && wholePage) ContentScale.Crop else ContentScale.Fit,
-            presentation = ImagePresentation.PAGE, onRetry = onReload, address = url, pageNumber = pageNumber,
-            onPluginDetails = onPluginDetails, pageFade = pageFade)
+        androidx.compose.runtime.key(load) {
+            EviloAsyncImage(drawingRequest, images.loader, description, imageModifier.then(readingDraw), naturalSize = !wholePage,
+                contentScale = if (crop == ReaderCrop.EDGE && wholePage) ContentScale.Crop else ContentScale.Fit,
+                presentation = ImagePresentation.PAGE, onRetry = onReload, address = url, pageNumber = pageNumber,
+                onPluginDetails = onPluginDetails, pageFade = pageFade,
+                onDecodedImage = load?.let { entry -> { image ->
+                    entry.decoded = image != null
+                    if (image == null) entry.drawn = false
+                } })
+        }
     }
     if (actions && active) ReaderImageActionsSheet(images, request, pageNumber, chapterTitle,
         onDismiss = { actions = false }, onReload = onReload)

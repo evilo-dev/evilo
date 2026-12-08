@@ -2,8 +2,18 @@
 
 package crow.evilo.feature.reader
 
+import crow.evilo.feature.library.MediaLibraryPosition
+import crow.evilo.feature.library.MediaLibraryStore
+import crow.evilo.feature.library.MediaLibraryWorkKey
+import crow.evilo.feature.library.MediaLibraryWorkSnapshot
+import crow.evilo.model.MediaId
+import crow.evilo.model.MediaKind
+import crow.evilo.storage.MemoryMediaLibraryStore
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -11,6 +21,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ReaderExperienceStoreTest {
@@ -50,6 +61,96 @@ class ReaderExperienceStoreTest {
         assertEquals(3, repository.readerPositions.value.single().textCharacter)
         assertFalse(store.state.value.saving)
     }
+
+    @Test
+    fun libraryReadsCoalesceByVerifiedKeyAndShutdownDrainsTheLastViewport() = runTest {
+        val repository = Repository()
+        val library = MemoryMediaLibraryStore()
+        val writes = mutableListOf<Long?>()
+        val countedLibrary = object : MediaLibraryStore by library {
+            override suspend fun writeReading(work: MediaLibraryWorkSnapshot, position: MediaLibraryPosition, readAtEpochMillis: Long?) {
+                writes += readAtEpochMillis
+                library.writeReading(work, position, readAtEpochMillis)
+            }
+        }
+        val store = ReaderExperienceStore(repository, this, guideRepository = repository, library = countedLibrary)
+        val manga = libraryWork(MediaKind.MANGA)
+        try {
+            store.initialize()
+            store.recordReading(manga, "chapter", 100L, imageIndex = 2, offset = 11)
+            store.recordReading(manga, "chapter", 101L, imageIndex = 3, offset = 19)
+            store.recordReading(manga, "chapter", 99L, imageIndex = 1)
+            runCurrent()
+            assertTrue(library.history().first().isEmpty())
+            advanceTimeBy(750)
+            runCurrent()
+            assertEquals(listOf<Long?>(101L), writes)
+            assertEquals(MediaLibraryPosition("chapter", imageIndex = 3, offset = 19, updatedAtEpochMillis = 101L),
+                library.position(manga.key).first())
+
+            val otherPublisher = manga.copy(key = manga.key.copy(publisherId = "b".repeat(64)))
+            store.recordReading(manga, "next", 102L, imageIndex = 5, offset = 61)
+            store.recordReading(otherPublisher, "other", 103L, imageIndex = 1)
+            assertEquals("next", store.loadLibraryPosition(manga.key)?.chapterId)
+            assertNull(library.position(otherPublisher.key).first())
+            store.close()
+            assertEquals(listOf<Long?>(101L, 102L, 103L), writes)
+            assertEquals(61, library.position(manga.key).first()?.offset)
+            assertEquals("other", library.position(otherPublisher.key).first()?.chapterId)
+            assertEquals(0, repository.writes)
+        } finally { store.close() }
+    }
+
+    @Test
+    fun libraryNeverUsesLegacyPositionsAndCommitsOnlySuppliedReadingCoordinates() = runTest {
+        val repository = Repository().also { it.readerPositions.value = listOf(progress(44)) }
+        val library = MemoryMediaLibraryStore()
+        val store = ReaderExperienceStore(repository, this, library = library)
+        val novel = libraryWork(MediaKind.NOVEL)
+        try {
+            store.initialize()
+            assertEquals(listOf(progress(44)), store.state.value.positions)
+            assertNull(store.loadLibraryPosition(novel.key))
+            store.recordReading(null, "chapter", 100L, textCharacter = 2)
+            store.recordReading(novel, "chapter", 100L, imageIndex = 2)
+            store.recordReading(libraryWork(MediaKind.MANGA), "chapter", 100L, textCharacter = 2)
+            store.recordReading(libraryWork(MediaKind.FILM), "chapter", 100L, imageIndex = 2)
+            store.recordReading(novel, "https://provider.invalid/chapter", 100L, textCharacter = 2)
+            runCurrent()
+            advanceTimeBy(750)
+            runCurrent()
+            assertTrue(library.history().first().isEmpty())
+
+            val utf16Offset = "字🌙".length
+            store.recordReading(novel, "chapter", 101L, textCharacter = utf16Offset)
+            store.close()
+            val entry = library.history().first().single()
+            assertEquals(novel.key, entry.work.key)
+            assertEquals(101L, entry.readAtEpochMillis)
+            assertEquals(MediaLibraryPosition("chapter", textCharacter = utf16Offset, updatedAtEpochMillis = 101L), entry.position)
+            assertEquals(listOf(progress(44)), repository.readerPositions.value)
+        } finally { store.close() }
+    }
+
+    @Test
+    fun delayedLibraryWriteKeepsTheViewportTimestampAfterHistoryDeletion() = runTest {
+        val library = MemoryMediaLibraryStore(object : Clock {
+            override fun now(): Instant = Instant.fromEpochMilliseconds(100L)
+        })
+        val store = ReaderExperienceStore(Repository(), this, library = library)
+        val manga = libraryWork(MediaKind.MANGA)
+        try {
+            store.recordReading(manga, "chapter", 99L, imageIndex = 4, offset = 51)
+            library.removeHistory(manga.key)
+            store.close()
+            assertEquals(4, library.position(manga.key).first()?.imageIndex)
+            assertTrue(library.history().first().isEmpty())
+        } finally { store.close() }
+    }
+
+    private fun libraryWork(kind: MediaKind) = MediaLibraryWorkSnapshot(
+        MediaLibraryWorkKey("source", MediaId("plugin", kind, "work"), "a".repeat(64)), "Work",
+    )
 
     @Test
     fun failedPersistenceDoesNotPublishSavedProgressOrCompletionAndRetryKeepsLatestQueue() = runTest {

@@ -385,6 +385,6 @@ internal fun ChoosePluginSourceScreen(state: PluginHomeState, id: String, images
 }
 
 private fun copyCanOpen(state: PluginHomeState, entry: PluginEntry): Boolean {
-    val installed = entry.installation ?: return false
-    return entry.openBlock == null && state.catalog.subscriptions.any { it.id == entry.sourceId && it.enabled } && state.catalog.selectedKind in installed.release.kinds
+    return entry.installation != null && entry.openBlock == null &&
+        state.catalog.subscriptions.any { it.id == entry.sourceId && it.enabled }
 }

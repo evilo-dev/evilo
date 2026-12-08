@@ -484,7 +484,7 @@ internal fun EviloEmptyState(
     title: String,
     description: String,
     modifier: Modifier = Modifier,
-    action: @Composable () -> Unit,
+    action: @Composable () -> Unit = {},
 ) {
     Box(modifier.fillMaxWidth().padding(EviloSpacing.ExtraLarge), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = EviloLayout.PageStateMaxWidth).fillMaxWidth(),

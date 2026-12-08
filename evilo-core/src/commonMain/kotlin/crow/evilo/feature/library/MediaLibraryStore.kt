@@ -1,0 +1,185 @@
+package crow.evilo.feature.library
+
+import crow.evilo.feature.reader.ReaderReadingProgress
+import crow.evilo.model.MediaId
+import crow.evilo.model.MediaKind
+import crow.evilo.model.isMediaMetadataText
+import crow.evilo.network.ktor.NetworkPolicyException
+import crow.evilo.network.ktor.PluginUrlPolicy
+import kotlin.jvm.JvmInline
+import kotlinx.coroutines.flow.Flow
+
+/** [publisherId] is the lowercase SHA-256 fingerprint of the verified publisher key. */
+data class MediaLibraryWorkKey(val sourceId: String, val mediaId: MediaId, val publisherId: String) {
+    init {
+        require(isValid(sourceId, mediaId, publisherId)) { "Invalid library work identity." }
+    }
+
+    internal companion object {
+        private val catalogId = Regex("[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*")
+        private val publisherFingerprint = Regex("[0-9a-f]{64}")
+
+        fun isValid(sourceId: String, mediaId: MediaId, publisherId: String): Boolean =
+            sourceId.length <= 128 && catalogId.matches(sourceId) &&
+                mediaId.pluginId.length <= 128 && catalogId.matches(mediaId.pluginId) &&
+                mediaLibraryOpaqueId(mediaId.value) && publisherFingerprint.matches(publisherId)
+    }
+}
+
+/**
+ * A provider-confirmed public work URL, not an HTTP request or an authorization grant. [parse]
+ * checks syntax only; the caller must confirm the route is public and use the original installation
+ * and its current URL policy when reopening. Credentials embedded in an ordinary path cannot be
+ * identified from syntax alone.
+ */
+@JvmInline
+value class MediaLibraryReopenReference private constructor(val value: String) {
+    override fun toString(): String = "MediaLibraryReopenReference"
+
+    companion object {
+        private val encodedDelimiter = Regex("%(23|25|2[fF]|3[bBfF]|5[cC])")
+
+        fun parse(value: String): MediaLibraryReopenReference? {
+            if (value.length > 2048 || !mediaLibraryWellFormedText(value) ||
+                value.any { it == '?' || it == '#' || it == ';' || it.isWhitespace() }) return null
+            val authority = value.substringAfter("://", "").substringBefore('/')
+            if (authority.isEmpty() || '@' in authority || '%' in authority || encodedDelimiter.containsMatchIn(value)) return null
+            return try {
+                PluginUrlPolicy.check(value, allowHttp = true)
+                MediaLibraryReopenReference(value)
+            } catch (_: NetworkPolicyException) {
+                null
+            }
+        }
+    }
+}
+
+/** Only display text and the optional public work reference; no cover, headers, or session metadata. */
+data class MediaLibraryWorkSnapshot(
+    val key: MediaLibraryWorkKey,
+    val title: String,
+    val authors: List<String> = emptyList(),
+    val reopenReference: MediaLibraryReopenReference? = null,
+) {
+    init {
+        require(isMediaMetadataText(title) && authors.size <= 16 && authors.all { isMediaMetadataText(it) }) {
+            "Invalid library display snapshot."
+        }
+    }
+}
+
+/** Source coordinates: a UTF-16 text offset or a source image-list index and continuous scroll offset. */
+data class MediaLibraryPosition(
+    val chapterId: String,
+    val textCharacter: Int = 0,
+    val imageIndex: Int? = null,
+    val offset: Int = 0,
+    val updatedAtEpochMillis: Long,
+) {
+    init {
+        require(mediaLibraryOpaqueId(chapterId) && textCharacter >= 0 && (imageIndex == null || imageIndex >= 0) &&
+            offset in 0..1_000_000 && mediaLibraryEpochMillis(updatedAtEpochMillis)) { "Invalid library reading position." }
+    }
+}
+
+/** [generation] changes after a removal and re-add, including at the same clock instant. */
+data class MediaLibraryFavorite(val work: MediaLibraryWorkSnapshot, val addedAtEpochMillis: Long, val generation: Long)
+
+data class MediaLibraryHistoryEntry(val work: MediaLibraryWorkSnapshot, val readAtEpochMillis: Long, val position: MediaLibraryPosition)
+
+data class MediaLibraryChapter(val id: String, val title: String = "") {
+    init {
+        require(mediaLibraryOpaqueId(id) && (title.isEmpty() || isMediaMetadataText(title))) { "Invalid library chapter." }
+    }
+}
+
+data class MediaLibraryUpdate(val work: MediaLibraryWorkSnapshot, val chapter: MediaLibraryChapter, val discoveredAtEpochMillis: Long)
+
+data class MediaLibraryBookmark(val work: MediaLibraryWorkSnapshot, val chapter: MediaLibraryChapter, val addedAtEpochMillis: Long)
+
+/** Writes return after commit. Flows observe committed state only; they do not start provider requests. */
+interface MediaLibraryStore {
+    fun snapshot(key: MediaLibraryWorkKey): Flow<MediaLibraryWorkSnapshot?>
+    fun position(key: MediaLibraryWorkKey): Flow<MediaLibraryPosition?>
+    fun favorite(key: MediaLibraryWorkKey): Flow<MediaLibraryFavorite?>
+
+    /** Pages use limits of 1–500 and a zero-based row offset. */
+    fun favorites(kind: MediaKind? = null, limit: Int = 100, offset: Int = 0): Flow<List<MediaLibraryFavorite>>
+    fun history(kind: MediaKind? = null, limit: Int = 100, offset: Int = 0): Flow<List<MediaLibraryHistoryEntry>>
+    fun updates(kind: MediaKind? = null, limit: Int = 100, offset: Int = 0): Flow<List<MediaLibraryUpdate>>
+
+    /** Capture the current favorite generations once at the start of a manual check. */
+    suspend fun favoritesForRefresh(): List<MediaLibraryFavorite>
+
+    /** Repeatedly favoriting the same work leaves its generation and discovery history intact. */
+    suspend fun setFavorite(work: MediaLibraryWorkSnapshot, favorite: Boolean)
+    suspend fun removeFavorite(key: MediaLibraryWorkKey)
+
+    /** Manga and novel bookmarks, newest first (ties by work key, then chapter ID). Other kinds return an empty page. */
+    fun bookmarks(kind: MediaKind, limit: Int = 100, offset: Int = 0): Flow<List<MediaLibraryBookmark>>
+
+    /** Returns null for an unsupported kind or an invalid chapter ID. */
+    fun bookmark(key: MediaLibraryWorkKey, chapterId: String): Flow<MediaLibraryBookmark?>
+
+    /**
+     * Use a verified work snapshot and a stable chapter ID from that work, with display text only.
+     * Adding a bookmark does not favorite the work or change its existing snapshot. Repeated adds
+     * keep the original chapter title and added time. Only manga and novels support bookmarks.
+     */
+    suspend fun setBookmark(work: MediaLibraryWorkSnapshot, chapter: MediaLibraryChapter, bookmarked: Boolean)
+    suspend fun removeBookmark(key: MediaLibraryWorkKey, chapterId: String)
+
+    /**
+     * [readAtEpochMillis] is captured with Clock.System when actual reading occurs, before queuing.
+     * Pass null for position-only writes. A history cutoff rejects events at or before deletion
+     * without discarding their position. An older write cannot replace a newer position.
+     */
+    suspend fun savePosition(work: MediaLibraryWorkSnapshot, position: MediaLibraryPosition, readAtEpochMillis: Long? = position.updatedAtEpochMillis)
+
+    suspend fun writeReading(work: MediaLibraryWorkSnapshot, position: MediaLibraryPosition, readAtEpochMillis: Long? = position.updatedAtEpochMillis) =
+        savePosition(work, position, readAtEpochMillis)
+
+    suspend fun removeHistory(key: MediaLibraryWorkKey)
+
+    /**
+     * Clear history for [kind], or all kinds if null. Queued read events at or before the clear
+     * cutoff cannot restore that history. Positions and bookmarks are retained.
+     */
+    suspend fun clearHistory(kind: MediaKind? = null)
+
+    /**
+     * Call only for a successful, complete chapter/episode list after checking installation and access.
+     * An empty complete list can establish the baseline. Returns null for a stale favorite generation,
+     * otherwise the number of newly discovered IDs (zero when establishing the first baseline).
+     */
+    suspend fun applyChapterList(key: MediaLibraryWorkKey, generation: Long, chapters: List<MediaLibraryChapter>): Int?
+
+    /**
+     * Imports recoverable positions only; neither reads as history nor creates a display snapshot.
+     * [confirmedPublisher] must use evidence about the legacy record, not the current installation's
+     * plugin ID. Unconfirmed records remain retryable. DataStore is never modified. Returns the
+     * number of inserted positions; a confirmed record with an existing position is marked handled.
+     */
+    suspend fun importLegacyPositions(
+        positions: List<ReaderReadingProgress>,
+        confirmedPublisher: (ReaderReadingProgress) -> String? = { null },
+    ): Int
+}
+
+internal fun mediaLibraryOpaqueId(value: String): Boolean = value.isNotBlank() && value.length <= 512 &&
+    mediaLibraryWellFormedText(value) && "://" !in value && '?' !in value && '#' !in value
+
+// Reject unpaired surrogates before SQLite encodes the key: replacement would change its identity.
+private fun mediaLibraryWellFormedText(value: String): Boolean {
+    var index = 0
+    while (index < value.length) {
+        val character = value[index++]
+        if (character.isISOControl() || character.isLowSurrogate()) return false
+        if (character.isHighSurrogate() && (index == value.length || !value[index++].isLowSurrogate())) return false
+    }
+    return true
+}
+
+// The SQLite web driver transports integers as JavaScript numbers.
+internal const val MEDIA_LIBRARY_MAX_SAFE_INTEGER = 9_007_199_254_740_991L
+internal fun mediaLibraryEpochMillis(value: Long): Boolean = value in 0..MEDIA_LIBRARY_MAX_SAFE_INTEGER

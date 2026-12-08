@@ -43,6 +43,8 @@ class WasmlinePluginLoader(
         onNegotiating: suspend () -> Unit = {},
         expectedManifestSha256: String? = null,
         onManifestChecked: (String) -> Unit = {},
+        onSignerChecked: (algorithm: String, keyId: String?) -> Unit = { _, _ -> },
+        chapterCheck: Boolean = false,
     ): MediaSource {
         require(options.trustedKeys != null && options.manifestTtlMs == 0L) {
             "Plugin loads require explicit trusted keys and a freshly verified manifest."
@@ -52,7 +54,8 @@ class WasmlinePluginLoader(
         val grantedHost = host
         var signedDescriptor: PluginDescriptor? = null
         val checkedOptions = options.copy(networkClient = ManifestIdentityClient(manifestUrl, network, expected, sourceRevision, sourceArchiveSha256,
-            expectedManifestSha256, onDescriptorChecked = { signedDescriptor = it }, onManifestChecked = onManifestChecked))
+            expectedManifestSha256, onDescriptorChecked = { signedDescriptor = it }, onManifestChecked = onManifestChecked,
+            onSignerChecked = onSignerChecked))
         val wasmline = when (val result = WasmlineLoader.load(WasmlineSource.RemoteManifestUrl(manifestUrl), checkedOptions)) {
             is WasmlineLoadResult.Success -> result.wasmline
             is WasmlineLoadResult.Failure -> throw SourcePluginLoadException(result.failure)
@@ -68,7 +71,7 @@ class WasmlinePluginLoader(
             requireRuntimeDescriptorMatch(descriptor, signedDescriptor)
             crow.evilo.plugin.api.validatePluginDescriptorConfiguration(descriptor)
             require(descriptor.protocol.incompatibility(host) == null) { descriptor.protocol.incompatibility(host).orEmpty() }
-            return WasmlineMediaSource(descriptor, service, http, wasmline, host, credentials)
+            return WasmlineMediaSource(descriptor, service, http, wasmline, host, credentials, chapterCheck)
         } catch (failure: Throwable) {
             try {
                 wasmline.close()
@@ -88,6 +91,7 @@ internal class ManifestIdentityClient(
     private val sourceArchiveSha256: String,
     private val expectedManifestSha256: String?,
     private val onDescriptorChecked: (PluginDescriptor) -> Unit = {},
+    private val onSignerChecked: (String, String?) -> Unit = { _, _ -> },
     private val onManifestChecked: (String) -> Unit,
 ) : WasmlineNetworkClient {
     override suspend fun fetch(url: String): WasmlineHttpResponse = delegate.fetch(url).also {
@@ -110,6 +114,7 @@ internal class ManifestIdentityClient(
         onManifestChecked(digest)
         val envelope = ProtoBuf.decodeFromByteArray(SignedManifestEnvelope.serializer(), bytes)
         require(envelope.algorithm == "Ed25519") { "Plugin signatures must use Ed25519." }
+        onSignerChecked(envelope.algorithm, envelope.publicKeyId)
         val manifest = ProtoBuf.decodeFromByteArray(WasmlineManifest.serializer(), envelope.payload)
         require(manifest.runtimeContract.executionModel == WasmlineExecutionModel.CORE_WASM &&
             manifest.runtimeContract.invocationProtocol == WasmlineInvocationProtocol.WASMLINE_SERVICE) {

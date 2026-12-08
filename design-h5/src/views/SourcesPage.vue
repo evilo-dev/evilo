@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import ChoiceGroup from '../components/ChoiceGroup.vue'
@@ -7,21 +7,35 @@ import EmptyState from '../components/EmptyState.vue'
 import PluginRow from '../components/PluginRow.vue'
 import SearchField from '../components/SearchField.vue'
 import Sheet from '../components/Sheet.vue'
-import { sourcePluginLocation, sourcesLocation } from '../locations.js'
+import { pluginManagementLocation, sourcePluginLocation, sourcesLocation } from '../locations.js'
 import { kindById, plugins } from '../mock-data.js'
 import { usePreview } from '../prototype.js'
 import { usePageSheet } from '../usePageSheet.js'
 
 const route = useRoute()
 const router = useRouter()
-const { sources, sourceFor, sourceList, installations, addSource, setSourceEnabled, removeSource, checkSources, notify, goBack } = usePreview()
+const { sources, sourceFor, sourceList, installations, pendingVersion, addSource, setSourceEnabled,
+  removeSource, checkSources, notify, goBack, focusPage } = usePreview()
 const { sheet, openSheet, closeSheet } = usePageSheet()
-const { screen, tab } = route.meta
+const { screen } = route.meta
 const { sourceId, kind: kindId } = route.params
 const source = computed(() => sourceFor(sourceId))
-const list = computed(() => source.value && sourceList(source.value.id, kindId))
-const kind = kindById(kindId)
+const list = computed(() => source.value && sourceList(source.value.id))
 const listFilters = [{ id: 'all', label: '全部插件' }, { id: 'installed', label: '已安装' }]
+const managementViews = [
+  { id: 'installed', label: '已安装' },
+  { id: 'updates', label: '待更新版本' },
+  { id: 'available', label: '可安装插件' },
+]
+const managementView = computed({
+  get: () => managementViews.find(({ id }) => id === route.query.view)?.id ?? 'installed',
+  set: (view) => router.replace(pluginManagementLocation(view)),
+})
+const managementPlugins = computed(() => plugins.filter((plugin) => {
+  if (managementView.value === 'updates') return pendingVersion(plugin)
+  if (managementView.value === 'available') return !installations[plugin.id] && sourceFor(plugin.source)?.enabled
+  return installations[plugin.id]
+}))
 const dateTime = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
 const name = ref('')
 const address = ref('')
@@ -30,7 +44,7 @@ const formError = ref('')
 const checkedAt = computed(() => source.value?.checkedAt ? dateTime.format(source.value.checkedAt) : '尚未检查')
 
 function location(page = 'sources', id) {
-  return sourcesLocation(tab, kindId, page, id ? { sourceId: id } : {})
+  return sourcesLocation(page, { kind: kindId, ...(id ? { sourceId: id } : {}) })
 }
 
 function sourcePlugins(id) {
@@ -41,9 +55,7 @@ const sourceRows = computed(() => sources.value.map((item) => {
   const entries = sourcePlugins(item.id)
   return { item, host: new URL(item.url).host, count: entries.length, installed: entries.filter((plugin) => installations[plugin.id]).length }
 }))
-const availablePlugins = computed(() => source.value
-  ? sourcePlugins(source.value.id).filter((plugin) => !kind || plugin.kinds.includes(kind.id))
-  : [])
+const availablePlugins = computed(() => source.value ? sourcePlugins(source.value.id) : [])
 
 function matches(plugin, query) {
   return `${plugin.name} ${plugin.publisher} ${plugin.kinds.map((id) => kindById(id).label).join(' ')}`
@@ -61,7 +73,29 @@ function caption(plugin) {
 }
 
 function status(plugin) {
-  return installations[plugin.id] && installations[plugin.id] !== plugin.releases[0] ? '有更新' : undefined
+  const target = pendingVersion(plugin)
+  return target ? `可更新至 v${target}` : undefined
+}
+
+function managementCaption(plugin) {
+  const origin = sourceFor(plugin.source)
+  return [origin?.name, caption(plugin), origin && !origin.enabled ? '来源已停用' : ''].filter(Boolean).join(' · ')
+}
+
+function managementTarget(plugin) {
+  const version = managementView.value === 'updates' ? pendingVersion(plugin) : undefined
+  return sourcePluginLocation(plugin, { version })
+}
+
+async function showAvailable() {
+  await router.replace(pluginManagementLocation('available'))
+  nextTick(() => focusPage())
+}
+
+function resetSourceList() {
+  list.value.query = ''
+  list.value.filter = 'all'
+  nextTick(() => focusPage())
 }
 
 async function subscribe() {
@@ -80,7 +114,28 @@ async function confirmRemoval() {
 </script>
 
 <template>
-  <template v-if="screen === 'sources'">
+  <template v-if="screen === 'plugin-management'">
+    <RouterLink class="menu-card" :to="location()" data-return-focus="sources">
+      <AppIcon name="link" />
+      <span class="row-copy"><strong>插件源</strong><span>{{ sources.filter(({ enabled }) => enabled).length }} 个已启用</span></span>
+      <AppIcon class="arrow-icon" name="chevron" />
+    </RouterLink>
+    <ChoiceGroup v-model="managementView" :choices="managementViews" title="筛选插件管理列表" hide-title />
+    <ul v-if="managementPlugins.length" class="plugin-grid">
+      <PluginRow v-for="plugin in managementPlugins" :key="plugin.id" :plugin="plugin"
+        :to="managementTarget(plugin)" :installed="Boolean(installations[plugin.id])" :caption="managementCaption(plugin)"
+        :status="managementView === 'updates' ? status(plugin) : undefined" />
+    </ul>
+    <EmptyState v-else-if="managementView === 'updates'" icon="refresh" title="没有已发现的插件版本更新"
+      description="检查版本仅查询启用的示例源，不会安装插件。" />
+    <EmptyState v-else icon="browse" :title="managementView === 'available' ? '没有可安装插件' : '还没有安装插件'"
+      :description="managementView === 'available' && sources.length ? '这里只显示已启用的示例源中尚未安装的插件。' : undefined">
+      <RouterLink v-if="!sources.length" class="button outline" :to="location('source-add')" data-return-focus="add-source">添加插件源</RouterLink>
+      <button v-else-if="managementView === 'installed'" type="button" class="button outline" @click="showAvailable">查看可安装插件</button>
+    </EmptyState>
+  </template>
+
+  <template v-else-if="screen === 'sources'">
     <ul v-if="sourceRows.length" class="source-list">
       <li v-for="{ item, host, count, installed } in sourceRows" :key="item.id" class="source-card">
         <RouterLink class="source-card-main" :to="location('source-catalog', item.id)" :data-return-focus="`source-${item.id}`">
@@ -125,13 +180,13 @@ async function confirmRemoval() {
     <ChoiceGroup v-model="list.filter" :choices="listFilters" title="筛选插件" hide-title />
     <ul v-if="filteredSource.length" class="plugin-grid">
       <PluginRow v-for="plugin in filteredSource" :key="plugin.id" :plugin="plugin"
-        :to="sourcePluginLocation(tab, kindId, plugin)" :installed="Boolean(installations[plugin.id])"
+        :to="sourcePluginLocation(plugin, { kind: kindId })" :installed="Boolean(installations[plugin.id])"
         :caption="caption(plugin)" :status="status(plugin)" />
     </ul>
     <EmptyState v-else-if="availablePlugins.length" icon="search" title="没有符合条件的插件">
-      <button type="button" class="button outline" @click="list.query = ''; list.filter = 'all'">查看全部插件</button>
+      <button type="button" class="button outline" @click="resetSourceList">查看全部插件</button>
     </EmptyState>
-    <EmptyState v-else icon="browse" :title="kind ? `此来源没有${kind.label}插件` : '此来源暂无插件'" />
+    <EmptyState v-else icon="browse" title="此来源暂无插件" />
   </template>
 
   <template v-else-if="source && screen === 'source-settings'">

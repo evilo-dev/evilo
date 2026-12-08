@@ -21,11 +21,25 @@ internal class EviloTransitionPayload<T>(initialValue: T, val key: Any?) {
 internal class EviloTransitionPayloadCache<T>(initialValue: T, private val contentKey: (T) -> Any?) {
     private var current = EviloTransitionPayload(initialValue, contentKey(initialValue))
     private var previous: EviloTransitionPayload<T>? = null
+    private var preview: EviloTransitionPayload<T>? = null
+
+    /** A gesture can render the back destination without changing the published route. */
+    fun preview(value: T): EviloTransitionPayload<T> {
+        val key = contentKey(value)
+        return (previous?.takeIf { it.key == key } ?: EviloTransitionPayload(value, key)).also {
+            it.update(value)
+            preview = it
+        }
+    }
+
+    fun clearPreview() { preview = null }
+    fun isPublished(payload: EviloTransitionPayload<T>): Boolean = current === payload
 
     fun target(value: T): EviloTransitionPayload<T> {
         val key = contentKey(value)
         if (current.key != key) {
-            val incoming = previous?.takeIf { it.key == key } ?: EviloTransitionPayload(value, key)
+            val incoming = preview?.takeIf { it.key == key } ?: previous?.takeIf { it.key == key }
+                ?: EviloTransitionPayload(value, key)
             previous = current
             current = incoming
         }

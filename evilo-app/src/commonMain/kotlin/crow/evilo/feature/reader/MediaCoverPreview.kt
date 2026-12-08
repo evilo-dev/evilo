@@ -52,29 +52,6 @@ internal fun mediaCoverPreviewModifier(transitions: SharedTransitionScope, key: 
         clipInOverlayDuringTransition = OverlayClip(shape), zIndexInOverlay = zIndexInOverlay)
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-internal fun DetailCompactToolbar(title: String, onBack: () -> Unit, onSettings: () -> Unit, enabled: Boolean,
-    modifier: Modifier = Modifier, surfaceModifier: Modifier = Modifier,
-    backModifier: Modifier = Modifier, settingsModifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth()) {
-        androidx.compose.material3.Surface(Modifier.matchParentSize().then(surfaceModifier),
-            color = crow.evilo.ui.eviloAppBarColor(MaterialTheme.colorScheme), shadowElevation = EviloElevation.AppBar) {}
-        androidx.compose.material3.TopAppBar(title = {
-            EviloEllipsisText(title, surfaceModifier, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-        }, navigationIcon = {
-            IconButton(onClick = onBack, enabled = enabled, modifier = backModifier) {
-                Icon(EviloIcons.Back, stringResource(Res.string.source_back))
-            }
-        }, actions = {
-            IconButton(onClick = onSettings, enabled = enabled, modifier = settingsModifier) {
-                Icon(EviloIcons.Settings, stringResource(Res.string.detail_settings_title))
-            }
-        }, colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent))
-    }
-}
-
 /** The cover stays under the transparent status bar; only controls consume its inset. */
 @Composable
 internal fun DetailCoverToolbar(onBack: () -> Unit, onSettings: () -> Unit, enabled: Boolean,

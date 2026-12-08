@@ -1,6 +1,8 @@
 package crow.evilo.feature.browse
 
 import crow.evilo.app.PluginConnectionState
+import crow.evilo.feature.library.LibraryIssue
+import crow.evilo.feature.library.MediaLibraryLaunch
 import crow.evilo.model.MediaKind
 import crow.evilo.plugin.catalog.CatalogListing
 import crow.evilo.plugin.catalog.InstalledPlugin
@@ -8,8 +10,31 @@ import crow.evilo.plugin.catalog.PluginRelease
 import crow.evilo.plugin.catalog.PluginRepositoryState
 import crow.evilo.plugin.catalog.PluginBlock
 
-enum class HomeDestination { BROWSE, MORE }
+enum class HomeDestination { BROWSE, HISTORY, UPDATES, FAVORITES }
+enum class HomeMoreDestination { SETTINGS, PLUGINS }
+
+/** Ordered slots are presentation; each destination keeps its identity across media types. */
+data class HomeNavigation(
+    val destinations: List<HomeDestination>,
+    val default: HomeDestination = HomeDestination.BROWSE,
+    val chapterBookmarks: Boolean = false,
+) {
+    init { require(default in destinations && destinations.distinct().size == destinations.size) }
+
+    fun resolve(destination: HomeDestination): HomeDestination = destination.takeIf { it in destinations } ?: default
+}
+
+private val standardDestinations = listOf(HomeDestination.BROWSE, HomeDestination.HISTORY, HomeDestination.UPDATES, HomeDestination.FAVORITES)
+private val readingNavigation = HomeNavigation(standardDestinations, chapterBookmarks = true)
+private val videoNavigation = HomeNavigation(standardDestinations)
+
+val MediaKind.homeNavigation: HomeNavigation get() = when (this) {
+    MediaKind.MANGA, MediaKind.NOVEL -> readingNavigation
+    MediaKind.ANIME, MediaKind.FILM -> videoNavigation
+}
+
 enum class CatalogFilter { ALL, INSTALLED }
+data class BrowseFilters(val query: String = "", val sourceId: String? = null)
 
 data class PluginReleaseChoice(val release: PluginRelease, val blocked: String?, val block: PluginBlock? = null,
     val officialSigner: Boolean = release.signing == null, val sharedPluginData: Boolean = false)
@@ -37,7 +62,8 @@ sealed interface HomePage {
     data class SourceSettings(val id: String) : HomePage
     data class PluginDetail(val key: String, val rememberSourceOnOpen: Boolean = true) : HomePage
     data class ChooseSource(val pluginId: String) : HomePage
-    data class PluginBrowser(val key: String, val rememberSourceOnOpen: Boolean = true) : HomePage
+    data class PluginBrowser(val key: String, val rememberSourceOnOpen: Boolean = true,
+        val targetKind: MediaKind = MediaKind.MANGA, val saved: MediaLibraryLaunch? = null) : HomePage
     data object InstalledPlugins : HomePage
     data class Settings(val section: SettingsSection = SettingsSection.ROOT) : HomePage
     data object SettingsSearch : HomePage
@@ -48,9 +74,11 @@ sealed interface HomePage {
 
 sealed interface HomeOverlay {
     data object ContentKinds : HomeOverlay
+    data object More : HomeOverlay
     data object BrowseSources : HomeOverlay
     data class RemoveSource(val id: String) : HomeOverlay
-    data class ReleaseReview(val key: String, val release: PluginRelease, val openAfterInstall: Boolean = false) : HomeOverlay
+    data class ReleaseReview(val key: String, val release: PluginRelease, val openAfterInstall: Boolean = false,
+        val targetKind: MediaKind? = null) : HomeOverlay
     data class Uninstall(val key: String) : HomeOverlay
 }
 
@@ -65,8 +93,7 @@ data class PluginHomeState(
     val connection: PluginConnectionState = PluginConnectionState(),
     val entries: Map<String, PluginEntry> = emptyMap(),
     val destination: HomeDestination = HomeDestination.BROWSE,
-    val query: String = "",
-    val browseSourceId: String? = null,
+    val browseFilters: Map<MediaKind, BrowseFilters> = emptyMap(),
     val sourceQueries: Map<String, String> = emptyMap(),
     val sourceFilters: Map<String, CatalogFilter> = emptyMap(),
     val installedQuery: String = "",
@@ -86,8 +113,12 @@ data class PluginHomeState(
     /** Search draft/results belong to the search route, not the settings landing grid. */
     val settingsSearchQuery: String = "",
     val settingsSearchSubmittedQuery: String = "",
+    val libraryIssue: LibraryIssue? = null,
 ) {
     val displayedKind get() = pendingKind ?: catalog.selectedKind
+    val rootDestination get() = displayedKind.homeNavigation.resolve(destination)
+    val query get() = browseFilters[displayedKind]?.query.orEmpty()
+    val browseSourceId get() = browseFilters[displayedKind]?.sourceId
     val busy get() = connection.busy || catalog.refreshing || changing || selectingKind
     val error get() = actionError ?: connection.error ?: catalog.error
     val page get() = pages.lastOrNull()
@@ -125,14 +156,20 @@ sealed interface PluginHomeIntent {
         val destination: HomePage = HomePage.Settings(section)) : PluginHomeIntent
     data object ShowInstalled : PluginHomeIntent
     data object ShowContentKinds : PluginHomeIntent
+    data object ShowMore : PluginHomeIntent
     data class SelectKind(val kind: MediaKind) : PluginHomeIntent
+    data class SelectMore(val destination: HomeMoreDestination) : PluginHomeIntent
+    data class DismissExpectedOverlay(val expected: HomeOverlay) : PluginHomeIntent
     data class ShowNsfw(val show: Boolean) : PluginHomeIntent
     data class MergeDuplicatePlugins(val merge: Boolean) : PluginHomeIntent
     data class AddSource(val url: String, val allowHttp: Boolean) : PluginHomeIntent
     data class EnableSource(val id: String, val enabled: Boolean) : PluginHomeIntent
     data class RequestSourceRemoval(val id: String) : PluginHomeIntent
     data class ConfirmSourceRemoval(val id: String) : PluginHomeIntent
-    data class OpenPlugin(val key: String, val rememberSource: Boolean = true) : PluginHomeIntent
+    data class OpenPlugin(val key: String, val rememberSource: Boolean = true, val targetKind: MediaKind? = null) : PluginHomeIntent
+    data class OpenSavedWork(val launch: MediaLibraryLaunch) : PluginHomeIntent
+    data class RecoverSavedWork(val sourceId: String, val installationKey: String,
+        val issue: LibraryIssue) : PluginHomeIntent
     data class ChoosePluginSource(val pluginId: String) : PluginHomeIntent
     data class SelectPreferredInstallation(val key: String) : PluginHomeIntent
     data class ManagePlugin(val key: String, val rememberSourceOnOpen: Boolean = true) : PluginHomeIntent

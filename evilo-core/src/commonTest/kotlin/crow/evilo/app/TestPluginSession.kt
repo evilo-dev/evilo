@@ -10,11 +10,14 @@ import crow.evilo.plugin.api.PluginResult
 import crow.evilo.plugin.api.SourceRequest
 
 internal class TestPluginSession(descriptor: PluginDescriptor, private val closeFailure: Exception? = null,
-    override val verifiedManifestSha256: String = "d".repeat(64)) : MediaSourceSession {
+    override val verifiedManifestSha256: String = "d".repeat(64),
+    override val verifiedPublisherId: String? = null, override val libraryReferencesEnabled: Boolean = false,
+    private val executeRequest: suspend (PluginOperation) -> PluginResult = { error("This fixture does not execute works requests.") },
+) : MediaSourceSession {
     var closeCalls = 0
     override val source = object : MediaSource {
         override val descriptor = descriptor
-        override suspend fun execute(operation: PluginOperation): PluginResult = error("This fixture does not execute works requests.")
+        override suspend fun execute(operation: PluginOperation): PluginResult = executeRequest(operation)
         override suspend fun close() = Unit
     }
     override fun approveImageRequest(url: String, headers: Map<String, String>): SourceRequest {

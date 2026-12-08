@@ -298,14 +298,16 @@ fallback. Browser quotas/eviction remain possible. Native multi-process and
 cross-device synchronization are not implemented. Old JSON/localStorage formats
 are removed without migration; this is first-release development.
 
-The MD3 home has Browse and More destinations and a centered floating media-kind
-selector. Browse contains source-grouped installed plugins, local search, source
-filtering, and one App Bar source-management action. Main row clicks open works
-directly; the independent Info action opens full details without loading a session.
-Source catalogs provide All/Installed filtering and first-install review. More
-lists Settings, Sources, Safety, and About; Settings owns content preferences and
-raw installation management. Compact root pages use a bottom bar; expanded pages
-use a rail. Secondary phone pages hide the bottom bar, and works/reading hides both.
+The home has two destinations: Browse (default) and My. Browse filters installed
+plugins by the current media type, search, and source. A row opens that installed
+copy's works; Info opens plugin details without loading a session. Browse's AppBar
+opens the media-type selector or Plugin Management. Plugin Management checks enabled
+sources with installations for versions; selecting a version still requires review
+before installation. Management and source catalogs are not limited to Browse's type.
+My owns Settings, reading history, favorites, the manga/novel shelf, and the manual
+Work Updates check. Work Updates only reads chapter or episode metadata for favorites.
+The shared ordinary AppBar stays above the body transition; the reader, full-width
+work cover and fullscreen cover preview use their own controls.
 
 Duplicate merging affects display only among verified same-ID installations,
 including separately approved different-publisher copies. Publisher continuity is

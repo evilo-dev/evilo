@@ -1,22 +1,23 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
 import PluginRow from '../components/PluginRow.vue'
 import SearchField from '../components/SearchField.vue'
-import { browsePluginLocation, catalogLocation, sourcesLocation } from '../locations.js'
+import { browsePluginLocation, catalogLocation, pluginManagementLocation, sourcesLocation } from '../locations.js'
 import { kindById, plugins } from '../mock-data.js'
 import { usePreview } from '../prototype.js'
 
 const route = useRoute()
-const { browseQueries, browseSources, installations, isAvailable, sourceFor, sources } = usePreview()
+const { browseQueries, browseSources, installations, isAvailable, sourceFor, sources, focusPage } = usePreview()
 const kind = kindById(route.params.kind)
 const browseSource = computed({
   get: () => browseSources[kind.id] ?? 'all',
   set: (sourceId) => { browseSources[kind.id] = sourceId },
 })
 const enabledSources = computed(() => sources.value.filter(({ enabled }) => enabled))
+const selectableSources = computed(() => sources.value.filter(({ id, enabled }) => enabled || id === browseSource.value))
 const forKind = plugins.filter((plugin) => plugin.kinds.includes(kind.id))
 const installed = computed(() => forKind.filter(isAvailable))
 const emptyTitle = computed(() => {
@@ -33,17 +34,20 @@ const matching = computed(() => {
 function resetFilters() {
   browseQueries[kind.id] = ''
   browseSource.value = 'all'
+  nextTick(() => focusPage())
 }
 </script>
 
 <template>
   <div class="list-toolbar">
     <SearchField v-model="browseQueries[kind.id]" label="搜索已安装插件" />
-    <label v-if="enabledSources.length" class="select-pill">
+    <label v-if="selectableSources.length" class="select-pill">
       <AppIcon name="link" />
       <select v-model="browseSource" aria-label="按插件源筛选">
         <option value="all">全部来源</option>
-        <option v-for="source in enabledSources" :key="source.id" :value="source.id">{{ source.name }}</option>
+        <option v-for="source in selectableSources" :key="source.id" :value="source.id">
+          {{ source.name }}{{ source.enabled ? '' : '（已停用）' }}
+        </option>
       </select>
     </label>
   </div>
@@ -54,15 +58,18 @@ function resetFilters() {
       <ul class="plugin-grid">
         <PluginRow v-for="plugin in matching" :key="plugin.id" :plugin="plugin" installed
           :to="catalogLocation(kind.id, plugin.id)" :details="browsePluginLocation(kind.id, plugin.id)"
-          :caption="`${sourceFor(plugin.source).name} · v${installations[plugin.id]}`"
-          :status="installations[plugin.id] !== plugin.releases[0] ? '有更新' : undefined" />
+          :caption="`${sourceFor(plugin.source).name} · v${installations[plugin.id]}`" />
       </ul>
     </template>
     <EmptyState v-else-if="installed.length" icon="search" title="没有匹配的插件">
       <button type="button" class="button outline" @click="resetFilters">清除筛选</button>
     </EmptyState>
     <EmptyState v-else icon="browse" :title="emptyTitle">
-      <RouterLink class="button outline" :to="sourcesLocation('browse', kind.id)" data-return-focus="empty-sources">查看插件源</RouterLink>
+      <div class="empty-actions">
+        <RouterLink v-if="enabledSources.length" class="button primary" :to="pluginManagementLocation('available')"
+          data-return-focus="available-plugins">查看可安装插件</RouterLink>
+        <RouterLink class="button outline" :to="sourcesLocation('source-add')" data-return-focus="add-source">添加插件源</RouterLink>
+      </div>
     </EmptyState>
   </section>
 </template>

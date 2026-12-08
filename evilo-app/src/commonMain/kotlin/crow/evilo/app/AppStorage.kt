@@ -41,6 +41,7 @@ internal class AppStorage(
     private val lifetime: Job? = null,
     private val closeBackend: suspend () -> Unit = {},
     val fonts: crow.evilo.font.FontFiles = PreviewFontFiles(),
+    val mediaLibrary: crow.evilo.feature.library.MediaLibraryStore = crow.evilo.storage.MemoryMediaLibraryStore(),
 ) {
     private val closeOperations = Mutex()
     private var closed = false
@@ -76,7 +77,7 @@ internal suspend fun createAppStorage(
         val preferences = DataStoreFactory.create(storage = storage, scope = CoroutineScope(Dispatchers.Default + lifetime))
         return AppStorage(preferences, database.catalogs(), database.manifests(), lifetime, closeBackend = {
             closeResources({ database.close() }, { afterDatabaseClose() }, { if (acquired) access?.unlock() })
-        }, fonts = fonts)
+        }, fonts = fonts, mediaLibrary = database.library())
     } catch (failure: Throwable) {
         try { closeResources({ lifetime.cancelAndJoin() }, { database.close() }, { afterDatabaseClose() },
             { if (acquired) access?.unlock() }) }

@@ -22,6 +22,10 @@ fun interface PluginSessionConnector {
         approvedManifestSha256: String?, onPhase: (PluginLoadPhase) -> Unit): MediaSourceSession =
         connect(plugin, release, allowHttp, onPhase)
 
+    /** A pinned session with fresh credentials and no durable guest settings writes. */
+    suspend fun connectForChapterCheck(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
+        approvedManifestSha256: String): MediaSourceSession = error("An isolated chapter-check session is unavailable.")
+
     /** Persist downloaded bytes only after signed loading and installation acceptance both succeed. */
     suspend fun cacheVerifiedManifest(session: MediaSourceSession) = Unit
 }

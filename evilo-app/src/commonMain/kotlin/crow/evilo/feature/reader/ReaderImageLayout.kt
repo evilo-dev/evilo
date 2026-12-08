@@ -6,6 +6,12 @@ import coil3.size.Dimension
 import coil3.size.Size
 import crow.evilo.app.SessionImages
 
+/** Map a persisted source image index into the mixed text, stream, and image viewport. */
+internal fun readerSourceImageUnit(state: MediaBrowserState, imageIndex: Int): Int? {
+    val content = state.content ?: return null
+    return if (imageIndex in content.images.indices) state.readerTextBlocks.size + content.streams.size + imageIndex else null
+}
+
 /** Display groups keep source unit identities; seek, progress and export never use spread indices. */
 internal fun readerDisplayGroups(state: MediaBrowserState, settings: ReaderSettings, wideViewport: Boolean): List<List<Int>> {
     val content = state.content ?: return emptyList()
@@ -17,6 +23,9 @@ internal fun readerDisplayGroups(state: MediaBrowserState, settings: ReaderSetti
 
 internal fun readerDisplayIndex(groups: List<List<Int>>, sourceUnit: Int): Int =
     groups.indexOfFirst { sourceUnit in it }.takeIf { it >= 0 } ?: 0
+
+internal fun readerIntersectsViewport(offset: Int, size: Int, start: Int, end: Int): Boolean =
+    size > 0 && end > start && offset < end && offset.toLong() + size > start
 
 internal fun readerImageRequest(images: SessionImages, url: String?, headers: Map<String, String>, attempt: Int,
     widthPx: Int, heightPx: Int, wholePage: Boolean): ImageRequest? {

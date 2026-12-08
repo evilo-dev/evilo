@@ -33,8 +33,11 @@ class EviloMotionTest {
     }
 
     @Test
-    fun pageMotionUsesOneDistanceDurationAndCurve() {
-        assertEquals(20f, EviloMotion.PageSlideDistance.value)
+    fun pageSlideUsesItsOwnTimingWithoutChangingSharedCoverMotion() {
+        assertEquals(40f, EviloMotion.PageSlideDistance.value)
+        assertEquals(56f, EviloMotion.NavigationSlideDistance.value)
+        assertEquals(380, EviloMotion.navigationSpec<Float>().durationMillis)
+        assertEquals(EviloMotion.NavigationEasing, EviloMotion.navigationSpec<Float>().easing)
         assertEquals(460, EviloMotion.spatialSpec<Float>().durationMillis)
         assertEquals(EviloMotion.Easing, EviloMotion.spatialSpec<Float>().easing)
     }

@@ -93,7 +93,7 @@ class BrowseProjectionTest {
         assertEquals(BrowseEmptyReason.UNSUPPORTED_KIND, projectBrowse(state, entries, MediaKind.NOVEL).emptyReason)
         val home = PluginHomeState(catalog = state.copy(selectedKind = MediaKind.NOVEL), entries = entries,
             sourceFilters = mapOf("a" to CatalogFilter.INSTALLED))
-        assertTrue(projectSourceCatalog(home, "a").entries.isEmpty())
+        assertEquals(listOf(entry.key), projectSourceCatalog(home, "a").entries.map { it.key })
         assertEquals(1, projectSourceCatalog(home.copy(sourceFilters = emptyMap()), "a").entries.size)
     }
 

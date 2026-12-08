@@ -1,6 +1,34 @@
 package crow.evilo.ui
 
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/** Reserve room for a title and an optional subtitle on every ordinary route. */
+@Composable
+internal fun eviloOrdinaryAppBarHeight(): Dp {
+    val typography = MaterialTheme.typography
+    val lines = with(LocalDensity.current) {
+        typography.titleLarge.lineHeight.toDp() + maxOf(typography.bodySmall.lineHeight.toDp(), typography.labelSmall.lineHeight.toDp())
+    }
+    return maxOf(64.dp, lines + EviloSpacing.Large)
+}
+
+/** An ordinary body reserves this space even when the published route is immersive. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun Modifier.eviloOrdinaryAppBarSpace(): Modifier =
+    windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top))
+        .padding(top = eviloOrdinaryAppBarHeight())
 
 object EviloSpacing {
     val ExtraSmall = 4.dp

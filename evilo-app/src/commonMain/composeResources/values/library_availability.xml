@@ -1,0 +1,16 @@
+<resources>
+    <string name="home_my">My</string>
+    <string name="home_check_installed_updates">Check for installed plugin updates</string>
+    <string name="library_unavailable">This saved work is unavailable.</string>
+    <string name="library_no_installation">The original plugin is not installed.</string>
+    <string name="library_publisher_changed">The installed plugin has a different publisher from the one that supplied this work.</string>
+    <string name="library_kind_unsupported">The installed plugin does not support this work’s type.</string>
+    <string name="library_no_public_reference">This work has no public reference that can be used to reopen it.</string>
+    <string name="library_needs_access">This work requires access through its original plugin.</string>
+    <string name="library_incomplete_chapters">The original plugin did not return a complete list of chapters or episodes.</string>
+    <string name="library_source_changed">The original plugin or its source changed. Try again.</string>
+    <string name="library_request_failed">The original plugin could not load this work. Try again.</string>
+    <string name="library_storage_failed">Saved works could not be accessed. Try again.</string>
+    <string name="library_recovery_original_source">Review original source</string>
+    <string name="library_recovery_browse_settings">Open Browse settings</string>
+</resources>

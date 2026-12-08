@@ -1,0 +1,8 @@
+<resources>
+    <string name="library_favorite_add">Add to favorites</string>
+    <string name="library_favorite_remove">Remove from favorites</string>
+    <string name="library_favorite_save_failed">Could not change this favorite. Try again.</string>
+    <string name="library_saved_chapter_missing">This chapter or episode is no longer in the list. Choose another below.</string>
+    <string name="library_resume_load_failed">Could not load the saved reading position. Try again.</string>
+    <string name="library_position_load_failed">Could not load the saved reading position. Position changes will not be saved until you retry successfully.</string>
+</resources>

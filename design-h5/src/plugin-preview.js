@@ -1,4 +1,4 @@
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { initialInstallations, initialSources, plugins } from './mock-data.js'
 
 export function createPluginPreview() {
@@ -8,6 +8,7 @@ export function createPluginPreview() {
   const sourceLists = reactive({})
   const catalogLists = reactive({})
   const browseSources = reactive({})
+  const checkedVersions = reactive({})
   let newSourceId = 0
 
   const sourceFor = (id) => sources.value.find((source) => source.id === id)
@@ -22,6 +23,8 @@ export function createPluginPreview() {
   }
 
   const isAvailable = (plugin) => !pluginUnavailableReason(plugin)
+  const canCheckPluginVersions = computed(() => plugins.some(isAvailable))
+  const checkPluginVersions = () => checkSources(undefined, true)
 
   function addSource(name, value, allowHttp) {
     let url
@@ -44,14 +47,13 @@ export function createPluginPreview() {
 
   function setSourceEnabled(source, enabled) {
     source.enabled = enabled
-    if (!enabled) clearSourceFilters(source.id)
   }
 
   function removeSource(id) {
     sources.value = sources.value.filter((source) => source.id !== id)
     clearSourceFilters(id)
     for (const plugin of plugins) {
-      if (plugin.source === id) delete installations[plugin.id]
+      if (plugin.source === id) uninstall(plugin)
     }
   }
 
@@ -63,19 +65,30 @@ export function createPluginPreview() {
 
   function uninstall(plugin) {
     delete installations[plugin.id]
+    delete checkedVersions[plugin.id]
   }
 
-  function checkSources(id) {
-    const checked = sources.value.filter((source) => source.enabled && (!id || source.id === id))
+  function checkSources(id, installedOnly = false) {
+    const checked = sources.value.filter((source) => source.enabled && (!id || source.id === id) &&
+      (!installedOnly || plugins.some((plugin) => plugin.source === source.id && installations[plugin.id])))
     const now = Date.now()
-    for (const source of checked) source.checkedAt = now
+    for (const source of checked) {
+      source.checkedAt = now
+      for (const plugin of plugins) {
+        if (plugin.source === source.id && installations[plugin.id]) checkedVersions[plugin.id] = plugin.releases[0]
+      }
+    }
     return checked.length
   }
 
-  function sourceList(id, kind = 'all') {
-    const key = `${id}:${kind}`
-    sourceLists[key] ??= { query: '', filter: 'all' }
-    return sourceLists[key]
+  function pendingVersion(plugin) {
+    const checked = checkedVersions[plugin.id]
+    return checked && installations[plugin.id] && checked !== installations[plugin.id] ? checked : undefined
+  }
+
+  function sourceList(id) {
+    sourceLists[id] ??= { query: '', filter: 'all' }
+    return sourceLists[id]
   }
 
   function catalogList(kind, pluginId, page) {
@@ -90,5 +103,6 @@ export function createPluginPreview() {
   }
 
   return { sources, installations, browseSources, sourceFor, isAvailable, pluginUnavailableReason, addSource, setSourceEnabled,
-    removeSource, checkSources, install, uninstall, sourceList, catalogList, pluginSettings }
+    removeSource, checkSources, canCheckPluginVersions, checkPluginVersions, pendingVersion, install, uninstall,
+    sourceList, catalogList, pluginSettings }
 }

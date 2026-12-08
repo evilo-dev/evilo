@@ -20,8 +20,8 @@ Layout references inform structure, not copied implementation:
 
 - [Material Design 3](https://m3.material.io/): color roles, navigation, shapes,
   interaction states, and accessible controls.
-- Content-led pages keep compact app bars, bottom navigation on phones, and a rail
-  on wider windows.
+- Content-led pages keep a fixed AppBar. A floating capsule overlays the root
+  content on both compact and expanded windows.
 - Settings groups stay rounded, with readable separation between titles,
   descriptions, and actions.
 - Mobile layout references add no second component library.
@@ -37,10 +37,11 @@ Implementation owners:
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloToast.kt` | Single floating notification, timeout, dismissal, optional action |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloComponents.kt` | Search fields, section headings, empty states, settings rows |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloGlassSurface.kt` | Theme-aware translucent cards and soft highlights |
+| `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloNavigationGlass.kt` | Backdrop blur, tint, edge, shadow, and selected fill for the capsule and its menus |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloEdgeFade.kt` | Transparent vertical edge masks for works lists |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloAsyncImage.kt` | Shared Coil loading, retry, errors, and natural-ratio rendering |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloImageError.kt` | Localized, redacted image diagnostics and copy/retry actions |
-| `evilo-app/src/commonMain/kotlin/crow/evilo/feature/browse/PluginNavigation.kt` | Bottom navigation, navigation rail, content-type selector |
+| `evilo-app/src/commonMain/kotlin/crow/evilo/feature/browse/PluginNavigation.kt` | Floating home capsule, its menus and selected indicator, root scroll visibility |
 | `evilo-web/src/webMain/resources/styles.css` | The HTML loading screen before shared Compose content is ready |
 
 ## Colors
@@ -85,10 +86,10 @@ Surface levels provide hierarchy without stacking shadows:
 | Role | Light | Dark | Use |
 | --- | --- | --- | --- |
 | `surfaceContainerLowest` | `#FFFFFF` | `#0C1210` | Lowest neutral level |
-| `surfaceContainerLow` | `#F0F5F3` | `#19231F` | Search fields, settings details, rail |
-| `surfaceContainer` | `#E9F0EE` | `#1E2924` | App bars, bottom navigation, neutral badges |
+| `surfaceContainerLow` | `#F0F5F3` | `#19231F` | Search fields, settings details |
+| `surfaceContainer` | `#E9F0EE` | `#1E2924` | App bars, neutral badges |
 | `surfaceContainerHigh` | `#E2EAE7` | `#28342E` | Higher neutral level |
-| `surfaceContainerHighest` | `#DCE4E1` | `#334039` | Image placeholders |
+| `surfaceContainerHighest` | `#DCE4E1` | `#334039` | Image placeholders and the backing on inactive capsule end controls |
 
 Use primary roles for selection and enabled primary actions. Use
 `onSurfaceVariant` for authors, dates, counts, and descriptions. Use error roles
@@ -233,9 +234,9 @@ spacing scales.
 | Medium shape, 16 | Media covers only, chapter rows, settings groups, source input |
 | Large shape, 24 | Plugin cards, grouped settings, empty states, selector choices |
 | Extra-large shape, 28 | Material dialogs and sheet top corners |
-| Pill/circle | Search fields and standard Material buttons; content selector uses a bounded four-to-six-lobed morph |
+| Pill/circle | Search fields and standard Material buttons |
 | Outline | 1, using `outlineVariant`; selected choices use `primary` |
-| Elevation | Flat cards at 0; app bars at 3; content-selector FAB at 6 |
+| Elevation | Flat cards at 0; app bars at 3; floating controls at 6 |
 | Icons | 24 viewport/action size, 18 inline size; restored 2.2-unit rounded outlines, no oversized filled silhouettes; settings uses one hollow six-tooth 2.8-unit Outline vector based on the supplied reference; selector has no secondary chevron |
 | Plugin avatar | 48 with medium rounded shape |
 | Plugin row action | One 48-touch-target Info action in a 16-radius container; no separate trailing chevron |
@@ -276,41 +277,39 @@ semantics.
 
 ## Navigation and responsive layout
 
-- Below 600 wide, use Material `NavigationBarItem`s with Browse and More over a
-  full-width, bottom-inset-painted surface. Reserve an 88-wide center slot for the
-  64dp content-selector FAB, raised 24 above the bar. The bar has a transparent
-  concave notch following the animated FAB contour, with 12dp rounded shoulders
-  and at least 8dp clearance (plus conservative sampling slack). The background must not
-  paint behind the button. The current media type sits below the notch at 80dp
-  from the dock top. Each media type has a distinct four-to-six-lobed outline;
-  changing the selection morphs directly to that outline over 320ms. The FAB and
-  notch read the same animation value in outline/draw phases, not page models.
-  There is no independent idle animation; inactive navigation snaps to the selected
-  outline. Active navigation does not wait for a window-focus callback.
-  Compose respects zero motion-duration scale.
-  The centered icon replaces with a fade, bounded scale, and 6dp upward slide over
-  320ms on a transparent background. Its label fades and slides 4dp over the same
-  duration. Shared `EviloAnimatedIcon` and `EviloAnimatedText` components own these
-  replacements; they expose only the current content to accessibility. Outline,
-  icon, and label start together when the displayed selection changes, without a secondary
-  arrow, icon rotation, or idle cycle. Keep the selector an action, not an
-  indeterminate progress semantic. Scroll
-  auto-hide is not implemented; existing keyboard/secondary-page hiding remains.
-- At 600 or wider, use a 96-wide `NavigationRail` with the same destinations and
-  selector. The rail can scroll in short windows.
-- The selector opens one fully expanded bottom sheet, at most 640 wide, with a
-  scrollable two-by-two set of manga, novel, anime, and film/TV choices. Each has
-  an icon, visible installed-plugin count after source/NSFW filtering, and an explicit selected state.
-  Selection disables repeated taps and waits for `SheetState.hide()` to finish
-  before dispatching the selected kind. Keep the sheet composed during dismissal;
-  do not remove the overlay early or add a fixed delay. A sheet-local Material
-  motion scheme uses the same 400ms easing for opening, closing, drag settling,
-  and scrim fading. While a selection is hiding the sheet, choices, drag,
-  outside-click, and Back dismissal are disabled so they cannot interrupt the
-  pending selection. After hide completes, `pendingKind` immediately changes the
-  displayed selection and uses cached per-kind Browse rows while DataStore saves.
-  Persistence remains authoritative; a failed write restores its previous selection.
-  No extra focus wait or fixed post-dismiss delay is added.
+- All root destinations use the same floating icon capsule on compact and wide
+  windows, not a full-width bar or rail. The start control is the current media
+  type; the end control opens More with Settings and Plugin Management. Both
+  menus anchor to those controls rather than opening bottom sheets. The type menu
+  shows the current selection and installed counts for other types. Escape, Back,
+  and outside dismissal close the menu without changing the destination. In keyboard
+  mode Compose requests focus on the current type or first More entry on open,
+  and requests focus on the trigger again if the root stays active after dismissal.
+- The type descriptor supplies the ordered middle slots and default destination.
+  Manga, novel, anime, and film/TV currently offer Browse, History, Updates, and
+  Favorites. Browse is the default. Selecting another type keeps the current
+  destination by ID when the new type supports it; otherwise it uses the new
+  default. A retained destination reads the new type's data, without starting a
+  provider check. A failed preference write restores the committed type.
+- The Compose capsule is 68dp high with 52dp controls, 8dp shell padding and
+  4dp gaps. It sits 12dp above the safe drawing inset. Middle controls can narrow
+  to 48dp before their strip scrolls; the end controls stay in place. The selected
+  surface slides to its next slot over 300ms, with a separate icon tint transition.
+  The capsule and both anchored panels use a bright upper edge, tinted gradient and
+  shadow; the type panel uses 52dp rows with a selected fill and checkmark. Compose
+  blurs the page under those controls with a 16dp `BlurEffect` when supported. It
+  records the page's drawing commands, not a bitmap readback, and filters only the
+  control bounds and a small buffer around them. When blur is unsupported (including
+  Android below API 31), it uses a denser tint with the same edge and shadow. H5 uses
+  CSS `backdrop-filter` with an opaque gradient when the browser lacks support.
+  This does not change the appearance of ordinary bottom sheets.
+- Scroll toward later rows by 24dp to hide the Compose capsule, or back by 16dp to
+  show it; returning to the top also shows it. Its vertical slide runs for 260ms,
+  separately from opacity. An open menu or keyboard focus keeps it visible. Root
+  lists reserve 92dp plus the applicable bottom inset even when the capsule hides,
+  and the fading capsule does not receive or intercept touches. Secondary pages
+  do not show it. H5 uses 40 CSS px toward later items beyond the first 32px of the
+  list, and 24 CSS px in reverse.
 - Main content is centered and capped at 1200. Reading and work details are
   capped at 900. Page padding is based on the remaining content width, not the
   platform name.
@@ -335,13 +334,23 @@ semantics.
   Setting entrances use concise single-line 13.5sp subtitles with ellipsis rather
   than uneven wrapped rows. Selector cards have a minimum, not fixed, height of 128.
 
-The selector filters installed Browse entries by their installed release's kinds;
-source catalogs use the same selected kind and offer their own selector action.
-It is not a destination. Phone secondary pages hide the primary bottom bar and FAB;
-wide secondary pages may retain the rail, while works/reading pages hide it.
-Browse and More are the implemented tabs. Do not add disabled or inert Library,
-History, Updates, or Downloads items merely to fill four navigation slots.
-`LibraryScreen` remains an unconnected foundation, not an implemented bookshelf.
+Browse filters installed plugins by the current media type; source catalogs and
+installation management are not restricted to that type. Browse preserves each
+kind's query, source filter, and scroll position. Opening an installed plugin
+leaves the root capsule behind for catalog, search, work details, and reading.
+
+History, Updates, and Favorites show only the current type. Clearing History
+removes that type's history without clearing reading positions. Anime and film/TV
+show an empty history with an explanation: external players do not report what
+was watched. Manga and novel Favorites switch between Bookshelf (favorite works)
+and Chapters (independent chapter bookmarks). Work details has a separate
+bookmark button beside each supported chapter. The H5 prototype also shows a
+bookmark button in the reader toolbar. Video Favorites lists works only.
+Details, Resume, and exact chapter/episode are distinct row actions. A direct
+Resume or chapter launch returns to the originating list; opening a reader from
+details returns to details first. Updates checks favorited works of the current
+type on request. Plugin release checks remain in More → Plugin Management and
+installation still requires approval.
 
 ## Portable reader
 
@@ -359,16 +368,16 @@ History, Updates, or Downloads items merely to fill four navigation slots.
   Cancelled dragging clears the target without navigation.
 - A grouped rounded settings sheet configures layout, direction, page/width fit,
   theme/light/dark background, page indicator, and text size/line height/margins.
-  It shares the 400ms sheet scheme. Reader sheets use an 82%-opaque surface, lighter
-  scrim and translucent nested groups so the page remains visible for setting previews.
+  It shares the 400ms sheet scheme. The default panel background is 94% opaque, and
+  the scrim outside the panel is 24% opaque. Nested groups remain translucent.
   All modal sheets share `EviloSheetAppearance` and `LocalEviloSheetStyle` for container,
   scrim, nested group and interior-highlight opacity; this is translucency, not a captured blur.
   The effective reader palette covers the page,
   toolbar, bottom controls, safe navigation area, and settings sheet, including the
   LocalEviloDarkTheme value used for sheet icon appearance. Home supplies IME padding
   once; reader bottom controls hide with the shared bar transition while IME is
-  visible, without a second keyboard gap. Browser routes omit the home navigation
-  spacer and width cap; reader content still respects its 900dp viewport bound.
+  visible, without a second keyboard gap. Browser routes omit the home capsule
+  clearance and width cap; reader content still respects its 900dp viewport bound.
   The root alone applies Android system-bar icon mode from the currently connected
   reader registration; exiting/disconnecting restores the application mode, and
   retained outgoing pages do not write window appearance. Fonts open from
@@ -398,8 +407,11 @@ History, Updates, or Downloads items merely to fill four navigation slots.
   editions from titles. Previous/next and chapter-position labels stay inside the current group;
   exact picker/resume indices still address the original source list. Legacy chapters without
   extensions remain flat.
-- Host settings and bounded qualified resume positions persist outside plugin KV.
-  Resume is not a bookshelf/history/download feature. Work-local mode/direction/fit
+- Room stores verified work positions and recent reading outside plugin KV. A
+  manga sample needs a drawn, visible image and stores its source index and scroll
+  offset; novels store a UTF-16 offset from drawn text, not a rendered page number.
+  Preloaded or failed content and external playback do not record reading. Removing
+  history leaves the position available for Resume. Work-local mode/direction/fit
   overrides are separate from globals. Paragraph spacing, page spacing/crop and
   actual platform-capability controls appear in the settings sheet. Keep-screen-on,
   orientation, volume keys and temporary brightness are applied only where supported
@@ -418,13 +430,14 @@ History, Updates, or Downloads items merely to fill four navigation slots.
 
 ## Component and interaction rules
 
-- Keep app bars compact. Browse has one Plugin Sources action. Source management
-  contains Add and an enabled-source check menu; each source catalog has refresh,
-  media selection, and source settings. A connected plugin uses the reader app bar
-  with Back; its catalogue toolbar has one display-settings gear instead of duplicate
-  Search/Close actions. App-bar surfaces and painted status insets use
-  `surface` with the existing 3dp shadow: Default is white in light mode. Bottom
-  navigation retains its own container role.
+- Ordinary routes share one fixed AppBar outside the body transition. Both home
+  and media titles reserve room for a title and subtitle at the current font scale.
+  Plugin Management lists installed copies, checks their enabled sources for new
+  releases, and links to Plugin Sources. A source catalog has Refresh and Source
+  Settings, not a media-type selector. Media catalog, search, and compact details
+  supply the shared bar's title and actions; full-width details, the reader, and
+  fullscreen cover preview draw their own controls. The ordinary bar paints the
+  status inset with `surface` and casts a 3dp shadow.
 - Connected works omit the loaded-work count. Search opens its own route with
   source-scoped history and actual editor focus. Its input has a border but no fill
   or shadow, and the search area uses the same page background as the catalogue.
@@ -474,9 +487,12 @@ History, Updates, or Downloads items merely to fill four navigation slots.
   typography line height and all badge text is vertically centered. Plugin details
   refresh through pull-to-refresh, without a duplicate Check updates app-bar button.
   Pull-to-refresh checks only the current enabled source and rejects repeated
-  requests. Browse is the trailing/right footer action; its Surface paints through
-  the navigation inset with matching system-bar background. Fixed bottom actions use equal widths and
-  heights in a row, or equal full widths when the window or font scale requires a column.
+  requests. The fixed action area puts Browse last when the installed copy can
+  open. If the source is disabled, it offers Enable instead. A selected release
+  that differs from the installed one still requires review before installation.
+  The action surface paints through the bottom system inset. Actions use equal
+  widths and heights in a row, or full widths in a column on narrow windows and
+  at larger font scales.
 - Compact `PluginRow` uses a 48 avatar, name, up to three compact labels, and one
   independent Info action. The rest of the row opens installed works directly or
   explains its blocking condition. Names can use two lines with enlarged fonts;
@@ -511,11 +527,9 @@ History, Updates, or Downloads items merely to fill four navigation slots.
   writes finish before normal store disposal. Browse scrolling has no
   Android IME nested-scroll connection: a scroll must not reopen a keyboard without
   a focused editor. Search actions request the TextField's own focus target.
-- More lists Settings, Plugin Sources, and About; it does not repeat the
-  installed-plugin list or plugin-security essay. Settings omit the duplicate About
-  entrance and use rounded category cards with concise single-line subtitles.
-  Plugins and sources settings omit per-source check times and a redundant installed-
-  plugin-list shortcut; the Sources page and installed Browse actions remain.
+- More opens Settings and Plugin Management without adding a root destination.
+  Settings uses rounded category cards with single-line subtitles and contains
+  About. Plugin Management links to Plugin Sources.
   Privacy/security keeps short signature/network consent guidance, not hashes or
   offline-capability essays; installation consent and host checks remain mandatory.
   AboutLibraries exports actual dependency/license definitions during builds into
@@ -537,11 +551,10 @@ History, Updates, or Downloads items merely to fill four navigation slots.
   are positioned before the precise row is brought into view; inactive outgoing pages
   never scroll or receive new search actions. Opening a result in the originating category
   uses a distinct saved-page key, so Back returns result -> search -> unchanged category.
-  The index targets the separate THEMING and Libraries routes and functional Images controls;
-  it omits the removed `browse.kind` row. The home and intentional source-catalog selectors
-  still persist the existing selected-kind preference, with manga as the fresh default
-  and the prior committed kind restored after a failed write.
-  Simple content switches share a page; source catalogs, source settings, plugin
+  The index targets the separate THEMING and Libraries routes and functional Images controls.
+  Only the root capsule's type selector changes the selected-kind preference.
+  Manga is the fresh default; a write failure restores the previous selection.
+  Root content switches share the shell; source catalogs, source settings, plugin
   details, and raw installation management have their own returnable pages.
 - Use grouped settings with a heading, icon, title, description, and one trailing
   control. Fonts and Images use the same `EviloSettingsGroup` surface, 24dp corners,
@@ -598,11 +611,15 @@ History, Updates, or Downloads items merely to fill four navigation slots.
   exact reviewed release. Keep dialog body text scrollable and bottom actions separate.
 - Approval/source panels use the same type, spacing, shapes, and semantic
   colors as normal pages. Keep signing and HTTP warnings explicit.
-- Icon-only actions have localized content descriptions. The content-selector
-  FAB exposes its current type; selector cards expose their selected state.
-- App Bar Back, system Back, and Escape follow the same order: close a confirmation,
-  Reader -> work details -> works catalog -> previous home page. Local query/filter
-  state and saveable grid/list positions survive returning to their owning page.
+- Icon-only actions have localized content descriptions. The capsule's type button
+  announces the current type; its menu marks the selected type, and primary slots
+  expose their selected state. Keep keyboard focus in the capsule when changing
+  destinations with its buttons.
+- AppBar Back, system Back, and Escape dismiss the active overlay before returning
+  to the preceding page. A chapter opened from details returns to those details;
+  a direct saved-list launch returns to its original list. Details opened from a
+  catalog or search return to that list. Local queries, filters and saveable list
+  positions belong to their respective pages.
 - Missing icons use initials; missing covers use a neutral image outline and label.
   Loading covers retain their fixed catalogue geometry. Weak shimmer accompanies
   a round-ended circular indicator with a 4dp stroke where space permits. Only a percentage
@@ -619,10 +636,10 @@ History, Updates, or Downloads items merely to fill four navigation slots.
   selected hero or compact 2:3 detail cover with rounded overlay clipping; requests remain approved through
   the normal Coil path. Placeholder/error differences crossfade inside those bounds.
   Changed URLs or missing/offscreen counterparts fall back to ordinary transitions.
-  Details-to-catalog Back starts the shared cover bounds and the same 20dp
-  slide/crossfade only after the platform gesture completes. Drag progress never
-  changes the page targets; cancellation leaves details unchanged. App-bar/system
-  release/Escape all publish the route once and use the ordinary transition. Cover errors
+  Details-to-catalog predictive Back can show the previous body and shared cover
+  bounds before navigation commits. Canceling restores the original body without
+  changing the route or the ordinary AppBar. Toolbar Back and Escape start the
+  same slide/crossfade without a drag preview. Cover errors
   show a compact category and individual actions, with Details retaining retry
   when two 48 targets do not fit. A narrow cover prioritizes Retry over Info.
   Transient typed cover network/HTTP 408/5xx failures may automatically retry twice
@@ -636,8 +653,8 @@ History, Updates, or Downloads items merely to fill four navigation slots.
   unbounded Compose constraints, while Fit still displays the entire image.
 - Transient operation failures and installation notices use one non-modal popup,
   not a card or list item inserted into page content. Phone notifications sit at
-  the bottom center of the content region, above primary navigation; wide layouts
-  use its bottom end. Width is capped at 480. Notifications use a rounded MD3
+  the bottom center of the content region, above a visible capsule; wide layouts
+  use the bottom end. Width is capped at 480. Notifications use a rounded MD3
   surface, floating elevation, a localized Close action, and optional Browse/Retry.
   Showing or dismissing a notification must not change page padding or list position.
 - A notification starts closing after 5 seconds. New notifications replace the old
@@ -651,63 +668,61 @@ History, Updates, or Downloads items merely to fill four navigation slots.
   Apply IME padding once around the home layout. Home and media browsing/search
   app bars remain mounted at their normal height, position, surface and elevation
   while the keyboard opens/closes; do not animate their visibility from IME state.
-  Compact navigation and reader bottom chrome may still hide for the keyboard.
-  Android visibility uses target IME visibility for layout/chrome, not page Back
+  The home capsule and reader bottom controls may hide for the keyboard.
+  Android uses target IME visibility for layout and controls, not page Back
   enablement; ordinary Browse scrolling does not drive IME visibility. Other
-  platforms use their provided IME inset height.
-  Notifications follow the resized content anchor without
-  adding their own IME padding. Compact navigation paints its own system-bar inset;
-  a sibling spacer preserves that inset when navigation is hidden.
+  platforms use their provided IME inset height. Notifications follow the resized
+  content anchor, keep clear of a visible capsule, and add no IME padding of their own.
   Android keeps `adjustResize` and AndroidX edge-to-edge window setup. Status bars
   are transparent from API 24; navigation bars are transparent from API 26 with
   light/dark icon appearance following the resolved appearance mode. API 24-25 retain a dark
   navigation surface in light mode because they cannot draw dark navigation icons.
   API 29+ platform status/navigation contrast scrims are disabled; shared Compose
   surfaces and their existing insets remain responsible for the background.
-  App-bar Surface paints the complete status-bar area before applying control
-  insets; inset padding must not sit outside its painted background. Home owns this
-  area on ordinary pages; browser/reader routes own it themselves, without a parent
-  top spacer. The app-bar shadow begins below the toolbar, not below the status bar.
+  The ordinary AppBar surface paints the status-bar area before insetting its
+  controls. Its body reserves the same top space even when it is only being
+  previewed from an immersive route. Immersive work details, cover preview and
+  the reader manage their own insets without that space. The ordinary AppBar's
+  shadow begins below the toolbar, not below the status bar.
   Platform launchers do not consume IME insets. Android registers its root-only
   first-Back callback before Compose; nested page handlers retain priority.
-- `EviloMotion` defines 460 ms page/shared-spatial transitions, 220 ms
-  component/effect transitions, 180 ms exit fades, 320 ms icon/text replacements,
-  400 ms sheet transitions, and 560 ms slow Material spatial transitions.
-  The shared cubic easing is `(0.4, 0, 0.2, 1)`, with no overshoot. All page returns
-  use the ordinary slide/fade; platform gesture progress does not drive a second
-  page effect or seek fraction. `EviloTheme` supplies the ordinary Material scheme;
-  the media selector scopes `EviloMotion.SheetScheme` to its sheet so a closing
-  sheet does not use the much shorter ordinary component exit fade.
-- Ordinary page navigation uses the same synchronous 20dp slide and crossfade as
-  Browse/More tab changes, with equal entering/exiting distances and 460ms duration.
-  Back reverses the direction; the old page does not move by a separate quarter
-  distance or shrink. The page-transition chooser is removed: old persisted
-  choices remain decodable but UI always uses slide-and-fade. Different routes
-  at the same depth use the forward slide
-  direction; same-route data updates do not restart navigation. RTL reverses slide direction.
-  Outgoing content stays mounted until the full transition finishes.
-  Browse/More share a stable home-shell key, keeping their toolbar and navigation
-  mounted. Nondirectional content replacements retain the 220ms fade.
-  Preserve each tab's saveable key while the toolbar and navigation remain mounted.
+- `EviloMotion` defines 460 ms shared spatial transitions, 220 ms component
+  effects, 180 ms component exit fades, 320 ms icon/text replacements, 400 ms
+  sheet transitions, and 560 ms slow Material spatial transitions. The shared
+  cubic easing is `(0.4, 0, 0.2, 1)`, with no overshoot. Reader settings use the
+  separate `EviloMotion.SheetScheme` so the sheet does not close with the shorter
+  component fade. The type and More popups are not sheets.
+- Ordinary navigation slides only the body over 380ms with cubic easing
+  `(0.48, 0.19, 0.10, 1)`. On forward navigation, the incoming body travels
+  56dp and the outgoing body travels 28dp in the opposite direction. Back reverses
+  those positions; RTL mirrors them. The incoming opacity changes over 200ms after
+  32ms, and the outgoing opacity over 150ms after 48ms. Root destinations use their
+  order in the current type's capsule. Type changes use a 220ms fade without a slide.
+  The AppBar stays mounted and follows the committed page. Predictive Back seeks
+  within the same body transition. Same-route data updates do not restart navigation.
+  Keep the root shell key stable and save each list under its type and destination key.
+  H5 uses the same times and distances in CSS px, fades the catalog body without
+  moving its fixed controls, and disables the animations for reduced motion.
   Animation maps use identity-hashed payload holders, not full page data. Same-route
   updates refresh the holder's observable content without restarting a transition;
   route changes retain the outgoing snapshot and its saveable page key.
   Outgoing pages must not receive pointer, keyboard, or Back actions. Clip slides
   to the content bounds. Keep the home focus target outside animated page copies;
   keep focus requests on active pages, not retained outgoing copies.
-- Platform Back handlers consume gesture events without seeking or changing any
-  page targets during drag. Normal flow completion dispatches one return; a
-  canceled flow dispatches none. App-bar, system release, and Escape all publish
-  the same destination and let `EviloPageTransition` play the ordinary 20dp/460ms
-  slide-and-fade once. Shared covers match their ordinary bounds transition.
-  There is no separate predictive geometry, commit/rewind animation, or adopted
-  preview payload. Reader/Details own only nested media returns; catalog/disconnected
-  Back and browser Close use the home transition. The parent's platform handler
-  is disabled while the browser mounts the appropriate child callback. Callback
-  state is scoped to session/kind; live controller, connection, and installation
-  checks reject replaced callbacks. Back received during an unfinished enter waits
-  for the mounted transition to settle, then returns once; cancel leaves it intact.
-  A reserved route key prevents concurrent requests from returning it twice.
+- `EviloPageTransition` can mount the preceding body during predictive Back. The
+  published route, ordinary AppBar and input ownership stay with the current
+  page; the previous page uses its own insets and cannot receive input. Normal
+  flow completion commits one return and finishes the body transition from the
+  held fraction. Canceling restores the original body. When returning would
+  require a fresh saved-work session, the previous route is resolved only after
+  commit. AppBar Back and Escape use the same return action without a preview.
+  Reader and details own nested media returns; direct saved launches, catalog,
+  disconnected Back and browser Close use the home transition. The parent
+  disables its own platform callback while the browser registers the appropriate
+  handler. Session, page and overlay checks reject callbacks whose origin changed.
+  Back during an unfinished enter waits for it to settle before returning; a
+  canceled request leaves the enter intact. Concurrent requests cannot return
+  the same route twice.
   Preserve saveable page keys and sessions until the ordinary outgoing page leaves.
   `AppPluginController.retainSession()` gives each mounted browser a closeable session
   lease. Navigation detaches the original active session immediately, while its approved
@@ -728,8 +743,8 @@ History, Updates, or Downloads items merely to fill four navigation slots.
   and route intact. Visible toolbar Back/Close may return while IME is open.
   Desktop closes its window; web/iOS explain that the host window must be closed instead.
   Overlays retain Material dismissal behavior. Older devices and instant Back/Escape
-  use the same completed-return action without gesture progress. App bars and primary
-  navigation retain hidden system-inset padding so system-bar areas stay reserved.
+  use the same completed-return action without gesture progress. The root lists keep
+  their bottom safe area and capsule clearance when the capsule hides.
 - Media-type/source-filter content, app-bar titles, selector icons, search-clear
   actions, progress visibility, selection colors, and changing footer
   sizes use shared component specs. Progress indicators overlay the content edge,
@@ -760,6 +775,5 @@ History, Updates, or Downloads items merely to fill four navigation slots.
   stops when the browser requests reduced motion.
 
 These are implementation rules, not a claim that every platform has been built
-or visually inspected. Bounded reading resume and a dependency-license page exist
-in source; a bookshelf, complete history, offline downloads, synchronization and an
-in-app video player remain separate work.
+or visually inspected. Offline downloads, synchronization, video resume and an
+in-app video player are outside this implementation.

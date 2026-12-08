@@ -24,8 +24,8 @@ class EviloSheetAppearanceTest {
     }
 
     @Test
-    fun existingGlassDefaultsRemainSharedAndInvalidOpacityIsRejected() {
-        assertEquals(0.82f, EviloSheetStyle().containerOpacity)
+    fun sharedSheetDefaultsAndInvalidOpacityRejection() {
+        assertEquals(0.94f, EviloSheetStyle().containerOpacity)
         assertEquals(0.24f, EviloSheetStyle().scrimOpacity)
         assertFailsWith<IllegalArgumentException> { EviloSheetStyle(containerOpacity = Float.NaN) }
         assertFailsWith<IllegalArgumentException> { EviloSheetStyle(scrimOpacity = 1.1f) }

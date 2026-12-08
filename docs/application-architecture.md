@@ -43,15 +43,17 @@ isolated `koinApplication`; `KoinIsolatedContext` exposes it to Compose. Do not
 call global `startKoin()` from platform launchers or pages.
 
 `eviloCoreModule()` supplies the host descriptor, app-controlled trusted keys,
-typed DataStore, catalog DAO, host-only signed-manifest cache DAO, one Ktor client/transport, preferences repository,
-catalog repository, session factory, connection controller, home store,
-`AppearanceSettingsStore`, and `ReaderSettingsStore`. The two settings stores
-restore before environment publication and have no Compose dependencies.
+typed DataStore, catalog/library/signed-manifest DAOs, one Ktor client/transport,
+preferences repository, catalog repository, session factory, connection controller,
+home store, and appearance and reader stores. `ReaderExperienceStore` records
+viewport positions and reading events in the library DAO. `MediaLibraryUpdates`
+checks chapters independently of the active connection. The stores have no Compose
+UI dependencies.
 `eviloUiModule()` supplies one `EviloImages` instance and Coil loader, the platform
 `FontFiles`, `AppFontLoader`, and `FontSettingsStore`. The font store restores saved
 files before the environment is published; SYSTEM DEFAULT needs no font download.
-`MediaBrowserController` is a Koin factory parameterized by session and media
-kind, not an application singleton.
+`MediaBrowserController` is a Koin factory parameterized by the verified session,
+requested media kind, and source-qualified installation key, not an application singleton.
 
 Initialization loads Room records, retries pending plugin-data deletions, reads
 preferences, and restores only stored subscriptions, cached catalogs, and
@@ -68,10 +70,10 @@ precede this common surface; desktop uses the common surface in its existing
 window, and web uses matching HTML until Compose is ready. Pending Android LAN
 permission uses `AppStartup()` without opening storage or starting requests.
 
-One supervisor scope belongs to the environment. Normal disposal attempts every
-step in order: home store, appearance store, reader settings store, font store,
-owned decoded font faces, connection controller,
-Coil, HTTP transport, app scope, DataStore/Room/backend, and Koin. `closeResources()` preserves later failures as
+One supervisor scope belongs to the environment. `AppEnvironment.close()` closes
+home, cancels and joins work checks, closes app-owned settings stores, and drains
+queued reading writes before closing storage. It also releases font faces, active
+and detached plugin sessions, Coil, HTTP, the app scope, and Koin. `closeResources()` preserves later failures as
 suppressed exceptions rather than skipping the remaining resources. A startup
 retry waits for the previous environment to finish closing before opening the
 same DataStore files.
@@ -111,18 +113,23 @@ Production labels use Compose string resources. Pages must not create
 repositories, clients, databases, or private coroutine scopes for these actions.
 Local unsubmitted form text and version selection may remain Compose state.
 
-- `PluginHomeStore` owns the Browse/More destination, typed `HomePage` return stack,
-  local/source search and filtering, display projections/counts, mutation status,
-  and one `HomeOverlay`. Sources/settings/details are pages; temporary selectors
-  and approval/source-removal/uninstall confirmations replace one another.
-  Catalog checks have a separate operation scope, so local search and navigation
-  remain usable while refresh runs. Returning from Add Source or source selection
-  cancels obsolete navigation-producing work, not unrelated preference commits.
-  Catalogue entry maps and per-kind Browse projections are prepared on Default;
-  connection/check/error-only emissions reuse them. Obsolete catalogue preparations
-  are not published. `pendingKind` gives immediate visual feedback after actual
-  sheet hide while the saved selection commits, then clears or rolls back on failure.
-  Source-qualified action keys and all verification policies remain unchanged.
+- `PluginHomeStore` owns the primary `HomeDestination`, the `HomePage` return stack,
+  per-kind Browse queries and source filters, display projections/counts, mutation
+  status, and one `HomeOverlay`. `MediaKind.homeNavigation` declares the ordered
+  capsule destinations, the default, and whether Favorites offers chapter bookmarks.
+  Selecting a kind retains the current destination by ID if present; otherwise the
+  new kind's default applies. `pendingKind` closes the popup and displays cached
+  Browse rows or the new kind's local library query while DataStore saves. A failed
+  write restores the previously committed kind. Switching kinds does not start a
+  chapter check or open a plugin. The root body saves list state by kind and destination.
+  Settings and Plugin Management are pages opened from the capsule's More menu.
+  The two capsule menus and approval/source-removal/uninstall confirmations are
+  overlays; Back dismisses an overlay before changing the page. Catalog checks have
+  a separate operation scope, so local search and navigation remain usable during
+  refresh. Returning from Add Source or source selection cancels obsolete work that
+  would navigate, not unrelated preference commits. Catalogue entries and per-kind
+  Browse projections are prepared on Default; status-only emissions reuse them.
+  Source-qualified action keys and verification policies remain unchanged.
 - `AppPluginController` owns installing/opening/closing signed media sessions and
   reports precheck, package verification, negotiation, and installation-recording
   phases. Approval rechecks the exact reviewed release against the current catalog.
@@ -133,16 +140,16 @@ Local unsubmitted form text and version selection may remain Compose state.
   details, chapters, retry, and back. Its route closes the controller/session and
   image scope when it leaves composition. `MediaBrowserState.backDestination()`
   supplies the same previous-page snapshot to both preview and committed Back.
-  Shared `EviloPredictiveBackHandler` retains progress, swipe edge, and vertical
-  touch movement in portable `EviloBackEvent` values. It mounts a previous page
-  through `SeekableTransitionState`, keeps both pages alive, and transforms the
-  full outgoing page with gesture-following geometry, separately from the ordinary
-  page slide/fade. Identity-hashed payload holders keep catalogue contents out of
-  animation map hashing; same-route updates change their observable content without
-  starting another transition. Commit keeps the preview mounted until the route
-  observes the navigation change and reuses the preview destination payload.
-  It does not dispatch intents while swiping; cancellation restores the page and
-  completion commits Back only if the navigation key still matches. Back during a
+  The home shell owns a single ordinary AppBar outside `EviloPageTransition`.
+  Catalog, search, and compact work details publish their title/actions by route
+  key through `MediaBrowserBarHost`; immersive pages keep their own controls.
+  `EviloPredictiveBackHandler` can seek the ordinary body transition toward a
+  read-only previous-page snapshot. It neither dispatches intents nor transfers
+  input or AppBar ownership while swiping. A cancelled gesture restores the
+  current body; successful completion dispatches Back once if its route still
+  matches and adopts the already-mounted preview. Destinations that must resolve
+  a saved work session have no preview. Identity-hashed holders keep catalogue
+  contents out of animation map hashing; same-route updates do not restart motion. Back during a
   mounted forward enter waits for idle before returning; canceled/stale requests
   cannot discard that entry. App-bar/Escape and parent browser close use the queued
   action, while predictive handlers receive raw navigation dispatch. Catalog Back
@@ -160,8 +167,9 @@ Local unsubmitted form text and version selection may remain Compose state.
   mutation, awaits its transient completion revision and first committed draw,
   then reveals colors through a circular mask. It never mounts a second app/session
   tree or exports a frame. Reduced motion, unavailable/oversized capture, failure,
-  resize, and disposal release or bypass the mask. App bars paint before status
-  padding; browser/reader own that area instead of a home parent spacer.
+  resize, and disposal release or bypass the mask. The ordinary AppBar paints
+  the status area before insetting its controls. Immersive details, cover preview
+  and reading handle their own insets.
 - `LatestOperation` cancels obsolete jobs and waits for their operation mutex
   before replacements execute. Generation checks prevent old failure/finalization
   callbacks from changing the new operation's state. Explicit `cancel()` preserves
@@ -219,7 +227,8 @@ crossfade, and the home progress bar stays hidden on this route.
 scope connects catalog/detail cover bounds. Sharing matches image scope, media ID,
 and URL. Details-to-catalog predictive Back seeks that same transition with gesture
 progress and settles/cancels its cover geometry without replaying the forward
-animation. Other predictive destinations retain the full-page geometry.
+animation. An immersive route can preview an ordinary body without publishing
+that body's AppBar.
 The image still loads through the approved Coil request path; cached covers avoid
 another fade. First results and reader responses fade in once; keyed lazy-item
 animations handle pagination and chapter arrival without replaying during scroll.
@@ -229,6 +238,42 @@ cannot restore text/results from an old session. App Bar/system/Escape return ha
 current confirmation or nested reader page before leaving the works session.
 Source removal, uninstall, media-kind changes, and newly hidden NSFW routes cannot
 retain an active browser for an invalid installation.
+
+## Saved works and manual chapter checks
+
+`MediaLibraryWorkKey` combines the original source ID, the qualified `MediaId`
+(plugin ID, kind, provider work ID), and the verified publisher key's SHA-256
+fingerprint. Neither a release version nor a URL identifies a work. Room stores
+bounded display text and, when available, a provider-declared public reopening
+URL. It does not store authenticated cover/playback URLs, headers, or credentials.
+Disabling or uninstalling the plugin leaves the work, favorites, bookmarks, and
+positions intact; installing a same-ID plugin from a different publisher does not
+restore access. A manga or novel chapter bookmark stores a stable chapter ID,
+display title and time for a verified work. Bookmarking a chapter does not favorite
+its work, count a read, or affect update checks. `clearHistory(kind)` removes only
+that kind's history and rejects delayed reads at or before its cutoff. It does not
+remove reading positions or bookmarks.
+
+Saved opens validate the installation and publisher for the requested work kind.
+They do not change Browse's media kind or its preferred installation. The browser
+uses the stored public reference to obtain `DETAILS` and `CHAPTERS`, without
+scanning the catalog. Resume reads the latest committed position after flushing
+queued writes; an exact chapter launch takes its ID from the bookmark or update row.
+If the requested chapter is absent, only a complete result can establish that it
+is missing. Both actions return to their originating list when launched directly;
+opening a chapter or resuming from details returns to details.
+
+`MediaLibraryUpdates.refresh(kind)` snapshots favorites and their generations,
+then checks only that kind. One check runs at a time. It opens a separate session
+for each pinned installation group with scratch guest storage and no transferred
+foreground credentials. It requests only details
+and chapters. The first complete success records a baseline; subsequent complete
+lists record previously unseen stable chapter IDs. Partial responses, provider
+failures and access requirements leave the baseline intact. Publication checks the
+pinned installation, its enabled source, and the favorite generation before the
+Room transaction can write. Removing/re-adding a favorite starts a new baseline.
+This is a manual check, separate from plugin version checks; it neither logs in
+nor schedules notifications or automatic upgrades.
 
 ## HTTP and image requests
 
@@ -304,12 +349,14 @@ permits guest KV callbacks. The protocol comments live in
 `PluginProtocol.kt` in the [`evilo-library`](https://github.com/evilo-dev/evilo-library)
 repository.
 
-## Room3 catalog records
+## Room3 catalog and work records
 
-`EviloDatabase.kt` defines a version-1 Room3 database and transactional
-`RoomPluginCatalogStore` DAO. It stores subscriptions, cached catalog JSON,
-installation metadata, mandatory version floors, and pending plugin-data
-deletions. Version codes are indexed as decimal text because the current SQLite
+`EviloDatabase.kt` defines the version-4 Room3 database. `RoomPluginCatalogStore`
+stores subscriptions, cached catalog JSON, installation metadata, mandatory
+version floors, and pending plugin-data deletions. Version 2 added the signed
+manifest cache; version 3 added saved works, and version 4 adds chapter bookmarks.
+Android, iOS, JVM, JS, and Wasm JS register the explicit 1 → 2, 2 → 3, and 3 → 4
+migrations. Version codes are indexed as decimal text because the current SQLite
 Web driver transports numbers through JavaScript doubles; installation JSON is
 checked against its indexed identity and version.
 
@@ -351,8 +398,9 @@ removes its catalog/installation records but retains plugin KV.
 KSP generates `EviloDatabaseConstructor` and DAO/database implementations for
 Android, JVM, both iOS targets, JS, and Wasm JS. `evilo-core/build.gradle.kts`
 uses the `androidx.room3` plugin and exports schemas to `evilo-core/schemas`.
-Schema JSON has not been generated for this implementation; do not invent a
-schema file or claim generation succeeded without a requested build.
+The checked-in version-4 schema includes the bookmark table. A JVM migration test
+covers v3 library data and bookmark persistence after reopening. The schema has
+not yet been compared with a KSP export or exercised by that test.
 
 This app is unreleased. Old snapshot JSON and localStorage implementations are
 removed without migration or legacy-format compatibility code.

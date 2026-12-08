@@ -2,7 +2,10 @@ package crow.evilo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,11 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.dp
 import crow.evilo.appearance.PageTransitionStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -33,9 +36,109 @@ import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/** Mount production transitions; gesture progress must never seek their timeline. */
+/** Mount production transitions for both body previews and commit-only Back destinations. */
 @OptIn(ExperimentalComposeUiApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class EviloPredictiveBackSceneTest {
+    @Test
+    fun heldPreviewMovesOnlyTheBodyAndCommitAdoptsItAfterCancellationLeavesTheRouteIntact() = runTest {
+        var page by mutableStateOf("details")
+        val transition = EviloBackTransitionState(page) { it }
+        val original = transition.target(page)
+        lateinit var scope: CoroutineScope
+        lateinit var back: EviloPredictiveBackAction
+        var navigations = 0
+        var barTitle = ""
+        var barX = -1f
+        val bodyPositions = mutableMapOf<String, Float>()
+        val active = mutableMapOf<String, Boolean>()
+        val scene = ImageComposeScene(400, 800, coroutineContext = backgroundScope.coroutineContext) {
+            scope = rememberCoroutineScope()
+            back = rememberEviloPredictiveBackAction(true, transition, page, page,
+                onBack = { navigations++; page = "catalog" }, previewDestination = { "catalog" })
+            Column {
+                val title = page
+                androidx.compose.runtime.SideEffect { barTitle = title }
+                Box(Modifier.fillMaxWidth().height(64.dp).onGloballyPositioned { barX = it.positionInRoot().x })
+                EviloPageTransition(page, { it }, { if (it == "details") 1 else 0 }, backState = transition) { route ->
+                    val enabled = LocalEviloPageActive.current
+                    androidx.compose.runtime.SideEffect { active[route] = enabled }
+                    Box(Modifier.fillMaxSize().onGloballyPositioned { bodyPositions[route] = it.positionInRoot().x })
+                }
+            }
+        }
+        try {
+            frame(scene)
+            val cancelled = Channel<EviloBackEvent>(Channel.UNLIMITED)
+            val firstGesture = scope.launch { back(cancelled.receiveAsFlow()) }
+            cancelled.trySend(EviloBackEvent(0.55f))
+            framesUntil(scene) { transition.transition.fraction > 0f && bodyPositions.containsKey("catalog") }
+            assertEquals(0, navigations)
+            assertSame(original, transition.transition.currentState)
+            assertEquals("catalog", transition.transition.targetState.key)
+            assertEquals("details", barTitle)
+            assertEquals(0f, barX)
+            assertEquals(true, active["details"])
+            assertEquals(false, active["catalog"])
+            assertTrue(bodyPositions.getValue("details") > 0f)
+            firstGesture.cancel()
+            cancelled.cancel()
+            framesUntil(scene) { firstGesture.isCompleted && transition.transition.targetState === original }
+            assertEquals(0, navigations)
+            assertEquals("details", barTitle)
+            assertEquals(0f, bodyPositions.getValue("details"))
+
+            val committed = Channel<EviloBackEvent>(Channel.UNLIMITED)
+            val secondGesture = scope.launch { back(committed.receiveAsFlow()) }
+            committed.trySend(EviloBackEvent(0.65f))
+            framesUntil(scene) { transition.transition.targetState.key == "catalog" && transition.transition.fraction > 0f }
+            val preview = transition.transition.targetState
+            committed.close()
+            framesUntil(scene) { secondGesture.isCompleted && transition.transition.currentState === preview }
+            assertSame(preview, transition.transition.targetState)
+            assertEquals(1, navigations)
+            assertEquals("catalog", barTitle)
+            assertEquals(0f, barX)
+            assertEquals(true, active["catalog"])
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun openingAndClosingAnOverlayDoesNotReviveAHeldBackGesture() = runTest {
+        var overlay by mutableStateOf(false)
+        val state = EviloBackTransitionState("details") { it }
+        val original = state.target("details")
+        var returns = 0
+        lateinit var scope: CoroutineScope
+        lateinit var back: EviloPredictiveBackAction
+        val scene = ImageComposeScene(400, 800, coroutineContext = backgroundScope.coroutineContext) {
+            scope = rememberCoroutineScope()
+            back = rememberEviloPredictiveBackAction(!overlay, state, "details", "details",
+                onBack = { returns++ }, previewDestination = { "catalog" })
+            EviloPageTransition("details", { it }, { if (it == "details") 1 else 0 }, backState = state) {
+                Box(Modifier.fillMaxSize())
+            }
+        }
+        val events = Channel<EviloBackEvent>(Channel.UNLIMITED)
+        try {
+            frame(scene)
+            val gesture = scope.launch { back(events.receiveAsFlow()) }
+            events.trySend(EviloBackEvent(0.55f))
+            framesUntil(scene) { state.previewing && state.transition.fraction > 0f }
+            overlay = true
+            frame(scene)
+            overlay = false
+            frame(scene)
+            events.close()
+            framesUntil(scene) { gesture.isCompleted && !state.previewing }
+            assertEquals(0, returns)
+            assertSame(original, state.transition.currentState)
+            assertSame(original, state.transition.targetState)
+        } finally {
+            events.cancel()
+            scene.close()
+        }
+    }
+
     @Test
     fun heldSystemGestureLeavesMountedPageIdleThenReleaseStartsOrdinaryReturn() = runTest {
         var page by mutableStateOf("details")
@@ -44,7 +147,7 @@ class EviloPredictiveBackSceneTest {
         val events = Channel<EviloBackEvent>(Channel.UNLIMITED)
         var returns = 0
         lateinit var scope: CoroutineScope
-        lateinit var systemBack: suspend (Flow<EviloBackEvent>) -> Unit
+        lateinit var systemBack: EviloPredictiveBackAction
         val scene = ImageComposeScene(400, 800, coroutineContext = backgroundScope.coroutineContext) {
             scope = rememberCoroutineScope()
             systemBack = rememberEviloPredictiveBackAction(true, state, page, page,
@@ -317,7 +420,7 @@ class EviloPredictiveBackSceneTest {
         val state = EviloBackTransitionState(page) { it }
         var returns = 0
         lateinit var back: () -> Unit
-        lateinit var systemBack: suspend (Flow<EviloBackEvent>) -> Unit
+        lateinit var systemBack: EviloPredictiveBackAction
         lateinit var scope: CoroutineScope
         val scene = ImageComposeScene(400, 800, coroutineContext = backgroundScope.coroutineContext) {
             scope = rememberCoroutineScope()
@@ -334,7 +437,7 @@ class EviloPredictiveBackSceneTest {
             framesUntil(scene) { state.transition.fraction > 0f }
             val firstFraction = state.transition.fraction
             repeat(6) { frame(scene) }
-            assertEquals(96f / EviloMotion.PageDurationMillis, state.transition.fraction - firstFraction, 0.025f)
+            assertEquals(96f / EviloMotion.NavigationSlideMillis, state.transition.fraction - firstFraction, 0.025f)
             val appBarFraction = state.transition.fraction
             assertEquals("catalog", page)
             framesUntil(scene) { !state.ordinaryTransitionRunning && state.transition.currentState.key == "catalog" }
@@ -344,7 +447,7 @@ class EviloPredictiveBackSceneTest {
             framesUntil(scene) { state.transition.fraction > 0f }
             val systemFirstFraction = state.transition.fraction
             repeat(6) { frame(scene) }
-            assertEquals(96f / EviloMotion.PageDurationMillis, state.transition.fraction - systemFirstFraction, 0.025f)
+            assertEquals(96f / EviloMotion.NavigationSlideMillis, state.transition.fraction - systemFirstFraction, 0.025f)
             assertEquals(appBarFraction, state.transition.fraction, 0.05f)
             framesUntil(scene) { !state.ordinaryTransitionRunning && state.transition.currentState.key == "catalog" }
             repeat(8) { frame(scene); assertFalse(state.ordinaryTransitionRunning) }
@@ -362,8 +465,8 @@ class EviloPredictiveBackSceneTest {
         val child = EviloBackTransitionState(media) { it }
         var homeReturns = 0
         var mediaReturns = 0
-        lateinit var nested: suspend (Flow<EviloBackEvent>) -> Unit
-        lateinit var browser: suspend (Flow<EviloBackEvent>) -> Unit
+        lateinit var nested: EviloPredictiveBackAction
+        lateinit var browser: EviloPredictiveBackAction
         lateinit var scope: CoroutineScope
         val scene = ImageComposeScene(400, 800, coroutineContext = backgroundScope.coroutineContext) {
             scope = rememberCoroutineScope()
@@ -410,7 +513,7 @@ class EviloPredictiveBackSceneTest {
         var imeVisible by mutableStateOf(false)
         val state = EviloBackTransitionState(page) { it }
         var returns = 0
-        lateinit var systemBack: suspend (Flow<EviloBackEvent>) -> Unit
+        lateinit var systemBack: EviloPredictiveBackAction
         lateinit var scope: CoroutineScope
         val scene = ImageComposeScene(400, 800, coroutineContext = backgroundScope.coroutineContext) {
             scope = rememberCoroutineScope()

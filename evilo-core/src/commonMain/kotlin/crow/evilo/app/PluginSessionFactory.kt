@@ -38,6 +38,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okio.ByteString.Companion.toByteString
 
 class PluginSessionFactory(
     private val host: HostDescriptor,
@@ -57,13 +58,18 @@ class PluginSessionFactory(
         return connectVerified(plugin, release, allowHttp, approvedManifestSha256, useCachedManifest = true, onPhase = onPhase)
     }
 
+    override suspend fun connectForChapterCheck(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
+        approvedManifestSha256: String): MediaSourceSession = connectVerified(plugin, release, allowHttp, approvedManifestSha256,
+        useCachedManifest = true, onPhase = {}, isolated = true)
+
     override suspend fun cacheVerifiedManifest(session: MediaSourceSession) {
         require(session is PluginMediaSession) { "The verified session must belong to the package loader." }
         withContext(Dispatchers.Default) { session.cacheVerifiedManifest() }
     }
 
     private suspend fun connectVerified(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
-        expectedManifestSha256: String?, useCachedManifest: Boolean, onPhase: (PluginLoadPhase) -> Unit): MediaSourceSession {
+        expectedManifestSha256: String?, useCachedManifest: Boolean, onPhase: (PluginLoadPhase) -> Unit,
+        isolated: Boolean = false): MediaSourceSession {
         val callerContext = currentCoroutineContext()
         suspend fun report(phase: PluginLoadPhase) = withContext(callerContext) { onPhase(phase) }
         val expected = PluginDescriptor(plugin.id, plugin.name, release.version, release.versionCode, release.kinds,
@@ -79,13 +85,18 @@ class PluginSessionFactory(
             (release.maximumHostVersionCode == null || host.appVersionCode <= release.maximumHostVersionCode)) { "Release is incompatible with this host version." }
         val packagePolicy = PackageNetworkPolicy(release.manifestUrl, allowHttp)
         val policy = PluginNetworkPolicy(plugin.id, allowHttp)
-        val store = preferences.pluginSession(plugin.id, publisherStorageKey(plugin.id, release, trustedKeys))
-        val credentials = crow.evilo.plugin.runtime.PluginSessionCredentials(publisherStorageKey(plugin.id, release, trustedKeys), plugin.id)
+        val storageKey = publisherStorageKey(plugin.id, release, trustedKeys)
+        // A manual check cannot mutate the foreground plugin's settings or inherit its accounts.
+        val store = if (isolated) PluginStorageSession(plugin.id,
+            crow.evilo.storage.MemoryDataStore(crow.evilo.storage.EviloPreferencesCodec.fresh()), Mutex(), storageKey)
+        else preferences.pluginSession(plugin.id, storageKey)
+        val credentials = crow.evilo.plugin.runtime.PluginSessionCredentials(storageKey, plugin.id)
         val verificationKeys = releaseVerificationKeys(release, trustedKeys)
         val packages = CachedPackageClient(packagePolicy.manifestUrl,
             PolicyPackageNetworkClient(transport, packagePolicy), manifests,
             expectedManifestSha256.takeIf { useCachedManifest }, ::report)
         var manifestDigest: String? = null
+        var publisherId: String? = null
         val http = PluginHttpClient(transport, policy)
         var loaded: MediaSource? = null
         try {
@@ -103,11 +114,19 @@ class PluginSessionFactory(
                     onNegotiating = { report(PluginLoadPhase.NEGOTIATING) },
                     expectedManifestSha256 = expectedManifestSha256,
                     onManifestChecked = { manifestDigest = it },
+                    onSignerChecked = { algorithm, keyId ->
+                        publisherId = verificationKeys.getPublicKey(algorithm, keyId)?.toByteString()?.sha256()?.hex()
+                    },
+                    chapterCheck = isolated,
                 ) }
             }
             currentCoroutineContext().ensureActive()
+            val publisher = checkNotNull(publisherId) { "The verified signer is unavailable." }
             credentials.bind(checkNotNull(loaded).descriptor.configuration)
-            return PluginMediaSession(BackgroundMediaSource(checkNotNull(loaded), store), http, checkNotNull(manifestDigest), packages, credentials, host)
+            val officialPublisher = trustedKeys.getPublicKey("Ed25519", crow.evilo.plugin.catalog.OFFICIAL_PLUGIN_KEY_ID)
+                ?.toByteString()?.sha256()?.hex() == publisher
+            return PluginMediaSession(BackgroundMediaSource(checkNotNull(loaded), store), http, checkNotNull(manifestDigest),
+                publisher, officialPublisher, packages, credentials, host)
         } catch (failure: Throwable) {
             credentials.close()
             try {
@@ -124,10 +143,13 @@ private class PluginMediaSession(
     override val source: MediaSource,
     private val http: PluginHttpClient,
     override val verifiedManifestSha256: String,
+    override val verifiedPublisherId: String,
+    override val officialPublisher: Boolean,
     private val packages: CachedPackageClient,
     private val credentials: crow.evilo.plugin.runtime.PluginSessionCredentials,
     private val host: HostDescriptor,
 ) : crow.evilo.feature.reader.ConfigurableMediaSourceSession {
+    override val libraryReferencesEnabled: Boolean get() = crow.evilo.feature.library.HOST_MEDIA_LIBRARY_CAPABILITY in host.capabilities
     override val configuration: crow.evilo.plugin.api.PluginConfiguration
         get() = source.descriptor.configuration.let { declared ->
             fun executableGroup(group: crow.evilo.plugin.api.PluginFilterGroup) = group.copy(fields = group.fields.filter { field ->

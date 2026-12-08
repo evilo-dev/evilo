@@ -120,7 +120,7 @@
   background: color-mix(in srgb, var(--background) 95%, transparent);
 }
 
-.app-shell[data-screen='catalog'] .page-body { padding-block-end: calc(86px + var(--inset-bottom)); }
+.app-content[data-screen='catalog'] .page-body { padding-block-end: calc(86px + var(--inset-bottom)); }
 .catalog-page { max-inline-size: 920px; margin-inline: auto; }
 .catalog-search-page .search-field { background: transparent; }
 .query-history { margin-block-start: 16px; }

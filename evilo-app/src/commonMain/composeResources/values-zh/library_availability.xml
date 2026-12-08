@@ -1,0 +1,16 @@
+<resources>
+    <string name="home_my">我的</string>
+    <string name="home_check_installed_updates">检查已安装插件的更新</string>
+    <string name="library_unavailable">此作品暂不可用。</string>
+    <string name="library_no_installation">尚未安装此作品原来使用的插件。</string>
+    <string name="library_publisher_changed">已安装插件的发布者与原来提供此作品的发布者不同。</string>
+    <string name="library_kind_unsupported">已安装的插件不支持此作品的类型。</string>
+    <string name="library_no_public_reference">此作品没有可用于重新打开的公开链接。</string>
+    <string name="library_needs_access">需要通过此作品原来使用的插件获取访问权限。</string>
+    <string name="library_incomplete_chapters">此作品原来使用的插件没有返回完整的章节或剧集列表。</string>
+    <string name="library_source_changed">此作品原来使用的插件或插件源已变更，请重试。</string>
+    <string name="library_request_failed">此作品原来使用的插件无法加载作品，请重试。</string>
+    <string name="library_storage_failed">无法访问已保存的作品，请重试。</string>
+    <string name="library_recovery_original_source">查看原插件源</string>
+    <string name="library_recovery_browse_settings">打开浏览设置</string>
+</resources>

@@ -1,29 +1,42 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import ChoiceGroup from '../components/ChoiceGroup.vue'
 import ComicPage from '../components/ComicPage.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Sheet from '../components/Sheet.vue'
-import { browseLocation } from '../locations.js'
+import { browseLocation, workLocation } from '../locations.js'
 import { chapterGroups, kindById, pluginById, workById } from '../mock-data.js'
 import { novelSection } from '../reader-data.js'
 import { usePreview } from '../prototype.js'
 import { usePageSheet } from '../usePageSheet.js'
 
 const route = useRoute()
-const { browseKind, goBack, readerOptions, recordReading, takeReadingCursor, pluginUnavailableReason } = usePreview()
+const router = useRouter()
+const { browseKind, goBack, readerOptions, recordReading, savedPosition, chaptersFor, pluginUnavailableReason,
+  isChapterBookmarked, toggleChapterBookmark, notify } = usePreview()
 const { sheet, openSheet, closeSheet } = usePageSheet()
 const work = workById(route.params.workId)
 const unavailable = pluginUnavailableReason(pluginById(work.plugin))
 const kind = kindById(work.kind)
-const exitPlugin = route.meta.tab === 'browse' ? browseLocation(browseKind.value) : null
+const exitPlugin = ['browse', 'search'].includes(route.meta.origin) ? browseLocation(browseKind.value) : null
 const manga = work.kind === 'manga'
 const options = readerOptions[work.kind]
-const groups = chapterGroups(work)
-const cursor = ref(takeReadingCursor(work))
+const chapters = chaptersFor(work)
+const groups = chapterGroups(chapters)
+const requestedId = route.params.chapterId
+const requestedIndex = chapters.findIndex(({ id }) => id === requestedId)
+const saved = savedPosition(work, chapters)
+const missingChapter = !chapters.length || (requestedId ? requestedIndex === -1 : saved?.cursor === null)
+const showDetails = missingChapter || (unavailable && ['updates', 'chapters'].includes(route.meta.origin))
+const cursor = ref(requestedId ? Math.max(requestedIndex, 0) * kind.units : saved?.cursor ?? 0)
 const chapter = computed(() => Math.floor(cursor.value / kind.units))
+const bookmarked = computed(() => isChapterBookmarked(work, chapters[chapter.value]?.id))
+const artIndex = computed(() => {
+  const index = work.chapters.findIndex(({ id }) => id === chapters[chapter.value]?.id)
+  return index === -1 ? work.chapters.length : index
+})
 const unit = computed(() => cursor.value % kind.units)
 const group = computed(() => groups.findIndex(({ chapters }) => chapters.some(({ index }) => index === chapter.value)))
 const chapterList = computed(() => groups[group.value].chapters)
@@ -57,8 +70,13 @@ const palettes = [{ id: 'system', label: '跟随应用' }, { id: 'light', label:
 const fits = [{ id: 'page', label: '适应整页' }, { id: 'width', label: '适应宽度' }]
 
 onMounted(() => {
+  if (showDetails) {
+    const target = workLocation(route.meta.origin, work)
+    router.replace({ ...target, query: missingChapter ? { missingChapter: '1' } : { chapter: requestedId } })
+    return
+  }
   if (unavailable) return
-  recordReading(work, cursor.value)
+  recordReading(work, chapters[chapter.value].id, unit.value)
   alignScroll()
   sizeObserver = new ResizeObserver(() => {
     if (continuous.value) alignScroll()
@@ -88,7 +106,7 @@ function alignScroll() {
 function setCursor(next) {
   if (cursor.value === next) return
   cursor.value = next
-  recordReading(work, next)
+  recordReading(work, chapters[chapter.value].id, unit.value)
 }
 
 function resetScrubber() {
@@ -185,12 +203,17 @@ async function revealToolbar() {
   await setControls(true)
   toolbar.value?.querySelector('button')?.focus()
 }
+
+function bookmarkChapter() {
+  const id = chapters[chapter.value].id
+  notify(toggleChapterBookmark(work, id) ? '已收藏章节' : '已取消收藏章节')
+}
 </script>
 
 <template>
-  <section v-if="unavailable" class="reader-unavailable detail-content">
+  <section v-if="unavailable || missingChapter" class="reader-unavailable detail-content">
     <h1 tabindex="-1" data-page-title>{{ work.title }}</h1>
-    <EmptyState icon="book" :title="unavailable">
+    <EmptyState icon="book" :title="missingChapter ? '此章节已失效' : unavailable">
       <button type="button" class="button outline" @click="goBack">返回</button>
     </EmptyState>
   </section>
@@ -199,10 +222,10 @@ async function revealToolbar() {
       @keydown.self="readerKey" @click="toggleControls" @pointerdown="beginSwipe" @pointerup="endSwipe" @pointercancel="pointerStart = null">
       <div class="reader-strip" :data-continuous="continuous" :data-fit="manga ? options.fit : undefined" :style="textStyle">
         <section v-for="index in displayUnits" :key="`${chapter}-${index}`" class="reading-unit" :data-unit="index">
-          <ComicPage v-if="manga" :work="work" :chapter="chapter" :unit="index" />
+          <ComicPage v-if="manga" :work="work" :chapter="artIndex" :unit="index" />
           <div v-else class="novel-text">
-            <h2 v-if="index === 0">{{ work.chapters[chapter] }}</h2>
-            <p v-for="(paragraph, paragraphIndex) in novelSection(work, chapter, index)" :key="paragraphIndex">{{ paragraph }}</p>
+            <h2 v-if="index === 0">{{ chapters[chapter].title }}</h2>
+            <p v-for="(paragraph, paragraphIndex) in novelSection(work, chapters[chapter].id, index)" :key="paragraphIndex">{{ paragraph }}</p>
           </div>
         </section>
       </div>
@@ -213,8 +236,10 @@ async function revealToolbar() {
         <button type="button" class="icon-button" aria-label="返回" @click="goBack"><AppIcon name="back" /></button>
         <div class="reader-title">
           <h1 tabindex="-1" data-page-title>{{ work.title }}</h1>
-          <p>{{ work.chapters[chapter] }}</p>
+          <p>{{ chapters[chapter].title }}</p>
         </div>
+        <button type="button" class="icon-button chapter-bookmark" aria-label="收藏当前章节"
+          :title="bookmarked ? '取消收藏章节' : '收藏章节'" :aria-pressed="bookmarked" @click="bookmarkChapter"><AppIcon name="bookmark" /></button>
         <button type="button" class="icon-button" aria-label="目录" aria-haspopup="dialog" @click="openSheet('chapters')"><AppIcon name="list" /></button>
         <button type="button" class="icon-button" aria-label="阅读设置" aria-haspopup="dialog" @click="openSheet('reader-settings')"><AppIcon :name="manga ? 'settings' : 'font'" /></button>
         <RouterLink v-if="exitPlugin" :to="exitPlugin" replace class="icon-button" aria-label="退出插件"><AppIcon name="close" /></RouterLink>
@@ -225,7 +250,7 @@ async function revealToolbar() {
       <ol v-if="manga" class="reader-thumbnails" :dir="options.direction" aria-label="页面缩略图">
         <li v-for="index in units" :key="index">
           <button type="button" class="reader-thumb" :aria-label="`第 ${index + 1} 页`" :aria-current="index === unit ? 'page' : undefined" @click="jump(chapter, index)">
-            <ComicPage :work="work" :chapter="chapter" :unit="index" decorative />
+            <ComicPage :work="work" :chapter="artIndex" :unit="index" decorative />
           </button>
         </li>
       </ol>
@@ -239,7 +264,7 @@ async function revealToolbar() {
             @pointerdown="dragging = true" @pointerup="dragging = false" @pointercancel="resetScrubber" @blur="resetScrubber" />
           <span>第 {{ ordinal + 1 }} / {{ chapterList.length }} 章</span>
           <div v-if="manga && dragging" class="reader-scrub-preview" :style="{ '--preview-progress': `${visibleUnit / (kind.units - 1) * 100}%` }" aria-hidden="true">
-            <ComicPage :work="work" :chapter="chapter" :unit="visibleUnit" decorative />
+            <ComicPage :work="work" :chapter="artIndex" :unit="visibleUnit" decorative />
           </div>
         </div>
         <button class="icon-button" type="button" aria-label="下一章" :disabled="ordinal === chapterList.length - 1" @click="moveChapter(1)"><AppIcon name="chevron" /></button>

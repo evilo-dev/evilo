@@ -14,8 +14,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.backhandler.PredictiveBackHandler
 import androidx.compose.ui.platform.LocalInspectionMode
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emptyFlow
@@ -24,30 +26,48 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Platform events are consumed until release; progress never transforms a page. */
+/** Progress previews the body only; completion is the sole navigation signal. */
 internal data class EviloBackEvent(val progress: Float, val touchY: Float = 0f, val fromRight: Boolean = false)
+
+internal class EviloPredictiveBackAction(
+    private val handle: suspend (Flow<EviloBackEvent>, () -> Boolean) -> Unit,
+) {
+    suspend operator fun invoke(progress: Flow<EviloBackEvent>, isOwner: () -> Boolean = { true }) =
+        handle(progress, isOwner)
+}
 
 /** The home transition owns browser-to-home Back; media owns only its nested pages. */
 internal class EviloBrowserBackOwner(
     val back: () -> Unit,
-    val predictiveBack: suspend (Flow<EviloBackEvent>) -> Unit,
+    val predictiveBack: EviloPredictiveBackAction,
     val close: () -> Unit,
     val canHandle: (String) -> Boolean,
 )
 internal val LocalEviloBrowserBackOwner = compositionLocalOf<EviloBrowserBackOwner?> { null }
 
-/** Queues completed Back actions; EviloPageTransition alone animates published routes. */
+/** Uses the body transition for optional gesture previews and serializes completed Back actions. */
 internal class EviloBackTransitionState<T>(initialState: T, private val contentKey: (T) -> Any?) {
     private val payloads = EviloTransitionPayloadCache(initialState, contentKey)
     val transition = SeekableTransitionState(payloads.target(initialState))
     fun target(value: T): EviloTransitionPayload<T> = payloads.target(value)
 
-    private var mounted = false
+    private var mounted by mutableStateOf(false)
     private var handling by mutableStateOf(false)
     private var handlingKey: Any? = null
     private val waitingKeys = mutableSetOf<Any?>()
     var ordinaryTransitionRunning by mutableStateOf(false)
         private set
+    var previewing by mutableStateOf(false)
+        private set
+    private var previewBase: EviloTransitionPayload<T>? = null
+    private var previewTarget: EviloTransitionPayload<T>? = null
+
+    suspend fun discardUnrelatedPreview(target: EviloTransitionPayload<T>) {
+        val base = previewBase ?: return
+        val preview = previewTarget ?: return
+        if (target !== preview && transition.targetState === preview) transition.snapTo(base)
+        if (!payloads.isPublished(base)) previewing = false
+    }
 
     fun mounted(running: Boolean) {
         mounted = true
@@ -69,7 +89,7 @@ internal class EviloBackTransitionState<T>(initialState: T, private val contentK
     }
 
     suspend fun handle(progress: Flow<EviloBackEvent>, current: T, isCurrent: () -> Boolean,
-        onBack: () -> Unit, awaitNavigation: suspend () -> Unit = {}) {
+        onBack: () -> Unit, awaitNavigation: suspend () -> Unit = {}, previewDestination: (() -> T?)? = null) {
         if (!isCurrent()) { progress.collect { }; return }
         val key = contentKey(current)
         var consumed = false
@@ -90,19 +110,43 @@ internal class EviloBackTransitionState<T>(initialState: T, private val contentK
         handling = true
         handlingKey = key
         try {
-            // A hold at progress 1 is still only a gesture. Cancellation exits
-            // here without navigation, preview, rollback, or animation replay.
-            if (!consumed) progress.collect { }
+            if (!consumed) progress.collect { event ->
+                if (previewTarget == null && mounted && !ordinaryTransitionRunning && isCurrent() &&
+                    transition.currentState.key == key && transition.targetState.key == key && event.progress > 0f) {
+                    val destination = previewDestination?.invoke()
+                    if (destination != null && contentKey(destination) != key) {
+                        previewBase = transition.currentState
+                        previewTarget = payloads.preview(destination)
+                        previewing = true
+                    }
+                }
+                val target = previewTarget
+                if (target != null && isCurrent() && event.progress.isFinite()) {
+                    transition.seekTo(event.progress.coerceIn(0f, 1f) * 0.9f, target)
+                }
+            }
             currentCoroutineContext().ensureActive()
-            awaitIdle(key, isCurrent)
+            if (previewTarget == null) awaitIdle(key, isCurrent)
             currentCoroutineContext().ensureActive()
             if (isCurrent()) {
                 onBack()
                 awaitNavigation()
             }
         } finally {
-            handling = false
-            handlingKey = null
+            try {
+                val base = previewBase
+                val preview = previewTarget
+                if (mounted && base != null && preview != null) withContext(NonCancellable) {
+                    if (mounted && payloads.isPublished(base) && transition.targetState === preview) transition.snapTo(base)
+                }
+            } finally {
+                payloads.clearPreview()
+                previewBase = null
+                previewTarget = null
+                previewing = false
+                handling = false
+                handlingKey = null
+            }
         }
     }
 }
@@ -117,6 +161,8 @@ internal fun <T> rememberEviloBackAction(state: EviloBackTransitionState<T>, cur
     navigationKey: Any?, enabled: Boolean = true, canHandle: () -> Boolean = { true },
     onBack: () -> Unit): () -> Unit {
     val scope = rememberCoroutineScope()
+    val ownership = remember(state, enabled, navigationKey) { Any() }
+    val latestOwnership by rememberUpdatedState(ownership)
     val latestCurrent by rememberUpdatedState(current)
     val latestEnabled by rememberUpdatedState(enabled)
     val latestKey by rememberUpdatedState(navigationKey)
@@ -125,10 +171,11 @@ internal fun <T> rememberEviloBackAction(state: EviloBackTransitionState<T>, cur
     return remember(state, scope) {
         {
             val startedKey = latestKey
+            val startedOwnership = latestOwnership
             val startedCurrent = latestCurrent
             scope.launch {
                 state.handle(emptyFlow(), startedCurrent,
-                    isCurrent = { latestEnabled && latestCanHandle() && latestKey == startedKey },
+                    isCurrent = { latestEnabled && latestOwnership === startedOwnership && latestCanHandle() },
                     onBack = { latestOnBack() }, awaitNavigation = {
                         withTimeoutOrNull(1_000) {
                             snapshotFlow { latestKey }.first { it != startedKey }
@@ -141,25 +188,25 @@ internal fun <T> rememberEviloBackAction(state: EviloBackTransitionState<T>, cur
     }
 }
 
-/**
- * The platform flow signals release/cancel only; all motion is ordinary route motion.
- * Enablement follows route/overlay ownership, not IME visibility. Android dismisses
- * the IME before invoking application Back; its pending inset update must not leave
- * an owned page without a callback or discard the next completed return.
- */
+/** Android dismisses the IME before invoking application Back. Enablement follows route and overlay ownership. */
 @Composable
 internal fun <T> rememberEviloPredictiveBackAction(enabled: Boolean, state: EviloBackTransitionState<T>, current: T,
-    navigationKey: Any?, onBack: () -> Unit, canHandle: () -> Boolean = { true }): suspend (Flow<EviloBackEvent>) -> Unit {
+    navigationKey: Any?, onBack: () -> Unit, previewDestination: (() -> T?)? = null,
+    canHandle: () -> Boolean = { true }): EviloPredictiveBackAction {
+    val ownership = remember(state, enabled, navigationKey) { Any() }
+    val latestOwnership by rememberUpdatedState(ownership)
     val latestCurrent by rememberUpdatedState(current)
     val latestEnabled by rememberUpdatedState(enabled)
     val latestKey by rememberUpdatedState(navigationKey)
     val latestOnBack by rememberUpdatedState(onBack)
     val latestCanHandle by rememberUpdatedState(canHandle)
+    val latestPreviewDestination by rememberUpdatedState(previewDestination)
     return remember(state) {
-        { progress ->
+        EviloPredictiveBackAction { progress, isOwner ->
             val startedKey = latestKey
+            val startedOwnership = latestOwnership
             state.handle(progress, latestCurrent,
-                isCurrent = { latestEnabled && latestCanHandle() && latestKey == startedKey },
+                isCurrent = { latestEnabled && latestOwnership === startedOwnership && latestCanHandle() && isOwner() },
                 onBack = { latestOnBack() }, awaitNavigation = {
                     // Serialize duplicate returns until composition sees navigation.
                     // Rejected Back leaves its untouched page usable after this bound.
@@ -167,7 +214,7 @@ internal fun <T> rememberEviloPredictiveBackAction(enabled: Boolean, state: Evil
                         snapshotFlow { latestKey }.first { it != startedKey }
                         withFrameNanos { }
                     }
-                })
+                }, previewDestination = { latestPreviewDestination?.invoke() })
         }
     }
 }
@@ -176,8 +223,9 @@ internal fun <T> rememberEviloPredictiveBackAction(enabled: Boolean, state: Evil
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun <T> EviloPredictiveBackHandler(enabled: Boolean, state: EviloBackTransitionState<T>, current: T,
-    navigationKey: Any?, onBack: () -> Unit, canHandle: () -> Boolean = { true }) {
-    val handler = rememberEviloPredictiveBackAction(enabled, state, current, navigationKey, onBack, canHandle)
+    navigationKey: Any?, onBack: () -> Unit, previewDestination: (() -> T?)? = null,
+    canHandle: () -> Boolean = { true }) {
+    val handler = rememberEviloPredictiveBackAction(enabled, state, current, navigationKey, onBack, previewDestination, canHandle)
     if (!LocalInspectionMode.current) PredictiveBackHandler(enabled = enabled, onBack = remember(handler) {
         { progress -> handler(progress.map { EviloBackEvent(it.progress, it.touchY, it.swipeEdge == 1) }) }
     })

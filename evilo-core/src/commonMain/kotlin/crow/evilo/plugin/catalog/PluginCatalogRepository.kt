@@ -34,6 +34,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.encodeUtf8
+import okio.ByteString.Companion.toByteString
 import kotlin.time.Clock
 
 data class PluginRepositoryState(
@@ -77,6 +78,9 @@ data class PluginRepositoryState(
     fun isPluginNsfw(pluginId: String): Boolean = pluginId in nsfwPluginIds
 }
 
+internal fun PluginRelease.browseKind(preferred: MediaKind): MediaKind =
+    if (preferred in kinds) preferred else MediaKind.entries.first { it in kinds }
+
 class PluginCatalogRepository(
     private val records: PluginCatalogStore,
     private val preferences: EviloPreferencesRepository,
@@ -94,6 +98,25 @@ class PluginCatalogRepository(
     fun dismissError() { mutableState.update { it.copy(error = null) } }
 
     fun officialRelease(release: PluginRelease): Boolean = isOfficialRelease(release, officialKeys)
+
+    internal val officialPublisherId: String?
+        get() = officialKeys.getPublicKey("Ed25519", OFFICIAL_PLUGIN_KEY_ID)?.toByteString()?.sha256()?.hex()
+
+    /** Expected identity of the key that must verify this release, not the plugin's KV namespace. */
+    internal fun expectedPublisherId(installation: InstalledPlugin): String? =
+        installation.release.signing?.fingerprint() ?: officialPublisherId
+
+    internal fun isCurrentInstallation(pinned: InstalledPlugin, targetKind: MediaKind): Boolean =
+        state.value.installed.any { it === pinned } && installationBlock(pinned, targetKind) == null
+
+    /** Serialize a local result commit against source and installation changes, and NSFW settings. */
+    internal suspend fun commitIfCurrent(pinned: InstalledPlugin, subscription: CatalogSubscription,
+        targetKind: MediaKind, commit: suspend () -> Unit): Boolean = operations.withLock {
+        settingOperations.withLock {
+            if (state.value.subscriptions.none { it === subscription } || !isCurrentInstallation(pinned, targetKind)) false
+            else { commit(); true }
+        }
+    }
 
     private fun dataKey(pluginId: String, release: PluginRelease): String = publisherStorageKey(pluginId, release, officialKeys)
 
@@ -413,9 +436,11 @@ class PluginCatalogRepository(
         }
     }
 
-    fun releaseBlockReason(listing: CatalogListing, release: PluginRelease): String? = releaseBlock(listing, release)?.message
+    fun releaseBlockReason(listing: CatalogListing, release: PluginRelease, targetKind: MediaKind? = null): String? =
+        releaseBlock(listing, release, targetKind)?.message
 
-    fun releaseBlock(listing: CatalogListing, release: PluginRelease): PluginBlock? {
+    /** A null kind checks installation eligibility, independent of Browse's media filter. */
+    fun releaseBlock(listing: CatalogListing, release: PluginRelease, targetKind: MediaKind? = null): PluginBlock? {
         val current = state.value.listingByKey[listing.key] ?: return PluginBlock(
             if (state.value.subscriptions.any { it.id == listing.snapshot.subscription.id && !it.enabled })
                 PluginBlockCode.SOURCE_DISABLED else PluginBlockCode.SOURCE_MISSING, "The plugin source is removed or disabled.")
@@ -432,8 +457,8 @@ class PluginCatalogRepository(
         if (!release.usable) return PluginBlock(PluginBlockCode.RELEASE_WITHDRAWN, "This plugin release is no longer usable.")
         if ((current.plugin.nsfw || state.value.isPluginNsfw(current.plugin.id)) && !state.value.showNsfw)
             return PluginBlock(PluginBlockCode.NSFW_HIDDEN, "This plugin is marked NSFW; enable that preference in Settings before opening it.")
-        if (state.value.selectedKind !in release.kinds) return PluginBlock(PluginBlockCode.KIND_UNSUPPORTED,
-            "This release does not support the selected content type.")
+        if (targetKind != null && targetKind !in release.kinds) return PluginBlock(PluginBlockCode.KIND_UNSUPPORTED,
+            "This release does not support the requested content type.")
         val floor = maxOf(current.plugin.minimumUsableVersionCode, updateFloors[listing.key] ?: 1,
             if (current.plugin.forceUpdate) current.plugin.latestRelease.versionCode else 1)
         if (release.versionCode < floor) return PluginBlock(PluginBlockCode.MANDATORY_UPDATE, "A mandatory plugin update is required.")
@@ -450,9 +475,10 @@ class PluginCatalogRepository(
     fun recommendedRelease(listing: CatalogListing): PluginRelease? =
         listing.plugin.availableVersions.sortedByDescending { it.versionCode }.firstOrNull { releaseBlockReason(listing, it) == null }
 
-    fun installationBlockReason(installation: InstalledPlugin): String? = installationBlock(installation)?.message
+    fun installationBlockReason(installation: InstalledPlugin, targetKind: MediaKind? = null): String? =
+        installationBlock(installation, targetKind)?.message
 
-    fun installationBlock(installation: InstalledPlugin): PluginBlock? {
+    fun installationBlock(installation: InstalledPlugin, targetKind: MediaKind? = null): PluginBlock? {
         if (installation.approvedManifestSha256 == null) return PluginBlock(PluginBlockCode.METADATA_CHANGED,
             "Review and reinstall this legacy installation to pin its signed manifest.")
         val listing = state.value.listingByKey[installation.key]
@@ -466,7 +492,7 @@ class PluginCatalogRepository(
         if (dataKey(installation.plugin.id, installation.release) != dataKey(listing.plugin.id, current))
             return publisherChangedBlock()
         if (current != installation.release) return PluginBlock(PluginBlockCode.METADATA_CHANGED, "Release metadata changed; review and reinstall this plugin.")
-        return releaseBlock(listing, current)
+        return releaseBlock(listing, current, targetKind)
     }
 
     private fun publisherChangedBlock() = PluginBlock(PluginBlockCode.PUBLISHER_CHANGED,

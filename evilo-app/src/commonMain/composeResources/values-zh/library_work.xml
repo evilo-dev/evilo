@@ -1,0 +1,8 @@
+<resources>
+    <string name="library_favorite_add">收藏作品</string>
+    <string name="library_favorite_remove">取消收藏</string>
+    <string name="library_favorite_save_failed">无法更改收藏，请重试。</string>
+    <string name="library_saved_chapter_missing">原章节或剧集已不在列表中，请从下方重新选择。</string>
+    <string name="library_resume_load_failed">无法读取上次的阅读位置，请重试。</string>
+    <string name="library_position_load_failed">无法读取上次的阅读位置。重试成功前，不会保存新的位置。</string>
+</resources>

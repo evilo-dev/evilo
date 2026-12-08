@@ -57,6 +57,8 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloRadius
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.eviloColorScheme
+import crow.evilo.ui.eviloNavigationGlass
+import crow.evilo.ui.eviloNavigationSelection
 import crow.evilo.ui.platformDynamicColorScheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -187,20 +189,16 @@ internal fun AppearanceThemePreview(settings: AppearanceSettings, modifier: Modi
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Surface(color = colors.surfaceContainer) {
-                    Row(Modifier.fillMaxWidth().padding(6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Surface(shape = CircleShape, color = colors.secondaryContainer) {
-                                Icon(EviloIcons.Browse, null, Modifier.padding(horizontal = 10.dp, vertical = 2.dp).size(14.dp),
-                                    tint = colors.onSecondaryContainer)
-                            }
-                            Text(stringResource(Res.string.home_browse), color = colors.onSurface,
-                                fontSize = 8.sp, lineHeight = 10.sp, maxLines = 1)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(EviloIcons.More, null, Modifier.padding(vertical = 2.dp).size(14.dp), tint = colors.onSurfaceVariant)
-                            Text(stringResource(Res.string.home_more), color = colors.onSurfaceVariant,
-                                fontSize = 8.sp, lineHeight = 10.sp, maxLines = 1)
+                Row(Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 8.dp, vertical = 6.dp)
+                    .eviloNavigationGlass(CircleShape).padding(horizontal = 5.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    for (icon in listOf(EviloIcons.Book, EviloIcons.Browse, EviloIcons.History,
+                        EviloIcons.Refresh, EviloIcons.Favorite, EviloIcons.More)) {
+                        val selected = icon == EviloIcons.Browse
+                        Box(Modifier.then(if (selected) Modifier.eviloNavigationSelection(CircleShape) else Modifier)
+                            .padding(4.dp)) {
+                            Icon(icon, null, Modifier.size(11.dp),
+                                tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
                         }
                     }
                 }
