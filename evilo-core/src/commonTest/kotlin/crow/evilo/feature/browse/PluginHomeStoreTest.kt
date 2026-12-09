@@ -242,6 +242,12 @@ class PluginHomeStoreTest {
             store.dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.SETTINGS))
             assertNull(store.state.value.page)
             store.dispatch(PluginHomeIntent.ShowMore)
+            store.dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.SETTINGS))
+            assertEquals(HomePage.Settings(), store.state.value.page)
+            assertNull(store.state.value.overlay)
+            store.dispatch(PluginHomeIntent.Back)
+            assertEquals(HomeDestination.FAVORITES, store.state.value.rootDestination)
+            store.dispatch(PluginHomeIntent.ShowMore)
             store.dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.PLUGINS))
             assertEquals(HomePage.InstalledPlugins, store.state.value.page)
             assertNull(store.state.value.overlay)
@@ -252,6 +258,30 @@ class PluginHomeStoreTest {
             store.dispatch(PluginHomeIntent.Back)
             assertNull(store.state.value.page)
             assertEquals(HomeDestination.FAVORITES, store.state.value.rootDestination)
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun directLibraryDestinationsStaySelectedWhenChangingKind() = runTest {
+        val fixture = HomeFixture(this)
+        try {
+            fixture.initialize(seedBundledCatalog = false)
+            val store = fixture.store
+            for ((destination, kind) in listOf(HomeDestination.HISTORY to MediaKind.NOVEL, HomeDestination.UPDATES to MediaKind.FILM)) {
+                store.dispatch(PluginHomeIntent.Navigate(destination))
+                assertEquals(destination, store.state.value.rootDestination)
+                assertNull(store.state.value.overlay)
+                assertNull(store.state.value.page)
+
+                store.dispatch(PluginHomeIntent.ShowContentKinds)
+                store.dispatch(PluginHomeIntent.SelectKind(kind))
+                fixture.awaitIdle()
+                assertEquals(kind, store.state.value.displayedKind)
+                assertEquals(destination, store.state.value.rootDestination)
+                assertNull(store.state.value.overlay)
+                assertNull(store.state.value.page)
+            }
+            assertTrue(fixture.sessions.isEmpty())
         } finally { fixture.close() }
     }
 
@@ -290,10 +320,12 @@ class PluginHomeStoreTest {
     }
 
     @Test
-    fun destinationResolutionUsesTheKindDefaultOnlyForMissingSlots() {
-        val navigation = HomeNavigation(listOf(HomeDestination.FAVORITES, HomeDestination.HISTORY), default = HomeDestination.HISTORY)
-        assertEquals(HomeDestination.FAVORITES, navigation.resolve(HomeDestination.FAVORITES))
-        assertEquals(HomeDestination.HISTORY, navigation.resolve(HomeDestination.UPDATES))
+    fun destinationResolutionKeepsSupportedDestinationsAndUsesTheDeclaredDefaultOtherwise() {
+        val navigation = HomeNavigation(
+            listOf(HomeDestination.HISTORY, HomeDestination.FAVORITES), default = HomeDestination.FAVORITES,
+        )
+        assertEquals(HomeDestination.HISTORY, navigation.resolve(HomeDestination.HISTORY))
+        assertEquals(HomeDestination.FAVORITES, navigation.resolve(HomeDestination.UPDATES))
     }
 
     @Test

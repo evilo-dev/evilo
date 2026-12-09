@@ -24,9 +24,10 @@ data class HomeNavigation(
     fun resolve(destination: HomeDestination): HomeDestination = destination.takeIf { it in destinations } ?: default
 }
 
-private val standardDestinations = listOf(HomeDestination.BROWSE, HomeDestination.HISTORY, HomeDestination.UPDATES, HomeDestination.FAVORITES)
-private val readingNavigation = HomeNavigation(standardDestinations, chapterBookmarks = true)
-private val videoNavigation = HomeNavigation(standardDestinations)
+private val videoNavigation = HomeNavigation(
+    listOf(HomeDestination.BROWSE, HomeDestination.HISTORY, HomeDestination.UPDATES, HomeDestination.FAVORITES),
+)
+private val readingNavigation = videoNavigation.copy(chapterBookmarks = true)
 
 val MediaKind.homeNavigation: HomeNavigation get() = when (this) {
     MediaKind.MANGA, MediaKind.NOVEL -> readingNavigation

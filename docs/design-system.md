@@ -89,7 +89,7 @@ Surface levels provide hierarchy without stacking shadows:
 | `surfaceContainerLow` | `#F0F5F3` | `#19231F` | Search fields, settings details |
 | `surfaceContainer` | `#E9F0EE` | `#1E2924` | App bars, neutral badges |
 | `surfaceContainerHigh` | `#E2EAE7` | `#28342E` | Higher neutral level |
-| `surfaceContainerHighest` | `#DCE4E1` | `#334039` | Image placeholders and the backing on inactive capsule end controls |
+| `surfaceContainerHighest` | `#DCE4E1` | `#334039` | Image placeholders |
 
 Use primary roles for selection and enabled primary actions. Use
 `onSurfaceVariant` for authors, dates, counts, and descriptions. Use error roles
@@ -277,25 +277,31 @@ semantics.
 
 ## Navigation and responsive layout
 
-- All root destinations use the same floating icon capsule on compact and wide
-  windows, not a full-width bar or rail. The start control is the current media
-  type; the end control opens More with Settings and Plugin Management. Both
-  menus anchor to those controls rather than opening bottom sheets. The type menu
-  shows the current selection and installed counts for other types. Escape, Back,
-  and outside dismissal close the menu without changing the destination. In keyboard
-  mode Compose requests focus on the current type or first More entry on open,
-  and requests focus on the trigger again if the root stays active after dismissal.
-- The type descriptor supplies the ordered middle slots and default destination.
-  Manga, novel, anime, and film/TV currently offer Browse, History, Updates, and
-  Favorites. Browse is the default. Selecting another type keeps the current
-  destination by ID when the new type supports it; otherwise it uses the new
-  default. A retained destination reads the new type's data, without starting a
-  provider check. A failed preference write restores the committed type.
-- The Compose capsule is 68dp high with 52dp controls, 8dp shell padding and
-  4dp gaps. It sits 12dp above the safe drawing inset. Middle controls can narrow
-  to 48dp before their strip scrolls; the end controls stay in place. The selected
-  surface slides to its next slot over 300ms, with a separate icon tint transition.
-  The capsule and both anchored panels use a bright upper edge, tinted gradient and
+- All root destinations share the same floating icon bar on compact and wide
+  windows, not a full-width bar or rail. In left-to-right layouts the order is
+  Browse, History, Work Updates, and Favorites, followed by More and the current
+  media type in the two fixed end slots. A short round-ended divider separates
+  the groups. All controls share the same unselected appearance; More and Type
+  have a filled background only while their own menu is open. More contains only
+  Settings and Plugin Management. Both menus open above the bar and align with
+  its end edge. The type menu shows the current selection and installed counts
+  for other types. Escape, Back, and outside dismissal close the menu without
+  changing the destination. In keyboard mode Compose requests focus on the
+  selected row or first entry on open, and requests focus on the trigger again
+  if the root stays active after dismissal.
+- The type descriptor supplies the ordered visible destinations and the default.
+  Browse is the default for manga, novel, anime, and film/TV. Selecting another
+  type keeps the current destination by ID when the new type supports it;
+  otherwise it uses the new default. A retained destination reads the new type's
+  data without starting a provider check. A failed preference write restores the
+  committed type.
+- The Compose bar is a rounded rectangle with 24dp corners, 68dp height, 52dp
+  controls, 8dp shell padding, and 4dp gaps. It sits 12dp above the safe drawing
+  inset. The 3 × 24dp divider is decorative and does not accept focus or taps.
+  The first group can narrow to 48dp per control before it scrolls; the divider,
+  More and Type stay in place. The selected fill slides between destinations over
+  300ms, with a separate icon tint transition.
+  The bar and both anchored panels use a bright upper edge, tinted gradient and
   shadow; the type panel uses 52dp rows with a selected fill and checkmark. Compose
   blurs the page under those controls with a 16dp `BlurEffect` when supported. It
   records the page's drawing commands, not a bitmap readback, and filters only the
@@ -527,9 +533,9 @@ installation still requires approval.
   writes finish before normal store disposal. Browse scrolling has no
   Android IME nested-scroll connection: a scroll must not reopen a keyboard without
   a focused editor. Search actions request the TextField's own focus target.
-- More opens Settings and Plugin Management without adding a root destination.
-  Settings uses rounded category cards with single-line subtitles and contains
-  About. Plugin Management links to Plugin Sources.
+- In More, Settings and Plugin Management open as separate pages and return to
+  the originating list. Settings uses rounded category cards with single-line
+  subtitles and contains About. Plugin Management links to Plugin Sources.
   Privacy/security keeps short signature/network consent guidance, not hashes or
   offline-capability essays; installation consent and host checks remain mandatory.
   AboutLibraries exports actual dependency/license definitions during builds into
@@ -696,8 +702,9 @@ installation still requires approval.
   `(0.48, 0.19, 0.10, 1)`. On forward navigation, the incoming body travels
   56dp and the outgoing body travels 28dp in the opposite direction. Back reverses
   those positions; RTL mirrors them. The incoming opacity changes over 200ms after
-  32ms, and the outgoing opacity over 150ms after 48ms. Root destinations use their
-  order in the current type's capsule. Type changes use a 220ms fade without a slide.
+  32ms, and the outgoing opacity over 150ms after 48ms. Changes between root
+  destinations of the same type use their visible slot order. Type changes use a
+  220ms fade without a slide.
   The AppBar stays mounted and follows the committed page. Predictive Back seeks
   within the same body transition. Same-route data updates do not restart navigation.
   Keep the root shell key stable and save each list under its type and destination key.

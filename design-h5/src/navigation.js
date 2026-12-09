@@ -2,8 +2,9 @@ import { defaultKind, kinds } from './mock-data.js'
 
 const browse = { id: 'browse', label: '浏览', icon: 'browse' }
 const history = { id: 'history', label: '历史', icon: 'history' }
-const updates = { id: 'updates', label: '作品更新', shortLabel: '更新', icon: 'refresh' }
+const updates = { id: 'updates', label: '作品更新', icon: 'refresh' }
 const favorites = { id: 'favorites', label: '收藏', icon: 'bookmark' }
+const rootItems = [browse, history, updates, favorites]
 const readingFavoriteViews = [
   { id: 'favorites', label: '书架', icon: 'shelf' },
   { id: 'chapters', label: '章节', icon: 'list' },
@@ -11,7 +12,7 @@ const readingFavoriteViews = [
 
 const navigationByKind = new Map(kinds.map((kind) => [kind.id, {
   kind,
-  items: [browse, history, updates, favorites],
+  items: rootItems,
   defaultId: browse.id,
   historyLabel: kind.units ? '阅读历史' : '观看历史',
   favoriteViews: kind.onShelf ? readingFavoriteViews : [],

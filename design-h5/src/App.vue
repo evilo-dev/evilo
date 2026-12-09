@@ -101,8 +101,11 @@ const stopMotion = router.afterEach((to, from, failure) => {
   const position = router.options.history.state.position
   if (!failure && to.path !== from.path) {
     if (to.meta.primary && from.meta.primary) {
-      const indexOf = ({ meta, params }) => navigationForKind(params.kind).items.findIndex(({ id }) => id === meta.primary)
-      pageDirection = to.params.kind === from.params.kind ? Math.sign(indexOf(to) - indexOf(from)) : 0
+      const slots = navigationForKind(to.params.kind).items
+      const fromIndex = slots.findIndex(({ id }) => id === from.meta.primary)
+      const toIndex = slots.findIndex(({ id }) => id === to.meta.primary)
+      pageDirection = to.params.kind === from.params.kind && fromIndex >= 0 && toIndex >= 0
+        ? Math.sign(toIndex - fromIndex) : 0
     } else {
       pageDirection = position < currentPosition || to.path === replacingBackPath ? -1 : 1
     }
@@ -197,8 +200,9 @@ async function focusPopup() {
   if (!popup) return
   await nextTick()
   if (activePopup.value !== popup) return
-  const selector = popup === 'type' ? '#media-types [aria-current="true"]' : '#more-options a'
-  capsule.value?.querySelector(selector)?.focus()
+  const panel = capsule.value?.querySelector(popup === 'type' ? '#media-types' : '#more-options')
+  const target = panel?.querySelector('[aria-current]') ?? panel?.querySelector('button, a[href]')
+  target?.focus()
 }
 
 onMounted(() => {
@@ -409,22 +413,6 @@ function checkVersions() {
     <Transition name="capsule" @before-leave="retireCapsule">
       <div v-if="currentDestination" ref="capsule" class="capsule-layer" :data-hidden="dockHidden" @focusin="revealDock">
         <nav class="app-nav" aria-label="主导航" :style="{ '--nav-count': navigation.items.length }">
-          <button class="nav-control nav-edge" type="button" :aria-label="`切换媒体类型，当前为${activeKind.label}`"
-            :title="`媒体类型：${activeKind.label}`" aria-controls="media-types" :aria-expanded="activePopup === 'type'"
-            data-return-focus="type-trigger" @click="openPopup('type')">
-            <AppIcon :name="activeKind.icon" /><span>{{ activeKind.label }}</span>
-          </button>
-          <Transition name="nav-flyout">
-            <div id="media-types" v-show="activePopup === 'type'" class="nav-popup nav-popup-start" :inert="activePopup !== 'type'"
-              role="group" aria-label="选择媒体类型">
-              <button v-for="kind in kinds" :key="kind.id" class="nav-option" type="button"
-                :aria-current="kind.id === activeKind.id ? 'true' : undefined" @click="closePopup(kind.id)">
-                <span class="nav-option-icon"><AppIcon :name="kind.icon" /></span><span>{{ kind.label }}</span>
-                <AppIcon v-if="kind.id === activeKind.id" name="check" class="nav-check" />
-              </button>
-            </div>
-          </Transition>
-
           <div class="nav-slots">
             <div class="nav-items" :style="{ '--nav-index': activeIndex }">
               <span class="nav-selection" aria-hidden="true"></span>
@@ -433,18 +421,21 @@ function checkVersions() {
                 <a :href="href" class="nav-control" :aria-label="destination.label" :title="destination.label"
                   :aria-current="destination.id === currentDestination.id ? 'page' : undefined"
                   :data-return-focus="`nav-${destination.id}`" @click="selectPrimary($event, navigate, destination.id)">
-                  <AppIcon :name="destination.icon" /><span>{{ destination.shortLabel ?? destination.label }}</span>
+                  <AppIcon :name="destination.icon" /><span>{{ destination.label }}</span>
                 </a>
               </RouterLink>
             </div>
           </div>
 
-          <button class="nav-control nav-edge" type="button" aria-label="更多" title="更多" aria-controls="more-options"
-            :aria-expanded="activePopup === 'more'" data-return-focus="more-trigger" @click="openPopup('more')">
+          <span class="nav-divider" aria-hidden="true"></span>
+
+          <button class="nav-control nav-edge" type="button" aria-label="更多" title="更多"
+            aria-controls="more-options" :aria-expanded="activePopup === 'more'"
+            data-return-focus="more-trigger" @click="openPopup('more')">
             <AppIcon name="more" /><span>更多</span>
           </button>
           <Transition name="nav-flyout">
-            <div id="more-options" v-show="activePopup === 'more'" class="nav-popup nav-popup-end" :inert="activePopup !== 'more'"
+            <div id="more-options" v-show="activePopup === 'more'" class="nav-popup nav-popup-more" :inert="activePopup !== 'more'"
               role="group" aria-label="更多选项">
               <RouterLink class="nav-option" :to="{ name: 'settings' }" replace>
                 <span class="nav-option-icon"><AppIcon name="settings" /></span><span>设置</span>
@@ -452,6 +443,22 @@ function checkVersions() {
               <RouterLink class="nav-option" :to="pluginManagementLocation()" replace>
                 <span class="nav-option-icon"><AppIcon name="link" /></span><span>插件管理</span>
               </RouterLink>
+            </div>
+          </Transition>
+
+          <button class="nav-control nav-edge" type="button" :aria-label="`切换媒体类型，当前为${activeKind.label}`"
+            :title="`媒体类型：${activeKind.label}`" aria-controls="media-types" :aria-expanded="activePopup === 'type'"
+            data-return-focus="type-trigger" @click="openPopup('type')">
+            <AppIcon :name="activeKind.icon" /><span>{{ activeKind.label }}</span>
+          </button>
+          <Transition name="nav-flyout">
+            <div id="media-types" v-show="activePopup === 'type'" class="nav-popup" :inert="activePopup !== 'type'"
+              role="group" aria-label="选择媒体类型">
+              <button v-for="kind in kinds" :key="kind.id" class="nav-option" type="button"
+                :aria-current="kind.id === activeKind.id ? 'true' : undefined" @click="closePopup(kind.id)">
+                <span class="nav-option-icon"><AppIcon :name="kind.icon" /></span><span>{{ kind.label }}</span>
+                <AppIcon v-if="kind.id === activeKind.id" name="check" class="nav-check" />
+              </button>
             </div>
           </Transition>
         </nav>

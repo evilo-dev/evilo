@@ -31,8 +31,12 @@ class HomeTransitionKeyTest {
         assertNotSame(outgoingContent, contents.target(history))
         assertEquals(HomeDestination.BROWSE, outgoingContent.value.destination)
         assertEquals(HomeDestination.HISTORY, originalRoot.value.destination)
-        assertEquals(1, homeRootDirection(browse, history))
-        assertEquals(-1, homeRootDirection(history, browse))
+        val updates = browse.copy(destination = HomeDestination.UPDATES)
+        val favorites = browse.copy(destination = HomeDestination.FAVORITES)
+        listOf(browse, history, updates, favorites).zipWithNext().forEach { (from, to) ->
+            assertEquals(1, homeRootDirection(from, to))
+            assertEquals(-1, homeRootDirection(to, from))
+        }
         assertEquals(0, homeRootDirection(history, novels))
         assertSame(originalRoot, pages.target(novels))
         assertNotEquals(homeRootKey(history), homeRootKey(novels))

@@ -537,8 +537,10 @@ internal fun homeRootKey(state: PluginHomeState): String = "root:${state.display
 
 internal fun homeRootDirection(from: PluginHomeState, to: PluginHomeState): Int {
     if (from.displayedKind != to.displayedKind) return 0
-    val destinations = to.displayedKind.homeNavigation.destinations
-    return destinations.indexOf(to.rootDestination).compareTo(destinations.indexOf(from.rootDestination))
+    val slots = to.displayedKind.homeNavigation.destinations
+    val fromIndex = slots.indexOf(from.rootDestination)
+    val toIndex = slots.indexOf(to.rootDestination)
+    return if (fromIndex >= 0 && toIndex >= 0) toIndex.compareTo(fromIndex) else 0
 }
 
 private fun homePageKey(state: PluginHomeState): String = if (state.page == null) homeRootKey(state) else homeTransitionKey(state)

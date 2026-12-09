@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,9 @@ import androidx.compose.ui.unit.sp
 import crow.evilo.app.resources.*
 import crow.evilo.appearance.AppearanceSettings
 import crow.evilo.appearance.ThemePreset
+import crow.evilo.feature.browse.homeDestinationIcon
+import crow.evilo.feature.browse.homeNavigation
+import crow.evilo.model.MediaKind
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
@@ -189,16 +193,23 @@ internal fun AppearanceThemePreview(settings: AppearanceSettings, modifier: Modi
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Row(Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 8.dp, vertical = 6.dp)
-                    .eviloNavigationGlass(CircleShape).padding(horizontal = 5.dp, vertical = 4.dp),
+                val kind = MediaKind.MANGA
+                val destinations = kind.homeNavigation.destinations
+                val icons = destinations.map(::homeDestinationIcon) + listOf(EviloIcons.More, EviloIcons.kind(kind))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
+                    .eviloNavigationGlass(RoundedCornerShape(10.dp)).padding(horizontal = 5.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    for (icon in listOf(EviloIcons.Book, EviloIcons.Browse, EviloIcons.History,
-                        EviloIcons.Refresh, EviloIcons.Favorite, EviloIcons.More)) {
+                    icons.forEachIndexed { index, icon ->
+                        if (index == destinations.size) {
+                            Box(Modifier.size(2.dp, 9.dp)
+                                .background(colors.onSurfaceVariant.copy(alpha = 0.40f), CircleShape))
+                        }
                         val selected = icon == EviloIcons.Browse
-                        Box(Modifier.then(if (selected) Modifier.eviloNavigationSelection(CircleShape) else Modifier)
-                            .padding(4.dp)) {
+                        Box(Modifier.weight(1f).height(19.dp)
+                            .then(if (selected) Modifier.eviloNavigationSelection(RoundedCornerShape(5.dp)) else Modifier),
+                            contentAlignment = Alignment.Center) {
                             Icon(icon, null, Modifier.size(11.dp),
-                                tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
+                                tint = if (selected) colors.onPrimaryContainer else colors.onSurface)
                         }
                     }
                 }

@@ -70,8 +70,8 @@ internal fun Modifier.eviloNavigationGlass(
     val edge = Brush.verticalGradient(0f to Color.White.copy(alpha = if (dark) 0.36f else 0.96f),
         0.55f to colors.outlineVariant.copy(alpha = if (dark) 0.70f else 0.65f),
         1f to colors.outline.copy(alpha = 0.45f))
-    val tint = Brush.verticalGradient(listOf(top.copy(alpha = if (panel) 0.82f else if (dark) 0.78f else 0.70f),
-        bottom.copy(alpha = if (panel) 0.90f else 0.83f)))
+    val tint = Brush.verticalGradient(listOf(top.copy(alpha = if (panel) 0.82f else if (dark) 0.74f else 0.62f),
+        bottom.copy(alpha = if (panel) 0.90f else 0.77f)))
     val fallback = Brush.verticalGradient(listOf(top.copy(alpha = if (panel) 0.96f else 0.90f),
         bottom.copy(alpha = if (panel) 0.98f else 0.96f)))
     var origin by remember { mutableStateOf<Offset?>(null) }

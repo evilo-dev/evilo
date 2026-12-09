@@ -116,13 +116,14 @@ Local unsubmitted form text and version selection may remain Compose state.
 - `PluginHomeStore` owns the primary `HomeDestination`, the `HomePage` return stack,
   per-kind Browse queries and source filters, display projections/counts, mutation
   status, and one `HomeOverlay`. `MediaKind.homeNavigation` declares the ordered
-  capsule destinations, the default, and whether Favorites offers chapter bookmarks.
-  Selecting a kind retains the current destination by ID if present; otherwise the
-  new kind's default applies. `pendingKind` closes the popup and displays cached
-  Browse rows or the new kind's local library query while DataStore saves. A failed
-  write restores the previously committed kind. Switching kinds does not start a
-  chapter check or open a plugin. The root body saves list state by kind and destination.
-  Settings and Plugin Management are pages opened from the capsule's More menu.
+  root destinations, the default, and whether Favorites offers chapter bookmarks.
+  Selecting a kind retains the current destination by ID if present; otherwise
+  the new kind's default applies. `pendingKind` closes the popup and displays
+  cached Browse rows or the new kind's local library query while DataStore saves.
+  A failed write restores the previously committed kind. Switching kinds does not
+  start a chapter check or open a plugin. The bar links directly to Browse,
+  History, Work Updates, and Favorites, and the root body saves list state by kind
+  and destination. More opens Settings and Plugin Management on the page return stack.
   The two capsule menus and approval/source-removal/uninstall confirmations are
   overlays; Back dismisses an overlay before changing the page. Catalog checks have
   a separate operation scope, so local search and navigation remain usable during
