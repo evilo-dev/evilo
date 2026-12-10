@@ -297,7 +297,7 @@ semantics.
   committed type.
 - The Compose bar is a rounded rectangle with 24dp corners, 68dp height, 52dp
   controls, 8dp shell padding, and 4dp gaps. It sits 12dp above the safe drawing
-  inset. The 3 × 24dp divider is decorative and does not accept focus or taps.
+  inset. The 1 × 24dp divider is decorative and does not accept focus or taps.
   The first group can narrow to 48dp per control before it scrolls; the divider,
   More and Type stay in place. The selected fill slides between destinations over
   300ms, with a separate icon tint transition.

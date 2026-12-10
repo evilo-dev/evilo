@@ -112,7 +112,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private val CapsuleSlot = 52.dp
 private val CapsuleGap = 4.dp
-private val CapsuleDividerWidth = 3.dp
+private val CapsuleDividerWidth = 1.dp
 private val CapsulePadding = 8.dp
 private val CapsulePopupGap = 10.dp
 private val CapsulePopupShadowPadding = 16.dp

@@ -201,7 +201,7 @@ internal fun AppearanceThemePreview(settings: AppearanceSettings, modifier: Modi
                     horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                     icons.forEachIndexed { index, icon ->
                         if (index == destinations.size) {
-                            Box(Modifier.size(2.dp, 9.dp)
+                            Box(Modifier.size(1.dp, 9.dp)
                                 .background(colors.onSurfaceVariant.copy(alpha = 0.40f), CircleShape))
                         }
                         val selected = icon == EviloIcons.Browse

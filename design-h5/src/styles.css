@@ -54,7 +54,7 @@ li { min-inline-size: 0; }
   --nav-edge-width: 52px;
   --nav-pad: 8px;
   --nav-slot-gap: 4px;
-  --nav-divider-width: 3px;
+  --nav-divider-width: 1px;
   --nav-radius: 24px;
   --nav-item-radius: 16px;
   --capsule-height: calc(var(--nav-control-height) + 2 * var(--nav-pad));
