@@ -2,7 +2,6 @@ package crow.evilo.ui
 
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import crow.evilo.appearance.PageTransitionStyle
 import kotlin.test.assertNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,7 +32,14 @@ class EviloMotionTest {
     }
 
     @Test
-    fun pageSlideUsesItsOwnTimingWithoutChangingSharedCoverMotion() {
+    fun pageStackUsesItsOwnTimingWithoutChangingSharedCoverMotion() {
+        // Reference ImageToolbox Decompose stack: fade 300, slide 400, scale 500.
+        assertEquals(300, EviloMotion.pageFadeSpec<Float>().durationMillis)
+        assertEquals(400, EviloMotion.pageSlideSpec<Float>().durationMillis)
+        assertEquals(500, EviloMotion.pageScaleSpec<Float>().durationMillis)
+        assertEquals(EviloMotion.PageFadeEasing, EviloMotion.pageFadeSpec<Float>().easing)
+        assertEquals(EviloMotion.PageEasing, EviloMotion.pageSlideSpec<Float>().easing)
+        assertEquals(EviloMotion.PageScaleEasing, EviloMotion.pageScaleSpec<Float>().easing)
         assertEquals(40f, EviloMotion.PageSlideDistance.value)
         assertEquals(56f, EviloMotion.NavigationSlideDistance.value)
         assertEquals(380, EviloMotion.navigationSpec<Float>().durationMillis)
@@ -44,14 +50,12 @@ class EviloMotionTest {
 
     @Test
     fun successiveBackDestinationsDoNotShareTheOutgoingPagesZIndex() {
-        for (style in PageTransitionStyle.entries) {
-            val fonts = eviloOrdinaryPageTransform(style, 1, 3, 32, 1)
-            val appearance = eviloOrdinaryPageTransform(style, -1, 2, 32, 1)
-            val root = eviloOrdinaryPageTransform(style, -1, 1, 32, 1)
-            assertTrue(fonts.targetContentZIndex > appearance.targetContentZIndex)
-            assertTrue(appearance.targetContentZIndex > root.targetContentZIndex)
-            assertNull(root.sizeTransform)
-        }
+        val fonts = eviloOrdinaryPageTransform(1, 3, 1)
+        val appearance = eviloOrdinaryPageTransform(-1, 2, 1)
+        val root = eviloOrdinaryPageTransform(-1, 1, 1)
+        assertTrue(fonts.targetContentZIndex > appearance.targetContentZIndex)
+        assertTrue(appearance.targetContentZIndex > root.targetContentZIndex)
+        assertNull(root.sizeTransform)
     }
 
     @Test

@@ -177,11 +177,14 @@ class PluginHomeStore(
             PluginHomeIntent.ShowSafety -> push(HomePage.Safety)
             PluginHomeIntent.ShowAbout -> push(HomePage.About)
             PluginHomeIntent.ShowContentKinds -> update { current ->
-                if (current.page == null && current.overlay == null && current.canMutate) current.copy(overlay = HomeOverlay.ContentKinds)
-                else current
+                // The two fixed controls share one panel: an open capsule menu is swapped, not dismissed.
+                if (current.page == null && current.canMutate && (current.overlay == null || current.overlay.isCapsuleMenu)) {
+                    current.copy(overlay = HomeOverlay.ContentKinds)
+                } else current
             }
             PluginHomeIntent.ShowMore -> update { current ->
-                if (current.page == null && current.overlay == null) current.copy(overlay = HomeOverlay.More) else current
+                if (current.page == null && (current.overlay == null || current.overlay.isCapsuleMenu))
+                    current.copy(overlay = HomeOverlay.More) else current
             }
             PluginHomeIntent.Refresh -> refresh(null)
             PluginHomeIntent.RefreshInstalled -> refreshInstalled()

@@ -120,6 +120,7 @@ import crow.evilo.plugin.api.PluginConfiguration
 import crow.evilo.plugin.api.PluginInteractionLocation
 import crow.evilo.plugin.api.forFilterSurface
 import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloAppBarTitle
 import crow.evilo.ui.EviloAsyncImage
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloEllipsisText
@@ -614,15 +615,10 @@ private fun MediaBrowserBar(state: MediaBrowserState, saved: MediaLibraryLaunch?
         title = {
             val title = state.selectedItem?.title ?: saved?.work?.title ?: if (search)
                 stringResource(Res.string.source_search) else pluginName
-            Column {
-                crow.evilo.ui.EviloAnimatedText(title, style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, label = "media-title")
-                if (!details && !search && saved == null && version.isNotBlank()) {
-                    Text(stringResource(Res.string.source_plugin_version, version),
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+            EviloAppBarTitle(title = title,
+                subtitle = if (!details && !search && saved == null && version.isNotBlank())
+                    stringResource(Res.string.source_plugin_version, version) else null,
+                titleLabel = "media-title", subtitleStyle = MaterialTheme.typography.labelSmall)
         },
         navigationIcon = {
             IconButton(onClick = onBack, enabled = enabled) { Icon(EviloIcons.Back, stringResource(Res.string.source_back)) }
@@ -962,7 +958,11 @@ private fun MediaDetails(state: MediaBrowserState, images: SessionImages, onChap
                 MediaLoadStateTransition(state, hasContent = false, label = "chapter-load-state",
                     modifier = Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
                         placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())) { displayed ->
-                    if (displayed.error != null) MediaLoadFailure(displayed, onRetry)
+                    if (displayed.error != null) MediaLoadFailure(displayed, onRetry,
+                        // A failed details request leaves the chapter area empty too; name the
+                        // request that actually failed instead of blaming the chapter list.
+                        title = if (displayed.detailsLoaded) stringResource(Res.string.source_chapter_list_failed)
+                        else mediaFailureTitle(displayed.page))
                     else EviloEmptyState(EviloIcons.Book, stringResource(Res.string.source_no_chapters),
                         stringResource(Res.string.source_load_failed_hint)) {
                         OutlinedButton(onClick = onRetry) { Text(stringResource(Res.string.source_reload)) }
@@ -1133,13 +1133,14 @@ private fun mediaCoverChrome(transitions: SharedTransitionScope,
 }
 
 @Composable
-internal fun MediaLoadFailure(state: MediaBrowserState, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+internal fun MediaLoadFailure(state: MediaBrowserState, onRetry: () -> Unit, modifier: Modifier = Modifier,
+    title: String = mediaFailureTitle(state.page)) {
     val active = LocalEviloPageActive.current
     Column(modifier.widthIn(max = EviloLayout.PageStateMaxWidth).fillMaxWidth().padding(EviloSpacing.Large),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
         Icon(EviloIcons.Info, null, tint = MaterialTheme.colorScheme.error)
-        Text(mediaFailureTitle(state.page), style = MaterialTheme.typography.titleMedium)
+        Text(title, style = MaterialTheme.typography.titleMedium)
         state.error?.takeIf(String::isNotBlank)?.let { error ->
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer) {

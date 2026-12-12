@@ -437,7 +437,7 @@ class EviloPredictiveBackSceneTest {
             framesUntil(scene) { state.transition.fraction > 0f }
             val firstFraction = state.transition.fraction
             repeat(6) { frame(scene) }
-            assertEquals(96f / EviloMotion.NavigationSlideMillis, state.transition.fraction - firstFraction, 0.025f)
+            assertEquals(96f / EviloMotion.PageScaleMillis, state.transition.fraction - firstFraction, 0.025f)
             val appBarFraction = state.transition.fraction
             assertEquals("catalog", page)
             framesUntil(scene) { !state.ordinaryTransitionRunning && state.transition.currentState.key == "catalog" }
@@ -447,7 +447,7 @@ class EviloPredictiveBackSceneTest {
             framesUntil(scene) { state.transition.fraction > 0f }
             val systemFirstFraction = state.transition.fraction
             repeat(6) { frame(scene) }
-            assertEquals(96f / EviloMotion.NavigationSlideMillis, state.transition.fraction - systemFirstFraction, 0.025f)
+            assertEquals(96f / EviloMotion.PageScaleMillis, state.transition.fraction - systemFirstFraction, 0.025f)
             assertEquals(appBarFraction, state.transition.fraction, 0.05f)
             framesUntil(scene) { !state.ordinaryTransitionRunning && state.transition.currentState.key == "catalog" }
             repeat(8) { frame(scene); assertFalse(state.ordinaryTransitionRunning) }

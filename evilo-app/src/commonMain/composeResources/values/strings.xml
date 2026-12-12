@@ -282,6 +282,7 @@
     <string name="plugin_reopen">Reopen plugin</string>
     <string name="source_catalog_failed">Works catalog failed to load</string>
     <string name="source_details_failed">Work details failed to load</string>
+    <string name="source_chapter_list_failed">Chapter list failed to load</string>
     <string name="source_content_failed">Chapter content failed to load</string>
     <string name="source_load_failed_hint">This content could not be loaded. Tap Reload to try again.</string>
     <string name="source_loading_content">Loading content…</string>

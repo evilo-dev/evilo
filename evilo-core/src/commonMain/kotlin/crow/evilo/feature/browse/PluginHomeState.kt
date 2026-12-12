@@ -83,6 +83,10 @@ sealed interface HomeOverlay {
     data class Uninstall(val key: String) : HomeOverlay
 }
 
+/** The menus anchored to the floating capsule; they share one panel and can swap in place. */
+val HomeOverlay?.isCapsuleMenu: Boolean
+    get() = this == HomeOverlay.ContentKinds || this == HomeOverlay.More
+
 data class HomeNotice(val installationKey: String)
 
 /** Transient destination information; never written to application preferences. */

@@ -284,7 +284,9 @@ semantics.
   the groups. All controls share the same unselected appearance; More and Type
   have a filled background only while their own menu is open. More contains only
   Settings and Plugin Management. Both menus open above the bar and align with
-  its end edge. The type menu shows the current selection and installed counts
+  its end edge as one panel: pressing the other fixed control swaps the panel's
+  content in place while the bar stays put, and pressing the open control,
+  clicking outside, Escape, or Back closes it. The type menu shows the current selection and installed counts
   for other types. Escape, Back, and outside dismissal close the menu without
   changing the destination. In keyboard mode Compose requests focus on the
   selected row or first entry on open, and requests focus on the trigger again
@@ -297,10 +299,12 @@ semantics.
   committed type.
 - The Compose bar is a rounded rectangle with 24dp corners, 68dp height, 52dp
   controls, 8dp shell padding, and 4dp gaps. It sits 12dp above the safe drawing
-  inset. The 1 × 24dp divider is decorative and does not accept focus or taps.
-  The first group can narrow to 48dp per control before it scrolls; the divider,
-  More and Type stay in place. The selected fill slides between destinations over
-  300ms, with a separate icon tint transition.
+  inset. The 0.5 × 32dp hairline divider is decorative and does not accept focus
+  or taps. The selected fill and each control's ripple share one 2dp inset, so the
+  two rounded rectangles align on all four sides. The first group can narrow to
+  48dp per control before it scrolls; the divider, More and Type stay in place.
+  The selected fill slides between destinations over 300ms, with a separate icon
+  tint transition.
   The bar and both anchored panels use a bright upper edge, tinted gradient and
   shadow; the type panel uses 52dp rows with a selected fill and checkmark. Compose
   blurs the page under those controls with a 16dp `BlurEffect` when supported. It
@@ -438,6 +442,14 @@ installation still requires approval.
 
 - Ordinary routes share one fixed AppBar outside the body transition. Both home
   and media titles reserve room for a title and subtitle at the current font scale.
+  The title block always keeps one subtitle line: the title hands over through a
+  320ms per-character wave (the outgoing label retreats over the first 45%, the
+  incoming label blooms from 35%, later characters start later and settle up onto
+  the baseline), and the subtitle fades and settles into its reserved slot. The
+  reserved line keeps the bar's height fixed, so the body never moves; when the
+  line is empty the whole block settles by half a line over the same 320ms, so a
+  lone title drifts onto the bar's centre line instead of jumping or staying
+  visibly high.
   Plugin Management lists installed copies, checks their enabled sources for new
   releases, and links to Plugin Sources. A source catalog has Refresh and Source
   Settings, not a media-type selector. Media catalog, search, and compact details
@@ -693,23 +705,29 @@ installation still requires approval.
   Platform launchers do not consume IME insets. Android registers its root-only
   first-Back callback before Compose; nested page handlers retain priority.
 - `EviloMotion` defines 460 ms shared spatial transitions, 220 ms component
-  effects, 180 ms component exit fades, 320 ms icon/text replacements, 400 ms
-  sheet transitions, and 560 ms slow Material spatial transitions. The shared
-  cubic easing is `(0.4, 0, 0.2, 1)`, with no overshoot. Reader settings use the
+  effects, 180 ms component exit fades, 320 ms icon/text replacements and title
+  morphs, 400 ms sheet transitions, and 560 ms slow Material spatial transitions.
+  The shared cubic easing is `(0.4, 0, 0.2, 1)`, with no overshoot; the page
+  stack and its title morph use their own curves described below.
+  Reader settings use the
   separate `EviloMotion.SheetScheme` so the sheet does not close with the shorter
   component fade. The type and More popups are not sheets.
-- Ordinary navigation slides only the body over 380ms with cubic easing
-  `(0.48, 0.19, 0.10, 1)`. On forward navigation, the incoming body travels
-  56dp and the outgoing body travels 28dp in the opposite direction. Back reverses
-  those positions; RTL mirrors them. The incoming opacity changes over 200ms after
-  32ms, and the outgoing opacity over 150ms after 48ms. Changes between root
-  destinations of the same type use their visible slot order. Type changes use a
-  220ms fade without a slide.
-  The AppBar stays mounted and follows the committed page. Predictive Back seeks
+- Ordinary page navigation follows the reference ImageToolbox stack animation on
+  the body: a full-width slide over 400ms with `(0.48, 0.19, 0.05, 1.03)`, the
+  incoming body settling from 1.15 to 1 and the outgoing receding from 1 to 0.95
+  over 500ms with `(0.55, 0.55, 0, 1)`, and both fading over 300ms with
+  `(0.4, 0.4, 0.17, 0.9)`. Back reverses the slide; RTL mirrors it. The AppBar
+  stays mounted and morphs its own title. In-screen content swaps (root
+  destinations of the same type, catalog filters, loading states) keep the local
+  380ms slide: the incoming content travels 56dp and the outgoing 28dp in the
+  opposite direction, the incoming opacity changes over 200ms after 32ms, and the
+  outgoing over 150ms after 48ms. Changes between root destinations of the same
+  type use their visible slot order. Type changes use a 220ms fade without a slide.
+  The bar's title follows the committed page. Predictive Back seeks
   within the same body transition. Same-route data updates do not restart navigation.
   Keep the root shell key stable and save each list under its type and destination key.
-  H5 uses the same times and distances in CSS px, fades the catalog body without
-  moving its fixed controls, and disables the animations for reduced motion.
+  H5 mirrors the local content-slide times and distances in CSS px, fades the catalog
+  body without moving its fixed controls, and disables the animations for reduced motion.
   Animation maps use identity-hashed payload holders, not full page data. Same-route
   updates refresh the holder's observable content without restarting a transition;
   route changes retain the outgoing snapshot and its saveable page key.

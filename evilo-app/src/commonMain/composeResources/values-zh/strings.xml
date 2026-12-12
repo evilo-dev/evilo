@@ -282,6 +282,7 @@
     <string name="plugin_reopen">重新打开插件</string>
     <string name="source_catalog_failed">作品目录加载失败</string>
     <string name="source_details_failed">作品详情加载失败</string>
+    <string name="source_chapter_list_failed">作品章节列表加载失败</string>
     <string name="source_content_failed">章节内容加载失败</string>
     <string name="source_load_failed_hint">内容未能加载，点击重新加载再试一次。</string>
     <string name="source_loading_content">正在加载内容…</string>

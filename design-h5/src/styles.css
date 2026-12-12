@@ -295,13 +295,13 @@ li { min-inline-size: 0; }
 .nav-divider {
   position: relative;
   align-self: center;
-  block-size: 24px;
+  block-size: 32px;
   border-radius: 999px;
   background: var(--line);
   background: color-mix(in srgb, var(--quiet) 40%, transparent);
   pointer-events: none;
 }
-.nav-selection::before, .nav-edge[aria-expanded='true']::before { content: ''; position: absolute; inset: 3px 2px; border-radius: var(--nav-item-radius); }
+.nav-selection::before, .nav-edge[aria-expanded='true']::before { content: ''; position: absolute; inset: 2px; border-radius: var(--nav-item-radius); }
 .nav-selection::before, .nav-edge[aria-expanded='true']::before, .nav-option[aria-current] {
   background: linear-gradient(var(--nav-selected-top), var(--nav-selected-bottom));
   box-shadow: inset 0 0 0 1px var(--nav-selected-ring), 0 2px 4px rgb(0 0 0 / .18);

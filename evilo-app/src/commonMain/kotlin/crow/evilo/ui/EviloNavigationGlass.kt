@@ -60,9 +60,8 @@ internal fun Modifier.captureEviloNavigationBackdrop(backdrop: EviloNavigationBa
 internal fun Modifier.eviloNavigationGlass(
     shape: Shape,
     backdrop: EviloNavigationBackdrop? = null,
-    popupOrigin: (() -> Offset?)? = null,
+    panel: Boolean = false,
 ): Modifier {
-    val panel = popupOrigin != null
     val colors = MaterialTheme.colorScheme
     val dark = colors.surface.luminance() < 0.5f
     val top = if (dark) lerp(colors.surfaceContainerHigh, Color.White, 0.08f) else colors.surface
@@ -79,7 +78,7 @@ internal fun Modifier.eviloNavigationGlass(
         color = Color.Black.copy(alpha = if (dark) 0.48f else 0.23f),
         offset = DpOffset(0.dp, 5.dp)))
         .clip(shape).border(1.dp, edge, shape)
-        .then(if (backdrop != null && popupOrigin == null) Modifier.onGloballyPositioned { origin = it.positionInRoot() } else Modifier)
+        .then(if (backdrop != null) Modifier.onGloballyPositioned { origin = it.positionInRoot() } else Modifier)
         .drawWithCache {
             val sample = backdrop?.let { capture ->
                 obtainGraphicsLayer().apply {
@@ -92,7 +91,7 @@ internal fun Modifier.eviloNavigationGlass(
             onDrawBehind {
                 val page = backdrop?.page
                 val source = backdrop?.origin
-                val target = popupOrigin?.invoke() ?: origin
+                val target = origin
                 if (sample != null && page != null && !page.isReleased && page.size.width > 0 && page.size.height > 0 &&
                     source != null && target != null && source.x.isFinite() && source.y.isFinite() &&
                     target.x.isFinite() && target.y.isFinite()) {

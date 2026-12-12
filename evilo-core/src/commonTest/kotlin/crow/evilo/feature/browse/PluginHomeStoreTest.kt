@@ -231,6 +231,10 @@ class PluginHomeStoreTest {
 
             store.dispatch(PluginHomeIntent.ShowMore)
             assertEquals(HomeOverlay.More, store.state.value.overlay)
+            store.dispatch(PluginHomeIntent.ShowContentKinds)
+            assertEquals(HomeOverlay.ContentKinds, store.state.value.overlay)
+            store.dispatch(PluginHomeIntent.ShowMore)
+            assertEquals(HomeOverlay.More, store.state.value.overlay)
             store.dispatch(PluginHomeIntent.DismissExpectedOverlay(HomeOverlay.ContentKinds))
             store.dispatch(PluginHomeIntent.SelectKind(crow.evilo.model.MediaKind.FILM))
             store.dispatch(PluginHomeIntent.Navigate(HomeDestination.HISTORY))

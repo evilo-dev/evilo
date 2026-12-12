@@ -11,6 +11,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -73,13 +74,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -116,6 +121,7 @@ import crow.evilo.model.MediaKind
 import crow.evilo.plugin.api.HostDescriptor
 import crow.evilo.plugin.catalog.PluginBlockCode
 import crow.evilo.ui.EviloAnimatedText
+import crow.evilo.ui.EviloAppBarTitle
 import crow.evilo.ui.EviloAsyncImage
 import crow.evilo.ui.EviloContentTransition
 import crow.evilo.ui.EviloElevation
@@ -286,7 +292,9 @@ private fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host: 
                         contentWindowInsets = homeBodyWindowInsets(page),
                         topBar = { HomeShellAppBar(state, barHost, pageDispatch) },
                     ) { padding ->
-                        Box(Modifier.fillMaxSize()) {
+                        var contentBounds by remember { mutableStateOf<Rect?>(null) }
+                        var capsuleBounds by remember { mutableStateOf<Rect?>(null) }
+                        Box(Modifier.fillMaxSize().onGloballyPositioned { contentBounds = it.boundsInRoot() }) {
                             val backdrop = if (drawingCapsule) rememberEviloNavigationBackdrop() else null
                             EviloPageTransition(state, contentKey = ::homeTransitionKey, depth = { it.pages.size },
                                 modifier = Modifier.captureEviloNavigationBackdrop(backdrop),
@@ -344,6 +352,12 @@ private fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host: 
                                     }
                                 }
                             }
+                            if (capsuleOverlay != null) {
+                                // A click anywhere outside the panel closes it; the capsule stays clickable.
+                                Box(Modifier.fillMaxSize().pointerInput(capsuleOverlay) {
+                                    detectTapGestures { dispatch(PluginHomeIntent.DismissExpectedOverlay(capsuleOverlay)) }
+                                })
+                            }
                             HomeNavigationCapsule(state, capsuleVisibility, dispatch,
                                 modifier = Modifier.align(Alignment.BottomCenter)
                                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
@@ -352,7 +366,9 @@ private fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host: 
                                 onFocus = { focused ->
                                     capsuleFocused = focused
                                     if (focused) capsuleScroll.reveal()
-                                })
+                                }, onBounds = { capsuleBounds = it })
+                            HomeCapsuleMenu(state, capsuleOverlay, capsuleBounds, contentBounds, backdrop, dispatch,
+                                Modifier.align(Alignment.BottomEnd))
                             Box(Modifier.fillMaxSize().padding(padding)) {
                                 EviloToastHost(toasts, expanded, bottomClearance = if (drawingCapsule) HomeCapsuleClearance else 0.dp)
                             }
@@ -576,13 +592,9 @@ private fun HomeAppBar(state: PluginHomeState, dispatch: (PluginHomeIntent) -> U
     val hasPage = page != null
     TopAppBar(
         title = {
-            Column {
-                EviloAnimatedText(pageTitle(state), style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, label = "home-title")
-                val path = (page as? HomePage.Settings)?.section?.let { crow.evilo.feature.settings.settingsSectionPath(it) }
-                if (path != null) Text(path, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            EviloAppBarTitle(title = pageTitle(state),
+                subtitle = (page as? HomePage.Settings)?.section?.let { crow.evilo.feature.settings.settingsSectionPath(it) },
+                titleLabel = "home-title")
         },
         navigationIcon = {
             AnimatedVisibility(hasPage, modifier = Modifier.eviloTransitionInput(hasPage),

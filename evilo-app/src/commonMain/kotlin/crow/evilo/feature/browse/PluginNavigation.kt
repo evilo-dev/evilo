@@ -1,13 +1,17 @@
 package crow.evilo.feature.browse
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -16,7 +20,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -38,8 +41,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.DropdownMenuPopupPositionProvider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -59,7 +60,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -68,7 +68,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
@@ -79,23 +81,21 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.PopupProperties
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaKind
 import crow.evilo.ui.EviloAnimatedIcon
@@ -112,13 +112,17 @@ import org.jetbrains.compose.resources.stringResource
 
 private val CapsuleSlot = 52.dp
 private val CapsuleGap = 4.dp
-private val CapsuleDividerWidth = 1.dp
+private val CapsuleDividerWidth = 0.5.dp
+private val CapsuleDividerHeight = 32.dp
 private val CapsulePadding = 8.dp
-private val CapsulePopupGap = 10.dp
-private val CapsulePopupShadowPadding = 16.dp
-private val CapsulePopupRowHeight = 52.dp
+// One inset for the selection fill, the icon and its ripple, on every side.
+private val CapsuleItemInset = 2.dp
+private val CapsuleMenuGap = 10.dp
+private val CapsuleMenuWidth = 224.dp
+private val CapsuleMenuRowHeight = 52.dp
 private val CapsuleShape = RoundedCornerShape(EviloRadius.Large)
 private val CapsuleItemShape = RoundedCornerShape(EviloRadius.Medium)
+private val CapsulePanelShape = RoundedCornerShape(26.dp)
 internal val HomeCapsuleHeight = CapsuleSlot + CapsulePadding * 2
 internal val HomeCapsuleMargin = 12.dp
 internal val HomeCapsuleClearance = HomeCapsuleHeight + HomeCapsuleMargin + 12.dp
@@ -132,13 +136,15 @@ internal fun HomeNavigationCapsule(
     enabled: Boolean = true,
     backdrop: EviloNavigationBackdrop? = null,
     onFocus: (Boolean) -> Unit = {},
+    onBounds: (Rect) -> Unit = {},
 ) {
     val kind = state.displayedKind
     val tabs = kind.homeNavigation.destinations
     val interactive = visibility.targetState && enabled
-    val triggersEnabled = interactive && state.overlay == null
+    val tabsEnabled = interactive && state.overlay == null
     val typeOpen = interactive && state.overlay == HomeOverlay.ContentKinds
     val moreOpen = interactive && state.overlay == HomeOverlay.More
+    val focusReturnAllowed = state.overlay == null
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     val slotPx = with(density) { CapsuleSlot.roundToPx() }
@@ -154,6 +160,7 @@ internal fun HomeNavigationCapsule(
         exit = fadeOut(EviloMotion.exitSpec()) + slideOutVertically(EviloMotion.capsuleSlideSpec()) { it * 3 / 4 }) {
         // Draw the backing without a pointer handler. The list can accept touches during the exit.
         BoxWithConstraints(Modifier.widthIn(max = capsuleWidth).fillMaxWidth().height(HomeCapsuleHeight)
+            .onGloballyPositioned { onBounds(it.boundsInRoot()) }
             .eviloNavigationGlass(CapsuleShape, backdrop)) {
             val tabWidth = with(density) {
                 ((constraints.maxWidth - fixedPx) / tabs.size).coerceIn(EviloLayout.MinimumTouchTarget.roundToPx(), slotPx).toDp()
@@ -161,35 +168,21 @@ internal fun HomeNavigationCapsule(
             val focusGroup = if (interactive) Modifier.onFocusChanged { onFocus(it.hasFocus) }.focusGroup() else Modifier
             Row(Modifier.fillMaxSize().padding(horizontal = CapsulePadding).then(focusGroup),
                 horizontalArrangement = Arrangement.spacedBy(CapsuleGap), verticalAlignment = Alignment.CenterVertically) {
-                HomeCapsuleTabs(tabs, state.rootDestination, tabWidth, scroll, triggersEnabled, Modifier.weight(1f), dispatch)
-                Box(Modifier.size(CapsuleDividerWidth, 24.dp)
+                HomeCapsuleTabs(tabs, state.rootDestination, tabWidth, scroll, tabsEnabled, Modifier.weight(1f), dispatch)
+                Box(Modifier.size(CapsuleDividerWidth, CapsuleDividerHeight)
                     .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.40f), CircleShape))
                 val dismissMore = { dispatch(PluginHomeIntent.DismissExpectedOverlay(HomeOverlay.More)) }
-                HomeCapsuleEdge(interactive, enabled = triggersEnabled || moreOpen, open = moreOpen,
-                    endInsetPx = paddingPx + slotPx + gapPx, label = stringResource(Res.string.home_more),
-                    backdrop = backdrop, onDismiss = dismissMore,
+                // Both fixed controls stay clickable while the other menu is open, so a click swaps the panel.
+                HomeCapsuleEdge(interactive, enabled = interactive, open = moreOpen,
+                    label = stringResource(Res.string.home_more), restoreFocus = focusReturnAllowed,
                     onClick = { if (moreOpen) dismissMore() else dispatch(PluginHomeIntent.ShowMore) },
-                    icon = { Icon(EviloIcons.More, null) }) { initialFocus ->
-                    HomeCapsuleMenuItem(stringResource(Res.string.settings_title), EviloIcons.Settings,
-                        modifier = Modifier.focusRequester(initialFocus),
-                        onClick = { dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.SETTINGS)) })
-                    HomeCapsuleMenuItem(stringResource(Res.string.browse_manage_installed), EviloIcons.Link,
-                        onClick = { dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.PLUGINS)) })
-                }
+                    icon = { Icon(EviloIcons.More, null) })
                 val dismissType = { dispatch(PluginHomeIntent.DismissExpectedOverlay(HomeOverlay.ContentKinds)) }
-                HomeCapsuleEdge(interactive, enabled = typeOpen || (triggersEnabled && state.canMutate), open = typeOpen,
-                    endInsetPx = paddingPx,
-                    label = stringResource(Res.string.home_select_kind), currentValue = mediaKindLabel(kind), backdrop = backdrop,
-                    onDismiss = dismissType,
+                HomeCapsuleEdge(interactive, enabled = typeOpen || (interactive && state.canMutate), open = typeOpen,
+                    label = stringResource(Res.string.home_select_kind), currentValue = mediaKindLabel(kind),
+                    restoreFocus = focusReturnAllowed,
                     onClick = { if (typeOpen) dismissType() else dispatch(PluginHomeIntent.ShowContentKinds) },
-                    icon = { EviloAnimatedIcon(EviloIcons.kind(kind), null, label = "capsule-type") }) { initialFocus ->
-                    MediaKind.entries.forEach { choice ->
-                        HomeCapsuleMenuItem(mediaKindLabel(choice), EviloIcons.kind(choice), selected = choice == kind,
-                            count = state.kindCounts[choice] ?: 0, enabled = state.canMutate,
-                            modifier = if (choice == kind) Modifier.focusRequester(initialFocus) else Modifier,
-                            onClick = { dispatch(PluginHomeIntent.SelectKind(choice)) })
-                    }
-                }
+                    icon = { EviloAnimatedIcon(EviloIcons.kind(kind), null, label = "capsule-type") })
             }
         }
     }
@@ -201,24 +194,22 @@ private fun HomeCapsuleEdge(
     enabled: Boolean,
     open: Boolean,
     label: String,
-    backdrop: EviloNavigationBackdrop?,
-    onDismiss: () -> Unit,
     onClick: () -> Unit,
     icon: @Composable () -> Unit,
-    endInsetPx: Int,
+    restoreFocus: Boolean,
     currentValue: String? = null,
-    menu: @Composable ColumnScope.(FocusRequester) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val foreground = if (open) colors.onPrimaryContainer else colors.onSurface
     val triggerFocus = remember { FocusRequester() }
     val inputMode = LocalInputModeManager.current
     var returnFocus by remember { mutableStateOf(false) }
-    var anchor by remember { mutableStateOf<Offset?>(null) }
-    LaunchedEffect(open, interactive, enabled) {
+    LaunchedEffect(open, interactive, enabled, restoreFocus) {
         when {
             open -> returnFocus = inputMode.inputMode == InputMode.Keyboard
             !interactive -> returnFocus = false
+            // Another capsule menu is open: only the control that finally closes it restores focus.
+            !restoreFocus -> returnFocus = false
             enabled && returnFocus -> {
                 // A kind change can temporarily disable its trigger while the preference is saved.
                 returnFocus = false
@@ -226,92 +217,122 @@ private fun HomeCapsuleEdge(
             }
         }
     }
-    Box(Modifier.size(CapsuleSlot).onGloballyPositioned { anchor = it.positionInRoot() }, contentAlignment = Alignment.Center) {
-        if (open) Box(Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = 3.dp)
-            .eviloNavigationSelection(CapsuleItemShape))
-        if (interactive) {
-            IconButton(onClick, modifier = Modifier.fillMaxSize().clip(CapsuleItemShape).focusRequester(triggerFocus).semantics {
-                contentDescription = label
-                if (currentValue != null) stateDescription = currentValue
-            }, enabled = enabled, colors = IconButtonDefaults.iconButtonColors(contentColor = foreground), content = icon)
-        } else {
-            CompositionLocalProvider(LocalContentColor provides foreground) { icon() }
+    Box(Modifier.size(CapsuleSlot), contentAlignment = Alignment.Center) {
+        // The fill and the ripple share the same inset and rounded rectangle.
+        Box(Modifier.fillMaxSize().padding(CapsuleItemInset), contentAlignment = Alignment.Center) {
+            if (open) Box(Modifier.fillMaxSize().eviloNavigationSelection(CapsuleItemShape))
+            if (interactive) {
+                IconButton(onClick, modifier = Modifier.fillMaxSize().focusRequester(triggerFocus).semantics {
+                    contentDescription = label
+                    if (currentValue != null) stateDescription = currentValue
+                }, enabled = enabled, shape = CapsuleItemShape,
+                    colors = IconButtonDefaults.iconButtonColors(contentColor = foreground,
+                        disabledContentColor = foreground), content = icon)
+            } else {
+                CompositionLocalProvider(LocalContentColor provides foreground) { icon() }
+            }
         }
-        if (open && anchor != null) HomeCapsulePopup(endInsetPx, { anchor }, backdrop, onDismiss, menu)
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
+/**
+ * One panel serves both fixed controls. The capsule never moves: switching menus only swaps the
+ * panel's content, and the panel scales away from whichever control is active.
+ */
 @Composable
-private fun HomeCapsulePopup(endInsetPx: Int, anchor: () -> Offset?, backdrop: EviloNavigationBackdrop?,
-    onDismiss: () -> Unit, content: @Composable ColumnScope.(FocusRequester) -> Unit) {
+internal fun HomeCapsuleMenu(
+    state: PluginHomeState,
+    overlay: HomeOverlay?,
+    capsuleBounds: Rect?,
+    containerBounds: Rect?,
+    backdrop: EviloNavigationBackdrop?,
+    dispatch: (PluginHomeIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val density = LocalDensity.current
-    val topInset = WindowInsets.safeDrawing.getTop(density)
-    val positioner = remember(endInsetPx, density) {
-        with(density) {
-            HomeCapsulePopupPosition(endInsetPx, CapsulePadding.roundToPx(), CapsulePopupGap.roundToPx(),
-                CapsulePopupShadowPadding.roundToPx())
-        }
+    val layoutDirection = LocalLayoutDirection.current
+    val visibility = remember { MutableTransitionState(false) }
+    visibility.targetState = overlay != null
+    // Keep the last menu composed while its panel animates out.
+    val retained = remember { arrayOfNulls<HomeOverlay>(1) }
+    if (overlay != null) retained[0] = overlay
+    val menu = overlay ?: retained[0] ?: return
+    val bounds = capsuleBounds ?: return
+    val container = containerBounds ?: return
+    if (!visibility.currentState && !visibility.targetState) return
+    val rtl = layoutDirection == LayoutDirection.Rtl
+    // The panel's end edge sits on the capsule's end edge; it grows from the active control's center.
+    val triggerCenterFromEnd = when (menu) {
+        HomeOverlay.More -> CapsulePadding + CapsuleSlot * 1.5f + CapsuleGap
+        else -> CapsulePadding + CapsuleSlot / 2
     }
-    val panelHeight = with(density) { ((anchor()?.y ?: 0f) - topInset).toDp() } -
-        CapsulePadding - CapsulePopupGap - CapsulePopupShadowPadding
-    DropdownMenuPopup(expanded = true, onDismissRequest = onDismiss, popupPositionProvider = positioner,
-        properties = PopupProperties(focusable = true)) {
-        // Provide room for the shadow inside the native popup's window.
-        Box(Modifier.padding(CapsulePopupShadowPadding)) {
-            val focus = LocalFocusManager.current
-            val inputMode = LocalInputModeManager.current
-            val initialFocus = remember { FocusRequester() }
-            LaunchedEffect(initialFocus) {
-                if (inputMode.inputMode == InputMode.Keyboard) initialFocus.requestFocus()
-            }
-            Column(Modifier.width(224.dp).heightIn(max = panelHeight.coerceAtLeast(CapsulePopupRowHeight + 20.dp))
-                .eviloNavigationGlass(RoundedCornerShape(26.dp), backdrop, popupOrigin = {
-                    anchor()?.let { start -> positioner.panelOffset?.let { start + it } }
-                }).onPreviewKeyEvent { event ->
-                    when {
-                        event.key == Key.Escape -> {
-                            if (event.type == KeyEventType.KeyUp) onDismiss()
-                            true
-                        }
-                        event.type != KeyEventType.KeyDown -> false
-                        event.key == Key.DirectionDown || event.key == Key.DirectionUp -> {
-                            inputMode.requestInputMode(InputMode.Keyboard)
-                            focus.moveFocus(if (event.key == Key.DirectionDown) FocusDirection.Next else FocusDirection.Previous)
-                            true
-                        }
-                        else -> false
-                    }
-                }.verticalScroll(rememberScrollState()).padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                content(initialFocus)
-            }
-        }
+    val pivotX = (if (rtl) triggerCenterFromEnd.value else CapsuleMenuWidth.value - triggerCenterFromEnd.value) /
+        CapsuleMenuWidth.value
+    val transformOrigin = TransformOrigin(pivotX.coerceIn(0f, 1f), 1f)
+    val topInset = WindowInsets.safeDrawing.getTop(density)
+    val maxHeight = with(density) {
+        (bounds.top - CapsuleMenuGap.toPx() - topInset - container.top).coerceAtLeast(0f).toDp()
+    }.coerceAtLeast(CapsuleMenuRowHeight + 20.dp)
+    AnimatedVisibility(visibleState = visibility,
+        modifier = modifier.graphicsLayer {
+            translationX = if (rtl) bounds.left - container.left else bounds.right - container.right
+            translationY = bounds.top - CapsuleMenuGap.toPx() - container.bottom
+        },
+        enter = fadeIn(EviloMotion.componentSpec()) +
+            scaleIn(EviloMotion.componentSpec(), initialScale = 0.94f, transformOrigin = transformOrigin),
+        exit = fadeOut(EviloMotion.exitSpec()) +
+            scaleOut(EviloMotion.exitSpec(), targetScale = 0.94f, transformOrigin = transformOrigin)) {
+        CapsuleMenuPanel(menu, state, maxHeight, backdrop, dispatch)
     }
 }
 
-/** Align both panels to the capsule's end, but scale each from its own button. */
-private class HomeCapsulePopupPosition(private val endInset: Int, private val capsulePadding: Int,
-    private val gap: Int, private val shadowPadding: Int) : DropdownMenuPopupPositionProvider {
-    override var transformOrigin by mutableStateOf(TransformOrigin.Center)
-        private set
-    var panelOffset: Offset? by mutableStateOf(null)
-        private set
-
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection,
-        popupContentSize: IntSize): IntOffset {
-        val edgeInset = endInset + shadowPadding
-        val x = if (layoutDirection == LayoutDirection.Rtl) anchorBounds.left - edgeInset
-            else anchorBounds.right + edgeInset - popupContentSize.width
-        val y = anchorBounds.top - capsulePadding - gap + shadowPadding - popupContentSize.height
-        val position = IntOffset(x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
-            y.coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0)))
-        val pivotX = (anchorBounds.center.x - position.x).toFloat() / popupContentSize.width.coerceAtLeast(1)
-        val pivotY = (popupContentSize.height - shadowPadding).toFloat() / popupContentSize.height.coerceAtLeast(1)
-        transformOrigin = TransformOrigin(pivotX.coerceIn(0f, 1f), pivotY.coerceIn(0f, 1f))
-        panelOffset = Offset((position.x - anchorBounds.left + shadowPadding).toFloat(),
-            (position.y - anchorBounds.top + shadowPadding).toFloat())
-        return position
+@Composable
+private fun CapsuleMenuPanel(menu: HomeOverlay, state: PluginHomeState, maxHeight: Dp,
+    backdrop: EviloNavigationBackdrop?, dispatch: (PluginHomeIntent) -> Unit) {
+    val focus = LocalFocusManager.current
+    val inputMode = LocalInputModeManager.current
+    val initialFocus = remember { FocusRequester() }
+    LaunchedEffect(menu) {
+        if (inputMode.inputMode == InputMode.Keyboard) initialFocus.requestFocus()
+    }
+    Box(Modifier.width(CapsuleMenuWidth).eviloNavigationGlass(CapsulePanelShape, backdrop, panel = true)
+        .onPreviewKeyEvent { event ->
+            when {
+                event.type != KeyEventType.KeyDown -> false
+                event.key == Key.DirectionDown || event.key == Key.DirectionUp -> {
+                    inputMode.requestInputMode(InputMode.Keyboard)
+                    focus.moveFocus(if (event.key == Key.DirectionDown) FocusDirection.Next else FocusDirection.Previous)
+                    true
+                }
+                else -> false
+            }
+        }) {
+        AnimatedContent(targetState = menu,
+            transitionSpec = { fadeIn(EviloMotion.componentSpec()) togetherWith fadeOut(EviloMotion.exitSpec()) },
+            label = "capsule-menu") { shown ->
+            val current = shown == menu
+            Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState()).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                when (shown) {
+                    HomeOverlay.More -> {
+                        HomeCapsuleMenuItem(stringResource(Res.string.settings_title), EviloIcons.Settings,
+                            modifier = if (current) Modifier.focusRequester(initialFocus) else Modifier,
+                            onClick = { dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.SETTINGS)) })
+                        HomeCapsuleMenuItem(stringResource(Res.string.browse_manage_installed), EviloIcons.Link,
+                            onClick = { dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.PLUGINS)) })
+                    }
+                    HomeOverlay.ContentKinds -> MediaKind.entries.forEach { choice ->
+                        HomeCapsuleMenuItem(mediaKindLabel(choice), EviloIcons.kind(choice),
+                            selected = choice == state.displayedKind, count = state.kindCounts[choice] ?: 0,
+                            enabled = state.canMutate,
+                            modifier = if (current && choice == state.displayedKind) Modifier.focusRequester(initialFocus)
+                                else Modifier,
+                            onClick = { dispatch(PluginHomeIntent.SelectKind(choice)) })
+                    }
+                    else -> Unit
+                }
+            }
+        }
     }
 }
 
@@ -323,7 +344,7 @@ private fun HomeCapsuleMenuItem(label: String, icon: ImageVector, onClick: () ->
     val foreground = if (selected) colors.onPrimaryContainer else colors.onSurface
     DropdownMenuItem(
         text = { Text(label) }, onClick = onClick, enabled = enabled,
-        modifier = modifier.fillMaxWidth().heightIn(min = CapsulePopupRowHeight)
+        modifier = modifier.fillMaxWidth().heightIn(min = CapsuleMenuRowHeight)
             .then(if (selected) Modifier.eviloNavigationSelection(shape) else Modifier).clip(shape),
         colors = MenuDefaults.itemColors(textColor = foreground, leadingIconColor = foreground,
             trailingIconColor = if (selected) foreground else colors.onSurfaceVariant),
@@ -372,7 +393,7 @@ private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestinatio
             val selection by animateFloatAsState(selectionOffset.toFloat(), EviloMotion.capsuleSelectionSpec(), label = "capsule-selection")
             // offset and Row both place from logical Start, including in RTL.
             Box(Modifier.offset { IntOffset(selection.roundToInt(), 0) }
-                .size(tabWidth, CapsuleSlot).padding(horizontal = 2.dp, vertical = 3.dp).eviloNavigationSelection(CapsuleItemShape))
+                .size(tabWidth, CapsuleSlot).padding(CapsuleItemInset).eviloNavigationSelection(CapsuleItemShape))
         }
         Row(if (enabled) Modifier.selectableGroup() else Modifier, horizontalArrangement = Arrangement.spacedBy(CapsuleGap)) {
             tabs.forEach { tab -> key(tab) {
@@ -381,7 +402,8 @@ private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestinatio
                     EviloMotion.componentSpec(), label = "capsule-icon-tint")
                 val action = if (enabled) Modifier.clip(CapsuleItemShape).selectable(selected = selected, role = Role.Tab,
                     onClick = { if (!selected) dispatch(PluginHomeIntent.Navigate(tab)) }) else Modifier
-                Box(Modifier.size(tabWidth, CapsuleSlot).then(action), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(tabWidth, CapsuleSlot).padding(CapsuleItemInset).then(action),
+                    contentAlignment = Alignment.Center) {
                     Icon(homeDestinationIcon(tab), if (enabled) homeDestinationLabel(tab) else null, tint = tint)
                 }
             } }
