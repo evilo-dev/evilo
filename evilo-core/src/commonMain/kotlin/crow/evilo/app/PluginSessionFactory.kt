@@ -46,6 +46,7 @@ class PluginSessionFactory(
     private val trustedKeys: WasmlineTrustedKeys,
     private val transport: BoundedHttpTransport,
     private val manifests: PluginManifestCache,
+    private val debugDiagnostics: Boolean = false,
 ) : PluginSessionConnector {
     override suspend fun connect(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
         onPhase: (PluginLoadPhase) -> Unit): MediaSourceSession {
@@ -102,7 +103,7 @@ class PluginSessionFactory(
         try {
             onPhase(PluginLoadPhase.LOADING_PACKAGE)
             withContext(Dispatchers.Default) {
-                store.transaction { loaded = WasmlinePluginLoader(host, store, http, credentials).loadRemote(
+                store.transaction { loaded = WasmlinePluginLoader(host, store, http, credentials, debugDiagnostics).loadRemote(
                     packagePolicy.manifestUrl,
                     WasmlineLoadOptions(runtimeConfig = WasmlineConfig(supportConcurrent = supportsConcurrentPluginRuntime), trustedKeys = verificationKeys,
                         networkClient = packages,

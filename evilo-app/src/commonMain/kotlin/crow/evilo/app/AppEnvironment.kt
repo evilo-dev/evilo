@@ -22,6 +22,7 @@ import crow.evilo.network.ktor.BoundedHttpTransport
 import crow.evilo.plugin.api.HOST_HTTP_CAPABILITY
 import crow.evilo.plugin.api.HOST_MEDIA_CAPABILITY
 import crow.evilo.plugin.api.HOST_STORAGE_CAPABILITY
+import crow.evilo.plugin.runtime.HOST_TRANSPORT_FAILURE_CAPABILITY
 import crow.evilo.plugin.api.HostDescriptor
 import crow.evilo.plugin.catalog.PluginCatalogRepository
 import crow.wasmline.loader.WasmlineTrustedKeys
@@ -103,7 +104,7 @@ internal class AppEnvironment private constructor(
                 val host = HostDescriptor(GeneratedEviloConfiguration.APP_VERSION, GeneratedEviloConfiguration.APP_VERSION_CODE,
                     capabilities = setOf(HOST_MEDIA_CAPABILITY, HOST_HTTP_CAPABILITY, HOST_STORAGE_CAPABILITY,
                         HOST_FILTER_CAPABILITY, HOST_SCOPED_FILTER_CAPABILITY, HOST_ACCESS_CAPABILITY, HOST_INTERACTION_CAPABILITY,
-                        HOST_MEDIA_LIBRARY_CAPABILITY))
+                        HOST_MEDIA_LIBRARY_CAPABILITY, HOST_TRANSPORT_FAILURE_CAPABILITY))
                 val trustedKeys = WasmlineTrustedKeys { algorithm, keyId ->
                     if (algorithm == "Ed25519" && keyId == GeneratedEviloConfiguration.PLUGIN_KEY_ID)
                         GeneratedEviloConfiguration.PLUGIN_PUBLIC_KEY_HEX.hexToByteArray() else null

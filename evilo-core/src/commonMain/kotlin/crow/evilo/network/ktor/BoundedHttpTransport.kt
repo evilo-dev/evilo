@@ -20,6 +20,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.TimeSource
 import okio.Buffer
 
 expect fun createEviloHttpClient(): HttpClient
@@ -43,8 +44,10 @@ class BoundedHttpTransport(
     private val client: HttpClient,
     private val requestTimeoutMillis: Long = 30_000,
     maxConcurrentRequests: Int = 4,
+    debugLogging: Boolean = false,
 ) {
     private val requests = Semaphore(maxConcurrentRequests)
+    private val debug = if (debugLogging) HttpDebugLogger() else null
 
     init {
         // Zero disables the watchdog. Tests that drive a virtual clock pass zero because
@@ -141,6 +144,8 @@ class BoundedHttpTransport(
     ): HttpStreamResponse {
         require(maxBytes > 0) { "The HTTP response byte limit must be positive." }
         val requestHeaders = request.headers.toMap()
+        val trace = debug?.begin(request)
+        val started = TimeSource.Monotonic.markNow()
         var sinkFailure: Throwable? = null
         try {
             val deadline: suspend () -> HttpStreamResponse = {
@@ -157,18 +162,35 @@ class BoundedHttpTransport(
                         requestHeaders.forEach { (name, value) -> this.headers.append(name, value) }
                         request.body?.let { setBody(it) }
                     }.execute { response ->
-                        if (response.status.value in 300..399) {
-                            if (!allowRedirect) throw HttpRedirectRejectedException(response.status.value)
-                            return@execute HttpStreamResponse(response.status.value,
-                                response.headers.entries().associate { (name, values) -> name to values.joinToString(", ") })
+                        val responseHeaders = response.headers.entries().associate { (name, values) ->
+                            name to values.joinToString(", ")
                         }
-                        if (allowRedirect && response.status.value !in 200..299)
+                        val elapsedMillis = { started.elapsedNow().inWholeMilliseconds }
+                        if (response.status.value in 300..399) {
+                            trace?.response(response.status.value, response.status.description, responseHeaders,
+                                null, 0, elapsedMillis())
+                            if (!allowRedirect) throw HttpRedirectRejectedException(response.status.value)
+                            return@execute HttpStreamResponse(response.status.value, responseHeaders)
+                        }
+                        if (allowRedirect && response.status.value !in 200..299) {
+                            trace?.response(response.status.value, response.status.description, responseHeaders,
+                                null, 0, elapsedMillis())
                             throw HttpDownloadStatusException(response.status.value)
-                        if (response.status.value == 0) throw HttpOpaqueResponseException()
+                        }
+                        if (response.status.value == 0) {
+                            trace?.response(response.status.value, response.status.description, responseHeaders,
+                                null, 0, elapsedMillis())
+                            throw HttpOpaqueResponseException()
+                        }
                         val contentLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-                        if (contentLength != null && contentLength !in 0..maxBytes) throw HttpResponseLimitException(maxBytes, response.status.value)
+                        if (contentLength != null && contentLength !in 0..maxBytes) {
+                            trace?.response(response.status.value, response.status.description, responseHeaders,
+                                null, 0, elapsedMillis())
+                            throw HttpResponseLimitException(maxBytes, response.status.value)
+                        }
                         val channel = response.bodyAsChannel()
                         val chunk = ByteArray(8192)
+                        val traceSample = trace?.let { Buffer() }
                         var received = 0L
                         // Compressed Content-Length is not comparable to transparently decoded bytes.
                         val total = contentLength?.takeIf { response.headers[HttpHeaders.ContentEncoding].isNullOrBlank() }
@@ -179,13 +201,16 @@ class BoundedHttpTransport(
                             if (size == -1) break
                             received += size
                             if (received > maxBytes) throw HttpResponseLimitException(maxBytes, response.status.value)
+                            traceSample?.let { sample ->
+                                val remaining = HttpDebugBodyLimit - sample.size
+                                if (remaining > 0) sample.write(chunk, 0, minOf(size.toLong(), remaining).toInt())
+                            }
                             try { sink(chunk, 0, size); onProgress(HttpTransferProgress(received, total?.takeIf { it >= received })) }
                             catch (failure: Throwable) { sinkFailure = failure; throw failure }
                         }
-                        HttpStreamResponse(
-                            response.status.value,
-                            response.headers.entries().associate { (name, values) -> name to values.joinToString(", ") },
-                        )
+                        trace?.response(response.status.value, response.status.description, responseHeaders,
+                            traceSample?.readByteArray(), received, elapsedMillis())
+                        HttpStreamResponse(response.status.value, responseHeaders)
                     }
                 }
             }
@@ -196,6 +221,7 @@ class BoundedHttpTransport(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: HttpTransportException) {
+            trace?.failure(failure, started.elapsedNow().inWholeMilliseconds)
             throw failure
         } catch (failure: Exception) {
             // Ktor may wrap a failure raised inside the response handler, so compare by
@@ -203,6 +229,7 @@ class BoundedHttpTransport(
             for (candidate in generateSequence<Throwable>(failure) { it.cause }) {
                 if (candidate === sinkFailure) throw candidate
             }
+            trace?.failure(failure, started.elapsedNow().inWholeMilliseconds)
             throw HttpNetworkException(failure)
         }
     }

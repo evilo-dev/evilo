@@ -57,6 +57,13 @@ Changing a bridge method needs an explicit ABI compatibility decision, not just
 an additive JSON field. Optional extension fields/capabilities must have defined
 fallback behavior; unknown required capabilities fail before execution.
 
+The host advertises `http.transport-failure.v1` to plugins that opt in. When a
+plugin declares it, an exchange that receives no response at all (DNS, connect,
+TLS, read timeout) resumes the plugin with `statusCode = 0`, an empty body and
+empty headers, instead of aborting the operation, so its mirror table can try
+the next origin. The synthetic response is never a provider reply; plugins that
+do not declare the capability keep the previous fail-fast behavior.
+
 Protocol 1.2 adds scoped filters and plugin-owned pages without changing the
 Wasmline bridge methods. See [Plugin interactions and filters](plugin-interactions.md)
 for signed declarations, request and response fields, and credential limits.
@@ -343,3 +350,19 @@ header name, without exposing its value; release hides these additional details.
 Exact live requests remain unobserved. Cover-specific request headers and any
 SDK/protocol extension require evidence; browser restrictions cannot be bypassed
 by adding a field. See [the progress ledger](browse-plugin-plan-progress.md).
+
+## Debug HTTP tracing
+
+`BoundedHttpTransport` is the single choke point for plugin API, catalog, image,
+package, and font requests. When `platformDebugDiagnostics()` reports a debug
+build (debuggable Android, debug iOS, JVM with `-Devilo.debugDiagnostics=true`;
+the desktop `run` task sets it), every exchange prints one boxed `[evilo-http]`
+block: `HTTP Request` with method, redacted URL, headers and a body sample, then
+`HTTP Response <status> · <ms>` or `HTTP Failure · <ms>`. Bodies show the first
+4 KiB (JSON is indented) and state how many bytes were truncated. Credential
+headers (`Authorization`, `Cookie`, API keys), sensitive query values (token,
+secret, password, signature, session, and similar) and signed URLs inside
+redirect headers are masked while paths and non-secret fields stay readable.
+Plugin operation failures additionally print the operation, item/chapter IDs and
+a stack trace when debug diagnostics are enabled. Release builds never construct
+the logger.

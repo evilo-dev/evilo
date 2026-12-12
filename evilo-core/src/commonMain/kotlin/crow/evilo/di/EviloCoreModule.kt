@@ -54,9 +54,9 @@ fun eviloCoreModule(
     single { crow.evilo.feature.reader.CatalogDisplaySettingsStore(get<EviloPreferencesRepository>(), appScope) }
     single { SearchHistoryStore(get<EviloPreferencesRepository>(), appScope) }
     single { createEviloHttpClient() }
-    single { BoundedHttpTransport(get()) }
+    single { BoundedHttpTransport(get(), debugLogging = debugDiagnostics) }
     single { PluginCatalogRepository(get(), get(), get(), get(), officialKeys = get()) }
-    single { PluginSessionFactory(get(), get(), get(), get(), get()) }
+    single { PluginSessionFactory(get(), get(), get(), get(), get(), debugDiagnostics) }
     single { AppPluginController(get(), get<PluginSessionFactory>(), appScope, debugDiagnostics) }
     single { PluginHomeStore(get(), get(), appScope) }
     single { MediaLibraryUpdates(get(), get(), get<PluginSessionFactory>(), appScope) }

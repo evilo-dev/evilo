@@ -33,6 +33,7 @@ class WasmlinePluginLoader(
     private val store: KeyValueStore,
     private val http: SourceHttpClient,
     private val credentials: PluginSessionCredentials? = null,
+    private val debugDiagnostics: Boolean = false,
 ) {
     suspend fun loadRemote(
         manifestUrl: String,
@@ -71,7 +72,7 @@ class WasmlinePluginLoader(
             requireRuntimeDescriptorMatch(descriptor, signedDescriptor)
             crow.evilo.plugin.api.validatePluginDescriptorConfiguration(descriptor)
             require(descriptor.protocol.incompatibility(host) == null) { descriptor.protocol.incompatibility(host).orEmpty() }
-            return WasmlineMediaSource(descriptor, service, http, wasmline, host, credentials, chapterCheck)
+            return WasmlineMediaSource(descriptor, service, http, wasmline, host, credentials, chapterCheck, debugDiagnostics)
         } catch (failure: Throwable) {
             try {
                 wasmline.close()

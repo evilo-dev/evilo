@@ -30,12 +30,32 @@ import crow.evilo.plugin.api.validatePluginLabel
 import crow.evilo.plugin.api.SOURCE_API_VERSION
 import crow.evilo.plugin.api.SourceHttpClient
 import crow.evilo.plugin.api.SourceMetadata
+import crow.evilo.plugin.api.SourceRequest
+import crow.evilo.plugin.api.SourceResponse
+import crow.evilo.network.ktor.HttpNetworkException
+import crow.evilo.network.ktor.HttpTransportException
+import crow.evilo.network.ktor.HttpTransportTimeoutException
 import crow.wasmline.Wasmline
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+
+/** Declared by plugins whose continuation can resume after a failed HTTP exchange. */
+const val HOST_TRANSPORT_FAILURE_CAPABILITY = "http.transport-failure.v1"
+
+/** No response was received; the plugin must not read headers or a body. */
+const val TRANSPORT_FAILURE_STATUS = 0
+
+internal fun transportFailureResponse(declared: Boolean, request: SourceRequest, failure: Throwable): SourceResponse? =
+    if (declared && resumableTransportFailure(failure)) {
+        SourceResponse(request.url, TRANSPORT_FAILURE_STATUS, emptyMap(), "")
+    } else null
+
+internal fun resumableTransportFailure(failure: Throwable): Boolean =
+    failure is HttpNetworkException || failure is HttpTransportTimeoutException
 
 internal class WasmlineMediaSource(
     override val descriptor: PluginDescriptor,
@@ -45,6 +65,7 @@ internal class WasmlineMediaSource(
     private val host: crow.evilo.plugin.api.HostDescriptor,
     private val credentials: PluginSessionCredentials? = null,
     private val chapterCheck: Boolean = false,
+    private val debugDiagnostics: Boolean = false,
 ) : MediaSource {
     private val calls = Mutex()
     private var closed = false
@@ -60,10 +81,22 @@ internal class WasmlineMediaSource(
                 })
             },
         )
-        return when (snapshot.operation) {
-            PluginOperationKind.FILTER_OPTIONS, PluginOperationKind.INTERACTION ->
-                withTimeoutOrNull(30_000L) { executeSnapshot(snapshot) } ?: error("Plugin options or interaction request timed out.")
-            else -> executeSnapshot(snapshot)
+        return try {
+            when (snapshot.operation) {
+                PluginOperationKind.FILTER_OPTIONS, PluginOperationKind.INTERACTION ->
+                    withTimeoutOrNull(30_000L) { executeSnapshot(snapshot) } ?: error("Plugin options or interaction request timed out.")
+                else -> executeSnapshot(snapshot)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            // HTTP exchanges are traced by the transport; this covers plugin-side failures
+            // that never reach a request (decoding, validation, guest exceptions).
+            if (debugDiagnostics) println("[evilo-plugin] ${descriptor.id} ${snapshot.operation.name} failed" +
+                (snapshot.item?.let { " · item=${it.id}" } ?: "") +
+                (snapshot.chapter?.let { " · chapter=${it.id}" } ?: "") +
+                "\n${failure.stackTraceToString()}")
+            throw failure
         }
     }
 
@@ -85,14 +118,17 @@ internal class WasmlineMediaSource(
                     batch.filterOptions == null && batch.interaction == null) {
                     "Only chapter operations may return intermediate chapter batches."
                 }
-                if (chapterCheck || supports(crow.evilo.feature.library.HOST_MEDIA_LIBRARY_CAPABILITY)) {
-                    if (batch.access.any { it.status != PluginAccessStatus.READY }) {
-                        return PluginResult(access = batch.access).also { validateResult(it, operation) }
-                    }
-                    if (batch.hasNextPage) return PluginResult(hasNextPage = true)
+                val tracked = chapterCheck || supports(crow.evilo.feature.library.HOST_MEDIA_LIBRARY_CAPABILITY)
+                if (tracked && batch.access.any { it.status != PluginAccessStatus.READY }) {
+                    return PluginResult(access = batch.access).also { validateResult(it, operation) }
                 }
+                // Accumulate before the page flag: a partial batch still carries chapters that
+                // the viewer can show, and a truncated list must not become an empty one.
                 chapters += checkedChapters(batch.chapters, operation)
                 require(chapters.size <= 20_000) { "Too many chapters." }
+                if (tracked && batch.hasNextPage) {
+                    return PluginResult(chapters = chapters, hasNextPage = true).also { validateResult(it, operation) }
+                }
             }
             step.result?.let { result ->
                 val completed = if (operation.operation == PluginOperationKind.CHAPTERS) result.copy(chapters = chapters + result.chapters) else result
@@ -114,11 +150,20 @@ internal class WasmlineMediaSource(
                 operation.operation == PluginOperationKind.INTERACTION && operation.interaction?.submission == null) {
                 require(request.method == "GET" && request.body == null) { "Loading plugin pages or options only supports GET." }
             }
-            val response = if (request.accessRequirementId != null) {
-                require(supports(HOST_ACCESS_CAPABILITY)) { "Host session credentials are unavailable." }
-                requireNotNull(http as? crow.evilo.network.ktor.PluginHttpClient) { "Credential mediation requires the host HTTP client." }
-                    .executeWithCredentials(metadata, request, requireNotNull(credentials), operation.credentialRefs)
-            } else http.execute(metadata, request)
+            val response = try {
+                if (request.accessRequirementId != null) {
+                    require(supports(HOST_ACCESS_CAPABILITY)) { "Host session credentials are unavailable." }
+                    requireNotNull(http as? crow.evilo.network.ktor.PluginHttpClient) { "Credential mediation requires the host HTTP client." }
+                        .executeWithCredentials(metadata, request, requireNotNull(credentials), operation.credentialRefs)
+                } else http.execute(metadata, request)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: HttpTransportException) {
+                // Plugins that declare the capability receive transport failures as a
+                // resumable empty response, so their mirror table can move to the next host
+                // instead of aborting the whole operation on one dead DNS name.
+                transportFailureResponse(request, failure) ?: throw failure
+            }
             currentCoroutineContext().ensureActive()
             step = call { service.resume(operationJson, step.context, PluginJson.encodeToString(response)) }
         }
@@ -126,6 +171,14 @@ internal class WasmlineMediaSource(
 
     private fun supports(capability: String): Boolean = capability in host.capabilities &&
         (capability in descriptor.protocol.requiredCapabilities || capability in descriptor.protocol.optionalCapabilities)
+
+    /**
+     * A plugin that negotiated [HOST_TRANSPORT_FAILURE_CAPABILITY] gets `statusCode == 0`
+     * with an empty body when nothing was received (DNS, connect, TLS, read timeout), so it
+     * can retry another mirror. Everything else behaves exactly as before.
+     */
+    private fun transportFailureResponse(request: SourceRequest, failure: Throwable): SourceResponse? =
+        transportFailureResponse(supports(HOST_TRANSPORT_FAILURE_CAPABILITY), request, failure)
 
     private fun validateOperation(operation: PluginOperation): PluginOperation {
         require(operation.kind in descriptor.kinds && operation.page > 0 && operation.query.length <= 4096) { "Invalid media operation." }
