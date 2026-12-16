@@ -417,27 +417,45 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     }
     val host = LocalMediaBrowserBarHost.current
     val hosted = host != null && chromeKey != null
+    val resolvedPluginName = pluginName.ifBlank { browserSession?.source?.descriptor?.name.orEmpty() }
+    val resolvedPluginVersion = pluginVersion.ifBlank { browserSession?.source?.descriptor?.version.orEmpty() }
     val ordinaryBar = mediaUsesOrdinaryBar(state, connected, headerMode, previewRetained)
+    val currentOrdinary = mediaUsesOrdinaryBar(backTransition.transition.currentState.value, connected, headerMode, previewRetained)
+    val targetOrdinary = mediaUsesOrdinaryBar(backTransition.transition.targetState.value, connected, headerMode, previewRetained)
+    // Keep the shell AppBar only when both transition endpoints use an ordinary bar. While
+    // transitioning to/from an immersive page (or previewing Back from one), each ordinary
+    // scene paints its own bar so predictive Back reveals it and handoff happens on settle.
+    val useShellBar = hosted && ordinaryBar && currentOrdinary && targetOrdinary
     val readyForBarActions = pageActive && !overlayOpen
-    val barContent: @Composable () -> Unit = {
-        MediaBrowserBar(state, saved, pluginName.ifBlank { browserSession?.source?.descriptor?.name.orEmpty() },
-            pluginVersion.ifBlank { browserSession?.source?.descriptor?.version.orEmpty() },
-            enabled = readyForBarActions, connected = connected, configuration = configuration,
-            onBack = back, onSettings = { releaseSearchFocus(); catalogSettingsOpen = true },
+    val latestOnBack by rememberUpdatedState(back)
+    val stableOnBack: () -> Unit = remember { { latestOnBack() } }
+    val latestEscape by rememberUpdatedState(escape)
+    val stableEscape: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = remember { { latestEscape(it) } }
+    val latestBarActions by rememberUpdatedState<@Composable androidx.compose.foundation.layout.RowScope.() -> Unit>({
+        MediaBrowserBarActions(state, saved, enabled = readyForBarActions, connected = connected,
+            configuration = configuration, onSettings = { releaseSearchFocus(); catalogSettingsOpen = true },
             onInteraction = { entry, location -> openInteraction(entry, location, null) },
             onAccess = if (legacyAccessAvailable) ({ releaseSearchFocus(); accessOpen = true }) else null,
-            onDiagnostics = if (loadTimings.isNotEmpty()) ({ showLoadDiagnostics = true }) else null,
-            modifier = Modifier.onPreviewKeyEvent(escape))
-    }
-    val latestBarContent by rememberUpdatedState(barContent)
-    val stableBarContent: @Composable () -> Unit = remember { { latestBarContent() } }
+            onDiagnostics = if (loadTimings.isNotEmpty()) ({ showLoadDiagnostics = true }) else null)
+    })
+    val stableBarActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = remember { { latestBarActions() } }
+    val barSpec = MediaBrowserBarSpec(
+        title = mediaBrowserBarTitle(state, saved, resolvedPluginName),
+        subtitle = mediaBrowserBarSubtitle(state, saved, resolvedPluginVersion),
+        backEnabled = readyForBarActions,
+        onBack = stableOnBack,
+        onKeyEvent = stableEscape,
+        actions = stableBarActions,
+    )
     val barOwner = remember(chromeKey) { Any() }
     DisposableEffect(host, barOwner) { onDispose { host?.remove(barOwner) } }
     SideEffect {
         if (host != null && chromeKey != null && routeActive) {
-            host.publish(chromeKey, barOwner, if (ordinaryBar) stableBarContent else null)
+            host.publish(chromeKey, barOwner, if (useShellBar) barSpec else null)
         } else host?.remove(barOwner)
     }
+    val shellBarPublished = hosted && chromeKey != null &&
+        host?.entry(chromeKey)?.let { it.owner === barOwner && it.spec != null } == true
     // A single focus target survives AnimatedContent's incoming/outgoing copies.
     Box(modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent(escape)) {
     // Recreate the transition observer with the new session's SeekableTransitionState.
@@ -466,17 +484,28 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
         LocalMediaCoverPreview provides MediaCoverPreviewContext(previewOpen, previewRetained)) {
     val reading = readerHasPage(displayed, connected)
     val sceneOrdinary = mediaUsesOrdinaryBar(displayed, connected, headerMode, previewRetained = false)
-    val topSpace = if (hosted && sceneOrdinary) Modifier.eviloOrdinaryAppBarSpace() else Modifier
+    val shellOwnsBar = hosted && (!routeActive || shellBarPublished)
+    val showSceneBar = sceneOrdinary && !shellOwnsBar
+    val topSpace = if (sceneOrdinary && shellOwnsBar) Modifier.eviloOrdinaryAppBarSpace() else Modifier
     ReaderPageSurface(if (reading) displayedReaderSettings.background else ReaderBackground.THEME) {
-    BoxWithConstraints(Modifier.fillMaxSize().eviloTransitionInput(displayedActive).then(topSpace)
-        .then(if (reading) Modifier else Modifier.windowInsetsPadding(
-            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))) {
-        val pagePadding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
-        Column(Modifier.fillMaxSize()) {
-            if (!hosted && sceneOrdinary) Surface(shadowElevation = crow.evilo.ui.EviloElevation.AppBar,
-                color = crow.evilo.ui.eviloAppBarColor(MaterialTheme.colorScheme)) {
-                Box(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)) { barContent() }
+    Column(Modifier.fillMaxSize().eviloTransitionInput(displayedActive)) {
+        if (showSceneBar) Surface(shadowElevation = crow.evilo.ui.EviloElevation.AppBar,
+            color = crow.evilo.ui.eviloAppBarColor(MaterialTheme.colorScheme)) {
+            Box(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)) {
+                MediaBrowserBar(displayed, saved, resolvedPluginName, resolvedPluginVersion,
+                    enabled = displayedActive && !overlayOpen, connected = connected, configuration = configuration,
+                    onBack = back, onSettings = { releaseSearchFocus(); catalogSettingsOpen = true },
+                    onInteraction = { entry, location -> openInteraction(entry, location, null) },
+                    onAccess = if (legacyAccessAvailable) ({ releaseSearchFocus(); accessOpen = true }) else null,
+                    onDiagnostics = if (loadTimings.isNotEmpty()) ({ showLoadDiagnostics = true }) else null,
+                    modifier = Modifier.onPreviewKeyEvent(escape))
             }
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().then(topSpace)
+            .then(if (reading) Modifier else Modifier.windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))) {
+            val pagePadding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+            Column(Modifier.fillMaxSize()) {
             if (saved != null && (savedIssue != null || !displayed.savedEntry || !connected)) {
                 val issue = savedIssue ?: LibraryIssue(LibraryFailure.REQUEST_FAILED).takeIf {
                     session != null && !connected
@@ -562,6 +591,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                 }
             }
         }
+        }
     }
     }
     }
@@ -597,45 +627,62 @@ internal fun mediaUsesOrdinaryBar(state: MediaBrowserState, connected: Boolean, 
     MediaBrowserPage.READER -> false
 })
 
+@Composable
+private fun mediaBrowserBarTitle(state: MediaBrowserState, saved: MediaLibraryLaunch?, pluginName: String): String =
+    state.selectedItem?.title ?: saved?.work?.title
+        ?: if (state.page == MediaBrowserPage.SEARCH) stringResource(Res.string.source_search) else pluginName
+
+@Composable
+private fun mediaBrowserBarSubtitle(state: MediaBrowserState, saved: MediaLibraryLaunch?, version: String): String? =
+    if (state.page != MediaBrowserPage.DETAILS && state.page != MediaBrowserPage.SEARCH &&
+        saved == null && version.isNotBlank()) stringResource(Res.string.source_plugin_version, version) else null
+
+@Composable
+private fun MediaBrowserBarActions(state: MediaBrowserState, saved: MediaLibraryLaunch?, enabled: Boolean,
+    connected: Boolean, configuration: PluginConfiguration, onSettings: () -> Unit,
+    onInteraction: (String, PluginInteractionLocation) -> Unit, onAccess: (() -> Unit)?,
+    onDiagnostics: (() -> Unit)?) {
+    val details = state.page == MediaBrowserPage.DETAILS
+    val location = when (state.page) {
+        MediaBrowserPage.CATALOG -> PluginInteractionLocation.CATALOG.takeIf { saved == null }
+        MediaBrowserPage.SEARCH -> PluginInteractionLocation.SEARCH
+        else -> null
+    }
+    if (location != null && connected) {
+        PluginInteractionMenu(configuration.entries.filter { location in it.locations }, enabled = enabled && !state.busy,
+            onOpen = { onInteraction(it, location) }, onLegacyAccess = onAccess)
+    }
+    if (connected && !state.savedReferenceUnavailable && (details || state.page == MediaBrowserPage.CATALOG && saved == null)) {
+        IconButton(onClick = onSettings, enabled = enabled) {
+            Icon(EviloIcons.Settings, stringResource(if (details) Res.string.detail_settings_title else Res.string.catalog_display_title))
+        }
+    }
+    if (LocalAppDiagnostics.current && onDiagnostics != null) IconButton(onClick = onDiagnostics, enabled = enabled) {
+        Icon(EviloIcons.Info, stringResource(Res.string.plugin_debug_timings))
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MediaBrowserBar(state: MediaBrowserState, saved: MediaLibraryLaunch?, pluginName: String, version: String,
     enabled: Boolean, connected: Boolean, configuration: PluginConfiguration, onBack: () -> Unit, onSettings: () -> Unit,
     onInteraction: (String, PluginInteractionLocation) -> Unit, onAccess: (() -> Unit)?, onDiagnostics: (() -> Unit)?,
     modifier: Modifier = Modifier) {
-    val details = state.page == MediaBrowserPage.DETAILS
-    val search = state.page == MediaBrowserPage.SEARCH
-    val location = when (state.page) {
-        MediaBrowserPage.CATALOG -> PluginInteractionLocation.CATALOG.takeIf { saved == null }
-        MediaBrowserPage.SEARCH -> PluginInteractionLocation.SEARCH
-        else -> null
-    }
     TopAppBar(
         modifier = modifier,
         title = {
-            val title = state.selectedItem?.title ?: saved?.work?.title ?: if (search)
-                stringResource(Res.string.source_search) else pluginName
-            EviloAppBarTitle(title = title,
-                subtitle = if (!details && !search && saved == null && version.isNotBlank())
-                    stringResource(Res.string.source_plugin_version, version) else null,
-                titleLabel = "media-title", subtitleStyle = MaterialTheme.typography.labelSmall)
+            EviloAppBarTitle(
+                title = mediaBrowserBarTitle(state, saved, pluginName),
+                subtitle = mediaBrowserBarSubtitle(state, saved, version),
+                titleLabel = "media-title",
+            )
         },
         navigationIcon = {
             IconButton(onClick = onBack, enabled = enabled) { Icon(EviloIcons.Back, stringResource(Res.string.source_back)) }
         },
         actions = {
-            if (location != null && connected) {
-                PluginInteractionMenu(configuration.entries.filter { location in it.locations }, enabled = enabled && !state.busy,
-                    onOpen = { onInteraction(it, location) }, onLegacyAccess = onAccess)
-            }
-            if (connected && !state.savedReferenceUnavailable && (details || state.page == MediaBrowserPage.CATALOG && saved == null)) {
-                IconButton(onClick = onSettings, enabled = enabled) {
-                    Icon(EviloIcons.Settings, stringResource(if (details) Res.string.detail_settings_title else Res.string.catalog_display_title))
-                }
-            }
-            if (LocalAppDiagnostics.current && onDiagnostics != null) IconButton(onClick = onDiagnostics, enabled = enabled) {
-                Icon(EviloIcons.Info, stringResource(Res.string.plugin_debug_timings))
-            }
+            MediaBrowserBarActions(state, saved, enabled, connected, configuration, onSettings,
+                onInteraction, onAccess, onDiagnostics)
         },
         expandedHeight = crow.evilo.ui.eviloOrdinaryAppBarHeight(),
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),

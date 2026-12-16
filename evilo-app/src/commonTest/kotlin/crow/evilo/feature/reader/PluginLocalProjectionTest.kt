@@ -92,6 +92,24 @@ class PluginLocalProjectionTest {
         assertEquals(null, next["topic"])
     }
 
+    @Test fun pluginLabelMatchesUserLanguageBeforeFallbackLanguages() {
+        val bareZh = PluginLabel("Sort", mapOf("en" to "Sort", "zh" to "排序"))
+        assertEquals("排序", bareZh.resolveText(language = "zh", region = "CN"))
+        assertEquals("Sort", bareZh.resolveText(language = "en", region = "US"))
+
+        val regionZh = PluginLabel("Sort", mapOf("en" to "Sort", "zh-CN" to "排序", "zh-TW" to "排序（繁）"))
+        assertEquals("排序", regionZh.resolveText(language = "zh", region = "CN"))
+        assertEquals("排序（繁）", regionZh.resolveText(language = "zh", region = "TW"))
+
+        val underscoreZh = PluginLabel("Sort", mapOf("en" to "Sort", "zh_CN" to "排序"))
+        assertEquals("排序", underscoreZh.resolveText(language = "zh", region = "CN"))
+
+        val scriptZh = PluginLabel("Sort", mapOf("en" to "Sort", "zh-Hans" to "简体", "zh-Hant" to "繁體"))
+        assertEquals("简体", scriptZh.resolveText(language = "zh", region = "CN"))
+        assertEquals("繁體", scriptZh.resolveText(language = "zh", region = "HK"))
+        assertEquals("Sort", scriptZh.resolveText(language = "ja", region = "JP"))
+    }
+
     private fun config(field: PluginFilterField) = PluginConfiguration(groups = listOf(
         PluginFilterGroup("local", PluginLabel("Local"), listOf(field))))
 

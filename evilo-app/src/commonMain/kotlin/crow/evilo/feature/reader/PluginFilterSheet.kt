@@ -31,7 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import crow.evilo.app.currentFontLanguageTags
+import androidx.compose.ui.text.intl.Locale
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaItem
 import crow.evilo.plugin.api.PluginAccessActionKind
@@ -130,13 +130,39 @@ private fun DynamicPluginFilterChoices(field: PluginFilterField, selected: List<
     }
 }
 
+internal fun PluginLabel.resolveText(language: String, script: String = "", region: String = ""): String {
+    if (localized.isEmpty()) return fallback
+    val normalized = localized.entries.map { it.key.replace('_', '-') to it.value }
+    val lang = language.lowercase()
+    val preferred = buildList {
+        if (lang.isNotEmpty()) {
+            if (script.isNotEmpty() && region.isNotEmpty()) add("$lang-$script-$region")
+            if (region.isNotEmpty()) add("$lang-$region")
+            if (script.isNotEmpty()) add("$lang-$script")
+            if (lang == "zh") {
+                val hant = script.equals("Hant", ignoreCase = true) || region.uppercase() in setOf("TW", "HK", "MO")
+                if (hant) {
+                    add("zh-Hant"); add("zh-TW"); add("zh-HK"); add("zh-MO")
+                } else {
+                    add("zh-Hans"); add("zh-CN"); add("zh-SG")
+                }
+            }
+            add(lang)
+        }
+    }.distinct()
+    preferred.firstNotNullOfOrNull { tag -> normalized.firstOrNull { it.first.equals(tag, ignoreCase = true) }?.second }
+        ?.let { return it }
+    if (lang.isNotEmpty()) {
+        normalized.firstOrNull { it.first.substringBefore('-').equals(lang, ignoreCase = true) }?.second
+            ?.let { return it }
+    }
+    return fallback
+}
+
 @Composable
 internal fun PluginLabel.text(): String {
-    val tags = currentFontLanguageTags()
-    return tags.firstNotNullOfOrNull { tag -> localized.entries.firstOrNull { it.key.equals(tag, true) }?.value }
-        ?: tags.firstNotNullOfOrNull { tag -> localized.entries.firstOrNull {
-            it.key.substringBefore('-').equals(tag.substringBefore('-'), true)
-        }?.value } ?: fallback
+    val locale = Locale.current
+    return resolveText(locale.language, locale.script, locale.region)
 }
 
 /** Incomplete required values are allowed while editing; strict validation belongs to Apply. */

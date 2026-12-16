@@ -235,7 +235,7 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
             if (state.items.isNotEmpty() && state.itemsIdentity != state.listRequest?.identity) Text(
                 stringResource(Res.string.plan_retained_results), Modifier.padding(horizontal = pagePadding, vertical = EviloSpacing.Small),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            if (visibleItems.isEmpty() && providerFields.isNotEmpty()) TextButton(onClick = { filterOpen = true }, enabled = active,
+            if (!state.busy && visibleItems.isEmpty() && providerFields.isNotEmpty()) TextButton(onClick = { filterOpen = true }, enabled = active,
                 modifier = Modifier.padding(horizontal = pagePadding)) { Text(stringResource(Res.string.media_detail_provider_filters)) }
             AnimatedVisibility(searchOpen, enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec()),
                 modifier = Modifier.eviloTransitionInput(searchOpen && active)) {

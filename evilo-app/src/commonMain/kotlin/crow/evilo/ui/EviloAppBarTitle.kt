@@ -1,17 +1,12 @@
 package crow.evilo.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +22,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -39,7 +35,6 @@ import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
 /** How much of a text's own handover phase the left-to-right wave spans. */
@@ -141,6 +136,7 @@ internal fun EviloMorphText(
                     text = morphString(item, progress, revealing,
                         color.takeOrElse { style.color.takeOrElse { LocalContentColor.current } }),
                     modifier = Modifier,
+                    color = color,
                     style = renderStyle,
                     maxLines = maxLines,
                     overflow = overflow,
@@ -156,6 +152,8 @@ internal fun EviloMorphText(
 private fun morphString(text: String, progress: Float, revealing: Boolean, base: Color): AnnotatedString {
     if (text.isEmpty()) return AnnotatedString("")
     val phase = eviloMorphPhase(progress, revealing)
+    if (revealing && phase >= 1f) return AnnotatedString(text)
+    if (revealing && phase <= 0f || !revealing && phase >= 1f) return AnnotatedString("")
     return buildAnnotatedString {
         append(text)
         for (index in text.indices) {
@@ -187,40 +185,33 @@ internal fun EviloAppBarTitle(
     // The exit animation must still draw the last subtitle after the caller cleared it.
     val retained = remember { mutableStateOf(subtitle) }
     SideEffect { if (subtitle != null && subtitle != retained.value) retained.value = subtitle }
+    val density = LocalDensity.current
     val slotHeight = if (subtitleStyle.lineHeight.isSp) {
-        with(LocalDensity.current) { subtitleStyle.lineHeight.toDp() }
+        with(density) { subtitleStyle.lineHeight.toDp() }
     } else 16.dp
-    // The line is always reserved so the AppBar and the page below never change height. The
-    // block itself settles by half the empty line, so a lone title sits on the bar's centre
-    // line and drifts there smoothly when a subtitle leaves (or makes room when it arrives).
-    val settling by animateDpAsState(
-        targetValue = eviloTitleSettling(subtitle != null, slotHeight),
-        animationSpec = EviloMotion.replacementSpec(),
+    val settlingPx = with(density) { eviloTitleSettling(subtitlePresent = false, slotHeight = slotHeight).toPx() }
+    val durationScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    val motion = LocalEviloPageActive.current && durationScale > 0f
+    // One subpixel graphicsLayer transition drives both the block's vertical settling and the
+    // subtitle's opacity/drift, avoiding integer-pixel offset stepping and per-frame relayout.
+    val subtitleProgress by animateFloatAsState(
+        targetValue = if (subtitle != null) 1f else 0f,
+        animationSpec = if (motion) EviloMotion.replacementSpec() else snap(),
         label = "$subtitleLabel-slot",
     )
-    Column(modifier.offset { IntOffset(0, settling.roundToPx()) }) {
+    Column(modifier.graphicsLayer { translationY = (1f - subtitleProgress) * settlingPx }) {
         EviloMorphText(title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
             label = titleLabel)
-        Box(Modifier.height(slotHeight)) {
-            EviloFadingSlot(visible = subtitle != null) {
+        Box(Modifier.height(slotHeight).graphicsLayer {
+            alpha = subtitleProgress
+            translationY = (1f - subtitleProgress) * (settlingPx * 0.5f)
+        }) {
+            if (subtitle != null || subtitleProgress > 0f) {
                 EviloAnimatedText(subtitle ?: retained.value.orEmpty(), style = subtitleStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, label = subtitleLabel)
+                    overflow = TextOverflow.Ellipsis, label = subtitleLabel,
+                    animate = subtitle != null && subtitleProgress > 0.01f)
             }
         }
-    }
-}
-
-/** Kept outside callers' ColumnScope so the plain AnimatedVisibility overload is used. */
-@Composable
-private fun EviloFadingSlot(visible: Boolean, content: @Composable () -> Unit) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(EviloMotion.replacementSpec()) +
-            slideInVertically(EviloMotion.replacementSpec()) { it / 2 },
-        exit = fadeOut(EviloMotion.exitSpec()) +
-            slideOutVertically(EviloMotion.exitSpec()) { -it / 2 },
-    ) {
-        content()
     }
 }

@@ -14,8 +14,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,8 +44,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -218,17 +218,21 @@ private fun HomeCapsuleEdge(
         }
     }
     Box(Modifier.size(CapsuleSlot), contentAlignment = Alignment.Center) {
-        // The fill and the ripple share the same inset and rounded rectangle.
         Box(Modifier.fillMaxSize().padding(CapsuleItemInset), contentAlignment = Alignment.Center) {
             if (open) Box(Modifier.fillMaxSize().eviloNavigationSelection(CapsuleItemShape))
-            if (interactive) {
-                IconButton(onClick, modifier = Modifier.fillMaxSize().focusRequester(triggerFocus).semantics {
+            val action = if (interactive) Modifier.fillMaxSize().clip(CapsuleItemShape)
+                .focusRequester(triggerFocus)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ).semantics {
                     contentDescription = label
                     if (currentValue != null) stateDescription = currentValue
-                }, enabled = enabled, shape = CapsuleItemShape,
-                    colors = IconButtonDefaults.iconButtonColors(contentColor = foreground,
-                        disabledContentColor = foreground), content = icon)
-            } else {
+                } else Modifier.fillMaxSize()
+            Box(action, contentAlignment = Alignment.Center) {
                 CompositionLocalProvider(LocalContentColor provides foreground) { icon() }
             }
         }

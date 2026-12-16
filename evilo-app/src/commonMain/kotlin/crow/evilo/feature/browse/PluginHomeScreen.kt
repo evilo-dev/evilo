@@ -62,7 +62,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key as compositionKey
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -574,87 +573,97 @@ private fun homeBackPreview(state: PluginHomeState): PluginHomeState? {
 @Composable
 private fun HomeShellAppBar(state: PluginHomeState, barHost: MediaBrowserBarHost, dispatch: (PluginHomeIntent) -> Unit) {
     val browser = if (state.page is HomePage.PluginBrowser) barHost.entry(homeTransitionKey(state)) else null
-    val browserBar = browser?.content
+    val browserSpec = browser?.spec
     // Immersive details, fullscreen cover preview and reading paint their own status area.
-    if (browser != null && browserBar == null) return
+    if (browser != null && browserSpec == null) return
+    val page = state.page
+    val hasBack = browserSpec != null || page != null
+    val title = browserSpec?.title ?: pageTitle(state)
+    val subtitle = if (browserSpec != null) browserSpec.subtitle
+        else (page as? HomePage.Settings)?.section?.let { crow.evilo.feature.settings.settingsSectionPath(it) }
+    val backEnabled = browserSpec?.backEnabled ?: hasBack
+    val onBack: () -> Unit = browserSpec?.onBack ?: { dispatch(PluginHomeIntent.Back) }
     Surface(color = crow.evilo.ui.eviloAppBarColor(MaterialTheme.colorScheme), shadowElevation = EviloElevation.AppBar) {
         Box(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)) {
-            if (browser != null && browserBar != null) compositionKey(browser.owner) { browserBar() }
-            else HomeAppBar(state, dispatch)
+            // Keep one persistent TopAppBar across home routes and ordinary browser screens so
+            // returning from a plugin catalog to Browse animates title, subtitle, and Back icon.
+            TopAppBar(
+                modifier = if (browserSpec != null) Modifier.onPreviewKeyEvent(browserSpec.onKeyEvent) else Modifier,
+                title = {
+                    EviloAppBarTitle(
+                        title = title,
+                        subtitle = subtitle,
+                        titleLabel = "home-title",
+                    )
+                },
+                navigationIcon = {
+                    AnimatedVisibility(hasBack, modifier = Modifier.eviloTransitionInput(hasBack),
+                        enter = fadeIn(EviloMotion.componentSpec()) + expandHorizontally(EviloMotion.componentSpec(), expandFrom = Alignment.Start),
+                        exit = fadeOut(EviloMotion.exitSpec()) + shrinkHorizontally(EviloMotion.componentSpec(), shrinkTowards = Alignment.Start)) {
+                        IconButton(onClick = onBack, enabled = backEnabled) {
+                            Icon(EviloIcons.Back, stringResource(Res.string.source_back))
+                        }
+                    }
+                },
+                actions = {
+                    if (browserSpec != null) browserSpec.actions(this)
+                    else HomeAppBarActions(state, dispatch)
+                },
+                expandedHeight = crow.evilo.ui.eviloOrdinaryAppBarHeight(),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
+                windowInsets = WindowInsets(0, 0, 0, 0),
+            )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeAppBar(state: PluginHomeState, dispatch: (PluginHomeIntent) -> Unit) {
+private fun HomeAppBarActions(state: PluginHomeState, dispatch: (PluginHomeIntent) -> Unit) {
     val page = state.page
-    val hasPage = page != null
-    TopAppBar(
-        title = {
-            EviloAppBarTitle(title = pageTitle(state),
-                subtitle = (page as? HomePage.Settings)?.section?.let { crow.evilo.feature.settings.settingsSectionPath(it) },
-                titleLabel = "home-title")
-        },
-        navigationIcon = {
-            AnimatedVisibility(hasPage, modifier = Modifier.eviloTransitionInput(hasPage),
-                enter = fadeIn(EviloMotion.componentSpec()) + expandHorizontally(EviloMotion.componentSpec(), expandFrom = Alignment.Start),
-                exit = fadeOut(EviloMotion.exitSpec()) + shrinkHorizontally(EviloMotion.componentSpec(), shrinkTowards = Alignment.Start)) {
-                IconButton(onClick = { dispatch(PluginHomeIntent.Back) }, enabled = hasPage) {
-                    Icon(EviloIcons.Back, stringResource(Res.string.source_back))
+    if (state.connection.busy) IconButton(onClick = { dispatch(PluginHomeIntent.ClosePlugin) }) {
+        Icon(EviloIcons.Close, stringResource(Res.string.home_cancel))
+    }
+    when (page) {
+        HomePage.InstalledPlugins -> {
+            val hasEnabledInstallations = state.catalog.subscriptions.any { source ->
+                source.enabled && state.catalog.installed.any { it.sourceId == source.id }
+            }
+            IconButton(onClick = { dispatch(PluginHomeIntent.RefreshInstalled) },
+                enabled = !state.catalog.refreshing && hasEnabledInstallations) {
+                Icon(EviloIcons.Refresh, stringResource(Res.string.home_check_installed_updates))
+            }
+            IconButton(onClick = { dispatch(PluginHomeIntent.ShowSources) }) {
+                Icon(EviloIcons.Link, stringResource(Res.string.home_manage_sources))
+            }
+        }
+        HomePage.Sources -> {
+            IconButton(onClick = { dispatch(PluginHomeIntent.ShowAddSource) }) {
+                Icon(EviloIcons.Add, stringResource(Res.string.source_add_title))
+            }
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(EviloIcons.More, stringResource(Res.string.source_check_all)) }
+                DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.source_check_all)) },
+                        onClick = { menu = false; dispatch(PluginHomeIntent.Refresh) },
+                        enabled = !state.catalog.refreshing && state.catalog.subscriptions.any { it.enabled })
                 }
             }
-        },
-        actions = {
-            if (state.connection.busy) IconButton(onClick = { dispatch(PluginHomeIntent.ClosePlugin) }) {
-                Icon(EviloIcons.Close, stringResource(Res.string.home_cancel))
+        }
+        is HomePage.SourceCatalog -> {
+            IconButton(onClick = { dispatch(PluginHomeIntent.RefreshSource(page.id)) },
+                enabled = !state.catalog.refreshing && state.catalog.subscriptions.any { it.id == page.id && it.enabled }) {
+                Icon(EviloIcons.Refresh, stringResource(Res.string.source_check_updates))
             }
-            when (page) {
-                HomePage.InstalledPlugins -> {
-                    val hasEnabledInstallations = state.catalog.subscriptions.any { source ->
-                        source.enabled && state.catalog.installed.any { it.sourceId == source.id }
-                    }
-                    IconButton(onClick = { dispatch(PluginHomeIntent.RefreshInstalled) },
-                        enabled = !state.catalog.refreshing && hasEnabledInstallations) {
-                        Icon(EviloIcons.Refresh, stringResource(Res.string.home_check_installed_updates))
-                    }
-                    IconButton(onClick = { dispatch(PluginHomeIntent.ShowSources) }) {
-                        Icon(EviloIcons.Link, stringResource(Res.string.home_manage_sources))
-                    }
-                }
-                HomePage.Sources -> {
-                    IconButton(onClick = { dispatch(PluginHomeIntent.ShowAddSource) }) {
-                        Icon(EviloIcons.Add, stringResource(Res.string.source_add_title))
-                    }
-                    var menu by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(EviloIcons.More, stringResource(Res.string.source_check_all)) }
-                        DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(Res.string.source_check_all)) },
-                                onClick = { menu = false; dispatch(PluginHomeIntent.Refresh) },
-                                enabled = !state.catalog.refreshing && state.catalog.subscriptions.any { it.enabled })
-                        }
-                    }
-                }
-                is HomePage.SourceCatalog -> {
-                    IconButton(onClick = { dispatch(PluginHomeIntent.RefreshSource(page.id)) },
-                        enabled = !state.catalog.refreshing && state.catalog.subscriptions.any { it.id == page.id && it.enabled }) {
-                        Icon(EviloIcons.Refresh, stringResource(Res.string.source_check_updates))
-                    }
-                    IconButton(onClick = { dispatch(PluginHomeIntent.ShowSourceSettings(page.id)) }) {
-                        Icon(EviloIcons.Settings, stringResource(Res.string.source_settings))
-                    }
-                }
-                is HomePage.Settings -> IconButton(onClick = { dispatch(PluginHomeIntent.ShowSettingsSearch) }) {
-                    Icon(EviloIcons.Search, stringResource(Res.string.settings_plan_search_title))
-                }
-                else -> Unit
+            IconButton(onClick = { dispatch(PluginHomeIntent.ShowSourceSettings(page.id)) }) {
+                Icon(EviloIcons.Settings, stringResource(Res.string.source_settings))
             }
-        },
-        expandedHeight = crow.evilo.ui.eviloOrdinaryAppBarHeight(),
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
-        windowInsets = WindowInsets(0, 0, 0, 0),
-    )
+        }
+        is HomePage.Settings -> IconButton(onClick = { dispatch(PluginHomeIntent.ShowSettingsSearch) }) {
+            Icon(EviloIcons.Search, stringResource(Res.string.settings_plan_search_title))
+        }
+        else -> Unit
+    }
 }
 
 @Composable

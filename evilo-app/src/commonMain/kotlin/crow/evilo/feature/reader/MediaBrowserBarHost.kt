@@ -1,24 +1,35 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.input.key.KeyEvent
 
 internal val LocalMediaBrowserBarHost = staticCompositionLocalOf<MediaBrowserBarHost?> { null }
 
-internal class MediaBrowserBarEntry(
-    internal val owner: Any,
-    val content: (@Composable () -> Unit)?,
+internal data class MediaBrowserBarSpec(
+    val title: String,
+    val subtitle: String?,
+    val backEnabled: Boolean,
+    val onBack: () -> Unit,
+    val onKeyEvent: (KeyEvent) -> Boolean,
+    val actions: @Composable RowScope.() -> Unit,
 )
 
-/** Only the active browser publishes. No entry means pending; an entry with no content is immersive. */
+internal class MediaBrowserBarEntry(
+    internal val owner: Any,
+    val spec: MediaBrowserBarSpec?,
+)
+
+/** Only the active browser publishes. No entry means pending; an entry with no spec is immersive. */
 internal class MediaBrowserBarHost {
     private val entries = mutableStateMapOf<String, MediaBrowserBarEntry>()
 
-    fun publish(routeKey: String, owner: Any, content: (@Composable () -> Unit)?) {
+    fun publish(routeKey: String, owner: Any, spec: MediaBrowserBarSpec?) {
         val previous = entries[routeKey]
-        if (previous == null || previous.owner !== owner || previous.content !== content) {
-            entries[routeKey] = MediaBrowserBarEntry(owner, content)
+        if (previous == null || previous.owner !== owner || previous.spec != spec) {
+            entries[routeKey] = MediaBrowserBarEntry(owner, spec)
         }
     }
 
