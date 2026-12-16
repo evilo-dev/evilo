@@ -3,6 +3,8 @@ package crow.evilo.feature.reader
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -419,6 +421,14 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                     !viewportReady -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.CircularProgressIndicator()
                     }
+                    chapterContent.streams.isNotEmpty() && chapterContent.text.isNullOrEmpty() && chapterContent.images.isEmpty() ->
+                        AnimeStreamContent(
+                            streams = chapterContent.streams,
+                            episodeTitle = chapter.title,
+                            session = session,
+                            onTap = tap,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     novel -> NovelReaderContent(chapterContent.text.orEmpty(), chapter.id, settings,
                         fontState.selectedFont.sha256, anchor = NovelReaderAnchor(textCharacter = resume?.textCharacter ?: 0),
                         requestedPage = novelSeek, active = active,
@@ -480,13 +490,21 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                     }
                 }
             }
-            AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), enter = fadeIn(EviloMotion.componentSpec()),
-                exit = fadeOut(EviloMotion.exitSpec())) {
+            AnimatedVisibility(
+                chrome,
+                Modifier.align(Alignment.TopCenter),
+                enter = fadeIn(EviloMotion.componentSpec()) + slideInVertically(EviloMotion.componentSpec()) { -it / 3 },
+                exit = fadeOut(EviloMotion.exitSpec()) + slideOutVertically(EviloMotion.exitSpec()) { -it / 3 },
+            ) {
                 ReaderToolbar(state.selectedItem?.title.orEmpty(), chapter.title, !imeVisible, onBack, onClose, onSettings,
                     onChapters = { chapterPicker = true }, insets = controlsInsets)
             }
-            AnimatedVisibility(chrome, Modifier.align(Alignment.BottomCenter), enter = fadeIn(EviloMotion.componentSpec()),
-                exit = fadeOut(EviloMotion.exitSpec())) {
+            AnimatedVisibility(
+                chrome,
+                Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn(EviloMotion.componentSpec()) + slideInVertically(EviloMotion.componentSpec()) { it / 3 },
+                exit = fadeOut(EviloMotion.exitSpec()) + slideOutVertically(EviloMotion.exitSpec()) { it / 3 },
+            ) {
                 // A reader-local gradient leaves the manga visible behind persistent controls.
                 Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
                     scheme.surfaceContainer.copy(alpha = 0f), scheme.surfaceContainer.copy(alpha = 0.9f))))) {
@@ -629,18 +647,14 @@ private fun ReaderUnit(state: MediaBrowserState, unit: Int, session: MediaSource
         }
         address.kind == ReaderUnitKind.STREAM -> {
             val stream = content.streams[address.index]
-            val uri = LocalUriHandler.current
-            val toasts = LocalEviloToastState.current
-            val errorTitle = stringResource(Res.string.home_error)
             val modifier = if (fixedViewport) Modifier.width(width).height(height) else Modifier.fillMaxWidth()
-            Column(modifier.then(tap).padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                Text(stringResource(Res.string.source_external_player_description), style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(onClick = {
-                    try { uri.openUri(session.externalStreamUrl(stream)) }
-                    catch (cancelled: CancellationException) { throw cancelled }
-                    catch (failure: Exception) { toasts.show((failure.message ?: failure.toString()).take(2000), title = errorTitle, error = true) }
-                }) { Text(stream.title) }
-            }
+            AnimeStreamContent(
+                streams = listOf(stream),
+                episodeTitle = stream.title,
+                session = session,
+                onTap = onTap,
+                modifier = modifier,
+            )
         }
         else -> {
             val page = content.images[address.index]
