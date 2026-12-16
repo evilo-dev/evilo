@@ -1,5 +1,6 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -297,8 +298,14 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
                 }),
                     Modifier.padding(horizontal = EviloSpacing.Large),
                     style = MaterialTheme.typography.titleLarge)
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(EviloSpacing.Large),
-                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                Column(
+                    Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(EviloSpacing.Large)
+                        .animateContentSize(EviloMotion.spatialSpec()),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                ) {
                     if (!accessOnly) {
                     if (!providerOnly) {
                     Text(stringResource(Res.string.plan_filter_local), style = MaterialTheme.typography.titleSmall)

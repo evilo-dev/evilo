@@ -66,6 +66,7 @@ import crow.evilo.feature.browse.homeNavigation
 import crow.evilo.feature.browse.mediaKindLabel
 import crow.evilo.feature.browse.observeHomeCapsuleScroll
 import crow.evilo.model.MediaKind
+import crow.evilo.ui.EviloContentTransition
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
@@ -406,22 +407,33 @@ private fun MyLibraryList(
     var mounted by remember { mutableStateOf(false) }
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         // A list first measured with no rows would clamp the saved index when returning from a work.
-        if (!mounted && loading) {
-            EviloLoadingState(stringResource(Res.string.my_loading))
-        } else {
-            SideEffect { mounted = true }
-            val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
-            val focusModifier = if (removal == null) Modifier else Modifier.focusRequester(removal.listFocus).focusable(enabled)
-            LazyColumn(Modifier.widthIn(max = EviloLayout.ContentMaxWidth).fillMaxSize().then(focusModifier)
-                .observeHomeCapsuleScroll(enabled) { !state.canScrollBackward },
-                state = state, userScrollEnabled = enabled,
-                contentPadding = PaddingValues(start = padding, end = padding, top = padding, bottom = padding + HomeCapsuleClearance),
-                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium), content = content)
-            if (removal != null) LaunchedEffect(removal, removal.restoreListFocus, enabled) {
-                if (removal.restoreListFocus && enabled) {
-                    withFrameNanos { }
-                    removal.listFocus.requestFocus()
-                    removal.restoreListFocus = false
+        val showInitialLoading = !mounted && loading
+        EviloContentTransition(
+            targetState = showInitialLoading,
+            modifier = Modifier.fillMaxSize(),
+            label = "library-list-load",
+        ) { isLoading ->
+            if (isLoading) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EviloLoadingState(stringResource(Res.string.my_loading))
+                }
+            } else {
+                SideEffect { mounted = true }
+                val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+                val focusModifier = if (removal == null) Modifier else Modifier.focusRequester(removal.listFocus).focusable(enabled)
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    LazyColumn(Modifier.widthIn(max = EviloLayout.ContentMaxWidth).fillMaxSize().then(focusModifier)
+                        .observeHomeCapsuleScroll(enabled) { !state.canScrollBackward },
+                        state = state, userScrollEnabled = enabled,
+                        contentPadding = PaddingValues(start = padding, end = padding, top = padding, bottom = padding + HomeCapsuleClearance),
+                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium), content = content)
+                }
+                if (removal != null) LaunchedEffect(removal, removal.restoreListFocus, enabled) {
+                    if (removal.restoreListFocus && enabled) {
+                        withFrameNanos { }
+                        removal.listFocus.requestFocus()
+                        removal.restoreListFocus = false
+                    }
                 }
             }
         }

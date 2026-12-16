@@ -1,5 +1,6 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -23,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.reader_chapter_group_ungrouped
 import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import org.jetbrains.compose.resources.stringResource
 
@@ -56,14 +59,35 @@ internal fun ChapterGroupSelector(
         // Length-prefix the namespace: different namespace/value pairs cannot alias a lazy key.
         items(groups, key = { "${it.id.namespace.length}:${it.id.namespace}${it.id.value}" }) { group ->
             val selected = group.id == effectiveGroup
-            Box(Modifier.clip(CircleShape)
-                .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
-                .border(EviloLayout.BorderWidth, if (selected) colors.primary else colors.outlineVariant, CircleShape)
+            val containerColor by animateColorAsState(
+                if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+                EviloMotion.componentSpec(),
+                label = "chapter-group-bg",
+            )
+            val borderColor by animateColorAsState(
+                if (selected) colors.primary else colors.outlineVariant,
+                EviloMotion.componentSpec(),
+                label = "chapter-group-border",
+            )
+            val labelColor by animateColorAsState(
+                if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                EviloMotion.componentSpec(),
+                label = "chapter-group-fg",
+            )
+            Box(Modifier
+                .animateItem(
+                    fadeInSpec = EviloMotion.componentSpec(),
+                    placementSpec = EviloMotion.spatialSpec(),
+                    fadeOutSpec = EviloMotion.exitSpec(),
+                )
+                .clip(CircleShape)
+                .background(containerColor)
+                .border(EviloLayout.BorderWidth, borderColor, CircleShape)
                 .selectable(selected, enabled = enabled, role = Role.Tab) { onSelect(group.id) }
                 .padding(horizontal = EviloSpacing.Medium, vertical = 6.dp)) {
                 Text("${group.name ?: stringResource(Res.string.reader_chapter_group_ungrouped)} · ${group.chapterCount}",
                     style = MaterialTheme.typography.labelMedium, maxLines = 1,
-                    color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
+                    color = labelColor)
             }
         }
     }
