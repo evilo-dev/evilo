@@ -228,8 +228,10 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
     """)
     protected abstract suspend fun recordRead(workKey: String, readAt: Long, kindCutoff: String, workCutoff: String)
 
-    @Query("SELECT value FROM media_library_state WHERE key = :key")
-    protected abstract suspend fun stateValue(key: String): Long?
+    @Query("SELECT * FROM media_library_state WHERE key = :key")
+    protected abstract suspend fun stateEntry(key: String): MediaLibraryStateEntity?
+
+    protected suspend fun stateValue(key: String): Long? = stateEntry(key)?.value
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     protected abstract suspend fun saveState(state: MediaLibraryStateEntity)
