@@ -59,9 +59,11 @@ class BoundedHttpTransport(
         return fetch(SourceRequest(url = url, headers = headers), maxBytes)
     }
 
-    suspend fun fetch(request: SourceRequest, maxBytes: Int, onProgress: (HttpTransferProgress) -> Unit = {}): HttpByteResponse {
+    suspend fun fetch(request: SourceRequest, maxBytes: Int, onProgress: (HttpTransferProgress) -> Unit = {},
+        returnRedirectStatus: Boolean = false): HttpByteResponse {
         val buffer = Buffer()
-        val status = stream(request, maxBytes.toLong(), onProgress = onProgress) { bytes, offset, size -> buffer.write(bytes, offset, size) }
+        val status = stream(request, maxBytes.toLong(), returnRedirectStatus = returnRedirectStatus,
+            onProgress = onProgress) { bytes, offset, size -> buffer.write(bytes, offset, size) }
         return HttpByteResponse(status.statusCode, status.headers, buffer.readByteArray())
     }
 
@@ -138,6 +140,7 @@ class BoundedHttpTransport(
         request: SourceRequest,
         maxBytes: Long,
         allowRedirect: Boolean = false,
+        returnRedirectStatus: Boolean = false,
         assetTimeoutMillis: Long? = null,
         onProgress: (HttpTransferProgress) -> Unit = {},
         sink: (ByteArray, Int, Int) -> Unit,
@@ -169,7 +172,7 @@ class BoundedHttpTransport(
                         if (response.status.value in 300..399) {
                             trace?.response(response.status.value, response.status.description, responseHeaders,
                                 null, 0, elapsedMillis())
-                            if (!allowRedirect) throw HttpRedirectRejectedException(response.status.value)
+                            if (!allowRedirect && !returnRedirectStatus) throw HttpRedirectRejectedException(response.status.value)
                             return@execute HttpStreamResponse(response.status.value, responseHeaders)
                         }
                         if (allowRedirect && response.status.value !in 200..299) {

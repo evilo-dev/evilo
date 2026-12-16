@@ -80,7 +80,8 @@ class PluginHttpClient(
 ) : SourceHttpClient {
     override suspend fun execute(source: SourceMetadata, request: SourceRequest): SourceResponse {
         require(source.id == policy.pluginId) { "HTTP requests belong to another plugin." }
-        return fetchApi(policy.approve(request))
+        val approved = policy.approve(request)
+        return fetchApi(approved, followSameOriginRedirects = approved.method == "GET" && approved.body == null)
     }
 
     suspend fun executeWithCredentials(source: SourceMetadata, request: SourceRequest,
@@ -90,15 +91,45 @@ class PluginHttpClient(
         // Validate URL/header syntax before inserting any host-held value.
         policy.approve(request.copy(accessRequirementId = null))
         val approved = policy.approve(credentials.mediate(request, references))
-        val response = fetchApi(approved)
+        val response = fetchApi(approved, followSameOriginRedirects = false)
         credentials.requireNoSecretEcho(response.body, response.headers)
         return response
     }
 
-    private suspend fun fetchApi(approved: SourceRequest): SourceResponse {
-        val response = transport.fetch(approved, MAX_API_RESPONSE_BYTES)
-        return SourceResponse(approved.url, response.statusCode, response.headers,
-            decodeHttpResponseText(response.bytes, response.headers))
+    private suspend fun fetchApi(approved: SourceRequest, followSameOriginRedirects: Boolean): SourceResponse {
+        var current = approved
+        var hops = 0
+        while (true) {
+            val response = transport.fetch(current, MAX_API_RESPONSE_BYTES,
+                returnRedirectStatus = followSameOriginRedirects)
+            if (response.statusCode !in 300..399) {
+                return SourceResponse(approved.url, response.statusCode, response.headers,
+                    decodeHttpResponseText(response.bytes, response.headers))
+            }
+            if (!followSameOriginRedirects || response.statusCode !in API_REDIRECT_STATUSES)
+                throw HttpRedirectRejectedException(response.statusCode)
+            if (hops >= MAX_API_REDIRECTS) throw HttpRedirectRejectedException(response.statusCode)
+            val location = response.headers.entries.firstOrNull { it.key.equals("location", ignoreCase = true) }?.value
+                ?: throw HttpRedirectRejectedException(response.statusCode)
+            current = approved.copy(url = resolveApiRedirect(approved.url, current.url, location, response.statusCode))
+            hops++
+        }
+    }
+
+    private fun resolveApiRedirect(initialUrl: String, currentUrl: String, location: String, statusCode: Int): String {
+        return try {
+            val resolved = resolveApprovedAssetRedirect(currentUrl, location)
+            val target = PluginUrlPolicy.check(resolved, allowHttp = false)
+            val initial = PluginUrlPolicy.check(initialUrl, allowHttp = false)
+            require(PluginUrlPolicy.origin(target) == PluginUrlPolicy.origin(initial)) {
+                "API redirects must keep the initial HTTPS origin."
+            }
+            target.toString()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            throw HttpRedirectRejectedException(statusCode)
+        }
     }
 
     suspend fun imageBytes(url: String, headers: Map<String, String>, onProgress: (HttpTransferProgress) -> Unit = {}): ByteArray {
@@ -125,6 +156,8 @@ private const val MAX_API_RESPONSE_BYTES = 2 * 1024 * 1024
 private const val MAX_MEDIA_RESPONSE_BYTES = 16 * 1024 * 1024
 private const val MAX_REQUEST_BODY_BYTES = 64 * 1024
 private const val MAX_REQUEST_HEADERS = 32
+private const val MAX_API_REDIRECTS = 3
+private val API_REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
 private val HEADER_NAME = Regex("[a-z0-9!#$%&'*+.^_`|~-]+")
 private val FORBIDDEN_HEADERS = setOf(
     "cookie", "cookie2", "host", "connection", "content-length", "transfer-encoding", "upgrade", "proxy-authorization",

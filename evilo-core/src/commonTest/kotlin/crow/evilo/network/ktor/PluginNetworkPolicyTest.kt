@@ -1,10 +1,13 @@
 package crow.evilo.network.ktor
 
+import crow.evilo.plugin.api.SOURCE_API_VERSION
+import crow.evilo.plugin.api.SourceMetadata
 import crow.evilo.plugin.api.SourceRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -78,6 +81,39 @@ class PluginNetworkPolicyTest {
             "ftp://api.example.com/x",
             "not-a-url",
         )) assertFailsWith<NetworkPolicyException> { policy.approve(SourceRequest(url)) }
+    }
+
+    @Test
+    fun sameOriginHttpsGetRedirectIsFollowedAndCrossOriginRedirectIsRejected() = runTest {
+        val requests = mutableListOf<String>()
+        val transport = BoundedHttpTransport(HttpClient(MockEngine { request ->
+            requests += request.url.toString()
+            when (request.url.encodedPath) {
+                "/works/1" -> respond("", HttpStatusCode.Found, headersOf("Location", "/works/1/chapters"))
+                "/works/1/chapters" -> respond("chapters")
+                "/cross" -> respond("", HttpStatusCode.Found,
+                    headersOf("Location", "https://other.example.com/works/1/chapters"))
+                else -> respond("missing", HttpStatusCode.NotFound)
+            }
+        }) { followRedirects = false }, requestTimeoutMillis = 0)
+        val metadata = SourceMetadata("test.plugin", "Test", "en", "1", SOURCE_API_VERSION)
+        val http = PluginHttpClient(transport, policy)
+        try {
+            val redirected = http.execute(metadata, SourceRequest("https://api.example.com/works/1"))
+            assertEquals("https://api.example.com/works/1", redirected.url)
+            assertEquals(200, redirected.statusCode)
+            assertEquals("chapters", redirected.body)
+            assertEquals(listOf(
+                "https://api.example.com/works/1",
+                "https://api.example.com/works/1/chapters",
+            ), requests)
+
+            val failure = assertFailsWith<HttpRedirectRejectedException> {
+                http.execute(metadata, SourceRequest("https://api.example.com/cross"))
+            }
+            assertEquals(302, failure.statusCode)
+            assertEquals(3, requests.size)
+        } finally { transport.close() }
     }
 
     @Test
