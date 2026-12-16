@@ -48,8 +48,20 @@ internal val LocalEviloBrowserBackOwner = compositionLocalOf<EviloBrowserBackOwn
 /** Uses the body transition for optional gesture previews and serializes completed Back actions. */
 internal class EviloBackTransitionState<T>(initialState: T, private val contentKey: (T) -> Any?) {
     private val payloads = EviloTransitionPayloadCache(initialState, contentKey)
-    val transition = SeekableTransitionState(payloads.target(initialState))
+    var transition = SeekableTransitionState(payloads.target(initialState))
     fun target(value: T): EviloTransitionPayload<T> = payloads.target(value)
+
+    /**
+     * A SeekableTransitionState can be bound to only one Transition at a time.
+     * When the page transition is recreated in a new composition slot for the same
+     * owner, retire the previous binding and start the replacement from the
+     * owner's cached payload instead of reusing a bound instance.
+     */
+    fun claimTransition(initial: EviloTransitionPayload<T>): SeekableTransitionState<EviloTransitionPayload<T>> {
+        val next = SeekableTransitionState(initial)
+        transition = next
+        return next
+    }
 
     private var mounted by mutableStateOf(false)
     private var handling by mutableStateOf(false)
@@ -74,7 +86,8 @@ internal class EviloBackTransitionState<T>(initialState: T, private val contentK
         ordinaryTransitionRunning = running
     }
 
-    fun unmounted() {
+    fun unmounted(expected: SeekableTransitionState<EviloTransitionPayload<T>>? = null) {
+        if (expected != null && transition !== expected) return
         mounted = false
         ordinaryTransitionRunning = false
     }

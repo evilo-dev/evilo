@@ -161,12 +161,15 @@ internal fun <T> EviloPageTransition(
     val layoutDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
     val payloads = remember { EviloTransitionPayloadCache(targetState, contentKey) }
     val target = backState?.target(targetState) ?: payloads.target(targetState)
-    val localState = remember { SeekableTransitionState(target) }
-    val transitionState = backState?.transition ?: localState
+    // A recreated transition slot must not reuse a SeekableTransitionState that is
+    // still bound to the previous Transition instance.
+    val transitionState: SeekableTransitionState<EviloTransitionPayload<T>> = remember(backState) {
+        backState?.claimTransition(target) ?: SeekableTransitionState(target)
+    }
     val latestTargetState = rememberUpdatedState(targetState)
     val transition = rememberTransition(transitionState, label)
     SideEffect { backState?.mounted(transition.isRunning && !backState.previewing) }
-    DisposableEffect(backState) { onDispose { backState?.unmounted() } }
+    DisposableEffect(backState, transitionState) { onDispose { backState?.unmounted(transitionState) } }
     LaunchedEffect(target) {
         // Published routes finish from the held fraction when Back already previewed this target.
         val ordinaryTarget = backState?.target(latestTargetState.value) ?: payloads.target(latestTargetState.value)

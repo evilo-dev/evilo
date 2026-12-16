@@ -55,6 +55,34 @@ class ReaderPresentationLifecycleSceneTest {
     }
 
     @Test
+    fun recreatingTransitionSlotWithSameOwnerDoesNotReuseASeekableTransitionState() = runTest {
+        val slot = mutableStateOf(0)
+        val page = mutableStateOf("catalog")
+        lateinit var owner: EviloBackTransitionState<String>
+        val scene = ImageComposeScene(400, 800, coroutineContext = backgroundScope.coroutineContext) {
+            owner = remember { EviloBackTransitionState(page.value) { it } }
+            key(slot.value) {
+                SharedTransitionLayout {
+                    EviloPageTransition(page.value, { it }, { if (it == "details") 1 else 0 }, backState = owner) {
+                        Box(Modifier.fillMaxSize())
+                    }
+                }
+            }
+        }
+        try {
+            repeat(3) { frame(scene) }
+            slot.value = 1
+            repeat(3) { frame(scene) }
+            page.value = "details"
+            repeat(8) { frame(scene) }
+            assertEquals("catalog", owner.transition.currentState.key)
+            assertEquals("details", owner.transition.targetState.key)
+            repeat(40) { frame(scene) }
+            assertEquals("details", owner.transition.currentState.key)
+        } finally { scene.close() }
+    }
+
+    @Test
     fun settingUpdatesDoNotRestoreOrientationUntilTheReaderLeaves() = runTest {
         val applied = mutableListOf<ReaderSettings>()
         var closes = 0
