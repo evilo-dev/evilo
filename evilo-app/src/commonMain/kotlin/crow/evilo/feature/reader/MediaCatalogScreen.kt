@@ -4,6 +4,7 @@ import androidx.compose.material3.TextButton
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +62,7 @@ import crow.evilo.plugin.api.PluginFilterValue
 import crow.evilo.plugin.api.PluginFilterScope
 import crow.evilo.plugin.api.resolvePluginFilters
 import crow.evilo.search.SearchHistoryScope
+import crow.evilo.ui.EviloBarTransition
 import crow.evilo.ui.EviloContentTransition
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
@@ -76,6 +78,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+
+private enum class CatalogFooterPhase { ERROR, LOADING, PULL, MORE, END }
 
 /** These controls transform loaded models only; no plugin/filter contract is invented. */
 internal fun mediaCatalogProjection(items: List<MediaItem>, sort: MediaCatalogSort, author: String, keyword: String): List<MediaItem> {
@@ -232,11 +236,17 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
             PluginAccessNotice(state, configuration, onAccess = onAccess,
                 modifier = Modifier.padding(horizontal = pagePadding, vertical = EviloSpacing.Small),
                 onInteraction = onAccessInteraction)
-            if (state.items.isNotEmpty() && state.itemsIdentity != state.listRequest?.identity) Text(
-                stringResource(Res.string.plan_retained_results), Modifier.padding(horizontal = pagePadding, vertical = EviloSpacing.Small),
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            if (!state.busy && visibleItems.isEmpty() && providerFields.isNotEmpty()) TextButton(onClick = { filterOpen = true }, enabled = active,
-                modifier = Modifier.padding(horizontal = pagePadding)) { Text(stringResource(Res.string.media_detail_provider_filters)) }
+            EviloBarTransition(visible = state.items.isNotEmpty() && state.itemsIdentity != state.listRequest?.identity,
+                modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(Res.string.plan_retained_results), Modifier.padding(horizontal = pagePadding, vertical = EviloSpacing.Small),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+            EviloBarTransition(visible = !state.busy && visibleItems.isEmpty() && providerFields.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { filterOpen = true }, enabled = active,
+                    modifier = Modifier.padding(horizontal = pagePadding)) { Text(stringResource(Res.string.media_detail_provider_filters)) }
+            }
             AnimatedVisibility(searchOpen, enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec()),
                 modifier = Modifier.eviloTransitionInput(searchOpen && active)) {
                 Box(Modifier.padding(horizontal = pagePadding)) {
@@ -246,75 +256,91 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                     }
                 }
             }
-            if (state.items.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(start = pagePadding, end = pagePadding, top = EviloSpacing.Large,
-                        bottom = EviloSpacing.Large), contentAlignment = Alignment.Center) {
-                    EviloContentTransition(state, contentKey = { mediaLoadPhase(it.busy, it.error, it.items.isNotEmpty()) },
-                        label = "catalog-load-state") { displayed ->
-                        when {
-                            displayed.busy && loading == CatalogLoadingPlacement.PULL -> Unit
-                            displayed.busy -> EviloLoadingState(stringResource(Res.string.source_loading_content))
-                            displayed.error != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                MediaLoadFailure(displayed, onRetry)
-                                if (!searchOpen) OutlinedButton(onClick = onSearchOpen, enabled = active) { Text(stringResource(Res.string.source_search)) }
-                            }
-                            searchOpen && !displayed.searchSubmitted -> EviloEmptyState(EviloIcons.Search,
-                                stringResource(Res.string.plan_search_title), stringResource(Res.string.plan_search_start)) { }
-                            else -> EviloEmptyState(EviloIcons.kind(displayed.kind), stringResource(Res.string.source_no_results),
-                                stringResource(Res.string.source_no_results_description)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            EviloContentTransition(state.items.isNotEmpty(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentKey = { it }, label = "catalog-content") { hasContent ->
+                if (!hasContent) {
+                    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        .padding(start = pagePadding, end = pagePadding, top = EviloSpacing.Large,
+                            bottom = EviloSpacing.Large), contentAlignment = Alignment.Center) {
+                        EviloContentTransition(state, contentKey = { mediaLoadPhase(it.busy, it.error, it.items.isNotEmpty()) },
+                            label = "catalog-load-state") { displayed ->
+                            when {
+                                displayed.busy && loading == CatalogLoadingPlacement.PULL -> Unit
+                                displayed.busy -> EviloLoadingState(stringResource(Res.string.source_loading_content))
+                                displayed.error != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    MediaLoadFailure(displayed, onRetry)
                                     if (!searchOpen) OutlinedButton(onClick = onSearchOpen, enabled = active) { Text(stringResource(Res.string.source_search)) }
-                                    Button(onClick = { if (active) onRefresh() }) { Text(stringResource(Res.string.source_reload)) }
                                 }
-                            }
-                        }
-                    }
-                }
-            } else {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    LazyVerticalGrid(columns = GridCells.Fixed(columns),
-                        state = gridState, modifier = Modifier.fillMaxSize().then(contentEntrance).eviloVerticalEdgeFade(),
-                        contentPadding = PaddingValues(start = pagePadding, end = pagePadding, top = pagePadding,
-                            bottom = controlsBottomSpace + EviloSpacing.Large),
-                        horizontalArrangement = Arrangement.spacedBy(EviloLayout.CatalogGridGap),
-                        verticalArrangement = Arrangement.spacedBy(EviloLayout.CatalogGridGap)) {
-                        if (visibleItems.isEmpty()) item(key = "local-no-matches", span = { GridItemSpan(maxLineSpan) }) {
-                            EviloEmptyState(EviloIcons.Tune, stringResource(Res.string.media_catalog_no_local_matches),
-                                stringResource(Res.string.media_catalog_no_local_matches_description)) {
-                                Button(onClick = resetFilters, enabled = active) { Text(stringResource(
-                                    if (localValues.isEmpty()) Res.string.media_catalog_reset else Res.string.media_catalog_filter)) }
-                            }
-                        }
-                        items(visibleItems, key = { "${it.id.pluginId}:${it.id.kind}:${it.id.value}" }) { item ->
-                            MediaCatalogCard(item, images, coverTransitions, shareCovers, listLayout,
-                                onItem = { if (active) onItem(item) },
-                                onTitle = { fullTextAuthor = false; fullText = item.title },
-                                onAuthors = { fullTextAuthor = true; fullText = item.authors.joinToString(", ") },
-                                onPluginDetails = onPluginDetails,
-                                modifier = Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
-                                    placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()))
-                        }
-                        item(key = "catalog-footer", span = { GridItemSpan(maxLineSpan) }) {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                when {
-                                    state.error != null -> MediaLoadFailure(state, onRetry)
-                                    loading == CatalogLoadingPlacement.FOOTER -> LoadingIndicator(
-                                        Modifier.size(EviloLayout.InlineLoadingIndicatorSize), color = colors.primary)
-                                    loading == CatalogLoadingPlacement.PULL -> Unit
-                                    state.hasNextPage -> OutlinedButton(onClick = { if (active) onMore() }, enabled = active) {
-                                        Text(stringResource(Res.string.source_load_more))
+                                searchOpen && !displayed.searchSubmitted -> EviloEmptyState(EviloIcons.Search,
+                                    stringResource(Res.string.plan_search_title), stringResource(Res.string.plan_search_start)) { }
+                                else -> EviloEmptyState(EviloIcons.kind(displayed.kind), stringResource(Res.string.source_no_results),
+                                    stringResource(Res.string.source_no_results_description)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                                        if (!searchOpen) OutlinedButton(onClick = onSearchOpen, enabled = active) { Text(stringResource(Res.string.source_search)) }
+                                        Button(onClick = { if (active) onRefresh() }) { Text(stringResource(Res.string.source_reload)) }
                                     }
-                                    else -> Text(stringResource(Res.string.source_results_end), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                 }
                             }
                         }
                     }
-                    MediaCatalogScrollbar(gridState, visibleItems.size, columns,
-                        contentIdentity = listOf(state.itemsIdentity, sortName, author, keyword, localValues, displaySettings),
-                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
-                            .padding(top = EviloSpacing.Small, bottom = controlsBottomSpace)
-                            .width(16.dp))
+                } else {
+                    Box(Modifier.fillMaxSize()) {
+                        LazyVerticalGrid(columns = GridCells.Fixed(columns),
+                            state = gridState, modifier = Modifier.fillMaxSize().then(contentEntrance).eviloVerticalEdgeFade(),
+                            contentPadding = PaddingValues(start = pagePadding, end = pagePadding, top = pagePadding,
+                                bottom = controlsBottomSpace + EviloSpacing.Large),
+                            horizontalArrangement = Arrangement.spacedBy(EviloLayout.CatalogGridGap),
+                            verticalArrangement = Arrangement.spacedBy(EviloLayout.CatalogGridGap)) {
+                            if (visibleItems.isEmpty()) item(key = "local-no-matches", span = { GridItemSpan(maxLineSpan) }) {
+                                EviloEmptyState(EviloIcons.Tune, stringResource(Res.string.media_catalog_no_local_matches),
+                                    stringResource(Res.string.media_catalog_no_local_matches_description)) {
+                                    Button(onClick = resetFilters, enabled = active) { Text(stringResource(
+                                        if (localValues.isEmpty()) Res.string.media_catalog_reset else Res.string.media_catalog_filter)) }
+                                }
+                            }
+                            items(visibleItems, key = { "${it.id.pluginId}:${it.id.kind}:${it.id.value}" }) { item ->
+                                MediaCatalogCard(item, images, coverTransitions, shareCovers, listLayout,
+                                    onItem = { if (active) onItem(item) },
+                                    onTitle = { fullTextAuthor = false; fullText = item.title },
+                                    onAuthors = { fullTextAuthor = true; fullText = item.authors.joinToString(", ") },
+                                    onPluginDetails = onPluginDetails,
+                                    modifier = Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()))
+                            }
+                            item(key = "catalog-footer", span = { GridItemSpan(maxLineSpan) }) {
+                                val footerPhase = when {
+                                    state.error != null -> CatalogFooterPhase.ERROR
+                                    loading == CatalogLoadingPlacement.FOOTER -> CatalogFooterPhase.LOADING
+                                    loading == CatalogLoadingPlacement.PULL -> CatalogFooterPhase.PULL
+                                    state.hasNextPage -> CatalogFooterPhase.MORE
+                                    else -> CatalogFooterPhase.END
+                                }
+                                EviloContentTransition(footerPhase to state, modifier = Modifier.fillMaxWidth(),
+                                    contentKey = { it.first }, label = "catalog-footer") { (phase, displayed) ->
+                                    Box(Modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
+                                        contentAlignment = Alignment.Center) {
+                                        when (phase) {
+                                            CatalogFooterPhase.ERROR -> MediaLoadFailure(displayed, onRetry)
+                                            CatalogFooterPhase.LOADING -> LoadingIndicator(
+                                                Modifier.size(EviloLayout.InlineLoadingIndicatorSize), color = colors.primary)
+                                            CatalogFooterPhase.PULL -> Unit
+                                            CatalogFooterPhase.MORE -> OutlinedButton(onClick = { if (active) onMore() }, enabled = active) {
+                                                Text(stringResource(Res.string.source_load_more))
+                                            }
+                                            CatalogFooterPhase.END -> Text(stringResource(Res.string.source_results_end),
+                                                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        MediaCatalogScrollbar(gridState, visibleItems.size, columns,
+                            contentIdentity = listOf(state.itemsIdentity, sortName, author, keyword, localValues, displaySettings),
+                            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                                .padding(top = EviloSpacing.Small, bottom = controlsBottomSpace)
+                                .width(16.dp))
+                    }
                 }
             }
         }

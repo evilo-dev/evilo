@@ -34,6 +34,7 @@ import crow.evilo.feature.browse.SettingsSection
 import crow.evilo.plugin.api.HostDescriptor
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSettingContent
 import crow.evilo.ui.EviloSettingsGroup
 import crow.evilo.ui.EviloSpacing
@@ -154,6 +155,8 @@ private fun SettingsHome(dispatch: (PluginHomeIntent) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
             settingsHomeSections.forEach { section -> item(key = section.name) {
                 Surface(onClick = { if (active) dispatch(PluginHomeIntent.ShowSettings(section)) },
+                    modifier = Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
                     shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surface, border = BorderStroke(EviloLayout.BorderWidth, MaterialTheme.colorScheme.outlineVariant)) {
                     EviloSettingContent(sectionIcon(section), settingsSectionTitle(section), sectionDescription(section),

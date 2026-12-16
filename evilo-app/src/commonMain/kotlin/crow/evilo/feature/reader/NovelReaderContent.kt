@@ -1,5 +1,9 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -47,6 +51,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import crow.evilo.app.resources.*
+import crow.evilo.ui.EviloMotion
 import kotlinx.coroutines.flow.collect
 import org.jetbrains.compose.resources.stringResource
 
@@ -108,14 +113,25 @@ internal fun NovelReaderContent(
                     result.getLineBottom(line)) }
             }
         }
-        val pages = pagination
-        when {
-            pages == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            pages.error -> Text(stringResource(Res.string.novel_layout_unavailable), Modifier.align(Alignment.Center))
-            else -> {
+        AnimatedContent(
+            targetState = pagination,
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+            contentKey = { state -> if (state == null) "loading" else if (state.error) "error" else "ready" },
+            label = "novel-pagination",
+            transitionSpec = {
+                (fadeIn(EviloMotion.componentSpec()) togetherWith fadeOut(EviloMotion.exitSpec())).using(null)
+            },
+        ) { displayed ->
+            if (displayed == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            } else if (displayed.error) {
+                Text(stringResource(Res.string.novel_layout_unavailable))
+            } else {
+                val pages = displayed
                 val textCount = pages.pages.size
                 val count = textCount + trailingUnitCount.coerceAtLeast(0)
-                if (count == 0) return@BoxWithConstraints
+                if (count == 0) return@AnimatedContent
                 val pager = rememberPagerState { count }
                 val list = rememberLazyListState()
                 val paged = normalized.layout == ReaderLayout.PAGED
