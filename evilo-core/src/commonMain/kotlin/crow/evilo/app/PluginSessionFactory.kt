@@ -211,6 +211,11 @@ private class PluginMediaSession(
         return http.approvedStreamUrl(stream.url, stream.headers)
     }
 
+    override fun approveStreamRequest(stream: MediaStream): crow.evilo.plugin.api.SourceRequest {
+        ensureOpen()
+        return http.approvedStreamRequest(stream.url, stream.headers)
+    }
+
     override suspend fun close() = withContext(NonCancellable) {
         mutex.withLock {
             val wasOpen = stateLock.withLock { (!closed).also { closed = true } }

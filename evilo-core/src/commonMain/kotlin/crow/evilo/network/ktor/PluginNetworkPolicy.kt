@@ -150,6 +150,9 @@ class PluginHttpClient(
 
     fun approvedImageRequest(url: String, headers: Map<String, String>): SourceRequest =
         policy.approve(SourceRequest(url = url, headers = headers))
+
+    fun approvedStreamRequest(url: String, headers: Map<String, String>): SourceRequest =
+        policy.approve(SourceRequest(url = url, headers = headers))
 }
 
 private const val MAX_API_RESPONSE_BYTES = 2 * 1024 * 1024

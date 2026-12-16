@@ -81,8 +81,11 @@ internal fun AnimeStreamContent(
     var selectedIndex by remember(streams) { mutableIntStateOf(0) }
     val activeIndex = selectedIndex.coerceIn(0, streams.lastIndex)
     val activeStream = streams[activeIndex]
-    val approvedUrl = remember(activeStream, session) {
-        runCatching { session.externalStreamUrl(activeStream) }.getOrNull()
+    val approvedRequest = remember(activeStream, session) {
+        runCatching { session.approveStreamRequest(activeStream) }.getOrNull()
+    }
+    val externalUrl = remember(activeStream, session, approvedRequest) {
+        runCatching { session.externalStreamUrl(activeStream) }.getOrNull() ?: approvedRequest?.url
     }
     val uriHandler = LocalUriHandler.current
     val toasts = LocalEviloToastState.current
@@ -106,13 +109,13 @@ internal fun AnimeStreamContent(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             AnimatedContent(
-                targetState = Triple(activeStream.url, activeStream.title, approvedUrl),
+                targetState = Triple(activeStream.url, activeStream.title, approvedRequest),
                 transitionSpec = {
                     (fadeIn(EviloMotion.componentSpec()) + scaleIn(EviloMotion.componentSpec(), initialScale = 0.98f))
                         .togetherWith(fadeOut(EviloMotion.exitSpec()))
                 },
                 label = "stream-player",
-            ) { (_, streamTitle, resolvedUrl) ->
+            ) { (_, streamTitle, inlineRequest) ->
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = colors.surfaceContainerHigh,
@@ -123,10 +126,10 @@ internal fun AnimeStreamContent(
                         modifier = Modifier.fillMaxWidth().padding(EviloSpacing.Medium),
                         verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
                     ) {
-                        val renderedInline = if (resolvedUrl != null) {
+                        val renderedInline = if (inlineRequest != null) {
                             PlatformInlineStreamPlayer(
-                                url = resolvedUrl,
-                                headers = activeStream.headers,
+                                url = inlineRequest.url,
+                                headers = inlineRequest.headers,
                                 title = streamTitle,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -190,9 +193,9 @@ internal fun AnimeStreamContent(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (resolvedUrl != null) {
+                                if (inlineRequest != null) {
                                     Text(
-                                        text = resolvedUrl,
+                                        text = inlineRequest.url,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.onSurfaceVariant,
                                         maxLines = 1,
@@ -204,7 +207,7 @@ internal fun AnimeStreamContent(
                                 OutlinedButton(
                                     onClick = {
                                         try {
-                                            uriHandler.openUri(session.externalStreamUrl(activeStream))
+                                            uriHandler.openUri(externalUrl ?: error("Stream URL is unavailable."))
                                         } catch (cancelled: CancellationException) {
                                             throw cancelled
                                         } catch (failure: Exception) {
@@ -220,7 +223,7 @@ internal fun AnimeStreamContent(
                                 Button(
                                     onClick = {
                                         try {
-                                            uriHandler.openUri(session.externalStreamUrl(activeStream))
+                                            uriHandler.openUri(externalUrl ?: error("Stream URL is unavailable."))
                                         } catch (cancelled: CancellationException) {
                                             throw cancelled
                                         } catch (failure: Exception) {

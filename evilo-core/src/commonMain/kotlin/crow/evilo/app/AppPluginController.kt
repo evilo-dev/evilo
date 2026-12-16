@@ -201,6 +201,10 @@ class AppPluginController(
             ensureAvailable()
             return owner.session.externalStreamUrl(stream)
         }
+        override fun approveStreamRequest(stream: crow.evilo.model.MediaStream): crow.evilo.plugin.api.SourceRequest {
+            ensureAvailable()
+            return owner.session.approveStreamRequest(stream)
+        }
         fun grant(delegate: ConfigurableMediaSourceSession, action: String, account: String, secret: String): crow.evilo.plugin.api.PluginCredentialReference {
             ensureAvailable()
             return delegate.grantCredential(action, account, secret)

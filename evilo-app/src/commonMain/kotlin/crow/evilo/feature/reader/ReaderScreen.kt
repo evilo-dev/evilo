@@ -513,7 +513,10 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                         EviloBarTransition(!imeVisible, alignment = Alignment.Bottom) {
                             ReaderControls(state, position, unitCount, images, readerReverseLayout(settings),
                                 active && chrome && !imeVisible, goTo, onChapter,
-                                showPreview = !landscape && !novel && imageSettings.settings.showPreview, novel = novel,
+                                showPreview = !landscape && !novel && imageSettings.settings.showPreview &&
+                                    !(chapterContent != null && chapterContent.streams.isNotEmpty() &&
+                                        chapterContent.text.isNullOrEmpty() && chapterContent.images.isEmpty()),
+                                novel = novel,
                                 attemptFor = { attempts[it] ?: 0 },
                                 onReload = { attempts[it] = (attempts[it] ?: 0) + 1 })
                         }

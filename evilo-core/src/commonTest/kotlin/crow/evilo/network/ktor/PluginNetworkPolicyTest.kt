@@ -117,6 +117,26 @@ class PluginNetworkPolicyTest {
     }
 
     @Test
+    fun approvedStreamRequestAllowsSafeHeadersAndRejectsForbiddenHeaders() {
+        val transport = BoundedHttpTransport(HttpClient(MockEngine { respond("") }) { followRedirects = false }, requestTimeoutMillis = 0)
+        try {
+            val http = PluginHttpClient(transport, policy)
+            val approved = http.approvedStreamRequest(
+                "https://stream.example.com/episode.m3u8",
+                mapOf("User-Agent" to "evilo", "Referer" to "https://example.com/"),
+            )
+            assertEquals("https://stream.example.com/episode.m3u8", approved.url)
+            assertEquals(mapOf("user-agent" to "evilo", "referer" to "https://example.com/"), approved.headers)
+            assertFailsWith<NetworkPolicyException> {
+                http.approvedStreamRequest(
+                    "https://stream.example.com/episode.m3u8",
+                    mapOf("Cookie" to "session=secret"),
+                )
+            }
+        } finally { transport.close() }
+    }
+
+    @Test
     fun imageRequestFailureReportsTheStatus() = runTest {
         var requests = 0
         val transport = BoundedHttpTransport(HttpClient(MockEngine {

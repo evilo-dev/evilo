@@ -25,6 +25,8 @@ interface MediaSourceSession {
     suspend fun imageBytes(url: String, headers: Map<String, String>, onProgress: (crow.evilo.network.ktor.HttpTransferProgress) -> Unit): ByteArray =
         imageBytes(url, headers).also { onProgress(crow.evilo.network.ktor.HttpTransferProgress(it.size.toLong())) }
     fun externalStreamUrl(stream: MediaStream): String
+    fun approveStreamRequest(stream: MediaStream): SourceRequest =
+        SourceRequest(url = externalStreamUrl(stream), headers = emptyMap())
     suspend fun close()
 }
 
