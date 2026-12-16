@@ -98,7 +98,7 @@ class PluginHttpClient(
     private suspend fun fetchApi(approved: SourceRequest): SourceResponse {
         val response = transport.fetch(approved, MAX_API_RESPONSE_BYTES)
         return SourceResponse(approved.url, response.statusCode, response.headers,
-            response.bytes.decodeToString(throwOnInvalidSequence = true))
+            decodeHttpResponseText(response.bytes, response.headers))
     }
 
     suspend fun imageBytes(url: String, headers: Map<String, String>, onProgress: (HttpTransferProgress) -> Unit = {}): ByteArray {

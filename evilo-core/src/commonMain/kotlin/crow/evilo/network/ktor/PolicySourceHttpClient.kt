@@ -20,7 +20,7 @@ class PolicySourceHttpClient(
         require(request.method == "GET" && request.body == null) { "The legacy manga host only permits bodyless GET requests." }
         val url = policy.approveApiUrl(request.url)
         val response = transport.fetch(url, policy.apiHeaders(request.headers), maxApiBytes)
-        return SourceResponse(url, response.statusCode, response.headers, response.bytes.decodeToString(throwOnInvalidSequence = true))
+        return SourceResponse(url, response.statusCode, response.headers, decodeHttpResponseText(response.bytes, response.headers))
     }
 
     suspend fun imageBytes(url: String, headers: Map<String, String>): ByteArray {
