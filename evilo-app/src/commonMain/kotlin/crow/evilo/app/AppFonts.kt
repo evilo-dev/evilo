@@ -51,14 +51,19 @@ internal class AppFontLoader(private val context: PlatformContext) : FontLoader 
     }
 }
 
-internal class FileSystemFontFiles(private val directory: Path) : FontFiles {
+internal expect fun platformFontFileSystem(): FileSystem?
+
+internal class FileSystemFontFiles(
+    private val directory: Path,
+    private val fileSystem: FileSystem = requireNotNull(platformFontFileSystem()) { "Filesystem font storage is unavailable on this platform." },
+) : FontFiles {
     override suspend fun read(font: EviloFont): ByteArray? = withContext(Dispatchers.Default) {
         val revision = path(font)
         val legacy = directory / "${font.id}.ttf"
-        val path = if (FileSystem.SYSTEM.exists(revision)) revision else legacy
-        if (!FileSystem.SYSTEM.exists(path)) return@withContext null
-        check(FileSystem.SYSTEM.metadata(path).size == font.size) { "Stored font size does not match the catalog." }
-        FileSystem.SYSTEM.read(path) {
+        val path = if (fileSystem.exists(revision)) revision else legacy
+        if (!fileSystem.exists(path)) return@withContext null
+        check(fileSystem.metadata(path).size == font.size) { "Stored font size does not match the catalog." }
+        fileSystem.read(path) {
             val buffer = okio.Buffer()
             while (buffer.size <= FontCatalog.MAX_FONT_BYTES) {
                 if (read(buffer, minOf(8192L, FontCatalog.MAX_FONT_BYTES + 1L - buffer.size)) == -1L) break
@@ -69,14 +74,14 @@ internal class FileSystemFontFiles(private val directory: Path) : FontFiles {
     }
     override suspend fun write(font: EviloFont, bytes: ByteArray) = withContext(Dispatchers.Default) {
         check(bytes.size <= FontCatalog.MAX_FONT_BYTES && bytes.size.toLong() == font.size) { "Invalid font file size." }
-        FileSystem.SYSTEM.createDirectories(directory)
+        fileSystem.createDirectories(directory)
         val target = path(font)
         val part = directory / "${font.id}.part"
         try {
-            FileSystem.SYSTEM.write(part) { write(bytes) }
-            FileSystem.SYSTEM.atomicMove(part, target)
+            fileSystem.write(part) { write(bytes) }
+            fileSystem.atomicMove(part, target)
         } finally {
-            FileSystem.SYSTEM.delete(part, mustExist = false)
+            fileSystem.delete(part, mustExist = false)
         }
     }
     private fun path(font: EviloFont): Path {
