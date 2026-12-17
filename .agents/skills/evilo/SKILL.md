@@ -45,8 +45,10 @@ Compose observes typed MVI stores in `evilo-core`; Koin owns dependencies in one
 isolated application context. Reuse the app-owned Ktor transport and permission-aware
 Coil loader. Keep settings/plugin KV in typed Protobuf DataStore and catalog records
 in Room3; KSP generates Room implementations. Framework versions belong only in
-`gradle/libs.versions.toml`. Read `docs/design-system.md` before changing shared UI
-tokens or navigation; do not replace the established MD3 theme or font.
+`gradle/libs.versions.toml`. Read `docs/design-system.md` and `.agents/skills/design-h5/SKILL.md`
+before changing shared UI tokens, palettes, glass surfaces, icons, components, or theme
+transitions; `design-h5/index.html` is the standalone global visual reference for `evilo-app`.
+Do not replace the established MD3 theme or font.
 
 ## Locate code
 
@@ -64,8 +66,8 @@ Do not replace it with the rejected oversized filled silhouettes. Use the existi
 2.2-unit rounded stroke for ordinary icons, simple regular recognizable geometry,
 and a 24-unit viewport. Preserve useful interior openings at inline sizes.
 
-All settings gears use one six-tooth Outline icon based on the supplied reference:
-uniform 2.8-unit stroke, rounded teeth/joins and a large hollow circular center.
+All settings gears use one six-tooth Outline icon: uniform 2.8-unit stroke,
+rounded teeth/joins and a large hollow circular center.
 Do not use a solid gear or a separate page-local variant.
 
 ## Keep the plugin contract portable
