@@ -54,8 +54,7 @@ Install/update policy now belongs to the source-qualified installation key:
 
 ## Motion and Android
 
-ImageToolbox informed the portable replacement behavior; its Android navigation
-frameworks were not copied. `EviloAnimatedIcon` / `EviloAnimatedText` encapsulate
+`EviloAnimatedIcon` / `EviloAnimatedText` encapsulate
 bounded fade/scale/slide replacement over 320ms. Pages, shared bounds, and directional
 Browse/More transitions use 460ms; sheet open/close/scrim use a scoped 400ms scheme.
 Predictive commit/cancel settling uses 320ms and retains capture/cancellation ownership.
@@ -266,8 +265,7 @@ HTTP observations are recorded in [the 2026-11-24 implementation record](plan-im
   session requests; it never fetches work details or remote catalogue pages.
 - Ten portable palette enums are appended without renumbering existing entries.
   Teal remains default; Black/White/Monochrome use achromatic surfaces and other
-  presets have subtle neutral tints. These are app-owned palettes, not copied DMS
-  values. Dynamic color is visible only on Android 12+. Centre-page opacity,
+  presets have subtle neutral tints. Dynamic color is visible only on Android 12+. Centre-page opacity,
   layering, and animated settled-page outline are independent of the applied check.
 - Ordinary and predictive navigation both use the home-tab 20dp slide/crossfade.
   The old fade-only shared-cover branch and persisted-style UI selection are removed.

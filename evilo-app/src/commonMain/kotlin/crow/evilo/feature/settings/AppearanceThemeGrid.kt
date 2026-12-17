@@ -94,8 +94,7 @@ internal fun AppearanceThemeSheet(store: AppearanceSettingsStore, previewedPrese
                                             try {
                                                 sheet.hide()
                                                 if (!sheet.isVisible) {
-                                                    // Keep the sheet composed until hide completes. Capture the
-                                                    // old theme only after the selector has left the window.
+                                                    // Keep the sheet composed until hide completes so the outgoing frame captures the underlying page.
                                                     dismiss()
                                                     val latest = store.state.value
                                                     if (latestPageActive && latest.initialized && !latest.saving &&

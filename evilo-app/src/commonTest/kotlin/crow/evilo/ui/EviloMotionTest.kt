@@ -33,7 +33,7 @@ class EviloMotionTest {
 
     @Test
     fun pageStackUsesItsOwnTimingWithoutChangingSharedCoverMotion() {
-        // Reference ImageToolbox Decompose stack: fade 300, slide 400, scale 500.
+        // Page stack timings: fade 300, slide 400, scale 500.
         assertEquals(300, EviloMotion.pageFadeSpec<Float>().durationMillis)
         assertEquals(400, EviloMotion.pageSlideSpec<Float>().durationMillis)
         assertEquals(500, EviloMotion.pageScaleSpec<Float>().durationMillis)

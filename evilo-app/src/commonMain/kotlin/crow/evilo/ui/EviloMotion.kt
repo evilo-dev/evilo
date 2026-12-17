@@ -56,8 +56,8 @@ internal object EviloMotion {
     val PageSlideDistance = 40.dp
     val NavigationSlideDistance = 56.dp
     const val NavigationSlideMillis = 380
-    // Page stacks follow the reference ImageToolbox Decompose animation: a full-width
-    // slide with a slight overshoot, an early fade, and a scale settle.
+    // Page stacks use a full-width slide with a slight overshoot, an early fade,
+    // and a scale settle.
     const val PageSlideMillis = 400
     const val PageFadeMillis = 300
     const val PageScaleMillis = 500
@@ -116,8 +116,7 @@ internal fun eviloPageZIndex(depth: Int): Float = depth.toFloat()
 internal fun eviloOrdinaryPageTransform(change: Int, targetDepth: Int, layoutDirection: Int,
     holdExit: ExitTransition = ExitTransition.None): ContentTransform {
     // The new page travels a full width with a slight overshoot and settles from 1.15;
-    // the page underneath fades early and recedes to 0.95. The Fade/Slide/Scale timings
-    // mirror the reference ImageToolbox stack animation.
+    // the page underneath fades early and recedes to 0.95.
     val direction = change.coerceIn(-1, 1) * layoutDirection
     val enter = fadeIn(EviloMotion.pageFadeSpec()) +
         (if (direction == 0) EnterTransition.None else

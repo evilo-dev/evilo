@@ -8,7 +8,7 @@ import crow.evilo.appearance.CustomThemeColors
 import crow.evilo.appearance.ThemePreset
 import kotlin.math.pow
 
-/** Curated, app-owned RGB palettes; no DMS palette source was supplied. */
+/** Curated, app-owned RGB palettes. */
 internal fun presetThemeColors(preset: ThemePreset): CustomThemeColors = when (preset) {
     ThemePreset.GREEN_APPLE -> CustomThemeColors(0x386A20, 0x53643D, 0x166B70)
     ThemePreset.LAVENDER -> CustomThemeColors(0x6750A4, 0x775582, 0x9A405D)
