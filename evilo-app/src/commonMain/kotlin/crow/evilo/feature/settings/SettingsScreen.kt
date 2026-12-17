@@ -142,8 +142,8 @@ internal fun SettingsScreen(state: PluginHomeState, section: SettingsSection, ho
     }
 }
 
-internal val settingsHomeSections = listOf(SettingsSection.BROWSE, SettingsSection.PLUGINS,
-    SettingsSection.IMAGES, SettingsSection.APPEARANCE, SettingsSection.SECURITY)
+internal val settingsHomeSections = listOf(SettingsSection.APPEARANCE, SettingsSection.BROWSE,
+    SettingsSection.PLUGINS, SettingsSection.IMAGES, SettingsSection.SECURITY)
 
 @Composable
 private fun SettingsHome(dispatch: (PluginHomeIntent) -> Unit) {

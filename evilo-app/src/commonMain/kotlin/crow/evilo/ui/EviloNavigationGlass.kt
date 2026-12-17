@@ -9,7 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
@@ -17,9 +16,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
@@ -77,9 +80,14 @@ internal fun Modifier.eviloNavigationGlass(
     return dropShadow(shape, Shadow(radius = if (panel) 14.dp else 12.dp,
         color = Color.Black.copy(alpha = if (dark) 0.48f else 0.23f),
         offset = DpOffset(0.dp, 5.dp)))
-        .clip(shape).border(1.dp, edge, shape)
+        .graphicsLayer {
+            this.shape = shape
+            this.clip = true
+        }
+        .border(1.dp, edge, shape)
         .then(if (backdrop != null) Modifier.onGloballyPositioned { origin = it.positionInRoot() } else Modifier)
         .drawWithCache {
+            val clipPath = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
             val sample = backdrop?.let { capture ->
                 obtainGraphicsLayer().apply {
                     renderEffect = capture.effect
@@ -89,20 +97,22 @@ internal fun Modifier.eviloNavigationGlass(
             val bleed = 32.dp.roundToPx()
             val sampleSize = IntSize(size.width.roundToInt() + 2 * bleed, size.height.roundToInt() + 2 * bleed)
             onDrawBehind {
-                val page = backdrop?.page
-                val source = backdrop?.origin
-                val target = origin
-                if (sample != null && page != null && !page.isReleased && page.size.width > 0 && page.size.height > 0 &&
-                    source != null && target != null && source.x.isFinite() && source.y.isFinite() &&
-                    target.x.isFinite() && target.y.isFinite()) {
-                    val delta = source - target
-                    sample.record(density = this, layoutDirection = layoutDirection, size = sampleSize) {
-                        translate(delta.x + bleed, delta.y + bleed) { drawLayer(page) }
+                clipPath(clipPath) {
+                    val page = backdrop?.page
+                    val source = backdrop?.origin
+                    val target = origin
+                    if (sample != null && page != null && !page.isReleased && page.size.width > 0 && page.size.height > 0 &&
+                        source != null && target != null && source.x.isFinite() && source.y.isFinite() &&
+                        target.x.isFinite() && target.y.isFinite()) {
+                        val delta = source - target
+                        sample.record(density = this, layoutDirection = layoutDirection, size = sampleSize) {
+                            translate(delta.x + bleed, delta.y + bleed) { drawLayer(page) }
+                        }
+                        translate(-bleed.toFloat(), -bleed.toFloat()) { drawLayer(sample) }
+                        drawRect(tint)
+                    } else {
+                        drawRect(fallback)
                     }
-                    translate(-bleed.toFloat(), -bleed.toFloat()) { drawLayer(sample) }
-                    drawRect(tint)
-                } else {
-                    drawRect(fallback)
                 }
             }
         }

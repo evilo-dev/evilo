@@ -118,6 +118,7 @@ private val CapsulePadding = 8.dp
 // One inset for the selection fill, the icon and its ripple, on every side.
 private val CapsuleItemInset = 2.dp
 private val CapsuleMenuGap = 10.dp
+private val CapsuleMenuShadowPad = 24.dp
 private val CapsuleMenuWidth = 224.dp
 private val CapsuleMenuRowHeight = 52.dp
 private val CapsuleShape = RoundedCornerShape(EviloRadius.Large)
@@ -270,8 +271,10 @@ internal fun HomeCapsuleMenu(
         HomeOverlay.More -> CapsulePadding + CapsuleSlot * 1.5f + CapsuleGap
         else -> CapsulePadding + CapsuleSlot / 2
     }
-    val pivotX = (if (rtl) triggerCenterFromEnd.value else CapsuleMenuWidth.value - triggerCenterFromEnd.value) /
-        CapsuleMenuWidth.value
+    val totalMenuWidth = CapsuleMenuWidth + CapsuleMenuShadowPad * 2
+    val pivotX = (CapsuleMenuShadowPad.value +
+        if (rtl) triggerCenterFromEnd.value else CapsuleMenuWidth.value - triggerCenterFromEnd.value) /
+        totalMenuWidth.value
     val transformOrigin = TransformOrigin(pivotX.coerceIn(0f, 1f), 1f)
     val topInset = WindowInsets.safeDrawing.getTop(density)
     val maxHeight = with(density) {
@@ -279,14 +282,18 @@ internal fun HomeCapsuleMenu(
     }.coerceAtLeast(CapsuleMenuRowHeight + 20.dp)
     AnimatedVisibility(visibleState = visibility,
         modifier = modifier.graphicsLayer {
-            translationX = if (rtl) bounds.left - container.left else bounds.right - container.right
-            translationY = bounds.top - CapsuleMenuGap.toPx() - container.bottom
+            val shadowPadPx = CapsuleMenuShadowPad.toPx()
+            translationX = if (rtl) bounds.left - container.left - shadowPadPx
+                else bounds.right - container.right + shadowPadPx
+            translationY = bounds.top - CapsuleMenuGap.toPx() - container.bottom + shadowPadPx
         },
         enter = fadeIn(EviloMotion.componentSpec()) +
             scaleIn(EviloMotion.componentSpec(), initialScale = 0.94f, transformOrigin = transformOrigin),
         exit = fadeOut(EviloMotion.exitSpec()) +
             scaleOut(EviloMotion.exitSpec(), targetScale = 0.94f, transformOrigin = transformOrigin)) {
-        CapsuleMenuPanel(menu, state, maxHeight, backdrop, dispatch)
+        Box(Modifier.padding(CapsuleMenuShadowPad)) {
+            CapsuleMenuPanel(menu, state, maxHeight, backdrop, dispatch)
+        }
     }
 }
 
