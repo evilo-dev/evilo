@@ -1,6 +1,18 @@
 package crow.evilo.feature.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,10 +26,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,12 +42,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -51,6 +68,7 @@ import crow.evilo.appearance.CustomThemeColors
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloAnimatedText
 import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.themeForeground
 import org.jetbrains.compose.resources.stringResource
@@ -157,6 +175,7 @@ private fun AppearanceHsvPicker(rgb: Int, enabled: Boolean, onChange: (Int) -> U
         listOf(Color.Black, Color.hsv(current.hue, current.saturation, 1f)), enabled) { update(current.copy(value = it / 100f)) }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppearanceColorSlider(
     label: String,
@@ -167,35 +186,110 @@ private fun AppearanceColorSlider(
     enabled: Boolean,
     onChange: (Float) -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val dragged by interactionSource.collectIsDraggedAsState()
+    val pressed by interactionSource.collectIsPressedAsState()
+    val active = dragged || pressed
+    val colors = MaterialTheme.colorScheme
+    val badgeBg by animateColorAsState(
+        if (active) colors.primaryContainer else colors.surfaceContainerHigh,
+        EviloMotion.componentSpec(),
+        label = "color-slider-badge-bg",
+    )
+    val badgeFg by animateColorAsState(
+        if (active) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        EviloMotion.componentSpec(),
+        label = "color-slider-badge-fg",
+    )
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        EviloAnimatedText(description, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Surface(shape = CircleShape, color = badgeBg, contentColor = badgeFg) {
+            EviloAnimatedText(
+                description,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = badgeFg,
+            )
+        }
     }
-    val outline = MaterialTheme.colorScheme.outline
-    Box(Modifier.fillMaxWidth().height(EviloLayout.MinimumTouchTarget).drawBehind {
-        val inset = 12.dp.toPx()
-        val height = 12.dp.toPx()
-        val trackWidth = (size.width - inset * 2).coerceAtLeast(0f)
-        val position = Offset(inset, (size.height - height) / 2)
-        drawRoundRect(outline, position - Offset(1.dp.toPx(), 1.dp.toPx()),
-            Size(trackWidth + 2.dp.toPx(), height + 2.dp.toPx()), CornerRadius(height))
-        drawRoundRect(Brush.horizontalGradient(gradient, startX = inset, endX = size.width - inset), position,
-            Size(trackWidth, height), CornerRadius(height), alpha = if (enabled) 1f else 0.38f)
-    }) {
-        Slider(
-            value = value,
-            onValueChange = onChange,
-            valueRange = range,
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label; stateDescription = description },
-            colors = SliderDefaults.colors(
-                activeTrackColor = Color.Transparent,
-                inactiveTrackColor = Color.Transparent,
-                disabledActiveTrackColor = Color.Transparent,
-                disabledInactiveTrackColor = Color.Transparent,
-            ),
-        )
-    }
+    val thumbWidth by animateDpAsState(if (active) 2.5.dp else 4.dp, EviloMotion.componentSpec(), label = "color-slider-thumb-w")
+    val thumbHeight by animateDpAsState(if (active) 38.dp else 32.dp, EviloMotion.componentSpec(), label = "color-slider-thumb-h")
+    val outlineVariant = colors.outlineVariant
+    val thumbColor = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.38f)
+    val thumbBorder = colors.surface
+    val span = (range.endInclusive - range.start).takeIf { it > 0f } ?: 1f
+    val fraction = ((value - range.start) / span).coerceIn(0f, 1f)
+
+    Slider(
+        value = value,
+        onValueChange = onChange,
+        valueRange = range,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        modifier = Modifier.fillMaxWidth().height(EviloLayout.MinimumTouchTarget)
+            .semantics { contentDescription = label; stateDescription = description },
+        thumb = {
+            Box(Modifier.size(width = 20.dp, height = 40.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(width = thumbWidth, height = thumbHeight)
+                        .background(thumbColor, CircleShape)
+                        .border(1.dp, thumbBorder.copy(alpha = 0.7f), CircleShape),
+                )
+            }
+        },
+        track = {
+            Box(
+                Modifier.fillMaxWidth().height(20.dp).drawWithCache {
+                    val trackHeight = size.height
+                    val outerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
+                    val innerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                    val gapHalf = 6.dp.toPx()
+                    val strokePx = 1.dp.toPx()
+                    val brush = Brush.horizontalGradient(gradient, startX = 0f, endX = size.width)
+                    val alpha = if (enabled) 1f else 0.38f
+                    onDrawBehind {
+                        val thumbX = (size.width * fraction).coerceIn(0f, size.width)
+                        val leftEnd = (thumbX - gapHalf).coerceAtLeast(0f)
+                        val rightStart = (thumbX + gapHalf).coerceAtMost(size.width)
+                        if (leftEnd > 1f) {
+                            val leftPath = Path().apply {
+                                addRoundRect(
+                                    RoundRect(
+                                        rect = Rect(Offset.Zero, Size(leftEnd, trackHeight)),
+                                        topLeft = outerRadius,
+                                        bottomLeft = outerRadius,
+                                        topRight = innerRadius,
+                                        bottomRight = innerRadius,
+                                    ),
+                                )
+                            }
+                            clipPath(leftPath) {
+                                drawRect(brush = brush, alpha = alpha)
+                            }
+                            drawPath(leftPath, color = outlineVariant.copy(alpha = 0.7f * alpha), style = Stroke(strokePx))
+                        }
+                        if (size.width - rightStart > 1f) {
+                            val rightPath = Path().apply {
+                                addRoundRect(
+                                    RoundRect(
+                                        rect = Rect(Offset(rightStart, 0f), Size(size.width - rightStart, trackHeight)),
+                                        topLeft = innerRadius,
+                                        bottomLeft = innerRadius,
+                                        topRight = outerRadius,
+                                        bottomRight = outerRadius,
+                                    ),
+                                )
+                            }
+                            clipPath(rightPath) {
+                                drawRect(brush = brush, alpha = alpha)
+                            }
+                            drawPath(rightPath, color = outlineVariant.copy(alpha = 0.7f * alpha), style = Stroke(strokePx))
+                        }
+                    }
+                },
+            )
+        },
+    )
 }
 
 internal data class AppearanceHsv(val hue: Float, val saturation: Float, val value: Float) {
