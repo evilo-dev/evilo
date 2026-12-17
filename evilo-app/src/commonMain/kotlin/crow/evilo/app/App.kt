@@ -126,8 +126,8 @@ fun App(debugDiagnostics: Boolean = platformDebugDiagnostics(), contentReady: Bo
         currentEnvironment?.readerSettings?.state?.collectAsState()?.value?.settings?.background
             ?: ReaderBackground.THEME
     }
-    EviloThemeRevealHost(appearance, appearanceState?.revision ?: 0L, appearanceState?.saving == true) {
     EviloTheme(fontFamily = family, fontWeight = FontWeight(fontState?.selectedFont?.weight ?: 400), appearance = appearance) {
+    EviloThemeRevealHost(appearance, appearanceState?.revision ?: 0L, appearanceState?.saving == true) {
     CompositionLocalProvider(LocalEviloSearchHistory provides currentEnvironment?.searchHistory,
         LocalReaderThemeOwner provides readerThemeOwner) {
     EviloFullscreenOverlayHost {

@@ -1,6 +1,7 @@
 package crow.evilo.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,25 +23,35 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ClipOp
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.layer.GraphicsLayer
-import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import crow.evilo.appearance.AppearanceSettings
+import crow.evilo.appearance.ThemePreset
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.hypot
 
-internal const val ThemeRevealDurationMillis = 560
+internal const val ThemeRevealDurationMillis = 450
+internal val ThemeRevealEasing = CubicBezierEasing(0.455f, 0.03f, 0.515f, 0.955f)
+internal const val ThemeRevealSoftEdge = 0.4f
+internal const val ThemeRevealHardStop = 1f - ThemeRevealSoftEdge
+private const val ThemeRevealMinRadius = 0.01f
 private const val ThemeRevealMaxPixels = 8_000_000L
+
+internal enum class ThemeRevealDirection { EXPAND, CONTRACT }
 
 /** Presentation only: the preference store still decides whether a theme is committed. */
 internal class EviloThemeRevealState {
@@ -63,10 +74,55 @@ internal fun themeRevealOrigin(origin: Offset?, size: Size): Offset {
     return Offset(candidate.x.coerceIn(0f, size.width), candidate.y.coerceIn(0f, size.height))
 }
 
-/** The final circle covers the farthest corner, including off-center accessibility actions. */
+/** Distance from [origin] to the farthest corner of [size]. */
 internal fun themeRevealRadius(origin: Offset, size: Size): Float = hypot(
     maxOf(origin.x, size.width - origin.x), maxOf(origin.y, size.height - origin.y),
 )
+
+/** Outer gradient radius so the inner hard stop (60%) reaches the farthest corner. */
+internal fun themeRevealCoverRadius(origin: Offset, size: Size): Float =
+    themeRevealRadius(origin, size) / ThemeRevealHardStop
+
+/**
+ * Palette changes and light-to-dark transitions expand the new theme outward from
+ * the trigger point; dark-to-light transitions on the same palette contract the
+ * outgoing dark theme inward into the trigger point.
+ */
+internal fun themeRevealDirection(
+    before: AppearanceSettings,
+    after: AppearanceSettings,
+    beforeDark: Boolean,
+    afterDark: Boolean,
+): ThemeRevealDirection {
+    val paletteChanged = before.preset != after.preset ||
+        (after.preset == ThemePreset.CUSTOM && before.customColors != after.customColors)
+    return if (paletteChanged) ThemeRevealDirection.EXPAND
+    else if (beforeDark && !afterDark) ThemeRevealDirection.CONTRACT
+    else ThemeRevealDirection.EXPAND
+}
+
+internal fun themeRevealHasVisualChange(
+    before: AppearanceSettings,
+    after: AppearanceSettings,
+    beforeDark: Boolean,
+    afterDark: Boolean,
+): Boolean = beforeDark != afterDark ||
+    before.preset != after.preset ||
+    (after.preset == ThemePreset.CUSTOM && before.customColors != after.customColors)
+
+internal fun themeRevealAnimatedRadius(
+    origin: Offset,
+    size: Size,
+    direction: ThemeRevealDirection,
+    progress: Float,
+): Float {
+    val cover = themeRevealCoverRadius(origin, size)
+    val clamped = progress.coerceIn(0f, 1f)
+    return when (direction) {
+        ThemeRevealDirection.EXPAND -> cover * clamped
+        ThemeRevealDirection.CONTRACT -> cover * (1f - clamped)
+    }
+}
 
 private class ThemeFrameRequest(val completion: CompletableDeferred<IntSize> = CompletableDeferred())
 private class ThemeDrawRequest(
@@ -76,11 +132,18 @@ private class ThemeDrawRequest(
 )
 
 /**
- * One app/session tree, two bounded display-list layers. Request an actual old-theme
- * draw before capture, then record the committed theme into the other layer. An
- * immutable in-memory frame preserves nested child drawings; the retained display
- * list is an optional fallback if readback is unavailable. Failed writes release
- * both without changing the theme; reduced motion applies directly.
+ * Soft-edge circular reveal over a single live app/session composition.
+ *
+ * Captures one old-theme frame using alternating display-list layers and optional
+ * bitmap readback, then masks the retained old frame with a 40% radial gradient
+ * feather over 450ms:
+ * - [ThemeRevealDirection.EXPAND]: new theme grows outward from the press point
+ *   (dark mode or palette change).
+ * - [ThemeRevealDirection.CONTRACT]: old dark theme shrinks inward into the press
+ *   point, uncovering the light theme around it.
+ *
+ * Failed writes, zero motion scale, oversized windows, or resizes release retained
+ * drawing data without altering the committed theme.
  */
 @Composable
 internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long, saving: Boolean,
@@ -94,6 +157,7 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
     val latestAppearance by rememberUpdatedState(appearance)
     val latestRevision by rememberUpdatedState(revision)
     val latestSaving by rememberUpdatedState(saving)
+    val latestDark by rememberUpdatedState(LocalEviloDarkTheme.current)
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var frozenLayer by remember { mutableStateOf<GraphicsLayer?>(null) }
     var frozenFrame by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -101,8 +165,9 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
     var frameRequest by remember { mutableStateOf<ThemeFrameRequest?>(null) }
     var drawRequest by remember { mutableStateOf<ThemeDrawRequest?>(null) }
     var center by remember { mutableStateOf(Offset.Zero) }
+    var direction by remember { mutableStateOf(ThemeRevealDirection.EXPAND) }
     val progress = remember { Animatable(1f) }
-    val circle = remember { Path() }
+    val layerPaint = remember { Paint() }
 
     SideEffect {
         state.request = { requestedOrigin, action ->
@@ -115,8 +180,8 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
                     scope.launch {
                         try {
                             val before = latestAppearance
+                            val beforeDark = latestDark
                             val beforeRevision = latestRevision
-                            // Request one actual old-theme draw before reusing its display list.
                             val frame = ThemeFrameRequest()
                             frameRequest = frame
                             val drawnSize = withTimeoutOrNull(1_000) { frame.completion.await() }
@@ -125,8 +190,6 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
                                 action()
                                 return@launch
                             }
-                            // Read back only after the requested frame has been recorded.
-                            // A failed readback must not abort the preference action or mask.
                             frozenFrame = try {
                                 withTimeoutOrNull(2_000) { liveLayer.toImageBitmap() }
                             } catch (cancelled: CancellationException) { throw cancelled }
@@ -137,21 +200,26 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
                             }
                             center = themeRevealOrigin(requestedOrigin,
                                 Size(drawnSize.width.toFloat(), drawnSize.height.toFloat()))
+                            direction = ThemeRevealDirection.EXPAND
                             progress.snapTo(0f)
                             frozenSize = drawnSize
                             frozenLayer = liveLayer
-                            // From now until finally, never record over the old-theme layer.
                             useFirstLayer = !useFirstLayer
                             action()
                             val completed = withTimeoutOrNull(5_000) {
                                 snapshotFlow { latestRevision to latestSaving }
                                     .first { (number, busy) -> number != beforeRevision && !busy }
                             }
-                            if (completed != null && latestAppearance != before && viewport == drawnSize) {
-                                val nextDraw = ThemeDrawRequest(latestAppearance, latestRevision)
+                            val after = latestAppearance
+                            val afterDark = latestDark
+                            if (completed != null &&
+                                themeRevealHasVisualChange(before, after, beforeDark, afterDark) &&
+                                viewport == drawnSize) {
+                                direction = themeRevealDirection(before, after, beforeDark, afterDark)
+                                val nextDraw = ThemeDrawRequest(after, latestRevision)
                                 drawRequest = nextDraw
                                 if (withTimeoutOrNull(1_000) { nextDraw.completion.await(); true } == true) {
-                                    progress.animateTo(1f, tween(ThemeRevealDurationMillis, easing = EviloMotion.Easing))
+                                    progress.animateTo(1f, tween(ThemeRevealDurationMillis, easing = ThemeRevealEasing))
                                 }
                             }
                         } finally {
@@ -179,16 +247,40 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
                     if (appearance == request.appearance && revision == request.revision && !saving)
                         request.completion.complete(Unit)
                 }
-                // Resizing must not stretch a retained old drawing over a new viewport.
                 val oldLayer = frozenLayer
                 if (oldLayer != null && frozenSize.width == size.width.toInt() && frozenSize.height == size.height.toInt()) {
-                    val radius = themeRevealRadius(center, size) * progress.value
-                    circle.reset()
-                    circle.addOval(Rect(center.x - radius, center.y - radius,
-                        center.x + radius, center.y + radius))
-                    clipPath(circle, ClipOp.Difference) {
-                        val frame = frozenFrame
+                    val radius = themeRevealAnimatedRadius(center, size, direction, progress.value)
+                    val frame = frozenFrame
+                    if (direction == ThemeRevealDirection.EXPAND && radius <= ThemeRevealMinRadius) {
                         if (frame != null) drawImage(frame) else drawLayer(oldLayer)
+                    } else if (radius > ThemeRevealMinRadius) {
+                        drawIntoCanvas { canvas ->
+                            canvas.saveLayer(Rect(Offset.Zero, size), layerPaint)
+                            try {
+                                if (frame != null) drawImage(frame) else drawLayer(oldLayer)
+                                val mask = when (direction) {
+                                    ThemeRevealDirection.EXPAND -> Brush.radialGradient(
+                                        0f to Color.Transparent,
+                                        ThemeRevealHardStop to Color.Transparent,
+                                        1f to Color.Black,
+                                        center = center,
+                                        radius = radius,
+                                        tileMode = TileMode.Clamp,
+                                    )
+                                    ThemeRevealDirection.CONTRACT -> Brush.radialGradient(
+                                        0f to Color.Black,
+                                        ThemeRevealHardStop to Color.Black,
+                                        1f to Color.Transparent,
+                                        center = center,
+                                        radius = radius,
+                                        tileMode = TileMode.Clamp,
+                                    )
+                                }
+                                drawRect(brush = mask, blendMode = BlendMode.DstIn)
+                            } finally {
+                                canvas.restore()
+                            }
+                        }
                     }
                 }
             }) { content() }

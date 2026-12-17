@@ -58,10 +58,15 @@ font faces, connection controller, Coil,
 HTTP transport, app scope, storage, and Koin in
 that order. Font operations finish before native faces and persistence are closed. Theme
 selection uses visual preview cards and HSV controls, not hexadecimal entry.
-`EviloThemeRevealHost` owns one transient in-memory old-theme frame and a circular
-mask; request an actual old draw before optional bitmap readback and retain alternating
-display-list layers as the mask fallback. Keep a single app/session composition,
-release retained drawings on failure/disposal, and honor reduced motion. App-bar surfaces paint status insets before padding the
+`EviloThemeRevealHost` owns one transient in-memory old-theme frame and a 40%
+soft-edge radial gradient mask (`BlendMode.DstIn`) over 450ms with
+`CubicBezierEasing(0.455f, 0.03f, 0.515f, 0.955f)`: palette changes and
+light-to-dark transitions expand the new theme outward from the pressed control,
+while dark-to-light transitions on the same palette contract the outgoing dark
+frame inward into the pressed control. Request an actual old draw before optional
+bitmap readback and retain alternating display-list layers as the mask fallback.
+Keep a single app/session composition, skip when the resolved theme has no visual
+change, release retained drawings on failure/disposal, and honor reduced motion. App-bar surfaces paint status insets before padding the
 controls; browser/reader own top insets rather than inheriting a parent spacer.
 `closeResources()` attempts
 all closes and preserves suppressed failures. Startup retry waits for the prior

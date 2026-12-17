@@ -43,6 +43,7 @@ Implementation owners:
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloImageError.kt` | Localized, redacted image diagnostics and copy/retry actions |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/feature/browse/PluginNavigation.kt` | Floating home capsule, its menus and selected indicator, root scroll visibility |
 | `evilo-web/src/webMain/resources/styles.css` | The HTML loading screen before shared Compose content is ready |
+| `design-h5/index.html` | Zero-dependency standalone H5 visual reference for themes, palettes, tokens, icons, surfaces, components, and motion |
 
 ## Colors
 
@@ -132,16 +133,22 @@ labeled swatches and hue/saturation/brightness sliders with a live preview and a
 explicit Apply action, not hexadecimal input fields. Android system-bar and sheet
 icon appearance uses the resolved mode.
 
-Explicit appearance changes reveal the committed theme through a circular mask
-starting at the selected control. The radius covers the farthest window corner in
-560ms. One in-memory old-theme frame overlays a single live app composition; it is
-never exported to a file or external service. Failed saves release that frame without
-changing the theme. Zero motion scale, an unavailable first draw, or windows above eight
-million pixels apply directly. Capture waits for an actual old-theme draw; two
-alternating display-list layers prevent recording over the retained old drawing.
-The immutable bitmap preserves nested child drawings, with a display-list mask
-fallback if readback is unavailable. Resize/disposal releases retained drawing data.
-Theme-reveal progress changes drawing, not a second page/session tree.
+Explicit appearance changes reveal the committed theme through a 40% soft-edge
+circular radial-gradient mask starting at the selected control over 450ms with
+`CubicBezierEasing(0.455, 0.03, 0.515, 0.955)`. The outer gradient radius
+reaches `farthestCornerDistance / 0.6` so the hard inner stop clears the entire
+viewport. Palette changes and light-to-dark transitions expand the new theme
+outward from the control; dark-to-light transitions on the same palette contract
+the outgoing dark frame inward into the control. One in-memory old-theme frame
+overlays a single live app composition and is masked with `BlendMode.DstIn`; it
+is never exported to a file or external service. Failed saves, no-op mode
+switches with the same resolved tone, zero motion scale, an unavailable first
+draw, or windows above eight million pixels apply directly without animating.
+Capture waits for an actual old-theme draw; two alternating display-list layers
+prevent recording over the retained old drawing. The immutable bitmap preserves
+nested child drawings, with a display-list mask fallback if readback is
+unavailable. Resize/disposal releases retained drawing data. Theme-reveal
+progress changes drawing, not a second page/session tree.
 
 ## Typography
 
@@ -310,16 +317,15 @@ semantics.
   blurs the page under those controls with a 16dp `BlurEffect` when supported. It
   records the page's drawing commands, not a bitmap readback, and filters only the
   control bounds and a small buffer around them. When blur is unsupported (including
-  Android below API 31), it uses a denser tint with the same edge and shadow. H5 uses
-  CSS `backdrop-filter` with an opaque gradient when the browser lacks support.
+  Android below API 31), it uses a denser tint with the same edge and shadow. `design-h5` demonstrates the same surface with
+  CSS `backdrop-filter` and an opaque gradient fallback.
   This does not change the appearance of ordinary bottom sheets.
 - Scroll toward later rows by 24dp to hide the Compose capsule, or back by 16dp to
   show it; returning to the top also shows it. Its vertical slide runs for 260ms,
   separately from opacity. An open menu or keyboard focus keeps it visible. Root
   lists reserve 92dp plus the applicable bottom inset even when the capsule hides,
   and the fading capsule does not receive or intercept touches. Secondary pages
-  do not show it. H5 uses 40 CSS px toward later items beyond the first 32px of the
-  list, and 24 CSS px in reverse.
+  do not show it.
 - Main content is centered and capped at 1200. Reading and work details are
   capped at 900. Page padding is based on the remaining content width, not the
   platform name.
@@ -353,9 +359,7 @@ History, Updates, and Favorites show only the current type. Clearing History
 removes that type's history without clearing reading positions. Anime and film/TV
 show an empty history with an explanation: external players do not report what
 was watched. Manga and novel Favorites switch between Bookshelf (favorite works)
-and Chapters (independent chapter bookmarks). Work details has a separate
-bookmark button beside each supported chapter. The H5 prototype also shows a
-bookmark button in the reader toolbar. Video Favorites lists works only.
+and Chapters (independent chapter bookmarks). Work details has a separate bookmark button beside each supported chapter. Video Favorites lists works only.
 Details, Resume, and exact chapter/episode are distinct row actions. A direct
 Resume or chapter launch returns to the originating list; opening a reader from
 details returns to details first. Updates checks favorited works of the current
@@ -712,22 +716,22 @@ installation still requires approval.
   Reader settings use the
   separate `EviloMotion.SheetScheme` so the sheet does not close with the shorter
   component fade. The type and More popups are not sheets.
-- Ordinary page navigation follows the reference ImageToolbox stack animation on
-  the body: a full-width slide over 400ms with `(0.48, 0.19, 0.05, 1.03)`, the
-  incoming body settling from 1.15 to 1 and the outgoing receding from 1 to 0.95
-  over 500ms with `(0.55, 0.55, 0, 1)`, and both fading over 300ms with
-  `(0.4, 0.4, 0.17, 0.9)`. Back reverses the slide; RTL mirrors it. The AppBar
-  stays mounted and morphs its own title. In-screen content swaps (root
-  destinations of the same type, catalog filters, loading states) keep the local
-  380ms slide: the incoming content travels 56dp and the outgoing 28dp in the
+- Ordinary page navigation uses a stack animation on the body: a full-width slide
+  over 400ms with `(0.48, 0.19, 0.05, 1.03)`, the incoming body settling from 1.15
+  to 1 and the outgoing receding from 1 to 0.95 over 500ms with `(0.55, 0.55, 0, 1)`,
+  and both fading over 300ms with `(0.4, 0.4, 0.17, 0.9)`. Back reverses the slide;
+  RTL mirrors it. The AppBar stays mounted and morphs its own title. In-screen content
+  swaps (root destinations of the same type, catalog filters, loading states) keep the
+  local 380ms slide: the incoming content travels 56dp and the outgoing 28dp in the
   opposite direction, the incoming opacity changes over 200ms after 32ms, and the
   outgoing over 150ms after 48ms. Changes between root destinations of the same
   type use their visible slot order. Type changes use a 220ms fade without a slide.
   The bar's title follows the committed page. Predictive Back seeks
   within the same body transition. Same-route data updates do not restart navigation.
   Keep the root shell key stable and save each list under its type and destination key.
-  H5 mirrors the local content-slide times and distances in CSS px, fades the catalog
-  body without moving its fixed controls, and disables the animations for reduced motion.
+  `design-h5/` documents shared tokens, themes, palettes, typography, icons, glass
+  surfaces, components, and motion demos (including reduced-motion handling) without
+  implementing full app pages.
   Animation maps use identity-hashed payload holders, not full page data. Same-route
   updates refresh the holder's observable content without restarting a transition;
   route changes retain the outgoing snapshot and its saveable page key.
