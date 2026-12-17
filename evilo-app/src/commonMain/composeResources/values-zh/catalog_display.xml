@@ -13,5 +13,6 @@
     <string name="catalog_display_preload_hint">预加载可见作品后方的少量封面，不加载下一页目录</string>
     <string name="catalog_display_preload_off">关闭</string>
     <string name="catalog_display_preload_count">%1$d 张</string>
+    <string name="catalog_display_coverless_note">此插件不提供封面图片，目录将以紧凑列表展示，封面排版与预加载选项不适用。</string>
     <string name="catalog_failure_detail">请求错误</string>
 </resources>

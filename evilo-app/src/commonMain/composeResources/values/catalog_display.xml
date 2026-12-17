@@ -13,5 +13,6 @@
     <string name="catalog_display_preload_hint">Preload a few covers after the visible items, without loading another source page</string>
     <string name="catalog_display_preload_off">Off</string>
     <string name="catalog_display_preload_count">%1$d covers</string>
+    <string name="catalog_display_coverless_note">This source does not provide cover images. Items are shown as a compact list, and cover layout options do not apply.</string>
     <string name="catalog_failure_detail">Request error</string>
 </resources>

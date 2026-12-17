@@ -106,6 +106,7 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
     onPluginDetails: (() -> Unit)?, onRetry: () -> Unit, coverTransitions: SharedTransitionScope, shareCovers: Boolean,
     onQuery: (String) -> Unit = {}, onRefresh: () -> Unit = { onSearch(state.query) },
     configuration: PluginConfiguration = PluginConfiguration(),
+    descriptorExtensions: Map<String, String> = emptyMap(),
     onFilters: (Map<String, PluginFilterValue>) -> Unit = {},
     onQueryFilterOptions: PluginFilterOptionLoader? = null,
     onAccess: () -> Unit = {}, onAccessInteraction: (String, String) -> Unit = { _, _ -> }) {
@@ -126,9 +127,10 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
         mediaCatalogProjection(pluginLocalProjection(state.items, configuration, localValues), sort, author, keyword)
     }
     val gridState = rememberLazyGridState()
+    val coverless = remember(descriptorExtensions, state.items) { isCoverlessCatalog(descriptorExtensions, state.items) }
     val listLayout = displaySettings.layout == CatalogLayout.LIST
-    val columns = if (listLayout) 1 else displaySettings.columns
-    MediaCatalogCoverPreload(images, visibleItems, gridState, displaySettings.preloadCovers, active)
+    val columns = if (coverless || listLayout) 1 else displaySettings.columns
+    MediaCatalogCoverPreload(images, visibleItems, gridState, if (coverless) 0 else displaySettings.preloadCovers, active)
     MediaCatalogAppend(state, gridState, visibleItems.size, columns,
         enabled = active && (!searchOpen || state.searchSubmitted) && author.isBlank() && keyword.isBlank() && localValues.isEmpty(), onMore = onMore)
     val scope = rememberCoroutineScope()
@@ -300,13 +302,27 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                 }
                             }
                             items(visibleItems, key = { "${it.id.pluginId}:${it.id.kind}:${it.id.value}" }) { item ->
-                                MediaCatalogCard(item, images, coverTransitions, shareCovers, listLayout,
-                                    onItem = { if (active) onItem(item) },
-                                    onTitle = { fullTextAuthor = false; fullText = item.title },
-                                    onAuthors = { fullTextAuthor = true; fullText = item.authors.joinToString(", ") },
-                                    onPluginDetails = onPluginDetails,
-                                    modifier = Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
-                                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()))
+                                val itemModifier = Modifier.animateItem(
+                                    fadeInSpec = EviloMotion.componentSpec(),
+                                    placementSpec = EviloMotion.spatialSpec(),
+                                    fadeOutSpec = EviloMotion.exitSpec(),
+                                )
+                                if (coverless) {
+                                    CoverlessMediaCatalogRow(
+                                        item = item,
+                                        onItem = { if (active) onItem(item) },
+                                        onTitle = { fullTextAuthor = false; fullText = item.title },
+                                        onAuthors = { fullTextAuthor = true; fullText = item.authors.joinToString(", ") },
+                                        modifier = itemModifier,
+                                    )
+                                } else {
+                                    MediaCatalogCard(item, images, coverTransitions, shareCovers, listLayout,
+                                        onItem = { if (active) onItem(item) },
+                                        onTitle = { fullTextAuthor = false; fullText = item.title },
+                                        onAuthors = { fullTextAuthor = true; fullText = item.authors.joinToString(", ") },
+                                        onPluginDetails = onPluginDetails,
+                                        modifier = itemModifier)
+                                }
                             }
                             item(key = "catalog-footer", span = { GridItemSpan(maxLineSpan) }) {
                                 val footerPhase = when {
@@ -336,7 +352,7 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                             }
                         }
                         MediaCatalogScrollbar(gridState, visibleItems.size, columns,
-                            contentIdentity = listOf(state.itemsIdentity, sortName, author, keyword, localValues, displaySettings),
+                            contentIdentity = listOf(state.itemsIdentity, sortName, author, keyword, localValues, displaySettings, coverless),
                             modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
                                 .padding(top = EviloSpacing.Small, bottom = controlsBottomSpace)
                                 .width(16.dp))

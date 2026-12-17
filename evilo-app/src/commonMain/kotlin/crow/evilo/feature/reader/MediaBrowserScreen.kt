@@ -198,6 +198,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     val interactionScreen = pluginInteraction.screen
     val interactionOpen = interactionScreen != null
     val configuration = (browserSession ?: session)?.pluginConfiguration ?: PluginConfiguration()
+    val descriptorExtensions = (browserSession ?: session)?.source?.descriptor?.extensions.orEmpty()
     val legacyAccessAvailable = configuration.actions.any { it.kind == PluginAccessActionKind.SESSION_TOKEN }
     val readerWork = remember(installationKey, state.selectedItem?.id) { readerWorkKey(installationKey, state) }
     val effectiveReaderSettings = readerSettings.forWork(readerWork)
@@ -232,7 +233,8 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     val headerMode = previewTarget?.headerMode?.takeIf { previewRetained } ?: preferredHeaderMode
     androidx.compose.runtime.SideEffect {
         coverStatusBar.value = pageActive && connected && (previewRetained ||
-            state.page == MediaBrowserPage.DETAILS && !state.savedReferenceUnavailable && headerMode == DetailHeaderMode.FULL_WIDTH)
+            state.page == MediaBrowserPage.DETAILS && !state.savedReferenceUnavailable &&
+                !state.selectedItem?.coverUrl.isNullOrBlank() && headerMode == DetailHeaderMode.FULL_WIDTH)
     }
     if (accessOpen && pageActive && connected && controller != null && legacyAccessAvailable) PluginFilterSheet(
         configuration, emptyMap(), MediaCatalogSort.SOURCE, "", "",
@@ -329,9 +331,13 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
             controller?.dismissDisconnectedInteraction()
         }
     }
+    val coverlessSettings = isCoverlessCatalog(
+        descriptorExtensions,
+        state.items.ifEmpty { listOfNotNull(state.selectedItem) },
+    )
     if (catalogSettingsOpen && state.page in setOf(MediaBrowserPage.CATALOG, MediaBrowserPage.DETAILS) && connected && pageActive) MediaCatalogSettingsSheet(
         catalogDisplay, installationKey, catalogDisplayStore::dispatch, onDismiss = { catalogSettingsOpen = false },
-        detailsOnly = state.page == MediaBrowserPage.DETAILS)
+        detailsOnly = state.page == MediaBrowserPage.DETAILS, coverless = coverlessSettings)
     if (settingsOpen && pageActive && connected && state.page == MediaBrowserPage.READER) ReaderTheme(effectiveReaderSettings.background) {
         ReaderSettingsSheet(readerSettings,
             hasImages = !state.content?.images.isNullOrEmpty(), hasText = !state.content?.text.isNullOrEmpty(),
@@ -554,6 +560,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                                     onQuery = { if (displayedActive) controller.dispatch(MediaBrowserIntent.EditSearch(it)) },
                                     onRefresh = { if (displayedActive) controller.dispatch(MediaBrowserIntent.RefreshList) },
                                     configuration = configuration.forFilterSurface(surface),
+                                    descriptorExtensions = descriptorExtensions,
                                     onFilters = { values -> if (displayedActive) controller.dispatch(MediaBrowserIntent.ApplyFilters(values)) },
                                     onQueryFilterOptions = optionLoader, onAccess = openAccess, onAccessInteraction = openAccessInteraction,
                                     onMore = { if (displayedActive) controller.dispatch(MediaBrowserIntent.LoadMore) },
@@ -623,7 +630,9 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
 internal fun mediaUsesOrdinaryBar(state: MediaBrowserState, connected: Boolean, headerMode: DetailHeaderMode,
     previewRetained: Boolean): Boolean = !previewRetained && (!connected || when (state.page) {
     MediaBrowserPage.CATALOG, MediaBrowserPage.SEARCH -> true
-    MediaBrowserPage.DETAILS -> state.savedReferenceUnavailable || headerMode == DetailHeaderMode.COMPACT
+    MediaBrowserPage.DETAILS -> state.savedReferenceUnavailable ||
+        state.selectedItem?.coverUrl.isNullOrBlank() ||
+        headerMode == DetailHeaderMode.COMPACT
     MediaBrowserPage.READER -> false
 })
 
@@ -871,7 +880,8 @@ private fun MediaDetails(state: MediaBrowserState, images: SessionImages, onChap
     val chapters = chapterProjection.entriesFor(effectiveGroup)
     val headerKey = Triple(item.id, state.listOrigin, LocalMediaCoverTransitionContext.current?.sourceKey)
     // Compact controls live in the fixed AppBar; the cover and its controls stay here.
-    val headerTransition = updateTransition(headerMode, label = "detail-header-layout")
+    val effectiveHeaderMode = if (item.coverUrl.isNullOrBlank()) DetailHeaderMode.COMPACT else headerMode
+    val headerTransition = updateTransition(effectiveHeaderMode, label = "detail-header-layout")
     val headerRetained = headerTransition.currentState != headerTransition.targetState || headerTransition.isRunning
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().eviloVerticalEdgeFade(top = listState.canScrollBackward,
@@ -1059,7 +1069,7 @@ private fun MediaDetails(state: MediaBrowserState, images: SessionImages, onChap
         }
         headerTransition.AnimatedVisibility(visible = { it == DetailHeaderMode.FULL_WIDTH },
             modifier = Modifier.align(Alignment.TopCenter), enter = EnterTransition.None, exit = ExitTransition.None) {
-            val toolbarActive = active && headerMode == DetailHeaderMode.FULL_WIDTH
+            val toolbarActive = active && effectiveHeaderMode == DetailHeaderMode.FULL_WIDTH
             DetailCoverToolbar(onBack, onSettings, toolbarActive,
                 modifier = Modifier.eviloTransitionInput(toolbarActive),
                 scrimModifier = mediaCoverChrome(coverTransitions, this),
@@ -1113,7 +1123,14 @@ private fun MediaDetailHeader(item: MediaItem, images: SessionImages, coverTrans
     val title = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.TITLE, header?.visibility)
     val authorLabel = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.AUTHORS, header?.visibility)
     val sourceLabel = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.SOURCE, header?.visibility)
-    if (mode == DetailHeaderMode.FULL_WIDTH) {
+    if (item.coverUrl.isNullOrBlank()) {
+        Column(Modifier.fillMaxWidth().padding(start = pagePadding, end = pagePadding, top = pagePadding),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            EviloEllipsisText(text = item.title, modifier = title, style = MaterialTheme.typography.headlineSmall,
+                maxLines = 3, identity = item.id, enabled = active)
+            DetailAuthorSourceLabels(item, authors, sourceName, authorModifier = authorLabel, sourceModifier = sourceLabel)
+        }
+    } else if (mode == DetailHeaderMode.FULL_WIDTH) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
             // Bound a portrait cover's height on tablets without subcomposing the artwork
             // inside another BoxWithConstraints during the shared lookahead pass.

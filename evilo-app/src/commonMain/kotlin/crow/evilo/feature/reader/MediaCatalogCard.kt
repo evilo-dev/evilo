@@ -1,21 +1,24 @@
 package crow.evilo.feature.reader
 
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -29,17 +32,178 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import crow.evilo.app.SessionImages
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.media_catalog_full_authors
 import crow.evilo.app.resources.media_catalog_full_title
 import crow.evilo.model.MediaItem
 import crow.evilo.model.MediaKind
-import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloEllipsisText
+import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloRadius
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import org.jetbrains.compose.resources.stringResource
+
+internal const val CoverlessCatalogExtensionKey = "evilo.catalog.coverless"
+internal const val CoverlessCatalogMaxAuthors = 3
+internal const val CoverlessCatalogMaxTags = 8
+
+internal enum class CoverlessTagTone { AUTHOR, METADATA, TAG }
+
+internal data class CoverlessCatalogPill(val text: String, val tone: CoverlessTagTone)
+
+internal fun isCoverlessCatalog(descriptorExtensions: Map<String, String>, items: List<MediaItem>): Boolean {
+    val declared = descriptorExtensions[CoverlessCatalogExtensionKey]?.trim()
+    if (declared.equals("true", ignoreCase = true)) return true
+    if (declared.equals("false", ignoreCase = true)) return false
+    return items.isNotEmpty() && items.all { it.coverUrl.isNullOrBlank() }
+}
+
+internal fun coverlessCatalogPills(item: MediaItem): List<CoverlessCatalogPill> = buildList {
+    val authors = item.authors.map(String::trim).filter(String::isNotEmpty).distinct()
+    if (authors.isNotEmpty()) {
+        add(CoverlessCatalogPill(authors.take(CoverlessCatalogMaxAuthors).joinToString(", "), CoverlessTagTone.AUTHOR))
+    }
+
+    val seenMeta = mutableSetOf<String>()
+    fun addMeta(raw: String?) {
+        val text = raw?.trim()?.takeIf(String::isNotEmpty) ?: return
+        if (seenMeta.add(text.lowercase())) add(CoverlessCatalogPill(text, CoverlessTagTone.METADATA))
+    }
+
+    fun formatSuffixed(raw: String?, suffix: String, vararg alreadyPresent: String): String? {
+        val text = raw?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        return if (alreadyPresent.any { text.endsWith(it, ignoreCase = true) }) text else "$text $suffix"
+    }
+
+    addMeta(item.status)
+    addMeta(item.category)
+    addMeta(item.region)
+    addMeta(item.latestChapterTitle)
+    item.customMetadata.forEach { entry ->
+        val label = entry.label.trim()
+        val value = entry.value.trim()
+        if (value.isNotEmpty()) {
+            addMeta(if (label.isNotEmpty()) "$label: $value" else value)
+        }
+    }
+
+    addMeta(item.extensions["ao3.rating"])
+    addMeta(item.extensions["ao3.language"])
+    addMeta(formatSuffixed(item.extensions["ao3.words"], "words", "words", "word"))
+    addMeta(formatSuffixed(item.extensions["ao3.chapters"], "ch", "ch", "chapters", "chapter"))
+    addMeta(formatSuffixed(item.extensions["ao3.kudos"], "kudos", "kudos"))
+    addMeta(item.extensions["ao3.updated"])
+
+    item.tags
+        .map(String::trim)
+        .filter(String::isNotEmpty)
+        .distinctBy(String::lowercase)
+        .take(CoverlessCatalogMaxTags)
+        .forEach { tag -> add(CoverlessCatalogPill(tag, CoverlessTagTone.TAG)) }
+}
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun CoverlessMediaCatalogRow(
+    item: MediaItem,
+    onItem: () -> Unit,
+    onTitle: () -> Unit,
+    onAuthors: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val active = LocalEviloPageActive.current
+    val colors = MaterialTheme.colorScheme
+    val authors = remember(item.authors) { item.authors.map(String::trim).filter(String::isNotEmpty).distinct().joinToString(", ") }
+    val pills = remember(item) { coverlessCatalogPills(item) }
+    val summary = remember(item.description) { item.description?.trim()?.takeIf(String::isNotEmpty) }
+    val titleLabel = stringResource(Res.string.media_catalog_full_title)
+    val authorLabel = stringResource(Res.string.media_catalog_full_authors)
+    val activation = modifier
+        .fillMaxWidth()
+        .combinedClickable(
+            enabled = active,
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = { if (active) onItem() },
+        )
+        .semantics(mergeDescendants = false) {
+            customActions = buildList {
+                if (item.title.isNotBlank()) add(CustomAccessibilityAction(titleLabel) {
+                    if (active) onTitle()
+                    active
+                })
+                if (authors.isNotBlank()) add(CustomAccessibilityAction(authorLabel) {
+                    if (active) onAuthors()
+                    active
+                })
+            }
+        }
+    Surface(
+        modifier = activation,
+        shape = MaterialTheme.shapes.large,
+        color = colors.surface,
+        border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant),
+        shadowElevation = 0.dp,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(EviloSpacing.Large),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+        ) {
+            EviloEllipsisText(
+                text = item.title,
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.onSurface,
+                maxLines = 2,
+                textAlign = TextAlign.Start,
+                identity = item.id,
+                enabled = active,
+                onClick = onItem,
+            )
+            if (pills.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    pills.forEach { pill ->
+                        val (containerColor, contentColor) = when (pill.tone) {
+                            CoverlessTagTone.AUTHOR -> colors.primaryContainer to colors.onPrimaryContainer
+                            CoverlessTagTone.METADATA -> colors.secondaryContainer to colors.onSecondaryContainer
+                            CoverlessTagTone.TAG -> colors.surfaceContainerHigh to colors.onSurfaceVariant
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(EviloRadius.ExtraSmall),
+                            color = containerColor,
+                            contentColor = contentColor,
+                        ) {
+                            Text(
+                                text = pill.text,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+            if (summary != null) {
+                Text(
+                    text = summary,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
 
 /** Only the image owns a rounded clip; the combined activation includes unpainted metadata. */
 @OptIn(ExperimentalFoundationApi::class)

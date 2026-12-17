@@ -39,7 +39,8 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, installationKey: String,
-    onIntent: (CatalogDisplaySettingsIntent) -> Unit, onDismiss: () -> Unit, detailsOnly: Boolean = false) {
+    onIntent: (CatalogDisplaySettingsIntent) -> Unit, onDismiss: () -> Unit, detailsOnly: Boolean = false,
+    coverless: Boolean = false) {
     val preferences = state.preferences
     val settings = preferences.effective(installationKey)
     val global = preferences.usesGlobal(installationKey)
@@ -57,61 +58,70 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
                 Text(stringResource(if (detailsOnly) Res.string.detail_settings_title else Res.string.catalog_display_title),
                     style = MaterialTheme.typography.titleLarge)
-                EviloSettingsGroup(stringResource(Res.string.detail_settings_scope), color = EviloSheetAppearance.groupColor) {
-                    Surface(color = EviloSheetAppearance.groupColor) {
-                        EviloSettingContent(EviloIcons.Tune, stringResource(Res.string.catalog_display_global),
-                            stringResource(if (global) Res.string.catalog_display_global_hint else Res.string.catalog_display_plugin_hint)) {
-                            Switch(global, onCheckedChange = {
-                                onIntent(CatalogDisplaySettingsIntent.UseGlobal(installationKey, it))
-                            }, enabled = enabled)
-                        }
+                if (coverless) {
+                    Surface(shape = MaterialTheme.shapes.medium, color = EviloSheetAppearance.groupColor) {
+                        Text(stringResource(Res.string.catalog_display_coverless_note),
+                            Modifier.fillMaxWidth().padding(EviloSpacing.Large),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }
-                if (!detailsOnly) {
-                    EviloSettingsGroup(stringResource(Res.string.catalog_display_layout), color = EviloSheetAppearance.groupColor) {
-                        CatalogSettingsChoices {
-                            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                CatalogLayout.entries.forEach { layout ->
-                                    FilterChip(settings.layout == layout, { update(settings.copy(layout = layout)) }, enabled = enabled,
-                                        label = { Text(stringResource(if (layout == CatalogLayout.GRID) Res.string.catalog_display_grid else Res.string.catalog_display_list)) })
-                                }
-                            }
-                        }
-                        HorizontalDivider(Modifier.padding(horizontal = EviloSpacing.Large), color = MaterialTheme.colorScheme.outlineVariant)
-                        CatalogSettingsChoices {
-                            Text(stringResource(Res.string.catalog_display_columns), style = MaterialTheme.typography.titleSmall)
-                            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                listOf(2, 3).forEach { count ->
-                                    FilterChip(settings.columns == count, { update(settings.copy(columns = count)) },
-                                        enabled = enabled && settings.layout == CatalogLayout.GRID,
-                                        label = { Text(stringResource(Res.string.catalog_display_column_count, count)) })
-                                }
+                } else {
+                    EviloSettingsGroup(stringResource(Res.string.detail_settings_scope), color = EviloSheetAppearance.groupColor) {
+                        Surface(color = EviloSheetAppearance.groupColor) {
+                            EviloSettingContent(EviloIcons.Tune, stringResource(Res.string.catalog_display_global),
+                                stringResource(if (global) Res.string.catalog_display_global_hint else Res.string.catalog_display_plugin_hint)) {
+                                Switch(global, onCheckedChange = {
+                                    onIntent(CatalogDisplaySettingsIntent.UseGlobal(installationKey, it))
+                                }, enabled = enabled)
                             }
                         }
                     }
-                    EviloSettingsGroup(stringResource(Res.string.catalog_display_preload), color = EviloSheetAppearance.groupColor) {
+                    if (!detailsOnly) {
+                        EviloSettingsGroup(stringResource(Res.string.catalog_display_layout), color = EviloSheetAppearance.groupColor) {
+                            CatalogSettingsChoices {
+                                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                                    CatalogLayout.entries.forEach { layout ->
+                                        FilterChip(settings.layout == layout, { update(settings.copy(layout = layout)) }, enabled = enabled,
+                                            label = { Text(stringResource(if (layout == CatalogLayout.GRID) Res.string.catalog_display_grid else Res.string.catalog_display_list)) })
+                                    }
+                                }
+                            }
+                            HorizontalDivider(Modifier.padding(horizontal = EviloSpacing.Large), color = MaterialTheme.colorScheme.outlineVariant)
+                            CatalogSettingsChoices {
+                                Text(stringResource(Res.string.catalog_display_columns), style = MaterialTheme.typography.titleSmall)
+                                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                                    listOf(2, 3).forEach { count ->
+                                        FilterChip(settings.columns == count, { update(settings.copy(columns = count)) },
+                                            enabled = enabled && settings.layout == CatalogLayout.GRID,
+                                            label = { Text(stringResource(Res.string.catalog_display_column_count, count)) })
+                                    }
+                                }
+                            }
+                        }
+                        EviloSettingsGroup(stringResource(Res.string.catalog_display_preload), color = EviloSheetAppearance.groupColor) {
+                            CatalogSettingsChoices {
+                                Text(stringResource(Res.string.catalog_display_preload_hint), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                                    listOf(0, 2, 4).forEach { count ->
+                                        FilterChip(settings.preloadCovers == count, { update(settings.copy(preloadCovers = count)) }, enabled = enabled,
+                                            label = { Text(if (count == 0) stringResource(Res.string.catalog_display_preload_off)
+                                                else stringResource(Res.string.catalog_display_preload_count, count)) })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    EviloSettingsGroup(stringResource(Res.string.detail_settings_header), color = EviloSheetAppearance.groupColor) {
                         CatalogSettingsChoices {
-                            Text(stringResource(Res.string.catalog_display_preload_hint), style = MaterialTheme.typography.bodySmall,
+                            Text(stringResource(Res.string.detail_settings_header_hint), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                listOf(0, 2, 4).forEach { count ->
-                                    FilterChip(settings.preloadCovers == count, { update(settings.copy(preloadCovers = count)) }, enabled = enabled,
-                                        label = { Text(if (count == 0) stringResource(Res.string.catalog_display_preload_off)
-                                            else stringResource(Res.string.catalog_display_preload_count, count)) })
+                                DetailHeaderMode.entries.forEach { mode ->
+                                    FilterChip(settings.detailHeaderMode == mode, { update(settings.copy(detailHeaderMode = mode)) }, enabled = enabled,
+                                        label = { Text(stringResource(if (mode == DetailHeaderMode.FULL_WIDTH)
+                                            Res.string.detail_settings_full_width else Res.string.detail_settings_compact)) })
                                 }
-                            }
-                        }
-                    }
-                }
-                EviloSettingsGroup(stringResource(Res.string.detail_settings_header), color = EviloSheetAppearance.groupColor) {
-                    CatalogSettingsChoices {
-                        Text(stringResource(Res.string.detail_settings_header_hint), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                            DetailHeaderMode.entries.forEach { mode ->
-                                FilterChip(settings.detailHeaderMode == mode, { update(settings.copy(detailHeaderMode = mode)) }, enabled = enabled,
-                                    label = { Text(stringResource(if (mode == DetailHeaderMode.FULL_WIDTH)
-                                        Res.string.detail_settings_full_width else Res.string.detail_settings_compact)) })
                             }
                         }
                     }
