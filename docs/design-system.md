@@ -129,7 +129,7 @@ motion scheme and stays composed until `SheetState.hide()` completes. A pending
 selection disables repeated taps, drag, Back and outside dismissal; after hide completes,
 the selector closes and applies the selected preset through the existing theme-reveal owner.
 Cancel/Back/outside dismissal without a pending selection changes no preference. Custom colors use
-labeled swatches and hue/saturation/brightness sliders with a live preview and an
+labeled swatches and MD3 Expressive hue/saturation/brightness sliders (thick pill track with split thumb gap, morphing vertical pill handle, and animated value pill feedback) with a live preview and an
 explicit Apply action, not hexadecimal input fields. Android system-bar and sheet
 icon appearance uses the resolved mode.
 
@@ -313,7 +313,10 @@ semantics.
   The selected fill slides between destinations over 300ms, with a separate icon
   tint transition.
   The bar and both anchored panels use a bright upper edge, tinted gradient and
-  shadow; the type panel uses 52dp rows with a selected fill and checkmark. Compose
+  shadow; the type panel uses 52dp rows with a selected fill and checkmark. The
+  anchored panel reserves outer shadow padding inside its `AnimatedVisibility`
+  wrapper and isolates its clipped `graphicsLayer` interior from `dropShadow` so
+  enter/exit scale and fade never produce rectangular shadow artifacts. Compose
   blurs the page under those controls with a 16dp `BlurEffect` when supported. It
   records the page's drawing commands, not a bitmap readback, and filters only the
   control bounds and a small buffer around them. When blur is unsupported (including
@@ -332,7 +335,12 @@ semantics.
 - Adaptive grids use minimum row widths of 300 for source-catalog and installed
   plugins. Connected works default to two fixed columns, offer three columns or
   a one-column compact list, and persist global preferences with source-qualified
-  per-plugin overrides. Settings groups keep a 340 minimum and use one or two
+  per-plugin overrides. Coverless plugins (declaring `evilo.catalog.coverless = "true"`
+  in `PluginDescriptor.extensions`, or returning items without cover URLs) switch
+  automatically to a single-column dynamic-tag row layout (title + dynamic author/stat/tag
+  pills + optional 2-line summary) and use a clean typographic detail header without
+  placeholder cover boxes. Settings home places Appearance first (`Appearance`, `Browse`,
+  `Plugins`, `Images`, `Security`). Settings groups keep a 340 minimum and use one or two
   equal-width columns independently of the installed-plugin grid. Work details
   default to a full-width 224–360dp hero with gradient and two-line title; their
   display-settings action can select a 104-wide compact cover with vertically centered
@@ -437,7 +445,18 @@ installation still requires approval.
   overlay for three seconds. It draws the actual swipe/scroll direction and tap-for-
   controls regions, not fictional page-turn tap zones. It never blocks reading or
   system Back. Local timeout/dismissal is independent of guide persistence, so a
-  failed write cannot repeatedly reopen a dialog. Video stays external. Images settings change real cache/preview/fade/lookahead behavior;
+  failed write cannot repeatedly reopen a dialog. Reader chrome and settings adapt
+  dynamically by `MediaKind`:
+  - **Anime / Film & TV** use a dedicated `AnimePlayerScreen` with a full-width 16:9
+    top video player (Media3 `ExoPlayer` with HLS/headers on Android, `AVPlayer` on iOS,
+    and external-player fallback on desktop/web), auto-hiding custom controls (play/pause,
+    ±10s seek, MD3 Expressive video scrubber with buffered track, mute, fullscreen landscape
+    mode, and playback speed/scale settings sheet), and a below-player area with Episodes
+    grid (`选集`) plus a conditional Comments (`评论`) tab shown only when declared by the plugin.
+  - **Novels** use a typography-first bottom bar (chapter title, page + percentage, MD3
+    slider, and quick chapter/typography controls) and place text appearance before reading
+    mode in settings without manga-only image controls or "区块" labels.
+  Images settings change real cache/preview/fade/lookahead behavior;
   memory budgets are 16/32/64 MiB and disk cache is still disabled.
 - This implementation has no measured frame-time or device verification for the
   current revision. Do not describe source-level allocation reductions as benchmarks.
@@ -804,5 +823,5 @@ installation still requires approval.
   stops when the browser requests reduced motion.
 
 These are implementation rules, not a claim that every platform has been built
-or visually inspected. Offline downloads, synchronization, video resume and an
-in-app video player are outside this implementation.
+or visually inspected. Offline downloads, synchronization, and video resume
+are outside this implementation.
