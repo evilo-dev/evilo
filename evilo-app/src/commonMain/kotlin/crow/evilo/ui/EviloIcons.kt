@@ -58,6 +58,15 @@ internal object EviloIcons {
     val Fullscreen = glyph("Fullscreen", "M8,3.5H4.5q-1,0 -1,1V8 M16,3.5h3.5q1,0 1,1V8 M20.5,16v3.5q0,1 -1,1H16 M8,20.5H4.5q-1,0 -1,-1V16")
     val FullScreen = Fullscreen
     val Expand = Fullscreen
+    val FullscreenExit = glyph("FullscreenExit", "M4,8.5H7.5q1,0 1,-1V4 M20,8.5H16.5q-1,0 -1,-1V4 M15.5,20V16.5q0,-1 1,-1H20 M4,15.5H7.5q1,0 1,1V20")
+    val Play = glyph("Play", "M7.5,5.2q0,-.9 .8,-.4l10.4,6.4q.8,.5 0,1L8.3,19.2q-.8,.5 -.8,-.4z")
+    val Pause = glyph("Pause", "M7.5,5.5h2.5q.5,0 .5,.5v12q0,.5 -.5,.5H7.5q-.5,0 -.5,-.5V6q0,-.5 .5,-.5z M14,5.5h2.5q.5,0 .5,.5v12q0,.5 -.5,.5H14q-.5,0 -.5,-.5V6q0,-.5 .5,-.5z")
+    val VolumeUp = glyph("VolumeUp", "M4,9.5h3.5L12,5.5v13l-4.5,-4H4q-.8,0 -.8,-.8v-3.4q0,-.8 .8,-.8z M15.8,9.2a4.5,4.5 0,0 1,0 5.6 M18.5,6.8a7.8,7.8 0,0 1,0 10.4")
+    val VolumeOff = glyph("VolumeOff", "M4,9.5h3.5L12,5.5v13l-4.5,-4H4q-.8,0 -.8,-.8v-3.4q0,-.8 .8,-.8z M16,9.5l5,5 M21,9.5l-5,5")
+    val Replay10 = glyph("Replay10", "M12,5V2.5L8.2,5.5L12,8.5V6a6,6 0,1 1,-5.8 7.5")
+    val Forward10 = glyph("Forward10", "M12,5V2.5L15.8,5.5L12,8.5V6a6,6 0,1 0,5.8 7.5")
+    val Comment = glyph("Comment", "M5,5h14a2,2 0,0 1,2 2v8a2,2 0,0 1,-2 2H9l-4,3.5V17a2,2 0,0 1,-2,-2V7a2,2 0,0 1,2,-2z M8,10h8 M8,13.5h5")
+    val Episodes = glyph("Episodes", "M4,6h4v4H4z M10,6h4v4h-4z M16,6h4v4h-4z M4,13h4v4H4z M10,13h4v4h-4z M16,13h4v4h-4z")
     val Previous = PreviousChapter
     val Next = NextChapter
     val Delete = glyph("Delete", "M5,7h14l-1,12q0,2 -2,2H8q-2,0 -2,-2z M4,4h16 M9,4V2h6v2 M10,10v7 M14,10v7")

@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import crow.evilo.ui.EviloAnimatedText
 import crow.evilo.app.resources.*
+import crow.evilo.model.MediaKind
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
@@ -73,6 +74,7 @@ internal fun ReaderSettingsSheet(
     work: ReaderWorkKey? = null,
     onWorkSettings: ((ReaderSettings) -> Unit)? = null,
     onClearWorkSettings: (() -> Unit)? = null,
+    kind: MediaKind = if (hasText && !hasImages) MediaKind.NOVEL else MediaKind.MANGA,
 ) {
     val active = LocalEviloPageActive.current
     val capabilities = rememberReaderPlatformEffects().capabilities
@@ -111,77 +113,104 @@ internal fun ReaderSettingsSheet(
                 }
                 val enabled = state.initialized && !state.storageError
                 val settings = state.settings
-                ReaderSettingsGroup(Res.string.reader_group_reading, EviloIcons.Book) {
-                    ReaderSegmentedChoices(
-                        Res.string.reader_experience_mode,
-                        settings.layout,
-                        enabled,
-                        listOf(ReaderLayout.CONTINUOUS to Res.string.reader_continuous,
-                            ReaderLayout.PAGED to Res.string.reader_paged),
-                    ) { onIntent(ReaderSettingsIntent.Layout(it)) }
-                    ReaderSettingHint(stringResource(if (settings.layout == ReaderLayout.CONTINUOUS)
-                        Res.string.reader_experience_continuous_hint else Res.string.reader_experience_paged_hint))
-                    ReaderSettingDivider()
-                    ReaderDirectionMenu(settings.direction, enabled) { onIntent(ReaderSettingsIntent.Direction(it)) }
-                    if (hasImages) {
+                val isNovel = kind == MediaKind.NOVEL
+                val showImageControls = hasImages && !isNovel
+
+                val textGroup: @Composable () -> Unit = {
+                    if (hasText || isNovel) ReaderSettingsGroup(Res.string.reader_group_text, EviloIcons.Novel) {
+                        ReaderSettingSlider(Res.string.reader_experience_text_size, settings.textSizeSp, 14f..32f,
+                            Res.string.reader_experience_value_sp, enabled) { onIntent(ReaderSettingsIntent.TextSize(it)) }
                         ReaderSettingDivider()
-                        ReaderSegmentedChoices(
-                            Res.string.reader_fit,
-                            settings.fit,
-                            enabled,
-                            listOf(ReaderFit.PAGE to Res.string.reader_fit_page,
-                                ReaderFit.WIDTH to Res.string.reader_fit_width),
-                        ) { onIntent(ReaderSettingsIntent.Fit(it)) }
-                        ReaderSettingHint(stringResource(if (settings.fit == ReaderFit.PAGE)
-                            Res.string.reader_experience_fit_page_hint else Res.string.reader_experience_fit_width_hint))
+                        ReaderSettingSlider(Res.string.reader_experience_line_height, settings.textLineHeightPercent, 120f..200f,
+                            Res.string.reader_experience_value_percent, enabled) { onIntent(ReaderSettingsIntent.TextLineHeight(it)) }
+                        ReaderSettingDivider()
+                        ReaderSettingSlider(Res.string.reader_experience_margin, settings.textMarginDp, 8f..48f,
+                            Res.string.reader_experience_value_dp, enabled) { onIntent(ReaderSettingsIntent.TextMargin(it)) }
+                        ReaderSettingDivider()
+                        ReaderSettingSlider(Res.string.reader_paragraph_spacing, settings.paragraphSpacingDp, 0f..32f,
+                            Res.string.reader_experience_value_dp, enabled) { onIntent(ReaderSettingsIntent.ParagraphSpacing(it)) }
+                        ReaderSettingHint(stringResource(Res.string.reader_text_font_hint))
                     }
                 }
-                if (work != null && onWorkSettings != null && onClearWorkSettings != null) {
-                    ReaderWorkSettingsGroup(state, work, hasImages, enabled, onWorkSettings, onClearWorkSettings)
-                }
-                if (hasImages) ReaderSettingsGroup(Res.string.settings_plan_reader_images, EviloIcons.Image) {
-                    ReaderSpreadChoices(settings.spread, enabled) { onIntent(ReaderSettingsIntent.Spread(it)) }
-                    ReaderSettingHint(stringResource(Res.string.settings_plan_reader_spread_hint))
-                    ReaderSettingDivider()
-                    ReaderSegmentedChoices(Res.string.reader_crop, settings.crop, enabled,
-                        listOf(ReaderCrop.NONE to Res.string.reader_crop_none, ReaderCrop.EDGE to Res.string.reader_crop_edge)) {
-                        onIntent(ReaderSettingsIntent.Crop(it))
-                    }
-                    ReaderSettingHint(stringResource(Res.string.reader_crop_scope))
-                    ReaderSettingDivider()
-                    ReaderSettingSlider(Res.string.reader_page_gap, settings.pageGapDp, 0f..32f,
-                        Res.string.reader_experience_value_dp, enabled) { onIntent(ReaderSettingsIntent.PageGap(it)) }
-                }
-                ReaderSettingsGroup(Res.string.reader_group_display, EviloIcons.Palette) {
-                    ReaderBackgroundChoices(settings.background, enabled) { onIntent(ReaderSettingsIntent.Background(it)) }
-                    ReaderSettingDivider()
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget)
-                            .toggleable(value = settings.showPageIndicator, enabled = enabled, role = Role.Switch,
-                                onValueChange = { onIntent(ReaderSettingsIntent.PageIndicator(it)) }),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
-                    ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                            Text(stringResource(Res.string.reader_experience_indicator_title), style = MaterialTheme.typography.bodyLarge)
-                            ReaderSettingHint(stringResource(Res.string.reader_experience_indicator_hint))
+                val displayGroup: @Composable () -> Unit = {
+                    ReaderSettingsGroup(Res.string.reader_group_display, EviloIcons.Palette) {
+                        ReaderBackgroundChoices(settings.background, enabled) { onIntent(ReaderSettingsIntent.Background(it)) }
+                        ReaderSettingDivider()
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget)
+                                .toggleable(value = settings.showPageIndicator, enabled = enabled, role = Role.Switch,
+                                    onValueChange = { onIntent(ReaderSettingsIntent.PageIndicator(it)) }),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                                Text(stringResource(Res.string.reader_experience_indicator_title), style = MaterialTheme.typography.bodyLarge)
+                                ReaderSettingHint(stringResource(Res.string.reader_experience_indicator_hint))
+                            }
+                            Switch(checked = settings.showPageIndicator, enabled = enabled, onCheckedChange = null)
                         }
-                        Switch(checked = settings.showPageIndicator, enabled = enabled, onCheckedChange = null)
                     }
                 }
-                if (hasText) ReaderSettingsGroup(Res.string.reader_group_text, EviloIcons.Novel) {
-                    ReaderSettingSlider(Res.string.reader_experience_text_size, settings.textSizeSp, 14f..32f,
-                        Res.string.reader_experience_value_sp, enabled) { onIntent(ReaderSettingsIntent.TextSize(it)) }
-                    ReaderSettingDivider()
-                    ReaderSettingSlider(Res.string.reader_experience_line_height, settings.textLineHeightPercent, 120f..200f,
-                        Res.string.reader_experience_value_percent, enabled) { onIntent(ReaderSettingsIntent.TextLineHeight(it)) }
-                    ReaderSettingDivider()
-                    ReaderSettingSlider(Res.string.reader_experience_margin, settings.textMarginDp, 8f..48f,
-                        Res.string.reader_experience_value_dp, enabled) { onIntent(ReaderSettingsIntent.TextMargin(it)) }
-                    ReaderSettingDivider()
-                    ReaderSettingSlider(Res.string.reader_paragraph_spacing, settings.paragraphSpacingDp, 0f..32f,
-                        Res.string.reader_experience_value_dp, enabled) { onIntent(ReaderSettingsIntent.ParagraphSpacing(it)) }
-                    ReaderSettingHint(stringResource(Res.string.reader_text_font_hint))
+                val readingGroup: @Composable () -> Unit = {
+                    ReaderSettingsGroup(Res.string.reader_group_reading, EviloIcons.Book) {
+                        ReaderSegmentedChoices(
+                            Res.string.reader_experience_mode,
+                            settings.layout,
+                            enabled,
+                            listOf(ReaderLayout.CONTINUOUS to Res.string.reader_continuous,
+                                ReaderLayout.PAGED to Res.string.reader_paged),
+                        ) { onIntent(ReaderSettingsIntent.Layout(it)) }
+                        ReaderSettingHint(stringResource(if (settings.layout == ReaderLayout.CONTINUOUS)
+                            Res.string.reader_experience_continuous_hint else Res.string.reader_experience_paged_hint))
+                        ReaderSettingDivider()
+                        ReaderDirectionMenu(settings.direction, enabled) { onIntent(ReaderSettingsIntent.Direction(it)) }
+                        if (showImageControls) {
+                            ReaderSettingDivider()
+                            ReaderSegmentedChoices(
+                                Res.string.reader_fit,
+                                settings.fit,
+                                enabled,
+                                listOf(ReaderFit.PAGE to Res.string.reader_fit_page,
+                                    ReaderFit.WIDTH to Res.string.reader_fit_width),
+                            ) { onIntent(ReaderSettingsIntent.Fit(it)) }
+                            ReaderSettingHint(stringResource(if (settings.fit == ReaderFit.PAGE)
+                                Res.string.reader_experience_fit_page_hint else Res.string.reader_experience_fit_width_hint))
+                        }
+                    }
+                }
+                val imagesGroup: @Composable () -> Unit = {
+                    if (showImageControls) ReaderSettingsGroup(Res.string.settings_plan_reader_images, EviloIcons.Image) {
+                        ReaderSpreadChoices(settings.spread, enabled) { onIntent(ReaderSettingsIntent.Spread(it)) }
+                        ReaderSettingHint(stringResource(Res.string.settings_plan_reader_spread_hint))
+                        ReaderSettingDivider()
+                        ReaderSegmentedChoices(Res.string.reader_crop, settings.crop, enabled,
+                            listOf(ReaderCrop.NONE to Res.string.reader_crop_none, ReaderCrop.EDGE to Res.string.reader_crop_edge)) {
+                            onIntent(ReaderSettingsIntent.Crop(it))
+                        }
+                        ReaderSettingHint(stringResource(Res.string.reader_crop_scope))
+                        ReaderSettingDivider()
+                        ReaderSettingSlider(Res.string.reader_page_gap, settings.pageGapDp, 0f..32f,
+                            Res.string.reader_experience_value_dp, enabled) { onIntent(ReaderSettingsIntent.PageGap(it)) }
+                    }
+                }
+
+                if (isNovel) {
+                    // Novel: typography & display first, then reading mode; manga-only image controls hidden when hasImages == false.
+                    textGroup()
+                    displayGroup()
+                    readingGroup()
+                    if (work != null && onWorkSettings != null && onClearWorkSettings != null) {
+                        ReaderWorkSettingsGroup(state, work, showImageControls, enabled, onWorkSettings, onClearWorkSettings)
+                    }
+                    imagesGroup()
+                } else {
+                    readingGroup()
+                    if (work != null && onWorkSettings != null && onClearWorkSettings != null) {
+                        ReaderWorkSettingsGroup(state, work, showImageControls, enabled, onWorkSettings, onClearWorkSettings)
+                    }
+                    imagesGroup()
+                    displayGroup()
+                    textGroup()
                 }
                 if (capabilities.keepScreenOn || capabilities.orientation || capabilities.volumeKeys || capabilities.brightness) {
                     ReaderSettingsGroup(Res.string.settings_plan_reader_platform, EviloIcons.Settings) {

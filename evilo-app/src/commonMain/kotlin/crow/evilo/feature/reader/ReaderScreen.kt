@@ -140,6 +140,23 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
     libraryWork: MediaLibraryWorkSnapshot? = null) {
     val index = state.chapterIndex ?: return
     val chapter = state.chapters.getOrNull(index) ?: return
+    val isPureStreamContent = state.content != null &&
+        state.content!!.streams.isNotEmpty() &&
+        state.content!!.text.isNullOrEmpty() &&
+        state.content!!.images.isEmpty()
+    if (state.kind == MediaKind.ANIME || state.kind == MediaKind.FILM || isPureStreamContent) {
+        AnimePlayerScreen(
+            state = state,
+            session = session,
+            settings = settings,
+            onChapter = onChapter,
+            onBack = onBack,
+            onRetry = onRetry,
+            onAccess = onAccess,
+            onAccessInteraction = onAccessInteraction,
+        )
+        return
+    }
     val imageSettingsStore = koinInject<ImageSettingsStore>()
     val imageSettings by imageSettingsStore.state.collectAsState()
     val experienceStore = koinInject<ReaderExperienceStore>()
@@ -511,14 +528,28 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                     Column(Modifier.fillMaxWidth()
                         .windowInsetsPadding(controlsInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
                         EviloBarTransition(!imeVisible, alignment = Alignment.Bottom) {
-                            ReaderControls(state, position, unitCount, images, readerReverseLayout(settings),
-                                active && chrome && !imeVisible, goTo, onChapter,
-                                showPreview = !landscape && !novel && imageSettings.settings.showPreview &&
-                                    !(chapterContent != null && chapterContent.streams.isNotEmpty() &&
-                                        chapterContent.text.isNullOrEmpty() && chapterContent.images.isEmpty()),
-                                novel = novel,
-                                attemptFor = { attempts[it] ?: 0 },
-                                onReload = { attempts[it] = (attempts[it] ?: 0) + 1 })
+                            if (state.kind == MediaKind.NOVEL) {
+                                NovelReaderControls(
+                                    state = state,
+                                    chapterTitle = chapter.title,
+                                    position = position,
+                                    count = unitCount,
+                                    enabled = active && chrome && !imeVisible,
+                                    onPage = goTo,
+                                    onChapter = onChapter,
+                                    onChapters = { chapterPicker = true },
+                                    onSettings = onSettings,
+                                )
+                            } else {
+                                ReaderControls(state, position, unitCount, images, readerReverseLayout(settings),
+                                    active && chrome && !imeVisible, goTo, onChapter,
+                                    showPreview = !landscape && !novel && imageSettings.settings.showPreview &&
+                                        !(chapterContent != null && chapterContent.streams.isNotEmpty() &&
+                                            chapterContent.text.isNullOrEmpty() && chapterContent.images.isEmpty()),
+                                    novel = novel,
+                                    attemptFor = { attempts[it] ?: 0 },
+                                    onReload = { attempts[it] = (attempts[it] ?: 0) + 1 })
+                            }
                         }
                     }
                 }
@@ -530,7 +561,9 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             if (!chrome && !imeVisible && settings.showPageIndicator && unitCount > 0) Surface(Modifier.align(Alignment.BottomCenter)
                 .windowInsetsPadding(viewportInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(EviloSpacing.Small),
                 shape = MaterialTheme.shapes.small, color = scheme.surfaceContainer.copy(alpha = 0.72f)) {
-                EviloAnimatedText(if (novel) stringResource(Res.string.reader_section_position, position.intValue + 1, unitCount)
+                val pageNumber = (position.intValue + 1).coerceIn(1, unitCount)
+                val percent = (pageNumber * 100) / unitCount.coerceAtLeast(1)
+                EviloAnimatedText(if (novel) stringResource(Res.string.reader_novel_position, pageNumber, unitCount, percent)
                     else readerUnitLabel(state, position.intValue.coerceIn(0, unitCount - 1), unitCount),
                     Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
                     style = MaterialTheme.typography.labelMedium, identity = listOf(work, chapter.id))
@@ -562,6 +595,121 @@ private fun ReaderToolbar(title: String, chapter: String, visible: Boolean, onBa
                 scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent),
             windowInsets = WindowInsets(0, 0, 0, 0))
         }
+        }
+    }
+}
+
+@Composable
+private fun NovelReaderControls(
+    state: MediaBrowserState,
+    chapterTitle: String,
+    position: State<Int>,
+    count: Int,
+    enabled: Boolean,
+    onPage: (Int) -> Unit,
+    onChapter: (Int) -> Unit,
+    onChapters: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val chapter = state.chapterIndex ?: return
+    val adjacent = remember(state.chapters, chapter) {
+        chapterAdjacentIndex(state.chapters, chapter, -1) to chapterAdjacentIndex(state.chapters, chapter, 1)
+    }
+    val labelIdentity = listOf(state.selectedItem?.id, state.chapters.getOrNull(chapter)?.id)
+    var target by remember(state.chapterIndex, count, enabled) { mutableStateOf<Float?>(null) }
+    val seekInteraction = remember(state.chapterIndex, count, enabled) {
+        androidx.compose.foundation.interaction.MutableInteractionSource()
+    }
+    LaunchedEffect(seekInteraction) {
+        seekInteraction.interactions.collect { event ->
+            if (event is androidx.compose.foundation.interaction.DragInteraction.Cancel) target = null
+        }
+    }
+    val scheme = MaterialTheme.colorScheme
+    val displayPage = if (count > 0) {
+        (target?.let { kotlin.math.round(it).toInt() } ?: position.value).coerceIn(0, count - 1) + 1
+    } else 0
+    val percent = if (count > 0) (displayPage * 100) / count.coerceAtLeast(1) else 0
+
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Surface(
+            modifier = Modifier
+                .widthIn(max = EviloLayout.ReaderMaxWidth)
+                .fillMaxWidth()
+                .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            color = scheme.surfaceContainerHigh.copy(alpha = 0.96f),
+            border = BorderStroke(EviloLayout.BorderWidth, scheme.outlineVariant.copy(alpha = 0.55f)),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = EviloSpacing.Large, vertical = EviloSpacing.Medium),
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                ) {
+                    EviloEllipsisText(
+                        chapterTitle,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (count > 0) {
+                        EviloAnimatedText(
+                            stringResource(Res.string.reader_novel_position, displayPage, count, percent),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            color = scheme.primary,
+                            identity = labelIdentity,
+                        )
+                    }
+                }
+                if (count > 1) {
+                    androidx.compose.material3.Slider(
+                        value = target ?: position.value.toFloat(),
+                        onValueChange = { target = it },
+                        onValueChangeFinished = {
+                            if (enabled) target?.let { onPage(kotlin.math.round(it).toInt().coerceIn(0, count - 1)) }
+                            target = null
+                        },
+                        valueRange = 0f..(count - 1).toFloat(),
+                        enabled = enabled,
+                        interactionSource = seekInteraction,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { adjacent.first?.let(onChapter) },
+                        enabled = enabled && adjacent.first != null && !state.busy,
+                    ) {
+                        Icon(EviloIcons.PreviousChapter, null, Modifier.padding(end = 4.dp))
+                        Text(stringResource(Res.string.source_previous_chapter), maxLines = 1)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                        IconButton(onClick = onChapters, enabled = enabled) {
+                            Icon(EviloIcons.Book, stringResource(Res.string.novel_chapters))
+                        }
+                        IconButton(onClick = onSettings, enabled = enabled) {
+                            Icon(EviloIcons.Font, stringResource(Res.string.novel_typography))
+                        }
+                    }
+                    androidx.compose.material3.TextButton(
+                        onClick = { adjacent.second?.let(onChapter) },
+                        enabled = enabled && adjacent.second != null && !state.busy,
+                    ) {
+                        Text(stringResource(Res.string.source_next_chapter), maxLines = 1)
+                        Icon(EviloIcons.NextChapter, null, Modifier.padding(start = 4.dp))
+                    }
+                }
+            }
         }
     }
 }

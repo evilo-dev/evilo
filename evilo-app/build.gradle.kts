@@ -66,6 +66,9 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.androidx.core)
             implementation(libs.androidx.sqlite.bundled)
+            implementation(libs.androidx.media3.exoplayer)
+            implementation(libs.androidx.media3.exoplayer.hls)
+            implementation(libs.androidx.media3.datasource)
         }
         jvmMain.dependencies {
             implementation(libs.androidx.sqlite.bundled)
