@@ -186,4 +186,29 @@ class CoverlessCatalogTest {
         assertFalse(mediaUsesOrdinaryBar(coveredDetails, connected = true, DetailHeaderMode.FULL_WIDTH, previewRetained = false))
         assertTrue(mediaUsesOrdinaryBar(coveredDetails, connected = true, DetailHeaderMode.COMPACT, previewRetained = false))
     }
+
+    @Test
+    fun listRowCatalogPillsShowAuthorsAndConciseTagsWithoutDuplicates() {
+        val item = sampleItem(
+            coverUrl = "https://images.invalid/cover.jpg",
+            authors = listOf("Author A", "Author B", "Author C"),
+            status = "Ongoing",
+            category = "Fantasy",
+            latestChapterTitle = "Ch. 12",
+            tags = listOf("fantasy", "Action", "Adventure", "Drama", "Extra"),
+        )
+        assertEquals(
+            listOf(
+                CoverlessCatalogPill("Author A", CoverlessTagTone.AUTHOR),
+                CoverlessCatalogPill("Author B", CoverlessTagTone.AUTHOR),
+                CoverlessCatalogPill("Ongoing", CoverlessTagTone.METADATA),
+                CoverlessCatalogPill("Fantasy", CoverlessTagTone.METADATA),
+                CoverlessCatalogPill("Ch. 12", CoverlessTagTone.METADATA),
+                CoverlessCatalogPill("Action", CoverlessTagTone.TAG),
+                CoverlessCatalogPill("Adventure", CoverlessTagTone.TAG),
+                CoverlessCatalogPill("Drama", CoverlessTagTone.TAG),
+            ),
+            listRowCatalogPills(item),
+        )
+    }
 }

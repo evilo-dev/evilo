@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -145,22 +146,21 @@ internal fun CoverlessMediaCatalogRow(
         modifier = activation,
         shape = MaterialTheme.shapes.large,
         color = colors.surface,
-        border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant),
+        border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant.copy(alpha = 0.85f)),
         shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(EviloSpacing.Large),
             verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
         ) {
-            EviloEllipsisText(
+            CatalogText(
                 text = item.title,
-                modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.titleMedium,
-                color = colors.onSurface,
-                maxLines = 2,
+                lines = 2,
+                author = false,
                 textAlign = TextAlign.Start,
+                contentAlignment = Alignment.CenterStart,
                 identity = item.id,
-                enabled = active,
                 onClick = onItem,
             )
             if (pills.isNotEmpty()) {
@@ -175,19 +175,7 @@ internal fun CoverlessMediaCatalogRow(
                             CoverlessTagTone.METADATA -> colors.secondaryContainer to colors.onSecondaryContainer
                             CoverlessTagTone.TAG -> colors.surfaceContainerHigh to colors.onSurfaceVariant
                         }
-                        Surface(
-                            shape = RoundedCornerShape(EviloRadius.ExtraSmall),
-                            color = containerColor,
-                            contentColor = contentColor,
-                        ) {
-                            Text(
-                                text = pill.text,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        CatalogTagPill(pill.text, containerColor, contentColor)
                     }
                 }
             }
@@ -205,13 +193,59 @@ internal fun CoverlessMediaCatalogRow(
     }
 }
 
-/** Only the image owns a rounded clip; the combined activation includes unpainted metadata. */
-@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CatalogTagPill(
+    text: String,
+    containerColor: androidx.compose.ui.graphics.Color,
+    contentColor: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Compact pills for vertical list rows: authors first, then concise status/tag hints. */
+internal fun listRowCatalogPills(item: MediaItem): List<CoverlessCatalogPill> = buildList {
+    val authors = item.authors.map(String::trim).filter(String::isNotEmpty).distinct()
+    authors.take(2).forEach { author ->
+        add(CoverlessCatalogPill(author, CoverlessTagTone.AUTHOR))
+    }
+    val seen = authors.map(String::lowercase).toMutableSet()
+    fun addMeta(raw: String?) {
+        val text = raw?.trim()?.takeIf(String::isNotEmpty) ?: return
+        if (seen.add(text.lowercase())) add(CoverlessCatalogPill(text, CoverlessTagTone.METADATA))
+    }
+    addMeta(item.status)
+    addMeta(item.category)
+    addMeta(item.latestChapterTitle)
+    item.tags.asSequence()
+        .map(String::trim)
+        .filter(String::isNotEmpty)
+        .filter { seen.add(it.lowercase()) }
+        .take(3)
+        .forEach { tag -> add(CoverlessCatalogPill(tag, CoverlessTagTone.TAG)) }
+}
+
+/** Only the image owns a rounded clip in grid mode; vertical list rows use a refined MD3 card with left-aligned 2-line title and tag pills. */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transitions: SharedTransitionScope,
     shareCovers: Boolean, listLayout: Boolean, onItem: () -> Unit, onTitle: () -> Unit, onAuthors: () -> Unit,
     onPluginDetails: (() -> Unit)?, modifier: Modifier = Modifier) {
     val active = LocalEviloPageActive.current
+    val colors = MaterialTheme.colorScheme
     val video = item.id.kind == MediaKind.FILM || item.id.kind == MediaKind.ANIME
     val authors = item.authors.joinToString(", ")
     val titleLabel = stringResource(Res.string.media_catalog_full_title)
@@ -230,40 +264,95 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
             })
         }
     }
-    val metadata: @Composable (Modifier) -> Unit = { contentModifier ->
-        Column(contentModifier.padding(bottom = EviloSpacing.ExtraSmall),
-            verticalArrangement = Arrangement.spacedBy(EviloLayout.CatalogTitleAuthorGap),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            CatalogText(item.title, MaterialTheme.typography.titleSmall, 2, author = false, onClick = onItem)
-            CatalogText(authors, MaterialTheme.typography.bodySmall, 1, author = true, onClick = onItem)
-        }
-    }
     if (listLayout) {
-        Row(activation, horizontalArrangement = Arrangement.spacedBy(EviloLayout.CatalogCoverTitleGap),
-            verticalAlignment = Alignment.CenterVertically) {
-            MediaCover(item, images, transitions, shareCovers,
-                Modifier.width(if (video) EviloLayout.CatalogListVideoCoverWidth else EviloLayout.CatalogListCoverWidth)
-                    .aspectRatio(if (video) 16f / 9f else 0.8f), onPluginDetails)
-            metadata(Modifier.weight(1f))
+        val rowPills = remember(item) { listRowCatalogPills(item) }
+        Surface(
+            modifier = activation,
+            shape = MaterialTheme.shapes.large,
+            color = colors.surface,
+            border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant.copy(alpha = 0.85f)),
+            shadowElevation = 0.dp,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(EviloSpacing.Medium),
+                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MediaCover(
+                    item,
+                    images,
+                    transitions,
+                    shareCovers,
+                    Modifier.width(if (video) EviloLayout.CatalogListVideoCoverWidth else EviloLayout.CatalogListCoverWidth)
+                        .aspectRatio(if (video) 16f / 9f else 0.8f),
+                    onPluginDetails,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                    horizontalAlignment = Alignment.Start,
+                ) {
+                    CatalogText(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        lines = 2,
+                        author = false,
+                        textAlign = TextAlign.Start,
+                        contentAlignment = Alignment.CenterStart,
+                        identity = item.id,
+                        onClick = onItem,
+                    )
+                    if (rowPills.isNotEmpty()) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            rowPills.forEach { pill ->
+                                val (containerColor, contentColor) = when (pill.tone) {
+                                    CoverlessTagTone.AUTHOR -> colors.primaryContainer to colors.onPrimaryContainer
+                                    CoverlessTagTone.METADATA -> colors.secondaryContainer to colors.onSecondaryContainer
+                                    CoverlessTagTone.TAG -> colors.surfaceContainerHigh to colors.onSurfaceVariant
+                                }
+                                CatalogTagPill(pill.text, containerColor, contentColor)
+                            }
+                        }
+                    }
+                }
+            }
         }
     } else {
         Column(activation, verticalArrangement = Arrangement.spacedBy(EviloLayout.CatalogCoverTitleGap)) {
             MediaCover(item, images, transitions, shareCovers,
                 Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 0.8f), onPluginDetails)
-            metadata(Modifier.fillMaxWidth())
+            Column(Modifier.fillMaxWidth().padding(bottom = EviloSpacing.ExtraSmall),
+                verticalArrangement = Arrangement.spacedBy(EviloLayout.CatalogTitleAuthorGap),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                CatalogText(item.title, MaterialTheme.typography.titleSmall, 2, author = false, onClick = onItem)
+                CatalogText(authors, MaterialTheme.typography.bodySmall, 1, author = true, onClick = onItem)
+            }
         }
     }
 }
 
 @Composable
-internal fun CatalogText(text: String, style: TextStyle, lines: Int, author: Boolean,
-    modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun CatalogText(
+    text: String,
+    style: TextStyle,
+    lines: Int,
+    author: Boolean,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign = TextAlign.Center,
+    contentAlignment: Alignment = Alignment.Center,
+    identity: Any? = Unit,
+    onClick: () -> Unit,
+) {
     val slotHeight = with(LocalDensity.current) { style.lineHeight.toDp() * lines }
-    Box(modifier.fillMaxWidth().heightIn(min = slotHeight), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxWidth().heightIn(min = slotHeight), contentAlignment = contentAlignment) {
         EviloEllipsisText(text, Modifier.fillMaxWidth(), style = style.copy(lineHeightStyle = LineHeightStyle(
             alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.None,
             mode = LineHeightStyle.Mode.Minimum)),
             color = if (author) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            maxLines = lines, textAlign = TextAlign.Center, onClick = onClick)
+            maxLines = lines, textAlign = textAlign, identity = identity, onClick = onClick)
     }
 }

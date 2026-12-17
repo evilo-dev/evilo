@@ -293,7 +293,7 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                             contentPadding = PaddingValues(start = pagePadding, end = pagePadding, top = pagePadding,
                                 bottom = controlsBottomSpace + EviloSpacing.Large),
                             horizontalArrangement = Arrangement.spacedBy(EviloLayout.CatalogGridGap),
-                            verticalArrangement = Arrangement.spacedBy(EviloLayout.CatalogGridGap)) {
+                            verticalArrangement = Arrangement.spacedBy(if (listLayout || coverless) EviloSpacing.Medium else EviloLayout.CatalogGridGap)) {
                             if (visibleItems.isEmpty()) item(key = "local-no-matches", span = { GridItemSpan(maxLineSpan) }) {
                                 EviloEmptyState(EviloIcons.Tune, stringResource(Res.string.media_catalog_no_local_matches),
                                     stringResource(Res.string.media_catalog_no_local_matches_description)) {
@@ -355,7 +355,7 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                             contentIdentity = listOf(state.itemsIdentity, sortName, author, keyword, localValues, displaySettings, coverless),
                             modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
                                 .padding(top = EviloSpacing.Small, bottom = controlsBottomSpace)
-                                .width(16.dp))
+                                .width(24.dp))
                     }
                 }
             }

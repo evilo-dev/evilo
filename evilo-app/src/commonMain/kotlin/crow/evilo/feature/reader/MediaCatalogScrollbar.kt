@@ -1,16 +1,33 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.MaterialTheme
+import crow.evilo.ui.EviloMotion
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlin.math.roundToInt
 
 /** The first intersecting work, not the loaded source page or the full-width footer. */
 internal fun mediaCatalogItemPosition(grid: LazyGridState, itemCount: Int): Int {
@@ -25,46 +42,137 @@ internal fun mediaCatalogItemPosition(grid: LazyGridState, itemCount: Int): Int 
 }
 
 /**
- * A transparent, non-interactive rail; it does not intercept list swipes or cover taps.
- * Both card layouts use LazyVerticalGrid. Count work rows separately from its full-span
- * footer, and use pixel offsets within the first row rather than item-index percentages.
+ * Interactive edge scrollbar without tick marks. Supports tapping and dragging the thumb
+ * to scrub directly through the works list across all media kinds.
  */
 @Composable
-internal fun MediaCatalogScrollbar(grid: LazyGridState, itemCount: Int, columns: Int,
-    contentIdentity: Any?, modifier: Modifier = Modifier) {
+internal fun MediaCatalogScrollbar(
+    grid: LazyGridState,
+    itemCount: Int,
+    columns: Int,
+    contentIdentity: Any?,
+    modifier: Modifier = Modifier,
+) {
     val colors = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val fallbackFooterPx = with(density) { 48.dp.toPx() }
     val estimate = remember(grid, columns, contentIdentity) { MediaCatalogScrollEstimate() }
-    Canvas(modifier) {
+    var dragging by remember(grid, contentIdentity) { mutableStateOf(false) }
+    var dragFraction by remember(grid, contentIdentity) { mutableStateOf<Float?>(null) }
+    var lastThumbTop by remember(grid, contentIdentity) { mutableFloatStateOf(0f) }
+    var lastThumbHeight by remember(grid, contentIdentity) { mutableFloatStateOf(0f) }
+
+    val active = dragging || grid.isScrollInProgress
+    val thumbWidth by animateDpAsState(
+        targetValue = if (dragging) 6.dp else 4.dp,
+        animationSpec = EviloMotion.componentSpec(),
+        label = "catalog-scrollbar-width",
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = when {
+            dragging -> colors.primary
+            active -> colors.onSurface.copy(alpha = 0.72f)
+            else -> colors.onSurfaceVariant.copy(alpha = 0.42f)
+        },
+        animationSpec = EviloMotion.componentSpec(),
+        label = "catalog-scrollbar-color",
+    )
+    val trackAlpha by animateFloatAsState(
+        targetValue = if (dragging) 0.55f else 0f,
+        animationSpec = EviloMotion.componentSpec(),
+        label = "catalog-scrollbar-track",
+    )
+
+    LaunchedEffect(grid, itemCount, columns, contentIdentity) {
+        snapshotFlow { dragFraction }
+            .filterNotNull()
+            .collectLatest { fraction ->
+                val target = estimate.scrollTargetFor(grid, itemCount, columns, fallbackFooterPx, fraction)
+                if (target != null) {
+                    grid.scrollToItem(target.index, target.offset)
+                }
+            }
+    }
+
+    val dragModifier = Modifier.pointerInput(grid, itemCount, columns, contentIdentity) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (itemCount <= 0 || (!grid.canScrollBackward && !grid.canScrollForward)) return@awaitEachGesture
+            val trackHeight = size.height.toFloat()
+            if (trackHeight <= 0f) return@awaitEachGesture
+
+            val thumbHeight = lastThumbHeight.coerceIn(1f, trackHeight)
+            val travel = (trackHeight - thumbHeight).coerceAtLeast(1f)
+            val touchedThumb = down.position.y in (lastThumbTop - 16f)..(lastThumbTop + thumbHeight + 16f)
+            val grabOffset = if (touchedThumb) down.position.y - lastThumbTop else thumbHeight / 2f
+
+            fun fractionFor(y: Float): Float = ((y - grabOffset) / travel).coerceIn(0f, 1f)
+
+            down.consume()
+            dragging = true
+            dragFraction = fractionFor(down.position.y)
+            try {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) {
+                        change.consume()
+                        break
+                    }
+                    if (change.positionChange() != Offset.Zero) {
+                        change.consume()
+                        dragFraction = fractionFor(change.position.y)
+                    }
+                }
+            } finally {
+                dragging = false
+                dragFraction = null
+            }
+        }
+    }
+
+    Canvas(modifier.then(dragModifier)) {
         if (itemCount == 0 || (!grid.canScrollBackward && !grid.canScrollForward)) return@Canvas
-        val metrics = estimate.update(grid, itemCount, columns, 48.dp.toPx()) ?: return@Canvas
+        val metrics = estimate.update(grid, itemCount, columns, fallbackFooterPx) ?: return@Canvas
         val trackHeight = size.height
         if (trackHeight <= 0f) return@Canvas
-        val x = size.width - 3.dp.toPx()
-        val minimumThumb = 28.dp.toPx().coerceAtMost(trackHeight)
+        val minimumThumb = 32.dp.toPx().coerceAtMost(trackHeight)
         val maximumThumb = 96.dp.toPx().coerceAtMost(trackHeight)
         val thumbHeight = (trackHeight * metrics.visibleFraction).coerceIn(minimumThumb, maximumThumb)
-        val thumbTop = (trackHeight - thumbHeight) * metrics.scrollFraction
-        val outline = colors.surface.copy(alpha = 0.9f)
-        val tickColor = colors.onSurface.copy(alpha = 0.45f)
-        val tickStep = 12.dp.toPx()
-        val tickCount = (trackHeight / tickStep).toInt()
-        for (tick in 0..tickCount) {
-            val y = (tick * tickStep).coerceIn(1.dp.toPx(), (trackHeight - 1.dp.toPx()).coerceAtLeast(1.dp.toPx()))
-            val length = (if (tick % 5 == 0) 9.dp else 5.dp).toPx()
-            val start = Offset(x - length, y)
-            val end = Offset(x, y)
-            drawLine(outline, start, end, strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
-            drawLine(tickColor, start, end, strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
+        val effectiveFraction = (dragFraction ?: metrics.scrollFraction).coerceIn(0f, 1f)
+        val thumbTop = (trackHeight - thumbHeight) * effectiveFraction
+        lastThumbTop = thumbTop
+        lastThumbHeight = thumbHeight
+
+        val widthPx = thumbWidth.toPx()
+        val rightMargin = 4.dp.toPx()
+        val thumbLeft = (size.width - rightMargin - widthPx).coerceAtLeast(0f)
+
+        if (trackAlpha > 0.01f) {
+            drawRoundRect(
+                color = colors.surfaceContainerHighest.copy(alpha = trackAlpha),
+                topLeft = Offset(thumbLeft, 0f),
+                size = Size(widthPx, trackHeight),
+                cornerRadius = CornerRadius(widthPx / 2f, widthPx / 2f),
+            )
         }
-        val width = 3.dp.toPx()
-        drawRoundRect(outline, Offset(x - width / 2f - 1.dp.toPx(), thumbTop),
-            Size(width + 2.dp.toPx(), thumbHeight), CornerRadius(3.dp.toPx()))
-        drawRoundRect(colors.onSurface.copy(alpha = 0.85f), Offset(x - width / 2f, thumbTop),
-            Size(width, thumbHeight), CornerRadius(width / 2f))
+        drawRoundRect(
+            color = colors.surface.copy(alpha = 0.85f),
+            topLeft = Offset(thumbLeft - 1.dp.toPx(), thumbTop - 1.dp.toPx()),
+            size = Size(widthPx + 2.dp.toPx(), thumbHeight + 2.dp.toPx()),
+            cornerRadius = CornerRadius((widthPx + 2.dp.toPx()) / 2f),
+        )
+        drawRoundRect(
+            color = thumbColor,
+            topLeft = Offset(thumbLeft, thumbTop),
+            size = Size(widthPx, thumbHeight),
+            cornerRadius = CornerRadius(widthPx / 2f, widthPx / 2f),
+        )
     }
 }
 
 private data class MediaCatalogScrollMetrics(val scrollFraction: Float, val visibleFraction: Float)
+private data class MediaCatalogScrollTarget(val index: Int, val offset: Int)
 
 /** Unseen row heights are estimates; retain the last work measurement when only the footer is visible. */
 private class MediaCatalogScrollEstimate {
@@ -74,11 +182,12 @@ private class MediaCatalogScrollEstimate {
     fun update(grid: LazyGridState, itemCount: Int, columns: Int, fallbackFooterHeight: Float): MediaCatalogScrollMetrics? {
         val layout = grid.layoutInfo
         val visible = layout.visibleItemsInfo.filter { it.row >= 0 }
-        val workRows = visible.filter { it.index in 0 until itemCount }.groupBy { it.index / columns.coerceAtLeast(1) }
+        val cols = columns.coerceAtLeast(1)
+        val workRows = visible.filter { it.index in 0 until itemCount }.groupBy { it.index / cols }
         if (workRows.isNotEmpty()) workHeight = workRows.values.map { row -> row.maxOf { it.size.height }.toDouble() }.average()
         visible.firstOrNull { it.index == itemCount }?.let { footerHeight = it.size.height.toDouble() }
         if (workHeight <= 0.0 || layout.viewportSize.height <= 0) return null
-        val rowCount = (itemCount.toLong() + columns.coerceAtLeast(1) - 1) / columns.coerceAtLeast(1)
+        val rowCount = (itemCount.toLong() + cols - 1) / cols
         val spacing = layout.mainAxisItemSpacing.toDouble()
         // There is one gap before the footer, even for a partially filled final work row.
         val footer = footerHeight.takeIf { it > 0.0 } ?: fallbackFooterHeight.toDouble()
@@ -87,7 +196,7 @@ private class MediaCatalogScrollEstimate {
         val viewportHeight = layout.viewportSize.height.toDouble()
         val scrollRange = (contentHeight - viewportHeight).coerceAtLeast(1.0)
         val first = visible.minByOrNull { it.index } ?: return null
-        val row = if (first.index >= itemCount) rowCount else (first.index / columns.coerceAtLeast(1)).toLong()
+        val row = if (first.index >= itemCount) rowCount else (first.index / cols).toLong()
         val offset = layout.beforeContentPadding + row * (workHeight + spacing) -
             first.offset.y + layout.viewportStartOffset
         val fraction = when {
@@ -96,5 +205,33 @@ private class MediaCatalogScrollEstimate {
             else -> (offset / scrollRange).coerceIn(0.0, 1.0)
         }
         return MediaCatalogScrollMetrics(fraction.toFloat(), (viewportHeight / contentHeight).coerceIn(0.0, 1.0).toFloat())
+    }
+
+    fun scrollTargetFor(
+        grid: LazyGridState,
+        itemCount: Int,
+        columns: Int,
+        fallbackFooterHeight: Float,
+        fraction: Float,
+    ): MediaCatalogScrollTarget? {
+        if (itemCount <= 0) return null
+        val layout = grid.layoutInfo
+        val cols = columns.coerceAtLeast(1)
+        if (workHeight <= 0.0 || layout.viewportSize.height <= 0) {
+            val idx = ((itemCount - 1) * fraction.coerceIn(0f, 1f)).roundToInt().coerceIn(0, itemCount - 1)
+            return MediaCatalogScrollTarget(idx, 0)
+        }
+        val rowCount = ((itemCount + cols - 1) / cols).coerceAtLeast(1)
+        val spacing = layout.mainAxisItemSpacing.toDouble()
+        val stride = (workHeight + spacing).coerceAtLeast(1.0)
+        val footer = footerHeight.takeIf { it > 0.0 } ?: fallbackFooterHeight.toDouble()
+        val contentHeight = layout.beforeContentPadding + rowCount * stride + footer + layout.afterContentPadding
+        val viewportHeight = layout.viewportSize.height.toDouble()
+        val scrollRange = (contentHeight - viewportHeight).coerceAtLeast(0.0)
+        val targetPx = (fraction.coerceIn(0f, 1f) * scrollRange - layout.beforeContentPadding).coerceAtLeast(0.0)
+        val targetRow = (targetPx / stride).toInt().coerceIn(0, rowCount - 1)
+        val targetOffset = (targetPx - targetRow * stride).roundToInt().coerceIn(0, workHeight.roundToInt().coerceAtLeast(0))
+        val targetIndex = (targetRow * cols).coerceIn(0, itemCount - 1)
+        return MediaCatalogScrollTarget(targetIndex, targetOffset)
     }
 }
