@@ -468,11 +468,11 @@ installation still requires approval.
   The title block always keeps one subtitle line: the title hands over through a
   320ms per-character wave (the outgoing label retreats over the first 45%, the
   incoming label blooms from 35%, later characters start later and settle up onto
-  the baseline), and the subtitle fades and settles into its reserved slot. The
-  reserved line keeps the bar's height fixed, so the body never moves; when the
-  line is empty the whole block settles by half a line over the same 320ms, so a
-  lone title drifts onto the bar's centre line instead of jumping or staying
-  visibly high.
+  the baseline) and settles vertically by half a line when alone. The subtitle
+  always slides horizontally from the start edge (left in LTR) on enter and back
+  to the start edge on exit without vertical drift, keeping all secondary routes
+  (Settings sub-pages, catalog pages, etc.) visually identical. The reserved line
+  keeps the bar's height fixed, so the body never moves.
   Plugin Management lists installed copies, checks their enabled sources for new
   releases, and links to Plugin Sources. A source catalog has Refresh and Source
   Settings, not a media-type selector. Media catalog, search, and compact details
@@ -492,8 +492,8 @@ installation still requires approval.
   the first visible work's number in a small badge, without a source page number or
   loaded count. The card uses the grid's horizontal page padding, remains centered when
   capped at 480dp, and sits 12dp above the bottom of the content area. Search and supported
-  source filters sit on the right. A non-interactive tick-mark rail on the right edge tracks
-  the scroll position. No unconditional local-filter action is shown. Scrolling toward later
+  source filters sit on the right. A draggable rounded edge scrollbar (without tick marks) tracks
+  and scrubs the scroll position across manga, novel, anime, and film/TV catalogs. No unconditional local-filter action is shown. Scrolling toward later
   works hides the card; reverse scrolling or reaching the top restores it. Double-tapping the position
   alternates between the top and a retained item/offset; long press explains this.
   Local author/keyword filters and title ordering apply only to loaded results.

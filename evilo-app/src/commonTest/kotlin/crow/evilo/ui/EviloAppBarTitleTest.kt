@@ -64,4 +64,15 @@ class EviloAppBarTitleTest {
         assertEquals(8.dp, eviloTitleSettling(subtitlePresent = false, slotHeight = 16.dp))
         assertEquals(10.dp, eviloTitleSettling(subtitlePresent = false, slotHeight = 20.dp))
     }
+
+    @Test
+    fun subtitleSlidesSymmetricallyFromAndToStartEdge() {
+        // LTR: enters from left (-distance -> 0) and exits back to left (0 -> -distance).
+        assertEquals(-24f, eviloSubtitleSlideX(progress = 0f, distancePx = 24f, rtl = false))
+        assertEquals(-12f, eviloSubtitleSlideX(progress = 0.5f, distancePx = 24f, rtl = false))
+        assertEquals(0f, eviloSubtitleSlideX(progress = 1f, distancePx = 24f, rtl = false))
+        // RTL mirrors symmetrically to the right start edge.
+        assertEquals(24f, eviloSubtitleSlideX(progress = 0f, distancePx = 24f, rtl = true))
+        assertEquals(0f, eviloSubtitleSlideX(progress = 1f, distancePx = 24f, rtl = true))
+    }
 }
