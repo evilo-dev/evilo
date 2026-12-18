@@ -218,6 +218,7 @@ internal fun pluginFilterDraftAfterChange(configuration: PluginConfiguration, dr
 /** Plugin-local fields compare explicit returned metadata; no provider requests are implied. */
 internal fun pluginLocalProjection(items: List<MediaItem>, configuration: PluginConfiguration,
     values: Map<String, PluginFilterValue>): List<MediaItem> {
+    if (values.isEmpty() || items.isEmpty()) return items
     val fields = configuration.groups.flatMap { it.fields }.filter { it.scope == PluginFilterScope.LOCAL }
     return items.filter { item -> fields.all { field ->
         val value = values[field.id] ?: return@all true

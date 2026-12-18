@@ -108,6 +108,12 @@ interface MediaLibraryStore {
     fun history(kind: MediaKind? = null, limit: Int = 100, offset: Int = 0): Flow<List<MediaLibraryHistoryEntry>>
     fun updates(kind: MediaKind? = null, limit: Int = 100, offset: Int = 0): Flow<List<MediaLibraryUpdate>>
 
+    /** Observe one consistent prefix for an expanding UI list, including its lookahead row. */
+    fun bookmarksWindow(kind: MediaKind, limit: Int): Flow<List<MediaLibraryBookmark>>
+    fun favoritesWindow(kind: MediaKind?, limit: Int): Flow<List<MediaLibraryFavorite>>
+    fun historyWindow(kind: MediaKind?, limit: Int): Flow<List<MediaLibraryHistoryEntry>>
+    fun updatesWindow(kind: MediaKind?, limit: Int): Flow<List<MediaLibraryUpdate>>
+
     /** Capture the current favorite generations once at the start of a manual check. */
     suspend fun favoritesForRefresh(): List<MediaLibraryFavorite>
 

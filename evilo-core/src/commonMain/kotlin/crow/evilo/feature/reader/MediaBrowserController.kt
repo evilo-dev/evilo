@@ -628,7 +628,8 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
             error("Catalogue access needs attention.")
         mutableState.update { current ->
             if (current.listRequest != request) current else retainList(current.copy(searchPage = request.page,
-                items = (if (request.page == 1) result.items else current.items + result.items).distinctBy { it.id },
+                items = if (request.page == 1) CatalogItems.Empty.append(result.items)
+                    else CatalogItems.from(current.items).append(result.items),
                 hasNextPage = result.hasNextPage, itemsIdentity = request.identity))
         }
     }

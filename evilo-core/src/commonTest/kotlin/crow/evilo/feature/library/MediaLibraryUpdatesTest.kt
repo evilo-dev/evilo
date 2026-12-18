@@ -31,6 +31,9 @@ import crow.evilo.plugin.catalog.pluginCatalog
 import crow.evilo.storage.MemoryMediaLibraryStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -45,6 +48,41 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class MediaLibraryUpdatesTest {
+    @Test
+    fun availableWorkerContinuesWhileTheFirstInstallationIsSlow() = runTest {
+        val starts = mutableListOf<Int>()
+        var active = 0
+        var peak = 0
+        val task = launch {
+            checkLibraryGroups(listOf(1, 2, 3, 4), 2) { group ->
+                starts += group
+                peak = maxOf(peak, ++active)
+                delay(if (group == 1) 60_000L else 2_000L)
+                active--
+            }
+        }
+        task.join()
+        assertEquals(listOf(1, 2, 3, 4), starts)
+        assertEquals(2, peak)
+        assertEquals(60_000L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun cancellationStopsWorkersBeforeTheyClaimAnotherInstallation() = runTest {
+        for (workers in 1..2) {
+            val starts = mutableListOf<Int>()
+            val task = launch {
+                checkLibraryGroups((1..1000).toList(), workers) { group ->
+                    starts += group
+                    delay(1_000L)
+                }
+            }
+            runCurrent()
+            task.cancelAndJoin()
+            assertEquals((1..workers).toList(), starts)
+        }
+    }
+
     @Test
     fun manualChecksLeaveTheForegroundSessionOpenAndIgnorePartialLists() = runTest {
         val fixture = Fixture(this)

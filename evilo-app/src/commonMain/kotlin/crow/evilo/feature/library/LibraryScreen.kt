@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,11 +75,11 @@ import crow.evilo.ui.EviloLoadingState
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
@@ -127,7 +128,14 @@ internal fun MyLibraryScreen(
 }
 
 private const val PAGE_SIZE = 30
-private const val STORE_PAGE_LIMIT = 500
+// Fetch the first page immediately, then grow in blocks instead of restarting
+// a database observer on every tap. One extra row signals that more exists.
+internal fun libraryWindowSize(limit: Int): Int {
+    require(limit > 0)
+    if (limit <= PAGE_SIZE) return limit + 1
+    val block = PAGE_SIZE * 4L
+    return (((limit + block - 1) / block) * block + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+}
 private val ReadingKinds = setOf(MediaKind.MANGA, MediaKind.NOVEL)
 
 @Composable
@@ -148,10 +156,8 @@ private fun MyHistory(
         return
     }
     val paging = rememberMyPaging()
-    val query = rememberMyQuery(library, kind, paging.limit) { limit ->
-        myWindowFlow(limit, { entry: MediaLibraryHistoryEntry -> entry.work.key }) { size, offset ->
-            library.history(kind, size, offset)
-        }
+    val query = rememberMyQuery(library, kind, paging) { limit ->
+        library.historyWindow(kind, limit)
     }
     val rows = query.page?.rows.orEmpty()
     val groups = remember(rows) { rows.groupBy { it.readAtEpochMillis.utcDay() } }
@@ -237,8 +243,8 @@ private fun MyFavoriteWorks(
     modifier: Modifier,
 ) {
     val paging = rememberMyPaging()
-    val query = rememberMyQuery(library, kind, paging.limit) { limit ->
-        myWindowFlow(limit, { entry: MediaLibraryFavorite -> entry.work.key }) { size, offset -> library.favorites(kind, size, offset) }
+    val query = rememberMyQuery(library, kind, paging) { limit ->
+        library.favoritesWindow(kind, limit)
     }
     val rows = query.page?.rows.orEmpty()
     val removal = remember(library) { MyRemovalState() }
@@ -266,10 +272,8 @@ private fun MyChapterBookmarks(
     modifier: Modifier,
 ) {
     val paging = rememberMyPaging()
-    val query = rememberMyQuery(library, kind, paging.limit) { limit ->
-        myWindowFlow(limit, { entry: MediaLibraryBookmark -> entry.work.key to entry.chapter.id }) { size, offset ->
-            library.bookmarks(kind, size, offset)
-        }
+    val query = rememberMyQuery(library, kind, paging) { limit ->
+        library.bookmarksWindow(kind, limit)
     }
     val rows = query.page?.rows.orEmpty()
     val removal = remember(library) { MyRemovalState() }
@@ -303,10 +307,8 @@ private fun MyUpdates(
     modifier: Modifier,
 ) {
     val paging = rememberMyPaging()
-    val query = rememberMyQuery(library, kind, paging.limit) { limit ->
-        myWindowFlow(limit, { entry: MediaLibraryUpdate -> entry.work.key to entry.chapter.id }) { size, offset ->
-            library.updates(kind, size, offset)
-        }
+    val query = rememberMyQuery(library, kind, paging) { limit ->
+        library.updatesWindow(kind, limit)
     }
     val rows = query.page?.rows.orEmpty()
     var showFailures by rememberSaveable { mutableStateOf(false) }
@@ -456,15 +458,17 @@ private fun rememberMyPaging(): MyPaging {
 }
 
 private class MyPage<T>(values: List<T>, limit: Int) {
-    val rows: List<T> = if (values.size <= limit) values else values.take(limit)
+    val rows: List<T> = if (values.size <= limit) values else values.subList(0, limit)
     val hasMore: Boolean = values.size > limit
 
     @Composable
     fun countLabel(): String = stringResource(if (hasMore) Res.string.my_shown_count else Res.string.my_total_count, rows.size)
 }
 
-private class MyQuery<T> {
-    var page by mutableStateOf<MyPage<T>?>(null)
+private class MyQuery<T>(paging: MyPaging) {
+    var window by mutableStateOf<List<T>?>(null)
+    var loadedLimit by mutableIntStateOf(0)
+    val page by derivedStateOf { window?.let { MyPage(it, minOf(paging.limit, loadedLimit)) } }
     var loading by mutableStateOf(true)
     var failed by mutableStateOf(false)
     var attempt by mutableIntStateOf(0)
@@ -472,14 +476,17 @@ private class MyQuery<T> {
 }
 
 @Composable
-private fun <T> rememberMyQuery(library: MediaLibraryStore, kind: MediaKind, limit: Int, read: (Int) -> Flow<List<T>>): MyQuery<T> {
-    val query = remember(library, kind) { MyQuery<T>() }
-    LaunchedEffect(query, limit, query.attempt) {
+private fun <T> rememberMyQuery(library: MediaLibraryStore, kind: MediaKind, paging: MyPaging, read: (Int) -> Flow<List<T>>): MyQuery<T> {
+    val query = remember(library, kind, paging) { MyQuery<T>(paging) }
+    val windowSize = libraryWindowSize(paging.limit)
+    LaunchedEffect(query, windowSize, query.attempt) {
         query.failed = false
         query.loading = true
         try {
-            read(limit + 1).collect { values ->
-                query.page = MyPage(values, limit)
+            // Decode snapshots and map Room rows off the composition dispatcher.
+            read(windowSize).flowOn(Dispatchers.Default).collect { values ->
+                query.loadedLimit = windowSize - 1
+                query.window = values
                 query.loading = false
             }
         } catch (cancelled: CancellationException) {
@@ -490,39 +497,6 @@ private fun <T> rememberMyQuery(library: MediaLibraryStore, kind: MediaKind, lim
         }
     }
     return query
-}
-
-private fun <T, K : Any> myWindowFlow(limit: Int, identity: (T) -> K, read: (Int, Int) -> Flow<List<T>>): Flow<List<T>> {
-    if (limit <= STORE_PAGE_LIMIT) return read(limit, 0)
-    val stride = STORE_PAGE_LIMIT - 1
-    val windows = buildList {
-        var offset = 0
-        while (offset < limit - 1) {
-            val size = minOf(STORE_PAGE_LIMIT, limit - offset)
-            add(read(size, offset))
-            offset += size - 1
-        }
-    }
-    // Keep the last joined rows while Room has not delivered matching boundaries to adjacent collectors.
-    val joined: Flow<List<T>?> = combine(windows) { pages ->
-        val rows = pages.first().toMutableList()
-        val seen = rows.mapTo(HashSet(), identity)
-        for (index in 1 until pages.size) {
-            val page = pages[index]
-            val boundary = rows.getOrNull(index * stride)
-            if (boundary == null) {
-                if (page.isNotEmpty()) return@combine null
-            } else {
-                if (page.isEmpty() || identity(boundary) != identity(page.first())) return@combine null
-                for (entry in page.drop(1)) {
-                    if (!seen.add(identity(entry))) return@combine null
-                    rows.add(entry)
-                }
-            }
-        }
-        rows
-    }
-    return joined.filterNotNull()
 }
 
 private fun LazyListScope.myCount(id: String, page: MyPage<*>?) {
