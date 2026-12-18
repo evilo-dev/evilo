@@ -143,12 +143,19 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
     libraryWork: MediaLibraryWorkSnapshot? = null) {
     val index = state.chapterIndex ?: return
     val chapter = state.chapters.getOrNull(index) ?: return
+    val matchedWork = libraryWork?.takeIf {
+        it.key.mediaId == state.selectedItem?.id && it.key.mediaId == chapter.itemId && it.key.mediaId.kind == state.kind &&
+            it.key.installationKey == installationKey && it.key.publisherId == session.verifiedPublisherId
+    }
+    val experienceStore = koinInject<ReaderExperienceStore>()
     val isPureStreamContent = state.content != null &&
         state.content!!.streams.isNotEmpty() &&
         state.content!!.text.isNullOrEmpty() &&
         state.content!!.images.isEmpty()
     if (state.kind == MediaKind.ANIME || state.kind == MediaKind.FILM || isPureStreamContent) {
         AnimePlayerScreen(
+            experienceStore = experienceStore,
+            libraryWork = matchedWork?.takeIf { state.kind == MediaKind.ANIME || state.kind == MediaKind.FILM },
             state = state,
             session = session,
             settings = settings,
@@ -162,15 +169,10 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
     }
     val imageSettingsStore = koinInject<ImageSettingsStore>()
     val imageSettings by imageSettingsStore.state.collectAsState()
-    val experienceStore = koinInject<ReaderExperienceStore>()
     val experience by experienceStore.state.collectAsState()
     val fontState by koinInject<FontSettingsStore>().state.collectAsState()
     val work = remember(installationKey, state.selectedItem?.id) { readerWorkKey(installationKey, state) }
-    val verifiedWork = libraryWork?.takeIf {
-        it.key.mediaId == state.selectedItem?.id && it.key.mediaId == chapter.itemId && it.key.mediaId.kind == state.kind &&
-            it.key.installationKey == installationKey && it.key.publisherId == session.verifiedPublisherId &&
-            (state.kind == MediaKind.MANGA || state.kind == MediaKind.NOVEL)
-    }
+    val verifiedWork = matchedWork?.takeIf { state.kind == MediaKind.MANGA || state.kind == MediaKind.NOVEL }
     val verifiedKey = verifiedWork?.key
     val localGuideSession = remember(experienceStore) { ReaderGuideSession() }
     val guide = guideSession ?: localGuideSession

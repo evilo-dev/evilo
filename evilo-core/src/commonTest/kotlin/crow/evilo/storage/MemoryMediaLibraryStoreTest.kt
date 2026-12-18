@@ -1,5 +1,6 @@
 package crow.evilo.storage
 
+import crow.evilo.feature.library.MEDIA_LIBRARY_MAX_SAFE_INTEGER
 import crow.evilo.feature.library.MediaLibraryBookmark
 import crow.evilo.feature.library.MediaLibraryChapter
 import crow.evilo.feature.library.MediaLibraryPosition
@@ -13,6 +14,7 @@ import crow.evilo.model.MediaKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -250,10 +252,133 @@ class MemoryMediaLibraryStoreTest {
         assertFailsWith<IllegalArgumentException> { work("id").key.copy(publisherId = "not-a-fingerprint") }
     }
 
+    @Test
+    fun videoPositionsValidateKindAndCoordinateBounds() = runTest {
+        val library = MemoryMediaLibraryStore(LibraryTestClock(100))
+        assertFailsWith<IllegalArgumentException> {
+            MediaLibraryPosition("ep:1", updatedAtEpochMillis = 100, videoPositionMs = -1L)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MediaLibraryPosition("ep:1", updatedAtEpochMillis = 100, videoPositionMs = MEDIA_LIBRARY_MAX_SAFE_INTEGER + 1L)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MediaLibraryPosition("ep:1", updatedAtEpochMillis = 100, videoPositionMs = 0L, videoDurationMs = 0L)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MediaLibraryPosition("ep:1", updatedAtEpochMillis = 100, videoPositionMs = 0L, videoDurationMs = -1L)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MediaLibraryPosition("ep:1", updatedAtEpochMillis = 100, videoPositionMs = 0L, videoDurationMs = MEDIA_LIBRARY_MAX_SAFE_INTEGER + 1L)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MediaLibraryPosition("ep:1", updatedAtEpochMillis = 100, videoPositionMs = 2_000L, videoDurationMs = 1_000L)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MediaLibraryPosition("ep:1", updatedAtEpochMillis = 100, videoDurationMs = 1_000L)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MediaLibraryPosition("ep:1", updatedAtEpochMillis = 100, videoCompleted = true)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MediaLibraryPosition("ep:1", textCharacter = 1, updatedAtEpochMillis = 100, videoPositionMs = 1_000L)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MediaLibraryPosition("ep:1", imageIndex = 0, updatedAtEpochMillis = 100, videoPositionMs = 1_000L)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            MediaLibraryPosition("ep:1", offset = 1, updatedAtEpochMillis = 100, videoPositionMs = 1_000L)
+        }
+
+        val anime = work("anime", kind = MediaKind.ANIME)
+        val film = work("film", kind = MediaKind.FILM)
+        val manga = work("manga", kind = MediaKind.MANGA)
+        val novel = work("novel", kind = MediaKind.NOVEL)
+        val readingPos = progress(100)
+        val videoPos = videoProgress(100, positionMs = 5_000L, durationMs = 90_000L)
+        assertFailsWith<IllegalArgumentException> { library.writeReading(anime, readingPos) }
+        assertFailsWith<IllegalArgumentException> { library.writeReading(film, readingPos) }
+        assertFailsWith<IllegalArgumentException> { library.writeReading(manga, videoPos) }
+        assertFailsWith<IllegalArgumentException> { library.writeReading(novel, videoPos) }
+    }
+
+    @Test
+    fun videoProgressPersistsAcrossClearAndReopenWhileRejectingStaleWrites() = runTest {
+        val clock = LibraryTestClock(100)
+        val library = MemoryMediaLibraryStore(clock)
+        val animeUrl = assertNotNull(MediaLibraryReopenReference.parse("https://provider.example/anime/1"))
+        val filmUrl = assertNotNull(MediaLibraryReopenReference.parse("https://provider.example/film/1"))
+        val anime = work("anime", kind = MediaKind.ANIME).copy(reopenReference = animeUrl)
+        val film = work("film", kind = MediaKind.FILM).copy(reopenReference = filmUrl)
+
+        val animeInitial = videoProgress(80, positionMs = 45_000L, durationMs = 1_440_000L, chapter = "ep:1")
+        val filmInitial = videoProgress(90, positionMs = 1_800_000L, durationMs = null, chapter = "feature")
+        library.writeReading(anime, animeInitial)
+        library.writeReading(film, filmInitial)
+        assertEquals(listOf(film.key, anime.key), library.history().first().map { it.work.key })
+        assertEquals(animeInitial, library.history(MediaKind.ANIME).first().single().position)
+        assertEquals(library.history(MediaKind.ANIME).first(), library.historyWindow(MediaKind.ANIME, 501).first())
+        assertEquals(filmInitial, library.position(film.key).first())
+
+        val animeCompleted = videoProgress(95, positionMs = 1_440_000L, durationMs = 1_440_000L, completed = true, chapter = "ep:1")
+        library.writeReading(anime, animeCompleted)
+        library.writeReading(anime, videoProgress(94, positionMs = 10_000L, durationMs = 1_440_000L, chapter = "ep:1"), readAtEpochMillis = 96)
+        assertEquals(animeCompleted, library.position(anime.key).first())
+        val latestEntry = library.history(MediaKind.ANIME).first().single()
+        assertEquals(96L, latestEntry.readAtEpochMillis)
+        assertTrue(latestEntry.position.videoCompleted)
+
+        library.removeHistory(anime.key)
+        assertTrue(library.history(MediaKind.ANIME).first().isEmpty())
+        assertEquals(listOf(film.key), library.history().first().map { it.work.key })
+        assertEquals(animeCompleted, library.position(anime.key).first())
+        assertEquals(animeUrl, library.snapshot(anime.key).first()?.reopenReference)
+
+        val queuedNextEpisode = videoProgress(105, positionMs = 0L, durationMs = 1_450_000L, chapter = "ep:2")
+        library.writeReading(anime, queuedNextEpisode, readAtEpochMillis = 100)
+        assertEquals(queuedNextEpisode, library.position(anime.key).first())
+        assertFalse(assertNotNull(library.position(anime.key).first()).videoCompleted)
+        assertTrue(library.history(MediaKind.ANIME).first().isEmpty())
+
+        val reopenedEpisode = videoProgress(106, positionMs = 60_000L, durationMs = 1_450_000L, chapter = "ep:2")
+        library.writeReading(anime, reopenedEpisode, readAtEpochMillis = 101)
+        val restored = library.history(MediaKind.ANIME).first().single()
+        assertEquals(101L, restored.readAtEpochMillis)
+        assertEquals(reopenedEpisode, restored.position)
+        assertEquals(animeUrl, restored.work.reopenReference)
+
+        clock.time = 110
+        library.clearHistory(MediaKind.ANIME)
+        library.writeReading(anime, videoProgress(112, positionMs = 90_000L, durationMs = 1_450_000L, chapter = "ep:2"), readAtEpochMillis = 110)
+        assertTrue(library.history(MediaKind.ANIME).first().isEmpty())
+        assertEquals(90_000L, library.position(anime.key).first()?.videoPositionMs)
+        assertEquals(listOf(film.key), library.history(MediaKind.FILM).first().map { it.work.key })
+
+        val withoutUrl = anime.copy(reopenReference = null)
+        val finalPos = videoProgress(115, positionMs = 120_000L, durationMs = 1_450_000L, chapter = "ep:2")
+        library.writeReading(withoutUrl, finalPos, readAtEpochMillis = 115)
+        library.writeReading(anime, finalPos, readAtEpochMillis = null)
+        assertNull(library.snapshot(anime.key).first()?.reopenReference)
+        assertEquals(finalPos, library.history(MediaKind.ANIME).first().single().position)
+    }
+
     private fun work(value: String, kind: MediaKind = MediaKind.MANGA) =
         MediaLibraryWorkSnapshot(MediaLibraryWorkKey("source", MediaId("plugin", kind, value), "a".repeat(64)), value)
 
     private fun progress(timestamp: Long, chapter: String = "chapter") = MediaLibraryPosition(chapter, updatedAtEpochMillis = timestamp)
+
+    private fun videoProgress(
+        timestamp: Long,
+        positionMs: Long,
+        durationMs: Long? = null,
+        completed: Boolean = false,
+        chapter: String = "episode",
+    ) = MediaLibraryPosition(
+        chapter,
+        updatedAtEpochMillis = timestamp,
+        videoPositionMs = positionMs,
+        videoDurationMs = durationMs,
+        videoCompleted = completed,
+    )
 
     private class LibraryTestClock(var time: Long) : Clock {
         override fun now(): Instant = Instant.fromEpochMilliseconds(time)

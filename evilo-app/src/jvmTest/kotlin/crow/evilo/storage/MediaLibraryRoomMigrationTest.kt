@@ -16,10 +16,12 @@ import crow.evilo.model.MediaKind
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -42,7 +44,7 @@ class MediaLibraryRoomMigrationTest {
                     SELECT 'source:plugin:MANGA:${"a".repeat(64)}:' || n, 'MANGA', 'Work ' || n, '[]', NULL, n FROM seq
                 """)
                 db.execSQL("INSERT INTO media_library_favorites SELECT workKey, snapshotAtEpochMillis, snapshotAtEpochMillis, 1 FROM media_library_works")
-                db.execSQL("INSERT INTO media_library_positions SELECT workKey, 'ch', 0, 0, 0, snapshotAtEpochMillis FROM media_library_works")
+                db.execSQL("INSERT INTO media_library_positions SELECT workKey, 'ch', 0, 0, 0, snapshotAtEpochMillis, NULL, NULL, 0 FROM media_library_works")
                 db.execSQL("INSERT INTO media_library_history SELECT workKey, snapshotAtEpochMillis FROM media_library_works")
                 db.execSQL("INSERT INTO media_library_chapters SELECT workKey, 'ch', 'Chapter', snapshotAtEpochMillis FROM media_library_works")
                 db.execSQL("INSERT INTO media_library_bookmarks SELECT workKey, 'ch', 'Chapter', snapshotAtEpochMillis FROM media_library_works")
@@ -162,6 +164,112 @@ class MediaLibraryRoomMigrationTest {
         }
     }
 
+    @Test
+    fun versionFourPreservesReadingDataAndPersistsVideoProgressClearAndReopen() = runTest {
+        val directory = Files.createTempDirectory("evilo-library-v4-").toString().toPath()
+        val path = (directory / "catalogs.db").toString()
+        val publisher = "a".repeat(64)
+        val mangaKey = MediaLibraryWorkKey("source", MediaId("plugin", MediaKind.MANGA, "provider:id"), publisher)
+        val manga = MediaLibraryWorkSnapshot(mangaKey, "Work", authors = listOf("Author"))
+        val animeUrl = assertNotNull(MediaLibraryReopenReference.parse("https://provider.example/anime"))
+        val filmUrl = assertNotNull(MediaLibraryReopenReference.parse("https://provider.example/film"))
+        val animeKey = MediaLibraryWorkKey("source", MediaId("plugin", MediaKind.ANIME, "anime:1"), publisher)
+        val anime = MediaLibraryWorkSnapshot(animeKey, "Anime", authors = listOf("Studio"), reopenReference = animeUrl)
+        val filmKey = MediaLibraryWorkKey("source", MediaId("plugin", MediaKind.FILM, "film:1"), publisher)
+        val film = MediaLibraryWorkSnapshot(filmKey, "Film", reopenReference = filmUrl)
+        val mangaPosition = MediaLibraryPosition("baseline", imageIndex = 0, offset = 17, updatedAtEpochMillis = 1000)
+        val bookmarked = MediaLibraryChapter("chapter:2", "Bookmarked")
+        val discoveredEpisode = MediaLibraryChapter("ep:2", "Episode 2")
+        val animeOpening = MediaLibraryPosition("ep:1", updatedAtEpochMillis = 1100, videoPositionMs = 45_000L, videoDurationMs = 1_440_000L)
+        val animeCompleted = MediaLibraryPosition("ep:1", updatedAtEpochMillis = 1200,
+            videoPositionMs = 1_440_000L, videoDurationMs = 1_440_000L, videoCompleted = true)
+        val filmOpening = MediaLibraryPosition("feature", updatedAtEpochMillis = 1150, videoPositionMs = 1_800_000L)
+        try {
+            createLegacyFile(path, version = 4)
+            val storedManga = "source:plugin:MANGA:$publisher:provider:id"
+            val storedAnime = "source:plugin:ANIME:$publisher:anime:1"
+            BundledSQLiteDriver().open(path).use { connection ->
+                connection.execSQL("""INSERT INTO media_library_works VALUES ('$storedManga', 'MANGA', 'Work', '["Author"]', NULL, 1000)""")
+                connection.execSQL("""INSERT INTO media_library_works VALUES ('$storedAnime', 'ANIME', 'Anime', '["Studio"]', '${animeUrl.value}', 950)""")
+                connection.execSQL("INSERT INTO media_library_favorites VALUES ('$storedManga', 900, 7, 1)")
+                connection.execSQL("INSERT INTO media_library_favorites VALUES ('$storedAnime', 950, 8, 1)")
+                connection.execSQL("INSERT INTO media_library_positions VALUES ('$storedManga', 'baseline', 0, 0, 17, 1000)")
+                connection.execSQL("INSERT INTO media_library_history VALUES ('$storedManga', 1000)")
+                connection.execSQL("INSERT INTO media_library_chapters VALUES ('$storedAnime', 'ep:1', NULL, NULL)")
+                connection.execSQL("INSERT INTO media_library_chapters VALUES ('$storedAnime', 'ep:2', 'Episode 2', 960)")
+                connection.execSQL("INSERT INTO media_library_bookmarks VALUES ('$storedManga', 'chapter:2', 'Bookmarked', 980)")
+                connection.execSQL("INSERT INTO media_library_state VALUES ('favorite-generation', 8)")
+            }
+
+            val beforeClear = Clock.System.now().toEpochMilliseconds()
+            val first = open(path)
+            try {
+                val library = first.library()
+                assertEquals(mangaPosition, library.position(mangaKey).first())
+                assertEquals(mangaPosition, library.history(MediaKind.MANGA).first().single().position)
+                assertEquals(bookmarked, library.bookmarks(MediaKind.MANGA).first().single().chapter)
+                assertEquals(8L, library.favorite(animeKey).first()?.generation)
+                assertEquals(discoveredEpisode, library.updates(MediaKind.ANIME).first().single().chapter)
+                assertNull(library.position(animeKey).first())
+
+                assertFailsWith<IllegalArgumentException> { library.writeReading(anime, mangaPosition) }
+                assertFailsWith<IllegalArgumentException> { library.writeReading(film, mangaPosition) }
+                assertFailsWith<IllegalArgumentException> { library.writeReading(manga, animeOpening) }
+
+                library.writeReading(anime, animeOpening)
+                library.writeReading(film, filmOpening)
+                assertEquals(animeOpening, library.history(MediaKind.ANIME).first().single().position)
+                assertEquals(filmOpening, library.history(MediaKind.FILM).first().single().position)
+
+                library.writeReading(anime, animeCompleted)
+                library.writeReading(anime, animeOpening.copy(updatedAtEpochMillis = 1190, videoPositionMs = 10_000L), readAtEpochMillis = 1201)
+                assertEquals(animeCompleted, library.position(animeKey).first())
+                assertEquals(1201L, library.history(MediaKind.ANIME).first().single().readAtEpochMillis)
+
+                library.clearHistory(MediaKind.ANIME)
+                library.removeHistory(filmKey)
+                assertEquals(listOf(mangaKey), library.history().first().map { it.work.key })
+                assertEquals(animeCompleted, library.position(animeKey).first())
+                assertEquals(filmOpening, library.position(filmKey).first())
+                assertEquals(anime, library.snapshot(animeKey).first())
+                assertEquals(film, library.snapshot(filmKey).first())
+            } finally {
+                first.close()
+            }
+
+            val second = open(path)
+            try {
+                val library = second.library()
+                assertEquals(mangaPosition, library.position(mangaKey).first())
+                assertEquals(bookmarked, library.bookmarks(MediaKind.MANGA).first().single().chapter)
+                assertEquals(animeCompleted, library.position(animeKey).first())
+                assertEquals(filmOpening, library.position(filmKey).first())
+                assertEquals(anime, library.snapshot(animeKey).first())
+                assertEquals(film, library.snapshot(filmKey).first())
+                assertEquals(listOf(mangaKey), library.history().first().map { it.work.key })
+
+                val queuedFilm = MediaLibraryPosition("feature", updatedAtEpochMillis = 1300, videoPositionMs = 2_400_000L, videoCompleted = true)
+                library.writeReading(film, queuedFilm, readAtEpochMillis = 1300)
+                assertEquals(queuedFilm, library.position(filmKey).first())
+                assertTrue(library.history(MediaKind.FILM).first().isEmpty())
+
+                val reopenedAt = maxOf(beforeClear, Clock.System.now().toEpochMilliseconds()) + 60_000L
+                val reopenedAnime = MediaLibraryPosition("ep:2", updatedAtEpochMillis = reopenedAt,
+                    videoPositionMs = 0L, videoDurationMs = 1_450_000L, videoCompleted = false)
+                library.writeReading(anime, reopenedAnime, readAtEpochMillis = reopenedAt)
+                val entry = library.history(MediaKind.ANIME).first().single()
+                assertEquals(anime, entry.work)
+                assertEquals(reopenedAt, entry.readAtEpochMillis)
+                assertEquals(reopenedAnime, entry.position)
+            } finally {
+                second.close()
+            }
+            assertLegacyRows(path, 4)
+        } finally {
+            FileSystem.SYSTEM.deleteRecursively(directory)
+        }
+    }
+
     private suspend fun checkLibrary(startVersion: Int) {
         val directory = Files.createTempDirectory("evilo-library-").toString().toPath()
         val path = (directory / "catalogs.db").toString()
@@ -229,7 +337,7 @@ class MediaLibraryRoomMigrationTest {
     }
 
     private fun open(path: String): EviloDatabase = Room.databaseBuilder<EviloDatabase>(path, EviloDatabaseConstructor::initialize)
-        .addMigrations(EviloDatabase.MIGRATION_1_2, EviloDatabase.MIGRATION_2_3, EviloDatabase.MIGRATION_3_4)
+        .addMigrations(EviloDatabase.MIGRATION_1_2, EviloDatabase.MIGRATION_2_3, EviloDatabase.MIGRATION_3_4, EviloDatabase.MIGRATION_4_5)
         .setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.Default).build()
 
     private suspend fun createLegacyFile(path: String, version: Int) = BundledSQLiteDriver().open(path).use { connection ->
@@ -252,11 +360,13 @@ class MediaLibraryRoomMigrationTest {
             connection.execSQL("CREATE TABLE plugin_manifest_cache (manifestSha256 TEXT NOT NULL PRIMARY KEY, bytes BLOB NOT NULL, sizeBytes INTEGER NOT NULL, lastUsedEpochMillis INTEGER NOT NULL)")
             connection.execSQL("INSERT INTO plugin_manifest_cache VALUES ('cached-manifest', X'0102', 2, 99)")
         }
-        if (version == 3) EviloDatabase.MIGRATION_2_3.migrate(connection)
+        if (version >= 3) EviloDatabase.MIGRATION_2_3.migrate(connection)
+        if (version >= 4) EviloDatabase.MIGRATION_3_4.migrate(connection)
         val hash = when (version) {
             1 -> "5453681f4426a4c5a98e7a196794fff7"
             2 -> "dc0bd90e86698c0a40b0a864951c7551"
             3 -> "dc967dd516d450f7c1be57d6fb41c6bd"
+            4 -> "a1ff349036d4bdd52a6d0cd0da4e6236"
             else -> error("No legacy fixture for version $version")
         }
         connection.execSQL("INSERT INTO room_master_table VALUES (42, '$hash')")
@@ -265,7 +375,7 @@ class MediaLibraryRoomMigrationTest {
     private fun assertLegacyRows(path: String, startVersion: Int) = BundledSQLiteDriver().open(path).use { connection ->
         connection.prepare("PRAGMA user_version").use {
             assertTrue(it.step())
-            assertEquals(4L, it.getLong(0))
+            assertEquals(5L, it.getLong(0))
         }
         for ((table, expression, expected) in listOf(
             Triple("catalog_sources", "url", "https://provider.example/plugins.json"),

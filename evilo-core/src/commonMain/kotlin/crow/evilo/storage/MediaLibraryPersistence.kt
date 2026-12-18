@@ -27,8 +27,21 @@ internal fun checkLibraryPage(limit: Int, offset: Int) {
     require(limit in 1..500 && offset >= 0) { "Invalid library page." }
 }
 
-internal fun checkLibraryReading(key: MediaLibraryWorkKey, readAtEpochMillis: Long?) {
-    require(key.mediaId.kind == MediaKind.MANGA || key.mediaId.kind == MediaKind.NOVEL) { "This work kind does not support reading positions." }
+internal fun MediaKind.usesVideoLibraryPosition(): Boolean = when (this) {
+    MediaKind.MANGA, MediaKind.NOVEL -> false
+    MediaKind.ANIME, MediaKind.FILM -> true
+}
+
+internal fun checkLibraryPosition(kind: MediaKind, position: MediaLibraryPosition) {
+    if (kind.usesVideoLibraryPosition()) {
+        require(position.videoPositionMs != null) { "Video works require a video playback position." }
+    } else {
+        require(position.videoPositionMs == null) { "Reading works cannot store a video playback position." }
+    }
+}
+
+internal fun checkLibraryReading(key: MediaLibraryWorkKey, position: MediaLibraryPosition, readAtEpochMillis: Long?) {
+    checkLibraryPosition(key.mediaId.kind, position)
     require(readAtEpochMillis == null || mediaLibraryEpochMillis(readAtEpochMillis)) { "Invalid reading-event timestamp." }
 }
 

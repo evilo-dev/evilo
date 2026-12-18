@@ -1,0 +1,10 @@
+<resources>
+    <string name="video_auto_next">自动播放下一集</string>
+    <string name="video_resume">继续播放</string>
+    <string name="video_replay">重新播放</string>
+    <string name="video_resume_error">无法读取观看历史，本次播放不会保存进度。</string>
+    <string name="video_completed">已看完</string>
+    <string name="video_resume_title">继续播放%1$s</string>
+    <string name="video_replay_title">重新播放%1$s</string>
+    <string name="video_unapproved">此线路未通过播放校验，请重试或切换线路。</string>
+</resources>

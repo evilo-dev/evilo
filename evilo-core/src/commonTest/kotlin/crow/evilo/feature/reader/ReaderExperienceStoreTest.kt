@@ -195,6 +195,26 @@ class ReaderExperienceStoreTest {
         } finally { store.close() }
     }
 
+    @Test
+    fun videoProgressSurvivesQuickReopenAndRejectsOlderSamples() = runTest {
+        val repository = Repository()
+        val store = ReaderExperienceStore(repository, this, guideRepository = repository, library = MemoryMediaLibraryStore())
+        try {
+            store.initialize()
+            val video = libraryWork(MediaKind.ANIME)
+            val book = libraryWork(MediaKind.NOVEL)
+            store.recordVideo(book, "episode", 100L, 1000L, 0L, false)
+            assertNull(store.loadLibraryPosition(book.key))
+            store.recordVideo(video, "episode", 101L, 1200L, 0L, false)
+            store.recordVideo(video, "episode", 100L, 1000L, 0L, false)
+            assertEquals(1200L, store.loadLibraryPosition(video.key)?.videoPositionMs)
+            store.recordVideo(video, "episode", 102L, 1980L, 2000L, true)
+            val position = store.loadLibraryPosition(video.key)
+            assertEquals(true, position?.videoCompleted)
+            assertEquals(2000L, position?.videoPositionMs)
+        } finally { store.close() }
+    }
+
     private fun libraryWork(kind: MediaKind) = MediaLibraryWorkSnapshot(
         MediaLibraryWorkKey("source", MediaId("plugin", kind, "work"), "a".repeat(64)), "Work",
     )

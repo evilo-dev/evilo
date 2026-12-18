@@ -72,6 +72,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import crow.evilo.feature.library.MediaLibraryWorkSnapshot
+import kotlin.time.Clock
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -136,10 +144,21 @@ import kotlin.math.roundToLong
 internal enum class VideoScaleMode { FIT, FILL, ZOOM }
 
 @Stable
-internal class AnimeVideoController {
+internal class AnimeVideoController(val startPositionMs: Long = 0L, val startPlaying: Boolean = true) {
+    var ended by mutableStateOf(false)
+        private set
+
+    fun markEnded() {
+        if (ended || errorMessage != null) return
+        ended = true
+        isPlaying = false
+        isBuffering = false
+        if (durationMs > 0) positionMs = durationMs
+    }
+
     var isPlaying by mutableStateOf(false)
     var isBuffering by mutableStateOf(true)
-    var positionMs by mutableLongStateOf(0L)
+    var positionMs by mutableLongStateOf(startPositionMs)
     var durationMs by mutableLongStateOf(0L)
     var bufferedMs by mutableLongStateOf(0L)
     var playbackSpeed by mutableFloatStateOf(1f)
@@ -159,6 +178,7 @@ internal class AnimeVideoController {
     internal var onSetScaleMode: ((VideoScaleMode) -> Unit)? = null
 
     fun play() {
+        if (ended) seekTo(0L)
         onPlay?.invoke()
     }
 
@@ -171,6 +191,7 @@ internal class AnimeVideoController {
     }
 
     fun seekTo(ms: Long) {
+        ended = false
         val target = if (durationMs > 0L) ms.coerceIn(0L, durationMs) else ms.coerceAtLeast(0L)
         positionMs = target
         onSeekTo?.invoke(target)
@@ -199,7 +220,8 @@ internal class AnimeVideoController {
     fun resetForSource() {
         isPlaying = false
         isBuffering = true
-        positionMs = 0L
+        ended = false
+        positionMs = startPositionMs
         durationMs = 0L
         bufferedMs = 0L
         errorMessage = null
@@ -246,7 +268,7 @@ private fun parseAnimeComments(raw: String?): List<AnimeCommentItem> {
     }.getOrDefault(emptyList())
 }
 
-private fun formatVideoTime(ms: Long): String {
+internal fun formatVideoTime(ms: Long): String {
     val totalSeconds = (ms.coerceAtLeast(0L) / 1000L)
     val hours = totalSeconds / 3600L
     val minutes = (totalSeconds % 3600L) / 60L
@@ -271,6 +293,8 @@ internal fun externalPlaybackUrl(stream: MediaStream?, authorize: (MediaStream) 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun AnimePlayerScreen(
+    experienceStore: ReaderExperienceStore,
+    libraryWork: MediaLibraryWorkSnapshot?,
     state: MediaBrowserState,
     session: MediaSourceSession,
     settings: ReaderSettings,
@@ -287,18 +311,22 @@ internal fun AnimePlayerScreen(
     val streams = state.content?.streams.orEmpty()
     val workTitle = state.selectedItem?.title.orEmpty()
 
-    var selectedStreamIndex by remember(chapter.id, streams) { mutableIntStateOf(0) }
+    val playback = remember(session, libraryWork?.key, chapter.itemId, chapter.id, state.accountGeneration, active) {
+        VideoPlaybackSession()
+    }
+    var autoNext by rememberSaveable { mutableStateOf(true) }
+    val selectedStreamIndex = playback.streamIndex
+    val controller = playback.controller
     val activeStreamIndex = if (streams.isEmpty()) 0 else selectedStreamIndex.coerceIn(0, streams.lastIndex)
     val activeStream = streams.getOrNull(activeStreamIndex)
 
-    val approvedRequest = remember(activeStream, session) {
+    val approvedRequest = remember(activeStream, session, controller) {
         activeStream?.let { runCatching { session.approveStreamRequest(it) }.getOrNull() }
     }
     val externalUrl = remember(activeStream, session) {
         externalPlaybackUrl(activeStream, session::externalStreamUrl)
     }
 
-    val controller = remember(chapter.id, activeStream?.url) { AnimeVideoController() }
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
     var settingsSheetOpen by remember { mutableStateOf(false) }
@@ -327,6 +355,55 @@ internal fun AnimePlayerScreen(
     val errorTitle = stringResource(Res.string.home_error)
     val platformFailure = stringResource(Res.string.reader_platform_failed)
     val copiedNotice = stringResource(Res.string.anime_stream_url_copied)
+
+    val resumeError = stringResource(Res.string.video_resume_error)
+    LaunchedEffect(playback, active) {
+        if (active && !playback.ready) {
+            try {
+                playback.restore(chapter.id, libraryWork?.let { experienceStore.loadLibraryPosition(it.key) })
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                playback.restore(chapter.id, null, writable = false)
+                toasts.show(resumeError, title = errorTitle, error = true)
+            }
+        }
+    }
+    fun saveProgress() {
+        if (libraryWork == null || !playback.takeProgress(controller)) return
+        experienceStore.recordVideo(libraryWork, chapter.id, Clock.System.now().toEpochMilliseconds(),
+            controller.positionMs, controller.durationMs, controller.ended)
+    }
+    val selectStream: (Int) -> Unit = {
+        if (it in streams.indices && it != activeStreamIndex) {
+            saveProgress()
+            playback.select(it)
+        }
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(controller, lifecycle, active) {
+        fun pauseAndFlush() {
+            controller.pause()
+            saveProgress()
+            experienceStore.flushLibraryWrites()
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) pauseAndFlush()
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            pauseAndFlush()
+        }
+    }
+    LaunchedEffect(controller, active) {
+        if (active && libraryWork != null) snapshotFlow {
+            Triple(controller.positionMs, controller.isPlaying, controller.isBuffering)
+        }.collect { (_, playing, _) ->
+            saveProgress()
+            if (!playing) experienceStore.flushLibraryWrites()
+        }
+    }
 
     val openExternal: () -> Unit = {
         try {
@@ -398,6 +475,16 @@ internal fun AnimePlayerScreen(
 
     val colors = MaterialTheme.colorScheme
     val projection = remember(state.chapters) { chapterGroups(state.chapters) }
+    LaunchedEffect(controller, controller.ended) {
+        if (playback.consumeEnd(controller)) {
+            saveProgress()
+            experienceStore.flushLibraryWrites()
+            if (active && autoNext && !state.busy && state.error == null && !settingsSheetOpen &&
+                !episodesSheetOpen && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                projection.nextEpisode(chapterIndex)?.let(onChapter)
+            }
+        }
+    }
     var selectedGroup by remember(state.selectedItem?.id, chapterIndex) {
         mutableStateOf(projection.groupFor(chapterIndex))
     }
@@ -461,7 +548,7 @@ internal fun AnimePlayerScreen(
                             modifier = Modifier.padding(EviloSpacing.Large),
                         )
                     }
-                    state.content == null || state.busy -> {
+                    state.content == null || state.busy || !playback.ready || !active -> {
                         CircularProgressIndicator(color = Color.White)
                     }
                     activeStream == null -> {
@@ -475,13 +562,15 @@ internal fun AnimePlayerScreen(
                     }
                     else -> {
                         val renderedInline = if (approvedRequest != null && controller.errorMessage == null) {
-                            PlatformInlineVideoSurface(
-                                url = approvedRequest.url,
-                                headers = approvedRequest.headers,
-                                title = chapter.title,
-                                controller = controller,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            key(controller) {
+                                PlatformInlineVideoSurface(
+                                    url = approvedRequest.url,
+                                    headers = approvedRequest.headers,
+                                    title = chapter.title,
+                                    controller = controller,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         } else {
                             false
                         }
@@ -491,8 +580,12 @@ internal fun AnimePlayerScreen(
                             AnimeTheatreFallback(
                                 episodeTitle = chapter.title,
                                 streamTitle = activeStream.title,
-                                message = controller.errorMessage
-                                    ?: stringResource(Res.string.source_external_player_description),
+                                onRetry = if (controller.errorMessage != null || approvedRequest == null)
+                                    ({ playback.retry() }) else null,
+                                message = controller.errorMessage ?: stringResource(
+                                    if (approvedRequest == null) Res.string.video_unapproved
+                                    else Res.string.source_external_player_description
+                                ),
                                 onOpenExternal = if (externalUrl != null) openExternal else null,
                                 onCopyUrl = if (externalUrl != null) copyStreamUrl else null,
                             )
@@ -566,7 +659,7 @@ internal fun AnimePlayerScreen(
                                     activeStreamIndex = activeStreamIndex,
                                     controller = controller,
                                     onBack = handleBack,
-                                    onSelectStream = { selectedStreamIndex = it },
+                                    onSelectStream = selectStream,
                                     onOpenSettings = { settingsSheetOpen = true },
                                     onOpenEpisodes = { episodesSheetOpen = true },
                                     onOpenExternal = if (externalUrl != null) openExternal else null,
@@ -728,7 +821,7 @@ internal fun AnimePlayerScreen(
                                 activeStreamIndex = activeStreamIndex,
                                 onSelectGroup = { selectedGroup = it },
                                 onSelectEpisode = onChapter,
-                                onSelectStream = { selectedStreamIndex = it },
+                                onSelectStream = selectStream,
                                 modifier = Modifier.fillMaxSize(),
                             )
                             AnimeInfoTab.COMMENTS -> AnimeCommentsPanel(
@@ -749,8 +842,10 @@ internal fun AnimePlayerScreen(
             activeStreamIndex = activeStreamIndex,
             keepScreenOn = keepScreenOn,
             hasExternalUrl = externalUrl != null,
-            onSelectStream = { selectedStreamIndex = it },
+            onSelectStream = selectStream,
             onKeepScreenOnChange = { keepScreenOn = it },
+            autoNext = autoNext,
+            onAutoNextChange = { autoNext = it },
             onOpenExternal = {
                 settingsSheetOpen = false
                 openExternal()
@@ -1159,6 +1254,7 @@ private fun AnimeTheatreFallback(
     message: String,
     onOpenExternal: (() -> Unit)?,
     onCopyUrl: (() -> Unit)?,
+    onRetry: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(
@@ -1196,11 +1292,14 @@ private fun AnimeTheatreFallback(
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
-        if (onOpenExternal != null || onCopyUrl != null) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                verticalAlignment = Alignment.CenterVertically,
+        if (onRetry != null || onOpenExternal != null || onCopyUrl != null) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
             ) {
+                if (onRetry != null) {
+                    Button(onClick = onRetry) { Text(stringResource(Res.string.app_retry)) }
+                }
                 if (onOpenExternal != null) {
                     Button(onClick = onOpenExternal) {
                         Icon(EviloIcons.Play, null, Modifier.size(16.dp))
@@ -1445,6 +1544,8 @@ internal fun AnimePlayerSettingsSheet(
     hasExternalUrl: Boolean,
     onSelectStream: (Int) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
+    autoNext: Boolean,
+    onAutoNextChange: (Boolean) -> Unit,
     onOpenExternal: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1599,6 +1700,25 @@ internal fun AnimePlayerSettingsSheet(
                                 modifier = Modifier.weight(1f),
                             )
                             Switch(checked = keepScreenOn, onCheckedChange = null)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = EviloLayout.MinimumTouchTarget)
+                                .toggleable(
+                                    value = autoNext,
+                                    role = Role.Switch,
+                                    onValueChange = onAutoNextChange,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.video_auto_next),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(checked = autoNext, onCheckedChange = null)
                         }
                         if (hasExternalUrl) {
                             HorizontalDivider(

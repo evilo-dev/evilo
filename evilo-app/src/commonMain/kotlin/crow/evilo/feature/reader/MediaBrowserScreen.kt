@@ -994,14 +994,18 @@ private fun MediaDetails(state: MediaBrowserState, images: SessionImages, onChap
                     }
                 }
             }
-            if (!video && work != null && resume != null && state.detailsLoaded && !needsAccess &&
+            if (work != null && resume != null && state.detailsLoaded && !needsAccess &&
                 state.resumePositionFailure == null && !state.savedChapterMissing && !state.savedChapterListIncomplete) item(key = "resume") {
                 OutlinedButton(onClick = { onResume(work.key) }, enabled = active && !state.busy,
                     modifier = Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
                         placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())) {
-                    Icon(EviloIcons.Book, null)
+                    Icon(if (video) EviloIcons.Play else EviloIcons.Book, null)
                     Spacer(Modifier.width(EviloSpacing.Small))
-                    Text(stringResource(Res.string.reader_resume_action))
+                    Text(stringResource(when {
+                        !video -> Res.string.reader_resume_action
+                        resume?.videoCompleted == true -> Res.string.video_replay
+                        else -> Res.string.video_resume
+                    }))
                 }
             }
             // Edge-to-edge row: its own content padding aligns the first choice with the page.

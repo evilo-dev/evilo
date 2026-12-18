@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.UIKitView
@@ -19,6 +21,10 @@ import platform.AVFoundation.AVLayerVideoGravityResizeAspect
 import platform.AVFoundation.AVLayerVideoGravityResizeAspectFill
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
+import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
+import platform.AVFoundation.AVPlayerItemFailedToPlayToEndTimeNotification
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
 import platform.AVFoundation.AVPlayerItemStatusFailed
 import platform.AVFoundation.AVPlayerItemStatusReadyToPlay
 import platform.AVFoundation.AVPlayerLayer
@@ -54,9 +60,10 @@ internal actual fun PlatformInlineVideoSurface(
     controller: AnimeVideoController,
     modifier: Modifier,
 ): Boolean {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val nsUrl = remember(url) { NSURL.URLWithString(url) } ?: return false
 
-    val player = remember(nsUrl, headers) {
+    val player = remember(nsUrl, headers, controller) {
         val options: Map<Any?, Any?> = if (headers.isNotEmpty()) {
             mapOf("AVURLAssetHTTPHeaderFieldsKey" to headers)
         } else {
@@ -101,12 +108,22 @@ internal actual fun PlatformInlineVideoSurface(
 
         player.muted = controller.muted
         containerView.updateGravity(controller.scaleMode)
-        player.play()
-        if (controller.playbackSpeed != 1f) {
-            player.rate = controller.playbackSpeed
+        val center = NSNotificationCenter.defaultCenter
+        val item = checkNotNull(player.currentItem)
+        var attached = true
+        val ended = center.addObserverForName(AVPlayerItemDidPlayToEndTimeNotification, item, NSOperationQueue.mainQueue) {
+            if (attached) controller.markEnded()
         }
+        val failed = center.addObserverForName(AVPlayerItemFailedToPlayToEndTimeNotification, item, NSOperationQueue.mainQueue) {
+            if (attached) controller.errorMessage = item.error?.localizedDescription ?: "Playback failed"
+        }
+        if (controller.startPositionMs > 0) controller.onSeekTo?.invoke(controller.startPositionMs)
+        if (controller.startPlaying && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) controller.onPlay?.invoke()
 
         onDispose {
+            attached = false
+            center.removeObserver(ended)
+            center.removeObserver(failed)
             controller.onPlay = null
             controller.onPause = null
             controller.onSeekTo = null

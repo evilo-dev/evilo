@@ -488,7 +488,7 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
         val current = state.value
         val item = current.selectedItem ?: return
         if (current.page != MediaBrowserPage.DETAILS || !current.detailsLoaded || current.busy ||
-            current.kind !in setOf(MediaKind.MANGA, MediaKind.NOVEL) || !matchesWork(key, item.id) ||
+            !matchesWork(key, item.id) ||
             current.access.any { it.status != PluginAccessStatus.READY }) return
         replace(begin = { it.copy(resumePositionFailure = null, savedChapterMissing = false, savedChapterListIncomplete = false) }) {
             resumePosition(key, item, returnToOrigin)

@@ -1,5 +1,6 @@
 package crow.evilo.storage
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Dao
 import androidx.room3.Embedded
 import androidx.room3.Entity
@@ -64,8 +65,14 @@ data class MediaLibraryPositionEntity(
     val imageIndex: Int?,
     val scrollOffset: Int,
     val updatedAtEpochMillis: Long,
+    val videoPositionMs: Long? = null,
+    val videoDurationMs: Long? = null,
+    @ColumnInfo(defaultValue = "0") val videoCompleted: Boolean = false,
 ) {
-    fun position() = MediaLibraryPosition(chapterId, textCharacter, imageIndex, scrollOffset, updatedAtEpochMillis)
+    fun position() = MediaLibraryPosition(
+        chapterId, textCharacter, imageIndex, scrollOffset, updatedAtEpochMillis,
+        videoPositionMs, videoDurationMs, videoCompleted,
+    ).also { checkLibraryPosition(libraryWorkKey(workKey).mediaId.kind, it) }
 }
 
 @Entity(tableName = "media_library_history", indices = [Index(
@@ -116,9 +123,19 @@ data class MediaLibraryHistoryRow(
     val imageIndex: Int?,
     val scrollOffset: Int,
     val updatedAtEpochMillis: Long,
+    val videoPositionMs: Long?,
+    val videoDurationMs: Long?,
+    val videoCompleted: Boolean,
 ) {
-    fun entry() = MediaLibraryHistoryEntry(work.snapshot(), readAtEpochMillis,
-        MediaLibraryPosition(chapterId, textCharacter, imageIndex, scrollOffset, updatedAtEpochMillis))
+    fun entry(): MediaLibraryHistoryEntry {
+        val snapshot = work.snapshot()
+        val position = MediaLibraryPosition(
+            chapterId, textCharacter, imageIndex, scrollOffset, updatedAtEpochMillis,
+            videoPositionMs, videoDurationMs, videoCompleted,
+        )
+        checkLibraryPosition(snapshot.key.mediaId.kind, position)
+        return MediaLibraryHistoryEntry(snapshot, readAtEpochMillis, position)
+    }
 }
 
 data class MediaLibraryUpdateRow(
@@ -172,7 +189,8 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
     protected abstract suspend fun refreshFavorites(): List<MediaLibraryFavoriteRow>
 
     @Query("""
-        SELECT w.*, h.readAtEpochMillis, p.chapterId, p.textCharacter, p.imageIndex, p.scrollOffset, p.updatedAtEpochMillis
+        SELECT w.*, h.readAtEpochMillis, p.chapterId, p.textCharacter, p.imageIndex, p.scrollOffset,
+            p.updatedAtEpochMillis, p.videoPositionMs, p.videoDurationMs, p.videoCompleted
         FROM media_library_history h
         JOIN media_library_works w ON w.workKey = h.workKey
         JOIN media_library_positions p ON p.workKey = h.workKey
@@ -210,13 +228,27 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
     protected abstract suspend fun upsertWork(workKey: String, kind: String, title: String, authorsJson: String, reopenUrl: String?, snapshotAt: Long)
 
     @Query("""
-        INSERT INTO media_library_positions(workKey, chapterId, textCharacter, imageIndex, scrollOffset, updatedAtEpochMillis)
-        VALUES (:workKey, :chapterId, :textCharacter, :imageIndex, :scrollOffset, :updatedAt)
+        INSERT INTO media_library_positions(workKey, chapterId, textCharacter, imageIndex, scrollOffset,
+            updatedAtEpochMillis, videoPositionMs, videoDurationMs, videoCompleted)
+        VALUES (:workKey, :chapterId, :textCharacter, :imageIndex, :scrollOffset,
+            :updatedAt, :videoPositionMs, :videoDurationMs, :videoCompleted)
         ON CONFLICT(workKey) DO UPDATE SET chapterId = excluded.chapterId, textCharacter = excluded.textCharacter,
-            imageIndex = excluded.imageIndex, scrollOffset = excluded.scrollOffset, updatedAtEpochMillis = excluded.updatedAtEpochMillis
+            imageIndex = excluded.imageIndex, scrollOffset = excluded.scrollOffset,
+            updatedAtEpochMillis = excluded.updatedAtEpochMillis, videoPositionMs = excluded.videoPositionMs,
+            videoDurationMs = excluded.videoDurationMs, videoCompleted = excluded.videoCompleted
         WHERE excluded.updatedAtEpochMillis >= media_library_positions.updatedAtEpochMillis
     """)
-    protected abstract suspend fun upsertPosition(workKey: String, chapterId: String, textCharacter: Int, imageIndex: Int?, scrollOffset: Int, updatedAt: Long)
+    protected abstract suspend fun upsertPosition(
+        workKey: String,
+        chapterId: String,
+        textCharacter: Int,
+        imageIndex: Int?,
+        scrollOffset: Int,
+        updatedAt: Long,
+        videoPositionMs: Long?,
+        videoDurationMs: Long?,
+        videoCompleted: Boolean,
+    )
 
     @Query("""
         INSERT INTO media_library_history(workKey, readAtEpochMillis)
@@ -418,7 +450,7 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
 
     @Transaction
     override suspend fun savePosition(work: MediaLibraryWorkSnapshot, position: MediaLibraryPosition, readAtEpochMillis: Long?) {
-        checkLibraryReading(work.key, readAtEpochMillis)
+        checkLibraryReading(work.key, position, readAtEpochMillis)
         val key = work.key.storageKey()
         saveWork(key, work.freeze(), position.updatedAtEpochMillis)
         savePosition(key, position)
@@ -482,8 +514,10 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
     private suspend fun saveWork(key: String, work: MediaLibraryWorkSnapshot, timestamp: Long) =
         upsertWork(key, work.key.mediaId.kind.name, work.title, Json.encodeToString(work.authors), work.reopenReference?.value, timestamp)
 
-    private suspend fun savePosition(key: String, position: MediaLibraryPosition) =
-        upsertPosition(key, position.chapterId, position.textCharacter, position.imageIndex, position.offset, position.updatedAtEpochMillis)
+    private suspend fun savePosition(key: String, position: MediaLibraryPosition) = upsertPosition(
+        key, position.chapterId, position.textCharacter, position.imageIndex, position.offset,
+        position.updatedAtEpochMillis, position.videoPositionMs, position.videoDurationMs, position.videoCompleted,
+    )
 
     private suspend fun saveCutoff(key: String): Long {
         val now = libraryNow(Clock.System)

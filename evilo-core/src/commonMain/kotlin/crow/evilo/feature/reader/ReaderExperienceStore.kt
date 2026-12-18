@@ -111,6 +111,22 @@ class ReaderExperienceStore(
                 updatedAtEpochMillis = readAtEpochMillis)
             else -> return
         }
+        enqueue(work, position)
+    }
+
+    fun recordVideo(work: MediaLibraryWorkSnapshot?, chapterId: String, readAtEpochMillis: Long,
+        positionMs: Long, durationMs: Long, completed: Boolean) {
+        if (library == null || work == null || !lifetime.isActive || !mediaLibraryOpaqueId(chapterId) ||
+            !mediaLibraryEpochMillis(readAtEpochMillis) || !mediaLibraryEpochMillis(positionMs) ||
+            (work.key.mediaId.kind != MediaKind.ANIME && work.key.mediaId.kind != MediaKind.FILM)) return
+        val duration = durationMs.takeIf { it > 0 && mediaLibraryEpochMillis(it) }
+        enqueue(work, MediaLibraryPosition(chapterId, updatedAtEpochMillis = readAtEpochMillis,
+            videoPositionMs = if (duration == null) positionMs else if (completed) duration else minOf(positionMs, duration),
+            videoDurationMs = duration, videoCompleted = completed))
+    }
+
+    private fun enqueue(work: MediaLibraryWorkSnapshot, position: MediaLibraryPosition) {
+        val readAtEpochMillis = position.updatedAtEpochMillis
         val reading = LibraryReading(work, position)
         libraryQueue.update { queue ->
             val key = work.key
