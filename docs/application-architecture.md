@@ -480,3 +480,30 @@ these changes. Test sources cover persistence failures, staged KV cancellation
 and serialization, pending-deletion retry, same-release records, and existing
 catalog/network/controller behavior; they have not been run. Manual commands and
 platform prerequisites are in [the build guide](building.md#manual-commands).
+
+## Content routing and playback
+
+`MediaBrowserRoute` owns navigation and dispatches intents. `MediaDetails` owns
+the work and episode actions. `MediaCover` holds the shared transition keys, and
+`MediaLoadPresentation` handles loading phases and failure presentation.
+
+`MediaContentRoute` verifies the work, installation and publisher before passing
+a library snapshot to a content screen. Anime, film and stream-only chapters
+open the player. Text and image chapters stay in `ReaderScreen`, including
+chapters with embedded video. Only anime and film save video positions.
+`VideoPlaybackSession` owns the episode and replaces the native controller on
+stream changes and retries. Both players request external playback permission
+separately. A rejected external URL or a stream with headers disables handoff.
+
+## Paging and retries
+
+Library lists use `WindowPaging` to save the visible limit. The first query reads
+one extra row. Later queries round up to four-page blocks and retain one extra
+row to detect more results. `WindowQuery` keeps the last successful rows during
+a larger read and retries the failed window once per user action. Cancellation
+propagates to the caller.
+
+Catalog and search retain request identity checks in `MediaCatalogAppend`.
+They share `EviloPageFooter` with library lists. Pull refresh hides the footer
+indicator. Catalog failures retain selectable diagnostics, while short library
+and resume errors use `EviloInlineRetry`. Each caller owns the retry operation.

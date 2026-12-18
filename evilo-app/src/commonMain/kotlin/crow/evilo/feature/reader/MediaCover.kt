@@ -1,0 +1,116 @@
+package crow.evilo.feature.reader
+
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.Modifier
+import crow.evilo.app.SessionImages
+import crow.evilo.model.MediaItem
+import crow.evilo.ui.EviloAsyncImage
+import crow.evilo.ui.EviloMotion
+import crow.evilo.ui.LocalEviloPageActive
+
+/** A media page, not a child loading/search visibility transition, owns both endpoints. */
+internal data class MediaCoverTransitionContext(val visibility: AnimatedVisibilityScope?,
+    val sourceKey: String, val origin: MediaBrowserPage)
+internal val LocalMediaCoverTransitionContext = compositionLocalOf<MediaCoverTransitionContext?> { null }
+
+internal data class MediaCoverHeaderContext(val mode: DetailHeaderMode, val retained: Boolean,
+    val visibility: AnimatedVisibilityScope)
+internal val LocalMediaCoverHeader = compositionLocalOf<MediaCoverHeaderContext?> { null }
+
+internal enum class DetailHeaderPart { TITLE, AUTHORS, SOURCE, BACK, SETTINGS }
+internal data class MediaCoverHeaderKey(val cover: MediaCoverKey)
+/** Never share between sessions, source copies, list origins, works or changed artwork. */
+internal data class MediaCoverKey(val scope: Any, val mediaId: Any, val url: String,
+    val sourceKey: String = "", val origin: MediaBrowserPage = MediaBrowserPage.CATALOG)
+
+internal fun mediaCoverKey(item: MediaItem, scope: Any, sourceKey: String, origin: MediaBrowserPage): MediaCoverKey? =
+    item.coverUrl?.takeIf(String::isNotBlank)?.let { MediaCoverKey(scope, item.id, it, sourceKey, origin) }
+
+@Composable
+internal fun MediaCover(item: MediaItem, images: SessionImages, transitions: SharedTransitionScope,
+    enabled: Boolean, modifier: Modifier, onPluginDetails: (() -> Unit)?,
+    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium, onPreview: ((MediaCoverPreviewTarget) -> Unit)? = null) {
+    val context = LocalMediaCoverTransitionContext.current
+    val header = LocalMediaCoverHeader.current
+    val coverKey = context?.let { mediaCoverKey(item, images, it.sourceKey, it.origin) }
+    var decoded by remember(coverKey) { mutableStateOf<coil3.Image?>(null) }
+    val previewEligible = onPreview != null && header != null && coverKey != null
+    val shared = mediaCoverSharedModifier(coverKey, transitions, enabled, shape, previewEligible)
+    // Size the endpoint first; the image then draws inside the animated bounds.
+    MediaImage(item.coverUrl, emptyMap(), images, item.title,
+        modifier.then(shared).clip(shape)
+            .then(if (onPreview != null && header != null && coverKey != null) Modifier.clickable(
+                enabled = LocalEviloPageActive.current && !header.retained) {
+                onPreview(MediaCoverPreviewTarget(item, coverKey, header.mode, decoded))
+            } else Modifier),
+        onPluginDetails = onPluginDetails, onDecodedImage = if (previewEligible) ({ decoded = it }) else null)
+}
+
+/** Page, header-layout and preview transitions keep separate, stable registrations. */
+@Composable
+internal fun mediaCoverSharedModifier(coverKey: MediaCoverKey?, transitions: SharedTransitionScope,
+    enabled: Boolean, shape: androidx.compose.ui.graphics.Shape, previewEligible: Boolean): Modifier {
+    val visibility = LocalMediaCoverTransitionContext.current?.visibility
+    val preview = LocalMediaCoverPreview.current
+    val header = LocalMediaCoverHeader.current
+    val sharingEnabled = rememberUpdatedState(enabled && preview?.retained != true && header?.retained != true)
+    val config = remember {
+        object : SharedTransitionScope.SharedContentConfig {
+            override val SharedTransitionScope.SharedContentState.isEnabled: Boolean
+                get() = sharingEnabled.value
+            override val shouldKeepEnabledForOngoingAnimation: Boolean get() = false
+        }
+    }
+    val headerShared = with(transitions) {
+        if (header != null && coverKey != null) Modifier.sharedBounds(
+            rememberSharedContentState(MediaCoverHeaderKey(coverKey)), header.visibility,
+            enter = fadeIn(EviloMotion.spatialSpec()), exit = fadeOut(EviloMotion.spatialSpec()),
+            boundsTransform = { _, _ -> EviloMotion.spatialSpec() },
+            resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+            clipInOverlayDuringTransition = OverlayClip(shape), zIndexInOverlay = 1f)
+        else Modifier
+    }
+    val previewShared = if (previewEligible && coverKey != null && preview != null && header != null) {
+        mediaCoverPreviewModifier(transitions, MediaCoverPreviewKey(coverKey, header.mode),
+            visible = !preview.open, shape = shape, zIndexInOverlay = 2f)
+    } else Modifier
+    val shared = with(transitions) {
+        if (visibility != null && coverKey != null) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(coverKey, config),
+                animatedVisibilityScope = visibility,
+                boundsTransform = { _, _ -> EviloMotion.spatialSpec() },
+                enter = fadeIn(EviloMotion.componentSpec()),
+                exit = fadeOut(EviloMotion.componentSpec()),
+                resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(),
+                clipInOverlayDuringTransition = OverlayClip(shape),
+                zIndexInOverlay = 1f,
+            )
+        } else Modifier
+    }
+    return previewShared.then(headerShared).then(shared)
+}
+
+@Composable
+internal fun MediaImage(url: String?, headers: Map<String, String>, loader: SessionImages, description: String,
+    modifier: Modifier = Modifier, naturalSize: Boolean = false, pageNumber: Int? = null, onPluginDetails: (() -> Unit)? = null,
+    onDecodedImage: ((coil3.Image?) -> Unit)? = null) {
+    var attempt by remember(url, headers, loader) { mutableStateOf(0) }
+    val request = remember(url, headers, loader, attempt, naturalSize) { loader.request(url, headers, attempt, naturalSize) }
+    EviloAsyncImage(request, loader.loader, description, modifier, naturalSize, onRetry = { attempt++ },
+        address = url, pageNumber = pageNumber, onPluginDetails = onPluginDetails, onDecodedImage = onDecodedImage)
+}

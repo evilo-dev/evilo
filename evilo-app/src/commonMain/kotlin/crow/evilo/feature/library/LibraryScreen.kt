@@ -8,19 +8,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -34,55 +33,56 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableIntState
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import crow.evilo.app.resources.*
-import crow.evilo.feature.reader.formatVideoTime
 import crow.evilo.feature.browse.HomeCapsuleClearance
 import crow.evilo.feature.browse.homeNavigation
 import crow.evilo.feature.browse.mediaKindLabel
 import crow.evilo.feature.browse.observeHomeCapsuleScroll
+import crow.evilo.feature.reader.formatVideoTime
 import crow.evilo.model.MediaKind
 import crow.evilo.ui.EviloContentTransition
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
+import crow.evilo.ui.EviloInlineRetry
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloLoadingState
+import crow.evilo.ui.EviloPageFooter
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.launch
+import crow.evilo.ui.pageFooterState
+import crow.evilo.ui.PageFooterState
+import crow.evilo.ui.rememberWindowPaging
+import crow.evilo.ui.rememberWindowQuery
+import crow.evilo.ui.WindowPage
+import crow.evilo.ui.WindowQuery
 import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
@@ -130,15 +130,6 @@ internal fun MyLibraryScreen(
     }
 }
 
-private const val PAGE_SIZE = 30
-// Fetch the first page immediately, then grow in blocks instead of restarting
-// a database observer on every tap. One extra row signals that more exists.
-internal fun libraryWindowSize(limit: Int): Int {
-    require(limit > 0)
-    if (limit <= PAGE_SIZE) return limit + 1
-    val block = PAGE_SIZE * 4L
-    return (((limit + block - 1) / block) * block + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-}
 private val ReadingKinds = setOf(MediaKind.MANGA, MediaKind.NOVEL)
 
 @Composable
@@ -149,8 +140,8 @@ private fun MyHistory(
     enabled: Boolean,
     modifier: Modifier,
 ) {
-    val paging = rememberMyPaging()
-    val query = rememberMyQuery(library, kind, paging) { limit ->
+    val paging = rememberWindowPaging()
+    val query = rememberWindowQuery(library, kind, paging) { limit ->
         library.historyWindow(kind, limit)
     }
     val rows = query.page?.rows.orEmpty()
@@ -244,8 +235,8 @@ private fun MyFavoriteWorks(
     enabled: Boolean,
     modifier: Modifier,
 ) {
-    val paging = rememberMyPaging()
-    val query = rememberMyQuery(library, kind, paging) { limit ->
+    val paging = rememberWindowPaging()
+    val query = rememberWindowQuery(library, kind, paging) { limit ->
         library.favoritesWindow(kind, limit)
     }
     val rows = query.page?.rows.orEmpty()
@@ -273,8 +264,8 @@ private fun MyChapterBookmarks(
     enabled: Boolean,
     modifier: Modifier,
 ) {
-    val paging = rememberMyPaging()
-    val query = rememberMyQuery(library, kind, paging) { limit ->
+    val paging = rememberWindowPaging()
+    val query = rememberWindowQuery(library, kind, paging) { limit ->
         library.bookmarksWindow(kind, limit)
     }
     val rows = query.page?.rows.orEmpty()
@@ -308,8 +299,8 @@ private fun MyUpdates(
     enabled: Boolean,
     modifier: Modifier,
 ) {
-    val paging = rememberMyPaging()
-    val query = rememberMyQuery(library, kind, paging) { limit ->
+    val paging = rememberWindowPaging()
+    val query = rememberWindowQuery(library, kind, paging) { limit ->
         library.updatesWindow(kind, limit)
     }
     val rows = query.page?.rows.orEmpty()
@@ -444,81 +435,20 @@ private fun MyLibraryList(
     }
 }
 
-private class MyPaging(val list: LazyListState, private val pageSize: MutableIntState) {
-    val limit: Int get() = pageSize.intValue
-
-    fun loadMore() {
-        pageSize.intValue = (limit.toLong() + PAGE_SIZE).coerceAtMost(Int.MAX_VALUE.toLong() - 1).toInt()
-    }
-}
-
 @Composable
-private fun rememberMyPaging(): MyPaging {
-    val list = rememberLazyListState()
-    val pageSize = rememberSaveable { mutableIntStateOf(PAGE_SIZE) }
-    return remember(list, pageSize) { MyPaging(list, pageSize) }
-}
+private fun WindowPage<*>.countLabel(): String =
+    stringResource(if (hasMore) Res.string.my_shown_count else Res.string.my_total_count, rows.size)
 
-private class MyPage<T>(values: List<T>, limit: Int) {
-    val rows: List<T> = if (values.size <= limit) values else values.subList(0, limit)
-    val hasMore: Boolean = values.size > limit
-
-    @Composable
-    fun countLabel(): String = stringResource(if (hasMore) Res.string.my_shown_count else Res.string.my_total_count, rows.size)
-}
-
-private class MyQuery<T>(paging: MyPaging) {
-    var window by mutableStateOf<List<T>?>(null)
-    var loadedLimit by mutableIntStateOf(0)
-    val page by derivedStateOf { window?.let { MyPage(it, minOf(paging.limit, loadedLimit)) } }
-    var loading by mutableStateOf(true)
-    var failed by mutableStateOf(false)
-    var attempt by mutableIntStateOf(0)
-    val initialLoad: Boolean get() = page == null && loading
-}
-
-@Composable
-private fun <T> rememberMyQuery(library: MediaLibraryStore, kind: MediaKind, paging: MyPaging, read: (Int) -> Flow<List<T>>): MyQuery<T> {
-    val query = remember(library, kind, paging) { MyQuery<T>(paging) }
-    val windowSize = libraryWindowSize(paging.limit)
-    LaunchedEffect(query, windowSize, query.attempt) {
-        query.failed = false
-        query.loading = true
-        try {
-            // Decode snapshots and map Room rows off the composition dispatcher.
-            read(windowSize).flowOn(Dispatchers.Default).collect { values ->
-                query.loadedLimit = windowSize - 1
-                query.window = values
-                query.loading = false
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            query.failed = true
-            query.loading = false
-        }
-    }
-    return query
-}
-
-private fun LazyListScope.myCount(id: String, page: MyPage<*>?) {
+private fun LazyListScope.myCount(id: String, page: WindowPage<*>?) {
     if (page != null && page.rows.isNotEmpty()) item("$id-count") { MyCaption(page.countLabel()) }
 }
 
-private fun LazyListScope.myQueryStatus(id: String, query: MyQuery<*>, enabled: Boolean, loadMore: () -> Unit) {
-    when {
-        query.loading -> item("$id-loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        query.failed -> item("$id-error") {
-            Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                Text(stringResource(Res.string.my_load_error), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                TextButton(onClick = { query.attempt++ }, enabled = enabled) { Text(stringResource(Res.string.my_retry)) }
-            }
-        }
-        query.page?.hasMore == true -> item("$id-more") {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                OutlinedButton(onClick = loadMore, enabled = enabled) { Text(stringResource(Res.string.my_load_more)) }
-            }
+private fun LazyListScope.myQueryStatus(id: String, query: WindowQuery<*>, enabled: Boolean, loadMore: () -> Unit) {
+    val phase = pageFooterState(query.loading, query.failed, query.page?.hasMore == true)
+    if (phase != PageFooterState.Hidden) item("$id-footer") {
+        EviloPageFooter(phase, enabled, stringResource(Res.string.my_load_more), loadMore) {
+            EviloInlineRetry(stringResource(Res.string.my_load_error), stringResource(Res.string.my_retry),
+                enabled, query::retry)
         }
     }
 }

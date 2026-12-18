@@ -1,0 +1,472 @@
+package crow.evilo.feature.reader
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import crow.evilo.app.resources.*
+import crow.evilo.app.SessionImages
+import crow.evilo.feature.library.libraryBookmarkFor
+import crow.evilo.feature.library.MediaLibraryPosition
+import crow.evilo.feature.library.MediaLibraryStore
+import crow.evilo.feature.library.MediaLibraryWorkKey
+import crow.evilo.feature.library.MediaLibraryWorkSnapshot
+import crow.evilo.model.MediaItem
+import crow.evilo.model.MediaKind
+import crow.evilo.plugin.api.PluginAccessStatus
+import crow.evilo.plugin.api.PluginConfiguration
+import crow.evilo.plugin.api.PluginInteractionLocation
+import crow.evilo.ui.EviloEllipsisText
+import crow.evilo.ui.EviloEmptyState
+import crow.evilo.ui.EviloIcons
+import crow.evilo.ui.EviloInlineRetry
+import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloMotion
+import crow.evilo.ui.EviloSpacing
+import crow.evilo.ui.eviloTransitionInput
+import crow.evilo.ui.eviloVerticalEdgeFade
+import crow.evilo.ui.LocalEviloPageActive
+import crow.evilo.ui.LocalEviloToastState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onChapter: (Int) -> Unit, pagePadding: Dp,
+    onPluginDetails: (() -> Unit)?, onRetry: () -> Unit, coverTransitions: SharedTransitionScope, shareCovers: Boolean,
+    configuration: PluginConfiguration, onAccess: () -> Unit, onAccessInteraction: (String, String) -> Unit,
+    onInteraction: (String) -> Unit, onResume: (MediaLibraryWorkKey) -> Unit,
+    library: MediaLibraryStore, work: MediaLibraryWorkSnapshot?, headerMode: DetailHeaderMode = DetailHeaderMode.FULL_WIDTH,
+    sourceName: String = "", onBack: () -> Unit = {}, onSettings: () -> Unit = {},
+    onCover: (MediaCoverPreviewTarget) -> Unit = {}) {
+    val item = state.selectedItem ?: return
+    val active = LocalEviloPageActive.current
+    val colors = MaterialTheme.colorScheme
+    val metadata = mediaDetailMetadata(item)
+    val capsules = metadata.filter { it.field != MediaDetailField.CATEGORY }
+    val categoryLabel = mediaDetailFieldLabel(MediaDetailField.CATEGORY)
+    val genreTags = item.tags.map(String::trim).filter(String::isNotEmpty).distinct()
+    val tags = genreTags + metadata.filter { it.field == MediaDetailField.CATEGORY &&
+        genreTags.none { tag -> tag.equals(it.value, ignoreCase = true) } }.map { "$categoryLabel: ${it.value}" }
+    val video = state.kind in setOf(MediaKind.ANIME, MediaKind.FILM)
+    val countKnown = state.chapters.isNotEmpty() || (state.detailsLoaded && !state.busy && state.error == null)
+    val chapterCount = if (countKnown) stringResource(if (video) Res.string.source_episodes else Res.string.source_chapters,
+        state.chapters.size) else null
+    val resume by key(work?.key) {
+        produceState<MediaLibraryPosition?>(null, library, work?.key) {
+            val workKey = work?.key ?: return@produceState
+            try { library.position(workKey).collect { value = it } }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { value = null }
+        }
+    }
+    val detailScope = rememberCoroutineScope()
+    val bookmarkWrites = remember(work?.key) { mutableStateMapOf<String, Unit>() }
+    var savingFavorite by remember(work?.key) { mutableStateOf(false) }
+    var favoriteRetry by remember(work?.key) { mutableStateOf(0) }
+    var favoriteReadFailed by remember(work?.key) { mutableStateOf(false) }
+    val favorited by key(work?.key) {
+        produceState<Boolean?>(null, library, work?.key, favoriteRetry) {
+            val workKey = work?.key ?: return@produceState
+            try { library.favorite(workKey).collect { value = it != null } }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { value = null; favoriteReadFailed = true }
+        }
+    }
+    val toasts = LocalEviloToastState.current
+    val favoriteFailure = stringResource(Res.string.library_favorite_save_failed)
+    val listState = rememberLazyListState()
+    val chapterProjection = remember(state.chapters) { chapterGroups(state.chapters) }
+    var selectedGroup by remember(item.id) { mutableStateOf<ChapterGroupId?>(null) }
+    val effectiveGroup = effectiveChapterGroup(chapterProjection.groups, selectedGroup)
+    val chapters = chapterProjection.entriesFor(effectiveGroup)
+    val headerKey = Triple(item.id, state.listOrigin, LocalMediaCoverTransitionContext.current?.sourceKey)
+    // Compact controls live in the fixed AppBar; the cover and its controls stay here.
+    val effectiveHeaderMode = if (item.coverUrl.isNullOrBlank()) DetailHeaderMode.COMPACT else headerMode
+    val headerTransition = updateTransition(effectiveHeaderMode, label = "detail-header-layout")
+    val headerRetained = headerTransition.currentState != headerTransition.targetState || headerTransition.isRunning
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize().eviloVerticalEdgeFade(top = listState.canScrollBackward,
+            bottom = listState.canScrollForward), state = listState,
+            contentPadding = PaddingValues(bottom = pagePadding),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
+            item(key = "work-header") {
+                headerTransition.AnimatedContent(transitionSpec = {
+                    (fadeIn(EviloMotion.spatialSpec()) togetherWith
+                        (fadeOut(EviloMotion.spatialSpec()) + ExitTransition.KeepUntilTransitionsFinished))
+                        .using(SizeTransform(clip = false) { _, _ -> EviloMotion.spatialSpec() })
+                }) { mode ->
+                    val showHeader = active && mode == headerTransition.targetState && !headerRetained
+                    // Keep the route's own visibility scope for catalogue transitions.
+                    CompositionLocalProvider(LocalMediaCoverHeader provides MediaCoverHeaderContext(
+                        mode, headerRetained, this), LocalEviloPageActive provides showHeader) {
+                        val contentWidth = if (mode == DetailHeaderMode.COMPACT)
+                            Modifier.widthIn(max = EviloLayout.ContentMaxWidth) else Modifier
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                            Box(contentWidth.fillMaxWidth()) {
+                                MediaDetailHeader(item, images, coverTransitions, shareCovers, onPluginDetails,
+                                    mode, headerKey, sourceName, pagePadding, onCover = { if (showHeader) onCover(it) })
+                            }
+                        }
+                    }
+                }
+            }
+            // Metadata that arrives with the details response fades in and moves its neighbors,
+            // instead of replacing the layout in one frame.
+            if (capsules.isNotEmpty() || chapterCount != null) item(key = "work-metadata") {
+                MediaDetailMetadataCapsules(capsules, chapterCount, Modifier.padding(horizontal = pagePadding)
+                    .animateItem(fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
+                        fadeOutSpec = EviloMotion.exitSpec()))
+            }
+            if (tags.isNotEmpty()) item(key = "tags") {
+                androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = pagePadding)
+                    .animateItem(fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
+                        fadeOutSpec = EviloMotion.exitSpec()),
+                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    tags.forEach { tag ->
+                        Surface(shape = MaterialTheme.shapes.small, color = colors.surfaceContainerHigh,
+                            contentColor = colors.onSurfaceVariant) {
+                            EviloEllipsisText(text = tag,
+                                modifier = Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
+                                style = MaterialTheme.typography.labelMedium, maxLines = 1, identity = item.id to tag, enabled = active)
+                        }
+                    }
+                }
+            }
+            item.description?.takeIf(String::isNotBlank)?.let { description -> item(key = "description") {
+                Box(Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                    placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())) {
+                    ExpandableMediaDescription(description, item.id.toString())
+                }
+            } }
+            if (work != null) item(key = "favorite") {
+                val selected = favorited
+                if (favoriteReadFailed) OutlinedButton(onClick = { favoriteReadFailed = false; favoriteRetry++ },
+                    modifier = Modifier.padding(horizontal = pagePadding), enabled = active) {
+                    Text(stringResource(Res.string.library_storage_failed))
+                } else OutlinedButton(onClick = {
+                    if (selected != null && active && !savingFavorite) {
+                        savingFavorite = true
+                        detailScope.launch {
+                            try { library.setFavorite(work, !selected) }
+                            catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { toasts.show(favoriteFailure, error = true) }
+                            finally { savingFavorite = false }
+                        }
+                    }
+                }, modifier = Modifier.padding(horizontal = pagePadding), enabled = active && selected != null && !savingFavorite) {
+                    Icon(if (selected == true) EviloIcons.Check else EviloIcons.Favorite, null)
+                    Spacer(Modifier.width(EviloSpacing.Small))
+                    Text(stringResource(if (selected == true) Res.string.library_favorite_remove else Res.string.library_favorite_add))
+                }
+            }
+            val entries = configuration.entries.filter { PluginInteractionLocation.WORK_DETAILS in it.locations }
+            if (entries.isNotEmpty()) item(key = "plugin-actions") {
+                androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = pagePadding),
+                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    entries.forEach { entry ->
+                        OutlinedButton(onClick = { onInteraction(entry.id) }, enabled = active && !state.busy) {
+                            Text(entry.label.text())
+                        }
+                    }
+                }
+            }
+            if (state.access.any { it.status != PluginAccessStatus.READY }) item(key = "access") {
+                Box(Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                    placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())) {
+                    PluginAccessNotice(state, configuration, onAccess, onInteraction = onAccessInteraction)
+                }
+            }
+            val needsAccess = state.access.any { it.status != PluginAccessStatus.READY }
+            if (state.savedChapterMissing || state.savedChapterListIncomplete) item(key = "saved-chapter-status") {
+                Column(Modifier.padding(horizontal = pagePadding), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    Text(stringResource(if (state.savedChapterMissing) Res.string.library_saved_chapter_missing
+                        else Res.string.library_incomplete_chapters), style = MaterialTheme.typography.bodyMedium)
+                    if (state.savedChapterListIncomplete) OutlinedButton(onClick = onRetry, enabled = active && !state.busy) {
+                        Text(stringResource(Res.string.source_retry))
+                    }
+                }
+            }
+            if (state.resumePositionFailure != null && !needsAccess) item(key = "resume-failure") {
+                Column(Modifier.padding(horizontal = pagePadding), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    EviloInlineRetry(stringResource(Res.string.library_resume_load_failed),
+                        stringResource(Res.string.source_retry), active && !state.busy, onRetry)
+                }
+            }
+            if (work != null && resume != null && state.detailsLoaded && !needsAccess &&
+                state.resumePositionFailure == null && !state.savedChapterMissing && !state.savedChapterListIncomplete) item(key = "resume") {
+                OutlinedButton(onClick = { onResume(work.key) }, enabled = active && !state.busy,
+                    modifier = Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())) {
+                    Icon(if (video) EviloIcons.Play else EviloIcons.Book, null)
+                    Spacer(Modifier.width(EviloSpacing.Small))
+                    Text(stringResource(when {
+                        !video -> Res.string.reader_resume_action
+                        resume?.videoCompleted == true -> Res.string.video_replay
+                        else -> Res.string.video_resume
+                    }))
+                }
+            }
+            // Edge-to-edge row: its own content padding aligns the first choice with the page.
+            if (chapterProjection.groups.size > 1) item(key = "chapter-groups") {
+                ChapterGroupSelector(chapterProjection.groups, effectiveGroup, { selectedGroup = it },
+                    Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
+                        fadeOutSpec = EviloMotion.exitSpec()),
+                    enabled = active && !state.busy, horizontalPadding = pagePadding)
+            }
+            if (state.chapters.isEmpty() && !needsAccess && !state.savedChapterMissing && !state.savedChapterListIncomplete) item(key = "chapter-status") {
+                MediaLoadStateTransition(state, hasContent = false, label = "chapter-load-state",
+                    modifier = Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())) { displayed ->
+                    if (displayed.error != null) MediaLoadFailure(displayed, onRetry,
+                        // A failed details request leaves the chapter area empty too; name the
+                        // request that actually failed instead of blaming the chapter list.
+                        title = if (displayed.detailsLoaded) stringResource(Res.string.source_chapter_list_failed)
+                        else mediaFailureTitle(displayed.page))
+                    else EviloEmptyState(EviloIcons.Book, stringResource(Res.string.source_no_chapters),
+                        stringResource(Res.string.source_load_failed_hint)) {
+                        OutlinedButton(onClick = onRetry) { Text(stringResource(Res.string.source_reload)) }
+                    }
+                }
+            }
+            itemsIndexed(chapters, key = { _, entry -> "${entry.sourceIndex}:${entry.chapter.id}" }) { index, entry ->
+                val chapter = entry.chapter
+                val bookmark = work?.let { chapter.libraryBookmarkFor(it.key) }
+                val rowEnabled = active && !state.busy
+                Surface(Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                    placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
+                    shape = MaterialTheme.shapes.medium, color = colors.surface,
+                    border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).clickable(enabled = rowEnabled, role = Role.Button) { onChapter(entry.sourceIndex) }
+                            .heightIn(min = EviloLayout.MinimumTouchTarget).padding(EviloSpacing.Large),
+                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(shape = MaterialTheme.shapes.small, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
+                                Text((index + 1).toString().padStart(2, '0'),
+                                    Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall), style = MaterialTheme.typography.labelMedium)
+                            }
+                            EviloEllipsisText(if (effectiveGroup == null) chapter.title else entry.displayTitle,
+                                Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                                identity = item.id to chapter.id, enabled = rowEnabled)
+                            if (bookmark == null) Icon(EviloIcons.ChevronRight, null, tint = colors.onSurfaceVariant)
+                        }
+                        if (work != null && bookmark != null) {
+                            val name = if (effectiveGroup == null) chapter.title else entry.displayTitle
+                            val failure = stringResource(Res.string.my_chapter_bookmark_change_error)
+                            ChapterBookmarkButton(library, work.key, bookmark.id, name,
+                                saving = bookmark.id in bookmarkWrites, enabled = rowEnabled) { selected ->
+                                if (bookmark.id !in bookmarkWrites) {
+                                    bookmarkWrites[bookmark.id] = Unit
+                                    detailScope.launch {
+                                        try { library.setBookmark(work, bookmark, selected) }
+                                        catch (cancelled: CancellationException) { throw cancelled }
+                                        catch (_: Exception) { toasts.show(failure, error = true) }
+                                        finally { bookmarkWrites.remove(bookmark.id) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        headerTransition.AnimatedVisibility(visible = { it == DetailHeaderMode.FULL_WIDTH },
+            modifier = Modifier.align(Alignment.TopCenter), enter = EnterTransition.None, exit = ExitTransition.None) {
+            val toolbarActive = active && effectiveHeaderMode == DetailHeaderMode.FULL_WIDTH
+            DetailCoverToolbar(onBack, onSettings, toolbarActive,
+                modifier = Modifier.eviloTransitionInput(toolbarActive),
+                scrimModifier = mediaCoverChrome(coverTransitions, this),
+                backModifier = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.BACK, this)
+                    .then(mediaCoverChrome(coverTransitions, fadeWithHeader = false)),
+                settingsModifier = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.SETTINGS, this)
+                    .then(mediaCoverChrome(coverTransitions, fadeWithHeader = false)))
+        }
+    }
+}
+
+@Composable
+private fun ChapterBookmarkButton(
+    library: MediaLibraryStore,
+    work: MediaLibraryWorkKey,
+    chapterId: String,
+    chapterTitle: String,
+    saving: Boolean,
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit,
+) = key(library, work, chapterId) {
+    var retry by remember { mutableStateOf(0) }
+    var readFailed by remember { mutableStateOf(false) }
+    val checked by produceState<Boolean?>(null, retry) {
+        value = null
+        try { library.bookmark(work, chapterId).collect { value = it != null } }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { value = null; readFailed = true }
+    }
+    val name = chapterTitle.ifBlank { stringResource(Res.string.my_untitled_chapter) }
+    if (readFailed) {
+        IconButton(onClick = { readFailed = false; retry++ }, enabled = enabled && !saving) {
+            Icon(EviloIcons.Refresh, stringResource(Res.string.my_chapter_bookmark_load_error))
+        }
+    } else {
+        val selected = checked == true
+        IconToggleButton(checked = selected, onCheckedChange = onChange, enabled = enabled && !saving && checked != null) {
+            Icon(if (selected) EviloIcons.BookmarkChecked else EviloIcons.Bookmark,
+                stringResource(if (selected) Res.string.my_chapter_bookmark_remove_named else Res.string.my_chapter_bookmark_add, name))
+        }
+    }
+}
+
+@Composable
+private fun MediaDetailHeader(item: MediaItem, images: SessionImages, coverTransitions: SharedTransitionScope,
+    shareCovers: Boolean, onPluginDetails: (() -> Unit)?, mode: DetailHeaderMode, headerKey: Any,
+    sourceName: String, pagePadding: Dp, onCover: (MediaCoverPreviewTarget) -> Unit) {
+    val header = LocalMediaCoverHeader.current
+    val active = LocalEviloPageActive.current && header?.retained != true
+    val authors = item.authors.map(String::trim).filter(String::isNotEmpty).distinct().joinToString(", ")
+    val title = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.TITLE, header?.visibility)
+    val authorLabel = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.AUTHORS, header?.visibility)
+    val sourceLabel = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.SOURCE, header?.visibility)
+    if (item.coverUrl.isNullOrBlank()) {
+        Column(Modifier.fillMaxWidth().padding(start = pagePadding, end = pagePadding, top = pagePadding),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            EviloEllipsisText(text = item.title, modifier = title, style = MaterialTheme.typography.headlineSmall,
+                maxLines = 3, identity = item.id, enabled = active)
+            DetailAuthorSourceLabels(item, authors, sourceName, authorModifier = authorLabel, sourceModifier = sourceLabel)
+        }
+    } else if (mode == DetailHeaderMode.FULL_WIDTH) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            // Bound a portrait cover's height on tablets without subcomposing the artwork
+            // inside another BoxWithConstraints during the shared lookahead pass.
+            Box(Modifier.fillMaxWidth().layout { measurable, constraints ->
+                val height = (constraints.maxWidth * 0.75f).toInt().coerceIn(224.dp.roundToPx(), 360.dp.roundToPx())
+                val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+            }) {
+                MediaCover(item, images, coverTransitions, shareCovers, Modifier.fillMaxSize(), onPluginDetails,
+                    shape = RectangleShape, onPreview = onCover)
+                Box(Modifier.matchParentSize().then(mediaCoverChrome(coverTransitions)).background(Brush.verticalGradient(
+                    0f to Color.Transparent, 0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.88f))))
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(pagePadding)) {
+                    EviloEllipsisText(text = item.title,
+                        modifier = title.then(mediaCoverChrome(coverTransitions, fadeWithHeader = false)),
+                        color = Color.White, style = MaterialTheme.typography.titleLarge,
+                        maxLines = 2, identity = item.id, enabled = active)
+                }
+            }
+            DetailAuthorSourceLabels(item, authors, sourceName, Modifier.padding(horizontal = pagePadding), authorLabel, sourceLabel)
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().padding(start = pagePadding, end = pagePadding, top = pagePadding),
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalAlignment = Alignment.CenterVertically) {
+            MediaCover(item, images, coverTransitions, shareCovers,
+                Modifier.width(EviloLayout.DetailCoverWidth).aspectRatio(2f / 3f), onPluginDetails, onPreview = onCover)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                EviloEllipsisText(text = item.title, modifier = title, style = MaterialTheme.typography.titleLarge,
+                    maxLines = 2, identity = item.id, enabled = active)
+                DetailAuthorSourceLabels(item, authors, sourceName, authorModifier = authorLabel, sourceModifier = sourceLabel)
+            }
+        }
+    }
+}
+
+/**
+ * Scrims, titles and controls painted over a shared cover. During a page transition the cover
+ * is drawn in the shared overlay above its page, so this chrome joins the overlay and fades
+ * with the page instead of appearing in one frame when the cover returns to the page.
+ */
+@Composable
+private fun mediaCoverChrome(transitions: SharedTransitionScope,
+    headerVisibility: AnimatedVisibilityScope? = LocalMediaCoverHeader.current?.visibility,
+    fadeWithHeader: Boolean = true): Modifier {
+    val page = LocalMediaCoverTransitionContext.current?.visibility
+    val header = headerVisibility?.transition
+    val preview = LocalMediaCoverPreview.current
+    val overlay = with(transitions) {
+        // During preview, detail chrome stays above the detail cover but below the Fit image.
+        Modifier.renderInSharedTransitionScopeOverlay(zIndexInOverlay = if (preview?.retained == true) 2.5f else 1.5f,
+            renderInOverlay = {
+                isTransitionActive && (preview?.retained == true ||
+                    page?.transition?.let { it.currentState != it.targetState } == true ||
+                    fadeWithHeader && header?.let { it.currentState != it.targetState } == true)
+            })
+    }
+    val enter = fadeIn(EviloMotion.spatialSpec())
+    val exit = fadeOut(EviloMotion.spatialSpec())
+    val pageFade = if (page != null) with(page) { Modifier.animateEnterExit(enter, exit) } else Modifier
+    val headerFade = if (fadeWithHeader && headerVisibility != null) with(headerVisibility) {
+        Modifier.animateEnterExit(enter, exit)
+    } else Modifier
+    return overlay.then(pageFade).then(headerFade)
+}
+
+private data class DetailHeaderKey(val work: Any, val part: DetailHeaderPart)
+
+@Composable
+private fun detailHeaderSharedBounds(transitions: SharedTransitionScope, work: Any, part: DetailHeaderPart,
+    visibility: AnimatedVisibilityScope?): Modifier = if (visibility != null) with(transitions) {
+    Modifier.sharedBounds(rememberSharedContentState(DetailHeaderKey(work, part)), visibility,
+        enter = fadeIn(EviloMotion.spatialSpec()), exit = fadeOut(EviloMotion.spatialSpec()),
+        boundsTransform = { _, _ -> EviloMotion.spatialSpec() },
+        resizeMode = if (part == DetailHeaderPart.TITLE) SharedTransitionScope.ResizeMode.RemeasureToBounds
+            else SharedTransitionScope.ResizeMode.scaleToBounds(), zIndexInOverlay = 2f)
+} else Modifier
