@@ -50,3 +50,13 @@ dependencies {
 room3 {
     schemaDirectory("$projectDir/schemas")
 }
+
+tasks.register<JavaExec>("checkPluginCatalog") {
+    group = "verification"
+    description = "Validate a local catalog using the host parser."
+    val tests = kotlin.targets.getByName("jvm").compilations.getByName("test")
+    classpath(tests.output.allOutputs, tests.runtimeDependencyFiles)
+    mainClass.set("crow.evilo.plugin.catalog.CheckPluginCatalogKt")
+    val catalog = providers.gradleProperty("catalogFile").orNull
+    if (catalog != null) args(rootProject.file(catalog).absolutePath)
+}

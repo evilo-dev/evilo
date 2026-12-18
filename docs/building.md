@@ -26,3 +26,43 @@ Use JDK 21. Android builds also need the Android SDK level in the version catalo
 | Core JVM tests | `./gradlew :evilo-core:jvmTest` |
 | App JVM tests | `./gradlew :evilo-app:jvmTest` |
 | Plugin SDK JVM tests (in `evilo-library`) | `./gradlew :jvmTest` |
+
+## Automated verification
+
+[Verify Kotlin Multiplatform](../.github/workflows/verify.yml) runs on pull
+requests, pushes to main and manual dispatch. It uses a fixed public test
+fixture for app configuration so fork PRs can run without repository secrets.
+The manual Android development build remains separate. Only use the official
+verification key for a distributable build.
+
+The matrix checks both JVM suites, desktop compilation, the
+[example catalog](example-catalog.json), Android shared code, JS and WasmJS
+shared code, and the ARM64 iOS simulator target on macOS. JVM test failures
+upload test reports for seven days. The matrix does not install apps or
+exercise playback on a device.
+
+## JVM benchmarks
+
+Run `:evilo-app:benchmarkMedia` with the same JDK and app configuration as the
+JVM tests. Close other CPU-intensive work before measuring.
+
+```sh
+./gradlew :evilo-app:benchmarkMedia --no-configuration-cache --console=plain
+```
+
+The task uses deterministic in-memory inputs, five warmup batches and fifteen
+measured batches. It reports median and interpolated p95 nanoseconds per
+operation, iteration counts and a checksum.
+
+| Workload | One operation |
+| --- | --- |
+| catalog-filter-sort-10000 | Filter 10,000 titles by author and sort matches by title |
+| chapter-groups-2000 | Project 2,000 chapters into groups and read a display title |
+| library-window | Calculate the fetch limit and slice a list with one extra row |
+
+Run at least three times per revision on the same machine. Compare matching
+workloads and checksums. Report the JDK, host, revisions and spread of the
+results. Database I/O, network latency and rendered frames are outside these
+measurements. Timings are diagnostic and have no CI pass threshold.
+
+For local plugin validation, see the [plugin developer quickstart](plugin-quickstart.md).

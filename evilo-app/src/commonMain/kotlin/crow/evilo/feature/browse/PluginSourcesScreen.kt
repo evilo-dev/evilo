@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,6 +44,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import crow.evilo.app.resources.*
+import crow.evilo.plugin.catalog.SourceAddressStatus
+import crow.evilo.plugin.catalog.SourceAddressValidator
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
@@ -115,10 +118,23 @@ internal fun PluginSourcesScreen(state: PluginHomeState, dispatch: (PluginHomeIn
 internal fun AddPluginSourceScreen(state: PluginHomeState, dispatch: (PluginHomeIntent) -> Unit) {
     var url by rememberSaveable { mutableStateOf("") }
     var allowHttp by rememberSaveable { mutableStateOf(false) }
+    val subscriptions = state.catalog.subscriptions
+    val validator = remember(subscriptions) { SourceAddressValidator(subscriptions.map { it.url }) }
+    val status = remember(url, allowHttp, validator) { validator.status(url, allowHttp) }
+    val hint = when (status) {
+        SourceAddressStatus.EMPTY -> Res.string.source_input_hint
+        SourceAddressStatus.INVALID -> Res.string.source_input_invalid
+        SourceAddressStatus.CREDENTIALS -> Res.string.source_input_credentials
+        SourceAddressStatus.NEEDS_HTTP_CONSENT -> Res.string.source_input_http
+        SourceAddressStatus.DUPLICATE -> Res.string.source_input_duplicate
+        SourceAddressStatus.READY -> Res.string.source_input_ready
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(EviloLayout.PagePadding),
         verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
         item { Text(stringResource(Res.string.source_description), style = MaterialTheme.typography.bodyMedium) }
         item { OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), enabled = state.canMutate, singleLine = true,
+            supportingText = { Text(stringResource(hint)) },
+            isError = status != SourceAddressStatus.EMPTY && status != SourceAddressStatus.READY,
             label = { Text(stringResource(Res.string.source_url)) }, leadingIcon = { Icon(EviloIcons.Link, null) },
             shape = MaterialTheme.shapes.medium, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)) }
         item {
@@ -134,7 +150,7 @@ internal fun AddPluginSourceScreen(state: PluginHomeState, dispatch: (PluginHome
                 style = MaterialTheme.typography.bodyMedium)
         }
         item { Button(onClick = { dispatch(PluginHomeIntent.AddSource(url.trim(), allowHttp)) }, modifier = Modifier.fillMaxWidth(), enabled = state.canMutate &&
-            (url.trim().startsWith("https://") || (allowHttp && url.trim().startsWith("http://")))) {
+            status == SourceAddressStatus.READY) {
             Text(stringResource(Res.string.source_add))
         } }
     }

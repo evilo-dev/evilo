@@ -308,13 +308,6 @@ class PluginCatalogRepository(
         }
     }
 
-    private fun sourceUrlIdentity(value: String): String {
-        val url = PluginUrlPolicy.check(value, allowHttp = true)
-        // Host spelling/default ports/root slash are equivalent; paths and queries remain server-owned.
-        return PluginUrlPolicy.origin(url) + url.encodedPath.ifEmpty { "/" } +
-            if ('?' in value) "?${url.encodedQuery}" else ""
-    }
-
     /** Adds the sources, their catalogs, and their version floors in one write. */
     private suspend fun publishSources(sources: List<CatalogSubscription>, catalogs: Map<String, PluginCatalog>) {
         val subscriptions = mutableState.value.subscriptions + sources
