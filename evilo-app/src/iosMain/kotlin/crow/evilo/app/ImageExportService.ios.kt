@@ -14,6 +14,7 @@ import platform.Foundation.NSUUID
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIDocumentPickerViewController
+import platform.UIKit.popoverPresentationController
 
 internal actual suspend fun validateOriginalImage(bytes: ByteArray) = withContext(Dispatchers.Default) {
     validatePluginImage(bytes)

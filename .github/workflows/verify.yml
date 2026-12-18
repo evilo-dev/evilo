@@ -52,14 +52,13 @@ jobs:
           distribution: zulu
           java-version: "21"
 
-      - name: Install the configured Android platform if missing
+      # The runner image ships the Android SDK with accepted licenses; AGP resolves
+      # minor-versioned platforms (such as platforms;android-37.0) automatically.
+      - name: Check the preinstalled Android SDK
         if: matrix.target == 'android'
         run: |
-          sdk=$(awk -F'"' '/^android-compileSdk = / {print $2}' gradle/libs.versions.toml)
-          [[ "$sdk" =~ ^[0-9]+$ ]]
-          if [[ ! -f "$ANDROID_HOME/platforms/android-$sdk/android.jar" ]]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-$sdk"
-          fi
+          test -n "$ANDROID_HOME" && test -d "$ANDROID_HOME" || { echo 'No Android SDK on the runner.'; exit 1; }
+          echo "Android SDK at $ANDROID_HOME"
 
       - name: Run Gradle tasks
         env:
