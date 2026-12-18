@@ -14,6 +14,20 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ReaderImageLayoutTest {
+    @Test fun restoreEverySourceImageAcrossLongChapterSpreadChanges() {
+        val state = imageState(2000)
+        for (spread in ReaderSpread.entries) {
+            val groups = readerDisplayGroups(state, ReaderSettings(layout = ReaderLayout.PAGED,
+                spread = spread), wideViewport = true)
+            repeat(2000) { image ->
+                val unit = requireNotNull(readerSourceImageUnit(state, image))
+                assertTrue(unit in groups[readerDisplayIndex(groups, unit)])
+            }
+            assertEquals(0, readerDisplayIndex(groups, 2000))
+            assertEquals(0, readerDisplayIndex(groups, -1))
+        }
+    }
+
     @Test fun sourceImageIdentitySurvivesSpreadsAndSeek() {
         val state = imageState(5)
         val groups = readerDisplayGroups(state, ReaderSettings(layout = ReaderLayout.PAGED,

@@ -215,8 +215,9 @@ class MediaLoadingPresentationSceneTest {
         val scene = ImageComposeScene(100, 300, coroutineContext = backgroundScope.coroutineContext) {
             CompositionLocalProvider(LocalDensity provides Density(1f)) {
                 EviloTheme(darkTheme = false) {
-                    Box(Modifier.windowInsetsPadding(WindowInsets(bottom = if (keyboard.value) 100 else 0))
-                        .onGloballyPositioned { parentHeight = it.size.height }) {
+                    // Measure the parent including its IME padding, not its padded content.
+                    Box(Modifier.onGloballyPositioned { parentHeight = it.size.height }
+                        .windowInsetsPadding(WindowInsets(bottom = if (keyboard.value) 100 else 0))) {
                         ReaderBottomBar(!keyboard.value,
                             modifier = Modifier.onGloballyPositioned { barHeight = it.size.height }, insets = bottom) {
                             Box(Modifier.fillMaxWidth().height(48.dp))

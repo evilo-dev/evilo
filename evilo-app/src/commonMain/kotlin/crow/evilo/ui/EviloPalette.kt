@@ -27,7 +27,18 @@ internal fun presetThemeColors(preset: ThemePreset): CustomThemeColors = when (p
     else -> CustomThemeColors()
 }
 
+private val lightMonochrome by lazy { buildEviloColorScheme(false, AppearanceSettings()) }
+private val darkMonochrome by lazy { buildEviloColorScheme(true, AppearanceSettings()) }
+
 internal fun eviloColorScheme(dark: Boolean, settings: AppearanceSettings = AppearanceSettings()): ColorScheme {
+    return when (settings.preset) {
+        ThemePreset.MONOCHROME, ThemePreset.BLACK, ThemePreset.WHITE ->
+            if (dark) darkMonochrome else lightMonochrome
+        else -> buildEviloColorScheme(dark, settings)
+    }
+}
+
+private fun buildEviloColorScheme(dark: Boolean, settings: AppearanceSettings): ColorScheme {
     val default = eviloBaseColorScheme(dark)
     // Retain explicitly saved teal and the dynamic preference's portable teal fallback.
     // New-install AppearanceSettings defaults to MONOCHROME.

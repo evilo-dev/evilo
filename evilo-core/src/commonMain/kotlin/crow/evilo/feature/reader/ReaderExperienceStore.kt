@@ -9,7 +9,6 @@ import crow.evilo.feature.library.mediaLibraryOpaqueId
 import crow.evilo.model.MediaKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -19,15 +18,13 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Displayed reading position belongs to the viewport; this state contains committed positions only. */
 data class ReaderExperienceState(
@@ -69,9 +66,14 @@ class ReaderExperienceStore(
     private val libraryQueue = MutableStateFlow(LibraryQueue())
     private val libraryWakeUp = Channel<Unit>(Channel.CONFLATED)
 
-    @OptIn(FlowPreview::class)
     private fun observeLibraryQueue() = scope.launch {
-        libraryWakeUp.receiveAsFlow().debounce(750L).collect {
+        for (signal in libraryWakeUp) {
+            // Wait for a quiet viewport, but bound the delay during continuous scrolling.
+            withTimeoutOrNull(5_000L) {
+                while (withTimeoutOrNull(750L) { libraryWakeUp.receive() } != null) {
+                    // Only the latest position per work is retained in libraryQueue.
+                }
+            }
             drainLibrary()
         }
     }

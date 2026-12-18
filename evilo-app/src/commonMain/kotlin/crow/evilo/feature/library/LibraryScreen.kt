@@ -81,6 +81,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 
 /** [completed] and [total] describe the running check. Nullable counts describe the last completed check. */
@@ -154,7 +156,8 @@ private fun MyHistory(
         }
     }
     val rows = query.page?.rows.orEmpty()
-    val groups = remember(rows) { rows.groupBy { it.readAtEpochMillis.utcDay() } }
+    val zone = TimeZone.currentSystemDefault()
+    val groups = remember(rows, zone) { rows.groupBy { it.readAtEpochMillis.libraryDay(zone) } }
     val removal = remember(library) { MyRemovalState() }
     MyLibraryList(modifier, paging.list, query.initialLoad, enabled, removal) {
         if (rows.isNotEmpty()) item("history-controls") {
@@ -178,7 +181,7 @@ private fun MyHistory(
             items(entries, key = { "history:${it.work.key.savedKey()}" }) { entry ->
                 MyWorkCard(entry.work, onClick = { onOpen(entry.work, MediaLibraryOpenTarget.Details) },
                     actionLabel = stringResource(Res.string.my_open_details), enabled = enabled,
-                    timestamp = entry.readAtEpochMillis.utcTime(),
+                    timestamp = entry.readAtEpochMillis.libraryTime(zone),
                     onResume = { onOpen(entry.work, MediaLibraryOpenTarget.Resume) },
                     onRemove = { removal.request = MyRemoval.History(entry.work) },
                     removeDescription = stringResource(Res.string.my_history_remove_work, entry.work.displayTitle()))
@@ -283,7 +286,7 @@ private fun MyChapterBookmarks(
             val chapterTitle = entry.displayChapterTitle()
             MyWorkCard(entry.work, onClick = { onOpen(entry.work, MediaLibraryOpenTarget.Chapter(entry.chapter.id)) },
                 actionLabel = stringResource(Res.string.my_chapter_bookmark_open), enabled = enabled, subtitle = chapterTitle,
-                timestamp = stringResource(Res.string.my_history_day, entry.addedAtEpochMillis.utcDay()),
+                timestamp = stringResource(Res.string.my_history_day, entry.addedAtEpochMillis.libraryDay()),
                 onRemove = { removal.request = MyRemoval.Bookmark(entry) },
                 removeDescription = stringResource(Res.string.my_chapter_bookmark_remove_named, chapterTitle))
         }
@@ -352,7 +355,7 @@ private fun MyUpdates(
             } else stringResource(if (reading) Res.string.my_updates_chapter_title else Res.string.my_updates_episode_title, chapter)
             MyWorkCard(entry.work, onClick = { onOpen(entry.work, MediaLibraryOpenTarget.Chapter(entry.chapter.id)) },
                 actionLabel = stringResource(Res.string.my_open_update), enabled = enabled,
-                subtitle = label, caption = stringResource(Res.string.my_updates_found_on, entry.discoveredAtEpochMillis.utcDay()))
+                subtitle = label, caption = stringResource(Res.string.my_updates_found_on, entry.discoveredAtEpochMillis.libraryDay()))
         }
         myQueryStatus("updates", query, enabled, paging::loadMore)
     }
@@ -719,5 +722,10 @@ private fun MediaLibraryWorkKey.savedKey(): String = buildString {
     }
 }
 
-private fun Long.utcDay(): String = Instant.fromEpochMilliseconds(this).toString().substringBefore('T')
-private fun Long.utcTime(): String = Instant.fromEpochMilliseconds(this).toString().substringAfter('T').take(5)
+internal fun Long.libraryDay(zone: TimeZone = TimeZone.currentSystemDefault()): String =
+    Instant.fromEpochMilliseconds(this).toLocalDateTime(zone).date.toString()
+
+internal fun Long.libraryTime(zone: TimeZone): String {
+    val local = Instant.fromEpochMilliseconds(this).toLocalDateTime(zone)
+    return local.hour.toString().padStart(2, '0') + ":" + local.minute.toString().padStart(2, '0')
+}

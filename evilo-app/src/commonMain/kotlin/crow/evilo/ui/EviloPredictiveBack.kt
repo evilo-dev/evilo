@@ -19,6 +19,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -64,7 +65,7 @@ internal class EviloBackTransitionState<T>(initialState: T, private val contentK
     }
 
     private var mounted by mutableStateOf(false)
-    private var handling by mutableStateOf(false)
+    private val handling = MutableStateFlow(false)
     private var handlingKey: Any? = null
     private val waitingKeys = mutableSetOf<Any?>()
     var ordinaryTransitionRunning by mutableStateOf(false)
@@ -106,21 +107,21 @@ internal class EviloBackTransitionState<T>(initialState: T, private val contentK
         if (!isCurrent()) { progress.collect { }; return }
         val key = contentKey(current)
         var consumed = false
-        if (handling) {
+        if (handling.value) {
             if (handlingKey == key || !waitingKeys.add(key)) { progress.collect { }; return }
             try {
                 progress.collect { }
                 consumed = true
                 // One completed waiter per route, even when several collectors
                 // wake after the previous return publishes its destination.
-                while (handling && isCurrent()) snapshotFlow { !handling || !isCurrent() }.first { it }
+                while (handling.value && isCurrent()) handling.first { !it }
                 currentCoroutineContext().ensureActive()
                 if (!isCurrent()) return
             } finally {
                 waitingKeys.remove(key)
             }
         }
-        handling = true
+        handling.value = true
         handlingKey = key
         try {
             if (!consumed) progress.collect { event ->
@@ -157,8 +158,8 @@ internal class EviloBackTransitionState<T>(initialState: T, private val contentK
                 previewBase = null
                 previewTarget = null
                 previewing = false
-                handling = false
                 handlingKey = null
+                handling.value = false
             }
         }
     }

@@ -48,6 +48,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -196,8 +199,20 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             !state.busy && state.error == null && state.access.none { it.status != PluginAccessStatus.READY } &&
             libraryResume?.failed == false
         val latestReadingWork by rememberUpdatedState(verifiedWork.takeIf { readingVisible && libraryResume?.failed == false })
-        if (active && verifiedKey != null) DisposableEffect(experienceStore, verifiedKey, chapter.id) {
-            onDispose { experienceStore.flushLibraryWrites() }
+        if (active && verifiedKey != null) {
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            DisposableEffect(experienceStore, verifiedKey, chapter.id, lifecycle) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                        experienceStore.flushLibraryWrites()
+                    }
+                }
+                lifecycle.addObserver(observer)
+                onDispose {
+                    lifecycle.removeObserver(observer)
+                    experienceStore.flushLibraryWrites()
+                }
+            }
         }
         val resume = libraryResume?.position
         val viewportReady = libraryResume != null
@@ -408,8 +423,14 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 if (active && currentImage != null && currentImage >= 0) ReaderPageLookahead(images, chapter.id,
                     state.content?.images.orEmpty().size, requestAt = { imageIndex ->
                         state.content?.images?.getOrNull(imageIndex)?.let { page ->
-                            readerImageRequest(images, page.imageUrl, page.headers, attempts[imageIndex] ?: 0,
-                                decodeWidth, decodeHeight, settings.fit == ReaderFit.PAGE || settings.crop == ReaderCrop.EDGE)
+                            val attempt = attempts[imageIndex] ?: 0
+                            val wholePage = settings.fit == ReaderFit.PAGE || settings.crop == ReaderCrop.EDGE
+                            key(imageIndex) {
+                                remember(images, page, attempt, decodeWidth, decodeHeight, wholePage) {
+                                    readerImageRequest(images, page.imageUrl, page.headers, attempt,
+                                        decodeWidth, decodeHeight, wholePage)
+                                }
+                            }
                         }
                     }, currentPage = currentImage, lookahead = imageSettings.settings.readerPrefetchPages)
                 val content: @Composable (Int, Dp) -> Unit = { unit, unitWidth ->

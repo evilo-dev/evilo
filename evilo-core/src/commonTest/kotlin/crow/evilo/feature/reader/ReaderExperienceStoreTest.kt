@@ -102,6 +102,53 @@ class ReaderExperienceStoreTest {
     }
 
     @Test
+    fun continuousMovementCheckpointsThenSavesTheFinalQuietViewport() = runTest {
+        val repository = Repository()
+        val library = MemoryMediaLibraryStore()
+        val store = ReaderExperienceStore(repository, this, guideRepository = repository, library = library)
+        val work = libraryWork(MediaKind.NOVEL)
+        try {
+            store.initialize()
+            repeat(20) { index ->
+                store.recordReading(work, "chapter", 100L + index, textCharacter = index)
+                advanceTimeBy(500)
+                runCurrent()
+                val expected = when (index) {
+                    in 0..8 -> null
+                    in 9..18 -> 9
+                    else -> 19
+                }
+                assertEquals(expected, library.position(work.key).first()?.textCharacter)
+            }
+            store.recordReading(work, "chapter", 120L, textCharacter = 20)
+            advanceTimeBy(750)
+            runCurrent()
+            assertEquals(20, library.position(work.key).first()?.textCharacter)
+        } finally { store.close() }
+    }
+
+    @Test
+    fun backgroundFlushPersistsLatestOffsetBeforeDebounceAndAllowsResume() = runTest {
+        val repository = Repository()
+        val library = MemoryMediaLibraryStore()
+        val store = ReaderExperienceStore(repository, this, guideRepository = repository, library = library)
+        val work = libraryWork(MediaKind.MANGA)
+        try {
+            store.initialize()
+            store.recordReading(work, "first", 100L, imageIndex = 99, offset = 421)
+            store.flushLibraryWrites()
+            store.flushLibraryWrites()
+            runCurrent()
+            assertEquals(421, library.position(work.key).first()?.offset)
+            store.recordReading(work, "next", 101L, imageIndex = 0)
+            assertEquals("next", store.loadLibraryPosition(work.key)?.chapterId)
+            advanceTimeBy(5000)
+            runCurrent()
+            assertEquals("next", library.position(work.key).first()?.chapterId)
+        } finally { store.close() }
+    }
+
+    @Test
     fun libraryNeverUsesLegacyPositionsAndCommitsOnlySuppliedReadingCoordinates() = runTest {
         val repository = Repository().also { it.readerPositions.value = listOf(progress(44)) }
         val library = MemoryMediaLibraryStore()

@@ -31,6 +31,8 @@ internal data class ReaderZoomState(val scale: Float = 1f, val offset: Offset = 
         if (!zoom.isFinite() || zoom <= 0f || !pan.x.isFinite() || !pan.y.isFinite() ||
             !focal.x.isFinite() || !focal.y.isFinite()) return this
         val next = (scale * zoom).coerceIn(1f, 4f)
+        // Clamping pan to -0f changes Offset's packed value even at the origin.
+        if (next == 1f) return ReaderZoomState()
         val center = Offset(size.width / 2f, size.height / 2f)
         val relative = focal - center
         val candidate = offset * (next / scale) + relative * (1f - next / scale) + pan

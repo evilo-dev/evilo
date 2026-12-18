@@ -50,6 +50,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.eviloCore)
+            implementation(libs.kotlinx.datetime)
             implementation(libs.compose.animation)
             implementation(libs.aboutlibraries.core)
             implementation(libs.compose.ui.backhandler)

@@ -22,7 +22,7 @@
     <string name="my_cancel">Cancel</string>
     <string name="my_untitled_work">Untitled work</string>
     <string name="my_kind_and_time">%1$s · %2$s</string>
-    <string name="my_history_day">%1$s (UTC)</string>
+    <string name="my_history_day">%1$s</string>
     <string name="my_history_empty">No reading history yet</string>
     <string name="my_history_empty_description">Manga and novels appear here after you read them, even if they are not favorites.</string>
     <string name="my_history_filtered_empty">No history for this type</string>
@@ -62,7 +62,7 @@
     <string name="my_updates_new_episode">New episode</string>
     <string name="my_updates_chapter_title">New chapter: %1$s</string>
     <string name="my_updates_episode_title">New episode: %1$s</string>
-    <string name="my_updates_found_on">Found %1$s (UTC)</string>
+    <string name="my_updates_found_on">Found %1$s</string>
     <string name="my_chapter_bookmarks">Chapters</string>
     <string name="my_chapter_bookmarks_empty">No saved chapters yet</string>
     <string name="my_chapter_bookmarks_hint">Use the bookmark button next to a chapter in work details.</string>

@@ -636,6 +636,34 @@ class MediaBrowserControllerTest {
     }
 
     @Test
+    fun emptySearchCanAdvanceRetryTheSamePageAndRefreshFromPageOne() = runTest {
+        val pages = mutableListOf<Int>()
+        val session = FakeSession { operation ->
+            pages += operation.page
+            when {
+                operation.page == 1 -> PluginResult(items = emptyList(), hasNextPage = true)
+                pages.size == 2 -> error("Temporary failure")
+                operation.page == 2 -> PluginResult(items = emptyList(), hasNextPage = true)
+                else -> PluginResult(items = listOf(item("found")), hasNextPage = false)
+            }
+        }
+        val controller = MediaBrowserController(session, MediaKind.MANGA, this)
+        try {
+            controller.dispatch(MediaBrowserIntent.OpenSearch); runCurrent()
+            controller.dispatch(MediaBrowserIntent.SubmitSearch("books")); runCurrent()
+            controller.dispatch(MediaBrowserIntent.LoadMore); runCurrent()
+            assertEquals("Temporary failure", controller.state.value.error)
+            controller.dispatch(MediaBrowserIntent.Retry); runCurrent()
+            assertEquals(2, controller.state.value.searchPage)
+            controller.dispatch(MediaBrowserIntent.LoadMore); runCurrent()
+            assertEquals(item("found"), controller.state.value.items.single())
+            controller.dispatch(MediaBrowserIntent.LoadMore); runCurrent()
+            controller.dispatch(MediaBrowserIntent.RefreshList); runCurrent()
+            assertEquals(listOf(1, 2, 2, 3, 1), pages)
+        } finally { controller.close() }
+    }
+
+    @Test
     fun detailsBackRestoresPaginationErrorInsteadOfClearingIt() = runTest {
         val selected = item("a")
         val session = FakeSession { operation -> when (operation.operation) {
@@ -959,6 +987,7 @@ class MediaBrowserControllerTest {
             PluginFilterField("provider", PluginLabel("Provider"), control = PluginFilterControl.TOGGLE,
                 defaultValue = PluginFilterValue(toggle = false)),
             PluginFilterField("local", PluginLabel("Local"), scope = PluginFilterScope.LOCAL,
+                localMetadataKey = "provider.complete",
                 control = PluginFilterControl.TOGGLE, defaultValue = PluginFilterValue(toggle = false)),
         ))))
         fun item(id: String) = MediaItem(MediaId("test.plugin", MediaKind.MANGA, id), id, "https://media.example.com/$id")
