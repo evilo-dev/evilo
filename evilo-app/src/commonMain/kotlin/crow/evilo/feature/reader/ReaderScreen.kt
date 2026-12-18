@@ -5,101 +5,91 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.collectAsState
-import crow.evilo.feature.library.MediaLibraryPosition
-import crow.evilo.feature.library.MediaLibraryWorkSnapshot
-import crow.evilo.feature.library.installationKey
-import crow.evilo.font.FontSettingsStore
-import crow.evilo.plugin.api.PluginAccessStatus
-import crow.evilo.model.MediaKind
-import org.koin.compose.koinInject
-import kotlin.time.Clock
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import crow.evilo.app.SessionImages
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import crow.evilo.app.resources.*
-import crow.evilo.ui.EviloAsyncImage
+import crow.evilo.app.SessionImages
+import crow.evilo.feature.library.installationKey
+import crow.evilo.feature.library.MediaLibraryPosition
+import crow.evilo.feature.library.MediaLibraryWorkSnapshot
+import crow.evilo.font.FontSettingsStore
+import crow.evilo.model.MediaKind
+import crow.evilo.plugin.api.PluginAccessStatus
 import crow.evilo.ui.EviloAnimatedText
-import crow.evilo.ui.EviloEllipsisText
+import crow.evilo.ui.EviloAsyncImage
+import crow.evilo.ui.EviloBarTransition
 import crow.evilo.ui.EviloIcons
+import crow.evilo.ui.eviloImeVisible
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloRetryState
@@ -107,15 +97,14 @@ import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.ImagePresentation
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloToastState
-import crow.evilo.ui.EviloBarTransition
-import crow.evilo.ui.eviloImeVisible
+import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
 private data class ReaderLibraryResume(val position: MediaLibraryPosition? = null, val failed: Boolean = false)
 private data class ReaderMangaViewport(val imageIndex: Int, val offset: Int)
@@ -140,39 +129,14 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
     onSettings: () -> Unit, onPluginDetails: (() -> Unit)?, onRetry: () -> Unit,
     installationKey: String = "", onAccess: () -> Unit = {}, guideSession: ReaderGuideSession? = null,
     guideEnabled: Boolean = true, onAccessInteraction: (String, String) -> Unit = { _, _ -> },
-    libraryWork: MediaLibraryWorkSnapshot? = null) {
+    verifiedWork: MediaLibraryWorkSnapshot?, experienceStore: ReaderExperienceStore) {
     val index = state.chapterIndex ?: return
     val chapter = state.chapters.getOrNull(index) ?: return
-    val matchedWork = libraryWork?.takeIf {
-        it.key.mediaId == state.selectedItem?.id && it.key.mediaId == chapter.itemId && it.key.mediaId.kind == state.kind &&
-            it.key.installationKey == installationKey && it.key.publisherId == session.verifiedPublisherId
-    }
-    val experienceStore = koinInject<ReaderExperienceStore>()
-    val isPureStreamContent = state.content != null &&
-        state.content!!.streams.isNotEmpty() &&
-        state.content!!.text.isNullOrEmpty() &&
-        state.content!!.images.isEmpty()
-    if (state.kind == MediaKind.ANIME || state.kind == MediaKind.FILM || isPureStreamContent) {
-        AnimePlayerScreen(
-            experienceStore = experienceStore,
-            libraryWork = matchedWork?.takeIf { state.kind == MediaKind.ANIME || state.kind == MediaKind.FILM },
-            state = state,
-            session = session,
-            settings = settings,
-            onChapter = onChapter,
-            onBack = onBack,
-            onRetry = onRetry,
-            onAccess = onAccess,
-            onAccessInteraction = onAccessInteraction,
-        )
-        return
-    }
     val imageSettingsStore = koinInject<ImageSettingsStore>()
     val imageSettings by imageSettingsStore.state.collectAsState()
     val experience by experienceStore.state.collectAsState()
     val fontState by koinInject<FontSettingsStore>().state.collectAsState()
     val work = remember(installationKey, state.selectedItem?.id) { readerWorkKey(installationKey, state) }
-    val verifiedWork = matchedWork?.takeIf { state.kind == MediaKind.MANGA || state.kind == MediaKind.NOVEL }
     val verifiedKey = verifiedWork?.key
     val localGuideSession = remember(experienceStore) { ReaderGuideSession() }
     val guide = guideSession ?: localGuideSession
@@ -592,212 +556,6 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                     style = MaterialTheme.typography.labelMedium, identity = listOf(work, chapter.id))
             }
         }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ReaderToolbar(title: String, chapter: String, visible: Boolean, onBack: () -> Unit, onClose: () -> Unit,
-    onSettings: () -> Unit, onChapters: () -> Unit, insets: WindowInsets) {
-    Surface(color = crow.evilo.ui.eviloAppBarColor(MaterialTheme.colorScheme),
-        shadowElevation = if (visible) crow.evilo.ui.EviloElevation.AppBar else crow.evilo.ui.EviloElevation.Flat) {
-        Column(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
-        EviloBarTransition(visible) {
-        TopAppBar(title = {
-            Column {
-                EviloEllipsisText(title, maxLines = 1, style = MaterialTheme.typography.titleMedium)
-                EviloEllipsisText(chapter, maxLines = 1, style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }, navigationIcon = { IconButton(onClick = onBack) { Icon(EviloIcons.Back, stringResource(Res.string.source_back)) } },
-            actions = {
-                IconButton(onClick = onChapters) { Icon(EviloIcons.Book, stringResource(Res.string.plan_chapter_picker)) }
-                IconButton(onClick = onSettings) { Icon(EviloIcons.Settings, stringResource(Res.string.reader_settings)) }
-                IconButton(onClick = onClose) { Icon(EviloIcons.Close, stringResource(Res.string.source_disconnect)) }
-            }, colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent),
-            windowInsets = WindowInsets(0, 0, 0, 0))
-        }
-        }
-    }
-}
-
-@Composable
-private fun NovelReaderControls(
-    state: MediaBrowserState,
-    chapterTitle: String,
-    position: State<Int>,
-    count: Int,
-    enabled: Boolean,
-    onPage: (Int) -> Unit,
-    onChapter: (Int) -> Unit,
-    onChapters: () -> Unit,
-    onSettings: () -> Unit,
-) {
-    val chapter = state.chapterIndex ?: return
-    val adjacent = remember(state.chapters, chapter) {
-        chapterAdjacentIndex(state.chapters, chapter, -1) to chapterAdjacentIndex(state.chapters, chapter, 1)
-    }
-    val labelIdentity = listOf(state.selectedItem?.id, state.chapters.getOrNull(chapter)?.id)
-    var target by remember(state.chapterIndex, count, enabled) { mutableStateOf<Float?>(null) }
-    val seekInteraction = remember(state.chapterIndex, count, enabled) {
-        androidx.compose.foundation.interaction.MutableInteractionSource()
-    }
-    LaunchedEffect(seekInteraction) {
-        seekInteraction.interactions.collect { event ->
-            if (event is androidx.compose.foundation.interaction.DragInteraction.Cancel) target = null
-        }
-    }
-    val scheme = MaterialTheme.colorScheme
-    val displayPage = if (count > 0) {
-        (target?.let { kotlin.math.round(it).toInt() } ?: position.value).coerceIn(0, count - 1) + 1
-    } else 0
-    val percent = if (count > 0) (displayPage * 100) / count.coerceAtLeast(1) else 0
-
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Surface(
-            modifier = Modifier
-                .widthIn(max = EviloLayout.ReaderMaxWidth)
-                .fillMaxWidth()
-                .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-            color = scheme.surfaceContainerHigh.copy(alpha = 0.96f),
-            border = BorderStroke(EviloLayout.BorderWidth, scheme.outlineVariant.copy(alpha = 0.55f)),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = EviloSpacing.Large, vertical = EviloSpacing.Medium),
-                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                ) {
-                    EviloEllipsisText(
-                        chapterTitle,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (count > 0) {
-                        EviloAnimatedText(
-                            stringResource(Res.string.reader_novel_position, displayPage, count, percent),
-                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                            color = scheme.primary,
-                            identity = labelIdentity,
-                        )
-                    }
-                }
-                if (count > 1) {
-                    androidx.compose.material3.Slider(
-                        value = target ?: position.value.toFloat(),
-                        onValueChange = { target = it },
-                        onValueChangeFinished = {
-                            if (enabled) target?.let { onPage(kotlin.math.round(it).toInt().coerceIn(0, count - 1)) }
-                            target = null
-                        },
-                        valueRange = 0f..(count - 1).toFloat(),
-                        enabled = enabled,
-                        interactionSource = seekInteraction,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    androidx.compose.material3.TextButton(
-                        onClick = { adjacent.first?.let(onChapter) },
-                        enabled = enabled && adjacent.first != null && !state.busy,
-                    ) {
-                        Icon(EviloIcons.PreviousChapter, null, Modifier.padding(end = 4.dp))
-                        Text(stringResource(Res.string.source_previous_chapter), maxLines = 1)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                        IconButton(onClick = onChapters, enabled = enabled) {
-                            Icon(EviloIcons.Book, stringResource(Res.string.novel_chapters))
-                        }
-                        IconButton(onClick = onSettings, enabled = enabled) {
-                            Icon(EviloIcons.Font, stringResource(Res.string.novel_typography))
-                        }
-                    }
-                    androidx.compose.material3.TextButton(
-                        onClick = { adjacent.second?.let(onChapter) },
-                        enabled = enabled && adjacent.second != null && !state.busy,
-                    ) {
-                        Text(stringResource(Res.string.source_next_chapter), maxLines = 1)
-                        Icon(EviloIcons.NextChapter, null, Modifier.padding(start = 4.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReaderControls(state: MediaBrowserState, position: State<Int>, count: Int, images: SessionImages,
-    reverse: Boolean, enabled: Boolean, onPage: (Int) -> Unit, onChapter: (Int) -> Unit,
-    showPreview: Boolean, novel: Boolean, attemptFor: (Int) -> Int, onReload: (Int) -> Unit) {
-    val chapter = state.chapterIndex ?: return
-    val adjacent = remember(state.chapters, chapter) {
-        chapterAdjacentIndex(state.chapters, chapter, -1) to chapterAdjacentIndex(state.chapters, chapter, 1)
-    }
-    val groupEntries = remember(state.chapters, chapter) {
-        val projection = chapterGroups(state.chapters)
-        val current = projection.entries.firstOrNull { it.sourceIndex == chapter }
-        if (projection.groups.isEmpty()) projection.entries else projection.entries.filter { it.groupId == current?.groupId }
-    }
-    val groupPosition = groupEntries.indexOfFirst { it.sourceIndex == chapter }.coerceAtLeast(0)
-    val labelIdentity = listOf(state.selectedItem?.id, state.chapters.getOrNull(chapter)?.id)
-    var novelTarget by remember(state.chapterIndex, count, enabled) { mutableStateOf<Float?>(null) }
-    val seekInteraction = remember(state.chapterIndex, count, enabled) { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    LaunchedEffect(seekInteraction) { seekInteraction.interactions.collect { event ->
-        if (event is androidx.compose.foundation.interaction.DragInteraction.Cancel) novelTarget = null
-    } }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Column(Modifier.widthIn(max = EviloLayout.ReaderMaxWidth).fillMaxWidth().padding(horizontal = EviloSpacing.Large),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            if (showPreview && count > 0) ReaderPageThumbnails(state, position.value, count, images, reverse, enabled,
-                onPage, attemptFor, onReload)
-            if (count > 1 && position.value == count - 1) EviloAnimatedText(
-                stringResource(Res.string.reader_last_page),
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
-                identity = labelIdentity)
-            if (count > 0) EviloAnimatedText(if (novel) stringResource(Res.string.reader_section_position, position.value + 1, count)
-                else readerUnitLabel(state, position.value.coerceIn(0, count - 1), count),
-                Modifier.padding(top = EviloSpacing.Small), style = MaterialTheme.typography.labelMedium,
-                identity = labelIdentity)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                ReaderChapterButton(onClick = { adjacent.first?.let(onChapter) }, enabled = enabled && adjacent.first != null && !state.busy) {
-                    Icon(EviloIcons.PreviousChapter, stringResource(Res.string.source_previous_chapter))
-                }
-                Box(Modifier.weight(1f)) {
-                    if (count > 1 && !novel) ReaderProgressScrubber(state, position, count, images, reverse, enabled, onPage, attemptFor)
-                    else if (count > 1) androidx.compose.material3.Slider(value = novelTarget ?: position.value.toFloat(),
-                        onValueChange = { novelTarget = it }, onValueChangeFinished = {
-                            if (enabled) novelTarget?.let { onPage(kotlin.math.round(it).toInt().coerceIn(0, count - 1)) }
-                            novelTarget = null
-                        }, valueRange = 0f..(count - 1).toFloat(), enabled = enabled, interactionSource = seekInteraction)
-                }
-                ReaderChapterButton(onClick = { adjacent.second?.let(onChapter) }, enabled = enabled && adjacent.second != null && !state.busy) {
-                    Icon(EviloIcons.NextChapter, stringResource(Res.string.source_next_chapter))
-                }
-            }
-            EviloAnimatedText(stringResource(Res.string.reader_chapter_position, groupPosition + 1, groupEntries.size),
-                style = MaterialTheme.typography.labelSmall, identity = labelIdentity)
-        }
-    }
-}
-
-@Composable
-private fun ReaderChapterButton(onClick: () -> Unit, enabled: Boolean, content: @Composable () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(shape = CircleShape, color = scheme.surfaceContainerHigh.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.45f))) {
-        IconButton(onClick = onClick, enabled = enabled, content = content)
     }
 }
 

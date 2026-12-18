@@ -1,27 +1,25 @@
 package crow.evilo.feature.reader
 
-import androidx.compose.material3.TextButton
-
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,15 +29,16 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,19 +46,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import crow.evilo.app.SessionImages
+import androidx.compose.ui.unit.Dp
 import crow.evilo.app.resources.*
+import crow.evilo.app.SessionImages
 import crow.evilo.model.MediaItem
-import crow.evilo.model.MediaKind
 import crow.evilo.plugin.api.PluginConfiguration
-import crow.evilo.plugin.api.PluginFilterValue
 import crow.evilo.plugin.api.PluginFilterScope
+import crow.evilo.plugin.api.PluginFilterValue
 import crow.evilo.plugin.api.resolvePluginFilters
 import crow.evilo.search.SearchHistoryScope
 import crow.evilo.ui.EviloBarTransition
@@ -69,19 +67,19 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloLoadingState
 import crow.evilo.ui.EviloMotion
+import crow.evilo.ui.EviloPageFooter
 import crow.evilo.ui.EviloSpacing
-import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.eviloTransitionInput
 import crow.evilo.ui.eviloVerticalEdgeFade
-import kotlinx.coroutines.Job
+import crow.evilo.ui.LocalEviloPageActive
+import crow.evilo.ui.pageFooterState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
-
-private enum class CatalogFooterPhase { ERROR, LOADING, PULL, MORE, END }
 
 private data class CatalogProjection(val source: List<MediaItem>, val visible: List<MediaItem>)
 
@@ -357,28 +355,21 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                 }
                             }
                             item(key = "catalog-footer", span = { GridItemSpan(maxLineSpan) }) {
-                                val footerPhase = when {
-                                    state.error != null -> CatalogFooterPhase.ERROR
-                                    loading == CatalogLoadingPlacement.FOOTER -> CatalogFooterPhase.LOADING
-                                    loading == CatalogLoadingPlacement.PULL -> CatalogFooterPhase.PULL
-                                    state.hasNextPage -> CatalogFooterPhase.MORE
-                                    else -> CatalogFooterPhase.END
-                                }
+                                val footerPhase = pageFooterState(
+                                    loading = loading == CatalogLoadingPlacement.FOOTER,
+                                    failed = state.error != null,
+                                    hasMore = state.hasNextPage,
+                                    refreshing = loading == CatalogLoadingPlacement.PULL,
+                                    showEnd = true,
+                                )
                                 EviloContentTransition(footerPhase to state, modifier = Modifier.fillMaxWidth(),
                                     contentKey = { it.first }, label = "catalog-footer") { (phase, displayed) ->
-                                    Box(Modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
-                                        contentAlignment = Alignment.Center) {
-                                        when (phase) {
-                                            CatalogFooterPhase.ERROR -> MediaLoadFailure(displayed, onRetry)
-                                            CatalogFooterPhase.LOADING -> LoadingIndicator(
-                                                Modifier.size(EviloLayout.InlineLoadingIndicatorSize), color = colors.primary)
-                                            CatalogFooterPhase.PULL -> Unit
-                                            CatalogFooterPhase.MORE -> OutlinedButton(onClick = { if (active) onMore() }, enabled = active) {
-                                                Text(stringResource(Res.string.source_load_more))
-                                            }
-                                            CatalogFooterPhase.END -> Text(stringResource(Res.string.source_results_end),
-                                                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                                        }
+                                    EviloPageFooter(phase, mediaCatalogCanLoadMore(state, active) &&
+                                        displayed.itemsIdentity == state.itemsIdentity && displayed.searchPage == state.searchPage,
+                                        stringResource(Res.string.source_load_more), onMore,
+                                        modifier = Modifier.animateContentSize(EviloMotion.componentSpec()),
+                                        endLabel = stringResource(Res.string.source_results_end)) {
+                                        MediaLoadFailure(displayed, onRetry)
                                     }
                                 }
                             }
