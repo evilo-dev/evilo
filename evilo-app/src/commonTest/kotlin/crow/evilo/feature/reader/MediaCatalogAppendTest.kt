@@ -1,5 +1,7 @@
 package crow.evilo.feature.reader
 
+import crow.evilo.model.MediaId
+import crow.evilo.model.MediaItem
 import crow.evilo.model.MediaKind
 import crow.evilo.plugin.api.PluginFilterValue
 import kotlin.test.Test
