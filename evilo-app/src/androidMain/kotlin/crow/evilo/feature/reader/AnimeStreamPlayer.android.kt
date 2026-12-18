@@ -47,7 +47,7 @@ internal actual fun PlatformInlineVideoSurface(
     var videoHeight by remember(url) { mutableIntStateOf(0) }
     var textureViewRef by remember { mutableStateOf<TextureView?>(null) }
 
-    val player = remember(context, url, headers) {
+    val player = remember(context, url, headers, controller) {
         val httpFactory = DefaultHttpDataSource.Factory()
             .setDefaultRequestProperties(headers)
             .setAllowCrossProtocolRedirects(true)
@@ -67,6 +67,7 @@ internal actual fun PlatformInlineVideoSurface(
                 controller.isBuffering = playbackState == Player.STATE_BUFFERING
                 val dur = player.duration
                 if (dur > 0L) controller.durationMs = dur
+                if (playbackState == Player.STATE_ENDED) controller.markEnded()
                 controller.bufferedMs = player.bufferedPosition.coerceAtLeast(0L)
             }
 
@@ -106,8 +107,8 @@ internal actual fun PlatformInlineVideoSurface(
 
         player.playbackParameters = PlaybackParameters(controller.playbackSpeed)
         player.volume = if (controller.muted) 0f else 1f
-        player.setMediaItem(MediaItem.fromUri(url))
-        player.playWhenReady = true
+        player.setMediaItem(MediaItem.fromUri(url), controller.startPositionMs)
+        player.playWhenReady = controller.startPlaying && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         player.prepare()
 
         onDispose {

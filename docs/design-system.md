@@ -364,9 +364,9 @@ kind's query, source filter, and scroll position. Opening an installed plugin
 leaves the root capsule behind for catalog, search, work details, and reading.
 
 History, Updates, and Favorites show only the current type. Clearing History
-removes that type's history without clearing reading positions. Anime and film/TV
-show an empty history with an explanation: external players do not report what
-was watched. Manga and novel Favorites switch between Bookshelf (favorite works)
+removes that type's history and retains reading and playback positions. Anime and
+film/TV history shows progress reported by the inline player. Opening a link
+in an external player leaves the saved progress unchanged. Manga and novel Favorites switch between Bookshelf (favorite works)
 and Chapters (independent chapter bookmarks). Work details has a separate bookmark button beside each supported chapter. Video Favorites lists works only.
 Details, Resume, and exact chapter/episode are distinct row actions. A direct
 Resume or chapter launch returns to the originating list; opening a reader from
@@ -453,6 +453,12 @@ installation still requires approval.
     ±10s seek, MD3 Expressive video scrubber with buffered track, mute, fullscreen landscape
     mode, and playback speed/scale settings sheet), and a below-player area with Episodes
     grid (`选集`) plus a conditional Comments (`评论`) tab shown only when declared by the plugin.
+    Resume opens the most recently watched episode at the saved time. Replay
+    starts a finished episode at zero. Switching streams carries the playhead,
+    speed, mute and scale settings to the replacement player. Retry uses the
+    selected stream and rechecks authorization. Automatic advance is enabled
+    by default and can be disabled in player settings. It follows source order
+    within the current episode group and stops at the end of the group.
   - **Novels** use a typography-first bottom bar (chapter title, page + percentage, MD3
     slider, and quick chapter/typography controls) and place text appearance before reading
     mode in settings without manga-only image controls or "区块" labels.
@@ -823,5 +829,4 @@ installation still requires approval.
   stops when the browser requests reduced motion.
 
 These are implementation rules, not a claim that every platform has been built
-or visually inspected. Offline downloads, synchronization, and video resume
-are outside this implementation.
+or visually inspected. Offline downloads and synchronization remain out of scope.

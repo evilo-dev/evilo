@@ -1,0 +1,10 @@
+<resources>
+    <string name="video_auto_next">Play next episode automatically</string>
+    <string name="video_resume">Resume playback</string>
+    <string name="video_replay">Replay</string>
+    <string name="video_resume_error">Could not load playback history. Progress will not be saved this time.</string>
+    <string name="video_completed">Watched</string>
+    <string name="video_resume_title">Resume %1$s</string>
+    <string name="video_replay_title">Replay %1$s</string>
+    <string name="video_unapproved">This stream could not be approved. Retry or select another stream.</string>
+</resources>

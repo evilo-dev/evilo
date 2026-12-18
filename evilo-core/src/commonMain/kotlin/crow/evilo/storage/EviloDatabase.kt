@@ -128,7 +128,7 @@ abstract class RoomPluginCatalogStore : PluginCatalogStore {
         MediaLibraryWorkEntity::class, MediaLibraryFavoriteEntity::class, MediaLibraryPositionEntity::class,
         MediaLibraryHistoryEntity::class, MediaLibraryChapterEntity::class, MediaLibraryStateEntity::class,
         MediaLibraryBookmarkEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @ConstructedBy(EviloDatabaseConstructor::class)
@@ -199,6 +199,14 @@ abstract class EviloDatabase : RoomDatabase() {
                     CREATE INDEX IF NOT EXISTS `index_media_library_bookmarks_addedAtEpochMillis_workKey_chapterId`
                     ON `media_library_bookmarks` (`addedAtEpochMillis` DESC, `workKey` ASC, `chapterId` ASC)
                 """)
+            }
+        }
+
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                connection.executeSQL("ALTER TABLE `media_library_positions` ADD COLUMN `videoPositionMs` INTEGER")
+                connection.executeSQL("ALTER TABLE `media_library_positions` ADD COLUMN `videoDurationMs` INTEGER")
+                connection.executeSQL("ALTER TABLE `media_library_positions` ADD COLUMN `videoCompleted` INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

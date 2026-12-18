@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import crow.evilo.app.resources.*
+import crow.evilo.feature.reader.formatVideoTime
 import crow.evilo.feature.browse.HomeCapsuleClearance
 import crow.evilo.feature.browse.homeNavigation
 import crow.evilo.feature.browse.mediaKindLabel
@@ -148,15 +149,6 @@ private fun MyHistory(
     enabled: Boolean,
     modifier: Modifier,
 ) {
-    if (kind !in ReadingKinds) {
-        MyLibraryList(modifier, rememberLazyListState(), loading = false, enabled = enabled) {
-            item("video-history-empty") {
-                EviloEmptyState(EviloIcons.History, stringResource(Res.string.my_video_history_empty),
-                    stringResource(Res.string.my_video_history_description))
-            }
-        }
-        return
-    }
     val paging = rememberMyPaging()
     val query = rememberMyQuery(library, kind, paging) { limit ->
         library.historyWindow(kind, limit)
@@ -176,8 +168,9 @@ private fun MyHistory(
             }
         }
         if (rows.isEmpty() && !query.loading && !query.failed) item("history-empty") {
-            EviloEmptyState(EviloIcons.History, stringResource(Res.string.my_history_empty),
-                stringResource(Res.string.my_history_empty_description))
+            EviloEmptyState(EviloIcons.History,
+                stringResource(if (kind in ReadingKinds) Res.string.my_history_empty else Res.string.my_video_history_empty),
+                stringResource(if (kind in ReadingKinds) Res.string.my_history_empty_description else Res.string.my_video_history_description))
         }
         groups.forEach { (day, entries) ->
             item("history-day:$day") {
@@ -188,6 +181,12 @@ private fun MyHistory(
                 MyWorkCard(entry.work, onClick = { onOpen(entry.work, MediaLibraryOpenTarget.Details) },
                     actionLabel = stringResource(Res.string.my_open_details), enabled = enabled,
                     timestamp = entry.readAtEpochMillis.libraryTime(zone),
+                    caption = entry.position.videoPositionMs?.let { ms ->
+                        val duration = entry.position.videoDurationMs?.let { " / " + formatVideoTime(it) }.orEmpty()
+                        val status = if (entry.position.videoCompleted) stringResource(Res.string.video_completed) else formatVideoTime(ms) + duration
+                        "$status · ${entry.position.chapterId}"
+                    },
+                    completed = entry.position.videoCompleted,
                     onResume = { onOpen(entry.work, MediaLibraryOpenTarget.Resume) },
                     onRemove = { removal.request = MyRemoval.History(entry.work) },
                     removeDescription = stringResource(Res.string.my_history_remove_work, entry.work.displayTitle()))
@@ -537,13 +536,12 @@ private fun MyFavoriteRow(
     enabled: Boolean,
     onRemove: () -> Unit,
 ) {
-    val resumable = if (work.key.mediaId.kind in ReadingKinds) {
-        val flow = remember(library, work.key) { library.position(work.key).catch { emit(null) } }
-        flow.collectAsState(initial = null).value != null
-    } else false
+    val flow = remember(library, work.key) { library.position(work.key).catch { emit(null) } }
+    val position = flow.collectAsState(initial = null).value
     MyWorkCard(work, onClick = { onOpen(work, MediaLibraryOpenTarget.Details) },
         actionLabel = stringResource(Res.string.my_open_details), enabled = enabled,
-        onResume = if (resumable) ({ onOpen(work, MediaLibraryOpenTarget.Resume) }) else null,
+        completed = position?.videoCompleted == true,
+        onResume = if (position != null) ({ onOpen(work, MediaLibraryOpenTarget.Resume) }) else null,
         onRemove = onRemove, removeDescription = stringResource(Res.string.my_favorites_remove_work, work.displayTitle()))
 }
 
@@ -557,6 +555,7 @@ private fun MyWorkCard(
     timestamp: String? = null,
     subtitle: String? = null,
     caption: String? = null,
+    completed: Boolean = false,
     onResume: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     removeDescription: String? = null,
@@ -588,9 +587,17 @@ private fun MyWorkCard(
             if (onResume != null || onRemove != null) {
                 FlowRow(Modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Small), horizontalArrangement = Arrangement.End) {
                     if (onResume != null) {
-                        val description = stringResource(Res.string.my_continue_work, title)
+                        val description = stringResource(when {
+                            kind in ReadingKinds -> Res.string.my_continue_work
+                            completed -> Res.string.video_replay_title
+                            else -> Res.string.video_resume_title
+                        }, title)
                         TextButton(onClick = onResume, enabled = enabled, modifier = Modifier.semantics { contentDescription = description }) {
-                            Text(stringResource(Res.string.my_continue_reading))
+                            Text(stringResource(when {
+                                kind in ReadingKinds -> Res.string.my_continue_reading
+                                completed -> Res.string.video_replay
+                                else -> Res.string.video_resume
+                            }))
                         }
                     }
                     if (onRemove != null) IconButton(onClick = onRemove, enabled = enabled) { Icon(EviloIcons.Delete, removeDescription) }

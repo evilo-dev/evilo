@@ -68,17 +68,28 @@ data class MediaLibraryWorkSnapshot(
     }
 }
 
-/** Source coordinates: a UTF-16 text offset or a source image-list index and continuous scroll offset. */
+/** Source coordinates: a UTF-16 text offset, a source image-list index and continuous scroll offset, or video playback milliseconds. */
 data class MediaLibraryPosition(
     val chapterId: String,
     val textCharacter: Int = 0,
     val imageIndex: Int? = null,
     val offset: Int = 0,
     val updatedAtEpochMillis: Long,
+    val videoPositionMs: Long? = null,
+    val videoDurationMs: Long? = null,
+    val videoCompleted: Boolean = false,
 ) {
     init {
-        require(mediaLibraryOpaqueId(chapterId) && textCharacter >= 0 && (imageIndex == null || imageIndex >= 0) &&
-            offset in 0..1_000_000 && mediaLibraryEpochMillis(updatedAtEpochMillis)) { "Invalid library reading position." }
+        val validCoordinates = if (videoPositionMs == null) {
+            textCharacter >= 0 && (imageIndex == null || imageIndex >= 0) && offset in 0..1_000_000 &&
+                videoDurationMs == null && !videoCompleted
+        } else {
+            textCharacter == 0 && imageIndex == null && offset == 0 && mediaLibraryEpochMillis(videoPositionMs) &&
+                (videoDurationMs == null || (videoDurationMs in 1..MEDIA_LIBRARY_MAX_SAFE_INTEGER && videoPositionMs <= videoDurationMs))
+        }
+        require(mediaLibraryOpaqueId(chapterId) && validCoordinates && mediaLibraryEpochMillis(updatedAtEpochMillis)) {
+            "Invalid library reading position."
+        }
     }
 }
 

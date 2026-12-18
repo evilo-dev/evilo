@@ -163,7 +163,30 @@ class MediaLibraryLaunchTest {
         } finally { fixture.controller.close() }
     }
 
-    private class Fixture(scope: TestScope, partialDetails: Boolean = false, partialChapters: Boolean = false) {
+    @Test
+    fun videoResumeFromHistoryAndDetailsOpensSavedEpisode() = runTest {
+        for (kind in listOf(MediaKind.ANIME, MediaKind.FILM)) {
+            val fixture = Fixture(this, kind = kind)
+            try {
+                fixture.controller.dispatch(MediaBrowserIntent.OpenSaved(MediaLibraryLaunch(fixture.work, MediaLibraryOpenTarget.Resume)))
+                runCurrent()
+                assertEquals("old", fixture.openedChapter())
+                fixture.controller.dispatch(MediaBrowserIntent.OpenSaved(MediaLibraryLaunch(fixture.work, MediaLibraryOpenTarget.Details)))
+                runCurrent()
+                fixture.chapterToResume = "new"
+                fixture.controller.dispatch(MediaBrowserIntent.ResumeWork(fixture.work.key))
+                runCurrent()
+                assertEquals("new", fixture.openedChapter())
+            } finally { fixture.controller.close() }
+        }
+    }
+
+    private class Fixture(scope: TestScope, partialDetails: Boolean = false, partialChapters: Boolean = false,
+        kind: MediaKind = MediaKind.NOVEL) {
+        private val item = Companion.item.copy(id = Companion.item.id.copy(kind = kind))
+        val work = Companion.work.copy(key = Companion.work.key.copy(mediaId = item.id))
+        private val chapters = Companion.chapters.map { it.copy(itemId = item.id) }
+        private val descriptor = Companion.descriptor.copy(kinds = setOf(kind))
         val requests = mutableListOf<PluginOperation>()
         val positionReads = mutableListOf<MediaLibraryWorkKey>()
         var failPositionRead = false
@@ -179,12 +202,13 @@ class MediaLibraryLaunchTest {
                 else -> error("Saved opens must not scan the catalog.")
             }
         }
-        val controller = MediaBrowserController(session, MediaKind.NOVEL, scope, StandardTestDispatcher(scope.testScheduler),
+        val controller = MediaBrowserController(session, kind, scope, StandardTestDispatcher(scope.testScheduler),
             loadSavedPosition = { key ->
                 positionReads += key
                 pendingPosition?.await()
                 check(!failPositionRead) { "Position storage unavailable." }
-                MediaLibraryPosition(chapterToResume, textCharacter = 4, updatedAtEpochMillis = 1)
+                if (kind != MediaKind.NOVEL) MediaLibraryPosition(chapterToResume, videoPositionMs = 1200, updatedAtEpochMillis = 1)
+                else MediaLibraryPosition(chapterToResume, textCharacter = 4, updatedAtEpochMillis = 1)
             }, installationKey = work.key.installationKey)
 
         fun openedChapter(): String? = controller.state.value.content?.text

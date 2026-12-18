@@ -213,7 +213,7 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
 
     override suspend fun savePosition(work: MediaLibraryWorkSnapshot, position: MediaLibraryPosition, readAtEpochMillis: Long?) {
         val key = work.key
-        checkLibraryReading(key, readAtEpochMillis)
+        checkLibraryReading(key, position, readAtEpochMillis)
         val snapshot = work.freeze()
         operations.withLock {
             val current = state.value.withWork(snapshot, position.updatedAtEpochMillis)
