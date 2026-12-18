@@ -308,12 +308,30 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
 
     override fun bookmarks(kind: MediaKind, limit: Int, offset: Int): Flow<List<MediaLibraryBookmark>> {
         checkLibraryPage(limit, offset)
+        return bookmarksRows(kind, limit, offset)
+    }
+
+    override fun bookmarksWindow(kind: MediaKind, limit: Int): Flow<List<MediaLibraryBookmark>> {
+        require(limit > 0)
+        return bookmarksRows(kind, limit, 0)
+    }
+
+    private fun bookmarksRows(kind: MediaKind, limit: Int, offset: Int): Flow<List<MediaLibraryBookmark>> {
         if (!kind.supportsLibraryBookmarks()) return flowOf(emptyList())
         return bookmarkPage(kind.name, limit, offset).map { rows -> rows.map { it.bookmark() } }.distinctUntilChanged()
     }
 
     override fun favorites(kind: MediaKind?, limit: Int, offset: Int): Flow<List<MediaLibraryFavorite>> {
         checkLibraryPage(limit, offset)
+        return favoritesRows(kind, limit, offset)
+    }
+
+    override fun favoritesWindow(kind: MediaKind?, limit: Int): Flow<List<MediaLibraryFavorite>> {
+        require(limit > 0)
+        return favoritesRows(kind, limit, 0)
+    }
+
+    private fun favoritesRows(kind: MediaKind?, limit: Int, offset: Int): Flow<List<MediaLibraryFavorite>> {
         return favoritePage(kind?.name, limit, offset).map { rows -> rows.map { it.favorite() } }.distinctUntilChanged()
     }
 
@@ -321,11 +339,29 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
 
     override fun history(kind: MediaKind?, limit: Int, offset: Int): Flow<List<MediaLibraryHistoryEntry>> {
         checkLibraryPage(limit, offset)
+        return historyRows(kind, limit, offset)
+    }
+
+    override fun historyWindow(kind: MediaKind?, limit: Int): Flow<List<MediaLibraryHistoryEntry>> {
+        require(limit > 0)
+        return historyRows(kind, limit, 0)
+    }
+
+    private fun historyRows(kind: MediaKind?, limit: Int, offset: Int): Flow<List<MediaLibraryHistoryEntry>> {
         return historyPage(kind?.name, limit, offset).map { rows -> rows.map { it.entry() } }.distinctUntilChanged()
     }
 
     override fun updates(kind: MediaKind?, limit: Int, offset: Int): Flow<List<MediaLibraryUpdate>> {
         checkLibraryPage(limit, offset)
+        return updatesRows(kind, limit, offset)
+    }
+
+    override fun updatesWindow(kind: MediaKind?, limit: Int): Flow<List<MediaLibraryUpdate>> {
+        require(limit > 0)
+        return updatesRows(kind, limit, 0)
+    }
+
+    private fun updatesRows(kind: MediaKind?, limit: Int, offset: Int): Flow<List<MediaLibraryUpdate>> {
         return updatePage(kind?.name, limit, offset).map { rows -> rows.map { it.update() } }.distinctUntilChanged()
     }
 

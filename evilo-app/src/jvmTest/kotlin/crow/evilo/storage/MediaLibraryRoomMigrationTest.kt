@@ -28,6 +28,46 @@ import okio.Path.Companion.toPath
 
 class MediaLibraryRoomMigrationTest {
     @Test
+    fun largeLibraryWindowsStayOrderedAcrossPageBoundariesAndDeletion() = runTest {
+        val directory = Files.createTempDirectory("evilo-large-library-").toString().toPath()
+        val path = (directory / "catalogs.db").toString()
+        val kind = MediaKind.MANGA
+        try {
+            val initial = open(path)
+            try { initial.library().history().first() } finally { initial.close() }
+            BundledSQLiteDriver().open(path).use { db ->
+                db.execSQL("""
+                    WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<5000)
+                    INSERT INTO media_library_works
+                    SELECT 'source:plugin:MANGA:${"a".repeat(64)}:' || n, 'MANGA', 'Work ' || n, '[]', NULL, n FROM seq
+                """)
+                db.execSQL("INSERT INTO media_library_favorites SELECT workKey, snapshotAtEpochMillis, snapshotAtEpochMillis, 1 FROM media_library_works")
+                db.execSQL("INSERT INTO media_library_positions SELECT workKey, 'ch', 0, 0, 0, snapshotAtEpochMillis FROM media_library_works")
+                db.execSQL("INSERT INTO media_library_history SELECT workKey, snapshotAtEpochMillis FROM media_library_works")
+                db.execSQL("INSERT INTO media_library_chapters SELECT workKey, 'ch', 'Chapter', snapshotAtEpochMillis FROM media_library_works")
+                db.execSQL("INSERT INTO media_library_bookmarks SELECT workKey, 'ch', 'Chapter', snapshotAtEpochMillis FROM media_library_works")
+            }
+            val db = open(path)
+            try {
+                val library = db.library()
+                for (size in listOf(500, 1000, 5000)) {
+                    val rows = library.historyWindow(kind, size).first()
+                    assertEquals((5000 downTo 5001 - size).map { it.toString() }, rows.map { it.work.key.mediaId.value })
+                }
+                val favorites = library.favoritesWindow(kind, 501).first()
+                assertEquals(library.favorites(kind, 1, 500).first().single(), favorites.last())
+                assertEquals(501, library.bookmarksWindow(kind, 501).first().size)
+                assertEquals(501, library.updatesWindow(kind, 501).first().size)
+                library.removeHistory(favorites.first().work.key)
+                val moved = library.historyWindow(kind, 501).first()
+                assertEquals("4999", moved.first().work.key.mediaId.value)
+                assertEquals("4499", moved.last().work.key.mediaId.value)
+                assertTrue(library.historyWindow(MediaKind.NOVEL, 501).first().isEmpty())
+            } finally { db.close() }
+        } finally { FileSystem.SYSTEM.deleteRecursively(directory) }
+    }
+
+    @Test
     fun freshDatabasePersistsLibraryData() = runTest { checkLibrary(startVersion = 0) }
 
     @Test

@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -41,6 +43,31 @@ data class LibraryUpdateCheck(
     val checked: Boolean = false,
     val kind: MediaKind? = null,
 )
+
+/** Fixed worker count, with no barrier between unrelated installations. */
+internal suspend fun <T> checkLibraryGroups(groups: Collection<T>, parallelism: Int, check: suspend (T) -> Unit) {
+    require(parallelism > 0)
+    if (parallelism == 1 || groups.size <= 1) {
+        for (group in groups) {
+            currentCoroutineContext().ensureActive()
+            check(group)
+        }
+        return
+    }
+    coroutineScope {
+        val pending = groups.iterator()
+        val lock = Mutex()
+        List(minOf(groups.size, parallelism)) {
+            async {
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val group = lock.withLock { if (pending.hasNext()) pending.next() else return@async }
+                    check(group)
+                }
+            }
+        }.awaitAll()
+    }
+}
 
 /** This controller never calls AppPluginController.open or reads its active session. */
 class MediaLibraryUpdates(
@@ -63,9 +90,7 @@ class MediaLibraryUpdates(
             }
             mutableState.update { it.copy(total = favorites.size) }
             val groups = favorites.groupBy { it.work.key.installationKey }.values
-            for (batch in groups.chunked(if (supportsConcurrentPluginRuntime) 2 else 1)) coroutineScope {
-                batch.map { group -> async { checkGroup(group) } }.awaitAll()
-            }
+            checkLibraryGroups(groups, if (supportsConcurrentPluginRuntime) 2 else 1, ::checkGroup)
         }
     }
 

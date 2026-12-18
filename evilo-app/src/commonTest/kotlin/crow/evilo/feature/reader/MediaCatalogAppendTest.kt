@@ -9,6 +9,19 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MediaCatalogAppendTest {
+    @Test
+    fun largeCatalogSkipsUnfilteredCopiesAndKeepsStableCaseInsensitiveOrder() {
+        val rows = List(10_000) { index ->
+            MediaItem(MediaId("test.plugin", MediaKind.MANGA, index.toString()),
+                if (index % 2 == 0) "Beta" else "alpha", "https://media.example/$index",
+                authors = listOf(if (index % 3 == 0) "Author" else "Other"))
+        }
+        assertTrue(rows === mediaCatalogProjection(rows, MediaCatalogSort.SOURCE, "", " "))
+        val sorted = mediaCatalogProjection(rows, MediaCatalogSort.TITLE_DESCENDING, " author ", "")
+        kotlin.test.assertEquals(rows.filterIndexed { i, _ -> i % 3 == 0 }.sortedByDescending { it.title.lowercase() }, sorted)
+        kotlin.test.assertEquals(5000, mediaCatalogProjection(rows, MediaCatalogSort.TITLE_ASCENDING, "", "ALPHA").size)
+    }
+
     private val identity = MediaListIdentity("query")
     private fun loaded(page: MediaBrowserPage = MediaBrowserPage.CATALOG,
         items: List<MediaItem> = listOf(MediaItem(MediaId("test.plugin", MediaKind.MANGA, "first"), "First",

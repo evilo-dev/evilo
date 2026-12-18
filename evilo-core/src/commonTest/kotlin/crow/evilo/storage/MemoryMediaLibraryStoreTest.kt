@@ -24,6 +24,25 @@ import kotlinx.coroutines.test.runTest
 
 class MemoryMediaLibraryStoreTest {
     @Test
+    fun expandingWindowsPreserveThePageContractAndKindFilter() = runTest {
+        val library = MemoryMediaLibraryStore(LibraryTestClock(1000))
+        val manga = work("manga")
+        val novel = work("novel", kind = MediaKind.NOVEL)
+        for (entry in listOf(manga, novel)) {
+            library.setFavorite(entry, true)
+            library.writeReading(entry, progress(100))
+            library.setBookmark(entry, MediaLibraryChapter("ch", "Chapter"), true)
+        }
+        val kind = MediaKind.MANGA
+        assertEquals(library.history(kind).first(), library.historyWindow(kind, 501).first())
+        assertEquals(library.bookmarks(kind).first(), library.bookmarksWindow(kind, 501).first())
+        assertEquals(library.favorites(null).first(), library.favoritesWindow(null, 501).first())
+        assertEquals(library.updates(kind).first(), library.updatesWindow(kind, 501).first())
+        assertFailsWith<IllegalArgumentException> { library.history(kind, 501) }
+        assertFailsWith<IllegalArgumentException> { library.historyWindow(kind, 0) }
+    }
+
+    @Test
     fun scopedAndGlobalErasesRejectQueuedHistoryButKeepResumePositions() = runTest {
         val clock = LibraryTestClock(100)
         val library = MemoryMediaLibraryStore(clock)

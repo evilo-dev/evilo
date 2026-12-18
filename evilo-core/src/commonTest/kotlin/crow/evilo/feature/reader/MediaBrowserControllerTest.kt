@@ -234,6 +234,20 @@ class MediaBrowserControllerTest {
     }
 
     @Test
+    fun tenThousandItemsKeepFirstOccurrenceAndImmutableSnapshots() {
+        val first = CatalogItems.Empty.append(listOf(item("0")))
+        var items = first
+        repeat(100) { page ->
+            val batch = List(100) { item((page * 100 + it).toString()) }
+            items = items.append(batch + batch.first().copy(title = "later"))
+        }
+        assertEquals(1, first.size)
+        assertEquals((0 until 10_000).map { it.toString() }, items.map { it.title })
+        assertTrue(items === items.append(listOf(item("0"), item("9999"))))
+        assertEquals(listOf("0"), CatalogItems.Empty.append(listOf(item("0"))).map { it.title })
+    }
+
+    @Test
     fun retryingFailedPaginationRequestsTheFailedPageWithoutDiscardingPriorResults() = runTest {
         val pages = mutableListOf<Int>()
         var failed = false
@@ -526,6 +540,9 @@ class MediaBrowserControllerTest {
             assertEquals(listOf(1, 2, 1, 1), pages)
             assertEquals(1, controller.state.value.searchPage)
             assertNull(controller.state.value.error)
+            assertEquals(listOf("a"), controller.state.value.items.map { it.id.value })
+            controller.dispatch(MediaBrowserIntent.LoadMore); runCurrent()
+            assertEquals(listOf("a", "b"), controller.state.value.items.map { it.id.value })
         } finally { controller.close() }
     }
 

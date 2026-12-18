@@ -76,25 +76,30 @@ import crow.evilo.ui.eviloVerticalEdgeFade
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 private enum class CatalogFooterPhase { ERROR, LOADING, PULL, MORE, END }
+
+private data class CatalogProjection(val source: List<MediaItem>, val visible: List<MediaItem>)
 
 /** These controls transform loaded models only; no plugin/filter contract is invented. */
 internal fun mediaCatalogProjection(items: List<MediaItem>, sort: MediaCatalogSort, author: String, keyword: String): List<MediaItem> {
     val authorTerm = author.trim()
     val keywordTerm = keyword.trim()
-    val filtered = items.filter { item ->
+    val filtered = if (authorTerm.isEmpty() && keywordTerm.isEmpty()) items else items.filter { item ->
         (authorTerm.isEmpty() || item.authors.any { it.contains(authorTerm, ignoreCase = true) }) &&
             (keywordTerm.isEmpty() || item.title.contains(keywordTerm, ignoreCase = true) ||
                 item.description.orEmpty().contains(keywordTerm, ignoreCase = true))
     }
-    return when (sort) {
-        MediaCatalogSort.SOURCE -> filtered
-        MediaCatalogSort.TITLE_ASCENDING -> filtered.sortedBy { it.title.lowercase() }
-        MediaCatalogSort.TITLE_DESCENDING -> filtered.sortedByDescending { it.title.lowercase() }
-    }
+    if (sort == MediaCatalogSort.SOURCE || filtered.size < 2) return filtered
+    // Fold each title once, retaining provider order for ties in either direction.
+    val keyed = filtered.mapTo(ArrayList(filtered.size)) { it.title.lowercase() to it }
+    if (sort == MediaCatalogSort.TITLE_ASCENDING) keyed.sortBy { it.first }
+    else keyed.sortByDescending { it.first }
+    return keyed.map { it.second }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -123,16 +128,27 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
         resolvePluginFilters(configuration, state.filters, PluginFilterScope.PROVIDER) !=
             resolvePluginFilters(configuration, emptyMap(), PluginFilterScope.PROVIDER)
     }
-    val visibleItems = remember(state.items, sort, author, keyword, configuration, localValues) {
-        mediaCatalogProjection(pluginLocalProjection(state.items, configuration, localValues), sort, author, keyword)
+    val sourceOrder = sort == MediaCatalogSort.SOURCE && author.isBlank() && keyword.isBlank() && localValues.isEmpty()
+    // Keep the previous grid during append, but never share it across accounts or queries.
+    var projected by remember(state.accountGeneration, state.page, state.itemsIdentity, configuration,
+        sort, author, keyword, localValues) { mutableStateOf<CatalogProjection?>(null) }
+    val direct = sourceOrder || state.items.isEmpty()
+    if (!direct) LaunchedEffect(state.items, state.itemsIdentity, state.accountGeneration, state.page,
+        configuration, localValues, sort, author, keyword) {
+        val rows = withContext(Dispatchers.Default) {
+            mediaCatalogProjection(pluginLocalProjection(state.items, configuration, localValues), sort, author, keyword)
+        }
+        projected = CatalogProjection(state.items, rows)
     }
+    val projecting = !direct && projected?.source != state.items
+    val visibleItems = if (direct) state.items else projected?.visible.orEmpty()
     val gridState = rememberLazyGridState()
     val coverless = remember(descriptorExtensions, state.items) { isCoverlessCatalog(descriptorExtensions, state.items) }
     val listLayout = displaySettings.layout == CatalogLayout.LIST
     val columns = if (coverless || listLayout) 1 else displaySettings.columns
     MediaCatalogCoverPreload(images, visibleItems, gridState, if (coverless) 0 else displaySettings.preloadCovers, active)
     MediaCatalogAppend(state, gridState, visibleItems.size, columns,
-        enabled = active && (!searchOpen || state.searchSubmitted) && author.isBlank() && keyword.isBlank() && localValues.isEmpty(), onMore = onMore)
+        enabled = active && !projecting && (!searchOpen || state.searchSubmitted) && author.isBlank() && keyword.isBlank() && localValues.isEmpty(), onMore = onMore)
     val scope = rememberCoroutineScope()
     var filterOpen by remember { mutableStateOf(false) }
     var fullText by remember { mutableStateOf<String?>(null) }
@@ -308,7 +324,9 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                 bottom = controlsBottomSpace + EviloSpacing.Large),
                             horizontalArrangement = Arrangement.spacedBy(EviloLayout.CatalogGridGap),
                             verticalArrangement = Arrangement.spacedBy(if (listLayout || coverless) EviloSpacing.Medium else EviloLayout.CatalogGridGap)) {
-                            if (visibleItems.isEmpty()) item(key = "local-no-matches", span = { GridItemSpan(maxLineSpan) }) {
+                            if (projecting && visibleItems.isEmpty()) item(key = "projecting", span = { GridItemSpan(maxLineSpan) }) {
+                                EviloLoadingState(stringResource(Res.string.source_loading_content))
+                            } else if (visibleItems.isEmpty()) item(key = "local-no-matches", span = { GridItemSpan(maxLineSpan) }) {
                                 EviloEmptyState(EviloIcons.Tune, stringResource(Res.string.media_catalog_no_local_matches),
                                     stringResource(Res.string.media_catalog_no_local_matches_description)) {
                                     Button(onClick = resetFilters, enabled = active) { Text(stringResource(
