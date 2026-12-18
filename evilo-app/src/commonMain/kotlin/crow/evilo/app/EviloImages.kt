@@ -75,6 +75,13 @@ internal class EviloImages(
                     else loadApproved(chain, data)
                 } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                 catch (failure: Exception) { runCatching { transfers.failed(data.transferKey(), data.url, failure) }; throw failure }
+                finally {
+                    // A decoder may populate Coil's cache after close() and then lose its
+                    // result to cancellation before loadApproved can inspect the cache key.
+                    if (data is MediaImageData && !data.session.connected.value) {
+                        evictSessionImages(data.cachePrefix)
+                    }
+                }
             })
             add(Fetcher.Factory<EviloImageData> { data, options, _ ->
                 Fetcher {
@@ -162,8 +169,12 @@ internal class EviloImages(
 
     internal fun release(session: SessionImages, prefix: String) {
         lock.withLock { sessions -= session }
-        cache.keys.filter { it.key.startsWith(prefix) }.forEach(cache::remove)
         transfers.release(prefix)
+        evictSessionImages(prefix)
+    }
+
+    private fun evictSessionImages(prefix: String) {
+        cache.keys.filter { it.key.startsWith(prefix) }.forEach(cache::remove)
         refreshCacheUsage()
     }
 

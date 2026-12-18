@@ -22,7 +22,7 @@
     <string name="my_cancel">取消</string>
     <string name="my_untitled_work">未命名作品</string>
     <string name="my_kind_and_time">%1$s · %2$s</string>
-    <string name="my_history_day">%1$s（UTC）</string>
+    <string name="my_history_day">%1$s</string>
     <string name="my_history_empty">还没有阅读历史</string>
     <string name="my_history_empty_description">读过的漫画和小说会出现在这里，无需先收藏。</string>
     <string name="my_history_filtered_empty">此类型暂无阅读历史</string>
@@ -62,7 +62,7 @@
     <string name="my_updates_new_episode">新剧集</string>
     <string name="my_updates_chapter_title">新章节：%1$s</string>
     <string name="my_updates_episode_title">新剧集：%1$s</string>
-    <string name="my_updates_found_on">发现于 %1$s（UTC）</string>
+    <string name="my_updates_found_on">发现于 %1$s</string>
     <string name="my_chapter_bookmarks">章节</string>
     <string name="my_chapter_bookmarks_empty">还没有收藏章节</string>
     <string name="my_chapter_bookmarks_hint">在作品详情的章节列表中选择书签图标。</string>

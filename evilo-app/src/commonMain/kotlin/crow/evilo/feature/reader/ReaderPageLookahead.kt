@@ -24,8 +24,8 @@ internal fun ReaderPageLookahead(images: SessionImages, chapterKey: String, requ
 
 @Composable
 internal fun ReaderPageLookahead(images: SessionImages, chapterKey: String, requestCount: Int,
-    requestAt: (Int) -> ImageRequest?, currentPage: Int, lookahead: Int) {
-    val window = readerLookaheadIndices(requestCount, currentPage, lookahead).map(requestAt)
+    requestAt: @Composable (Int) -> ImageRequest?, currentPage: Int, lookahead: Int) {
+    val window = readerLookaheadIndices(requestCount, currentPage, lookahead).map { requestAt(it) }
     LaunchedEffect(images, chapterKey, currentPage, window, lookahead) {
         for (request in window) {
             currentCoroutineContext().ensureActive()

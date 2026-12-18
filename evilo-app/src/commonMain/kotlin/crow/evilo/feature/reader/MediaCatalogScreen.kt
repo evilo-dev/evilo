@@ -276,11 +276,25 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                 }
                                 searchOpen && !displayed.searchSubmitted -> EviloEmptyState(EviloIcons.Search,
                                     stringResource(Res.string.plan_search_title), stringResource(Res.string.plan_search_start)) { }
-                                else -> EviloEmptyState(EviloIcons.kind(displayed.kind), stringResource(Res.string.source_no_results),
-                                    stringResource(Res.string.source_no_results_description)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                        if (!searchOpen) OutlinedButton(onClick = onSearchOpen, enabled = active) { Text(stringResource(Res.string.source_search)) }
-                                        Button(onClick = { if (active) onRefresh() }) { Text(stringResource(Res.string.source_reload)) }
+                                else -> {
+                                    val canLoadNextPage = mediaCatalogEmptyPageCanLoadMore(displayed, active)
+                                    EviloEmptyState(EviloIcons.kind(displayed.kind), stringResource(Res.string.source_no_results),
+                                        stringResource(if (canLoadNextPage) Res.string.source_no_results_more_description
+                                            else Res.string.source_no_results_description)) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                                            if (canLoadNextPage) Button(onClick = { if (active) onMore() }) {
+                                                Text(stringResource(Res.string.source_load_next_page))
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                                                if (!searchOpen) OutlinedButton(onClick = onSearchOpen, enabled = active) { Text(stringResource(Res.string.source_search)) }
+                                                if (canLoadNextPage) {
+                                                    OutlinedButton(onClick = { if (active) onRefresh() }, enabled = active) { Text(stringResource(Res.string.source_reload)) }
+                                                } else {
+                                                    Button(onClick = { if (active) onRefresh() }, enabled = active) { Text(stringResource(Res.string.source_reload)) }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

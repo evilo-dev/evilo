@@ -1,5 +1,7 @@
 package crow.evilo.feature.reader
 
+import crow.evilo.model.MediaId
+import crow.evilo.model.MediaItem
 import crow.evilo.model.MediaKind
 import crow.evilo.plugin.api.PluginFilterValue
 import kotlin.test.Test
@@ -8,9 +10,11 @@ import kotlin.test.assertTrue
 
 class MediaCatalogAppendTest {
     private val identity = MediaListIdentity("query")
-    private fun loaded(page: MediaBrowserPage = MediaBrowserPage.CATALOG) = MediaBrowserState(MediaKind.MANGA,
+    private fun loaded(page: MediaBrowserPage = MediaBrowserPage.CATALOG,
+        items: List<MediaItem> = listOf(MediaItem(MediaId("test.plugin", MediaKind.MANGA, "first"), "First",
+            "https://media.example/first"))) = MediaBrowserState(MediaKind.MANGA,
         page = page, searchPage = 1, hasNextPage = true, searchSubmitted = page == MediaBrowserPage.SEARCH,
-        listRequest = MediaListRequest(identity, 1), itemsIdentity = identity)
+        items = items, listRequest = MediaListRequest(identity, 1), itemsIdentity = identity)
 
     @Test
     fun committedSearchAndCatalogueAppendButDraftSearchAndOtherRoutesDoNot() {
@@ -74,5 +78,80 @@ class MediaCatalogAppendTest {
         assertTrue(mediaCatalogNearEnd(14, 20, 3))
         assertFalse(mediaCatalogNearEnd(17, 20, 1))
         assertTrue(mediaCatalogNearEnd(18, 20, 1))
+    }
+
+    @Test
+    fun emptyCatalogueAndCommittedSearchPagesOfferOnlyTheExplicitNextPageAction() {
+        val empty = loaded(items = emptyList())
+        for (state in listOf(empty, empty.copy(page = MediaBrowserPage.SEARCH, searchSubmitted = true))) {
+            assertFalse(mediaCatalogCanAppend(state, enabled = true, nearEnd = true))
+            assertTrue(mediaCatalogEmptyPageCanLoadMore(state, enabled = true))
+        }
+        val populated = empty.copy(items = listOf(MediaItem(
+            MediaId("test.plugin", MediaKind.MANGA, "first"), "First", "https://media.example/first")))
+        assertTrue(mediaCatalogCanAppend(populated, enabled = true, nearEnd = true))
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(populated, enabled = true))
+    }
+
+    @Test
+    fun emptyNextPageActionRequiresTheCommittedCurrentListAndAnotherPage() {
+        val empty = loaded(items = emptyList())
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(empty, enabled = false))
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(empty.copy(busy = true), enabled = true))
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(empty.copy(error = "Page one failed."), enabled = true))
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(empty.copy(hasNextPage = false), enabled = true))
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(empty.copy(searchPage = 0), enabled = true))
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(empty.copy(searchPage = Int.MAX_VALUE), enabled = true))
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(empty.copy(itemsIdentity = null), enabled = true))
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(empty.copy(listRequest = MediaListRequest(MediaListIdentity("new"), 1)), enabled = true))
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(empty.copy(page = MediaBrowserPage.DETAILS), enabled = true))
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(empty.copy(page = MediaBrowserPage.SEARCH, searchSubmitted = false), enabled = true))
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(loaded(), enabled = true))
+    }
+
+    @Test
+    fun emptyAppendFailureAndRefreshKeepTheExplicitEntryBoundToTheCommittedPage() {
+        val firstPage = loaded(items = emptyList())
+        val nextPageRequest = MediaListRequest(identity, 2)
+        val loadingNextPage = firstPage.copy(busy = true, listRequest = nextPageRequest)
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(loadingNextPage, enabled = true))
+        assertFalse(mediaCatalogCanAppend(loadingNextPage, enabled = true, nearEnd = true))
+
+        val failedNextPage = loadingNextPage.copy(busy = false, error = "Page two failed.")
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(failedNextPage, enabled = true))
+        assertFalse(mediaCatalogCanAppend(failedNextPage, enabled = true, nearEnd = true))
+
+        // Retry repeats listRequest (page two); a successful empty page keeps the manual action.
+        val stillEmpty = failedNextPage.copy(error = null, searchPage = 2)
+        assertTrue(mediaCatalogEmptyPageCanLoadMore(stillEmpty, enabled = true))
+        assertFalse(mediaCatalogCanAppend(stillEmpty, enabled = true, nearEnd = true))
+        val lastPage = stillEmpty.copy(hasNextPage = false)
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(lastPage, enabled = true))
+
+        // Refresh requests page one even when the visible empty page is page two.
+        val refreshing = stillEmpty.copy(busy = true, listRequest = MediaListRequest(identity, 1))
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(refreshing, enabled = true))
+        val refreshed = refreshing.copy(busy = false, searchPage = 1, listRequest = MediaListRequest(identity, 1))
+        assertTrue(mediaCatalogEmptyPageCanLoadMore(refreshed, enabled = true))
+        assertFalse(mediaCatalogCanAppend(refreshed, enabled = true, nearEnd = true))
+
+        // Refresh also replaces a failed append; Retry still targets the failed page.
+        val retrying = failedNextPage.copy(busy = true, error = null)
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(retrying, enabled = true))
+        val refreshAfterFailure = failedNextPage.copy(busy = true, error = null, listRequest = MediaListRequest(identity, 1))
+        assertFalse(mediaCatalogEmptyPageCanLoadMore(refreshAfterFailure, enabled = true))
+        val refreshedAfterFailure = refreshAfterFailure.copy(busy = false)
+        assertTrue(mediaCatalogEmptyPageCanLoadMore(refreshedAfterFailure, enabled = true))
+        assertFalse(mediaCatalogCanAppend(refreshedAfterFailure, enabled = true, nearEnd = true))
+    }
+
+    @Test
+    fun emptyDemandCannotBeConsumedAutomaticallyOrBlockALaterPopulatedDemand() {
+        val tracker = MediaAppendTracker()
+        val empty = MediaAppendDemand(identity, MediaListRequest(identity, 1), 1, 0, false, true, MediaBrowserPage.CATALOG)
+        assertFalse(tracker.consume(empty))
+        assertFalse(tracker.consume(empty))
+        assertTrue(tracker.consume(empty.copy(itemCount = 1)))
+        assertFalse(tracker.consume(empty.copy(itemCount = 1)))
     }
 }

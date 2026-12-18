@@ -256,6 +256,18 @@ private fun formatVideoTime(ms: Long): String {
     return if (hours > 0L) "$hours:$mm:$ss" else "$mm:$ss"
 }
 
+// Only the session can authorize handing a URL to another application or the clipboard.
+internal fun externalPlaybackUrl(stream: MediaStream?, authorize: (MediaStream) -> String): String? {
+    if (stream == null || stream.headers.isNotEmpty()) return null
+    return try {
+        authorize(stream).takeIf { it.isNotBlank() }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+}
+
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun AnimePlayerScreen(
@@ -282,8 +294,8 @@ internal fun AnimePlayerScreen(
     val approvedRequest = remember(activeStream, session) {
         activeStream?.let { runCatching { session.approveStreamRequest(it) }.getOrNull() }
     }
-    val externalUrl = remember(activeStream, session, approvedRequest) {
-        activeStream?.let { runCatching { session.externalStreamUrl(it) }.getOrNull() } ?: approvedRequest?.url
+    val externalUrl = remember(activeStream, session) {
+        externalPlaybackUrl(activeStream, session::externalStreamUrl)
     }
 
     val controller = remember(chapter.id, activeStream?.url) { AnimeVideoController() }
@@ -291,7 +303,7 @@ internal fun AnimePlayerScreen(
     var controlsVisible by remember { mutableStateOf(true) }
     var settingsSheetOpen by remember { mutableStateOf(false) }
     var episodesSheetOpen by remember { mutableStateOf(false) }
-    var keepScreenOn by rememberSaveable { mutableStateOf(settings.keepScreenOn || true) }
+    var keepScreenOn by rememberSaveable(settings.keepScreenOn) { mutableStateOf(settings.keepScreenOn) }
     var seekFeedback by remember { mutableStateOf<Int?>(null) }
     var seekFeedbackToken by remember { mutableIntStateOf(0) }
     var activeTab by rememberSaveable(state.selectedItem?.id) { mutableStateOf(AnimeInfoTab.EPISODES) }
@@ -331,7 +343,7 @@ internal fun AnimePlayerScreen(
     }
 
     val copyStreamUrl: () -> Unit = {
-        val url = externalUrl ?: approvedRequest?.url
+        val url = externalUrl
         if (!url.isNullOrBlank()) {
             clipboard.setText(AnnotatedString(url))
             toasts.show(copiedNotice)

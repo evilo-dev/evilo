@@ -106,6 +106,8 @@
     <string name="source_result_count">Results: %1$d</string>
     <string name="source_no_results">No titles found.</string>
     <string name="source_no_results_description">Try another title or leave the search blank to browse the catalog.</string>
+    <string name="source_no_results_more_description">This page has no titles. Load the next page to check for more, or reload.</string>
+    <string name="source_load_next_page">Load Next Page</string>
     <string name="source_load_more">Load More</string>
     <string name="source_results_end">End of results</string>
     <string name="source_chapters">Chapters (%1$d)</string>

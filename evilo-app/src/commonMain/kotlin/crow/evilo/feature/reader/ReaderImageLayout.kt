@@ -21,8 +21,15 @@ internal fun readerDisplayGroups(state: MediaBrowserState, settings: ReaderSetti
         .map { indices -> indices.map { prefix + it } }
 }
 
+// Spreads are non-empty, ordered ranges of source units, even in right-to-left mode.
 internal fun readerDisplayIndex(groups: List<List<Int>>, sourceUnit: Int): Int =
-    groups.indexOfFirst { sourceUnit in it }.takeIf { it >= 0 } ?: 0
+    groups.binarySearch { group ->
+        when {
+            sourceUnit < group.first() -> 1
+            sourceUnit > group.last() -> -1
+            else -> 0
+        }
+    }.coerceAtLeast(0)
 
 internal fun readerIntersectsViewport(offset: Int, size: Int, start: Int, end: Int): Boolean =
     size > 0 && end > start && offset < end && offset.toLong() + size > start

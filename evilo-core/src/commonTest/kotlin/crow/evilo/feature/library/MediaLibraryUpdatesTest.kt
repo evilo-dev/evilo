@@ -12,6 +12,7 @@ import crow.evilo.model.MediaId
 import crow.evilo.model.MediaItem
 import crow.evilo.model.MediaKind
 import crow.evilo.plugin.api.HOST_MEDIA_CAPABILITY
+import crow.evilo.plugin.api.CONFIGURATION_MINIMUM_HOST_VERSION_CODE
 import crow.evilo.plugin.api.HostDescriptor
 import crow.evilo.plugin.api.PluginOperation
 import crow.evilo.plugin.api.PluginOperationKind
@@ -173,7 +174,7 @@ class MediaLibraryUpdatesTest {
     }
 
     private class Fixture(private val scope: TestScope) {
-        val catalogs = RepositoryFixture(pluginCatalog(listOf(plugin)), host = HostDescriptor("1.0.0", 1,
+        val catalogs = RepositoryFixture(pluginCatalog(listOf(plugin)), host = HostDescriptor("1.0.0", CONFIGURATION_MINIMUM_HOST_VERSION_CODE,
             capabilities = setOf(HOST_MEDIA_CAPABILITY, HOST_MEDIA_LIBRARY_CAPABILITY)))
         val catalog = catalogs.repository
         private val storage = MemoryMediaLibraryStore()
@@ -247,6 +248,7 @@ class MediaLibraryUpdatesTest {
     private companion object {
         val signing = PluginSigningIdentity("publisher-test", "02".repeat(32))
         val release = catalogRelease().copy(signing = signing, manifestSha256 = "d".repeat(64),
+            minimumHostVersionCode = CONFIGURATION_MINIMUM_HOST_VERSION_CODE,
             protocol = ProtocolRequirement(requiredCapabilities = setOf(HOST_MEDIA_CAPABILITY, HOST_MEDIA_LIBRARY_CAPABILITY)))
         val plugin = catalogPlugin(listOf(release))
         val item = MediaItem(MediaId(plugin.id, MediaKind.MANGA, "work"), "Work", "https://media.example.com/work")

@@ -39,6 +39,21 @@ class NovelPageLayoutTest {
     }
 
     @Test
+    fun restoreUnicodeAnchorAcrossWindowBoundaryAndFontChanges() = runTest {
+        val text = "文".repeat(8191) + "📖章节\r\n\n" + "后".repeat(100)
+        val anchor = readerTextAnchor(text, 8192)
+        assertEquals(8191, anchor)
+        for (width in listOf(16, 31)) {
+            val layout = paginateNovelText(text, 240, 10) { lines(it, width, lineHeight = width) }
+            assertFalse(layout.error)
+            val page = layout.pages[layout.pageFor(anchor)]
+            assertTrue(anchor in page.start until page.endExclusive)
+            assertTrue(layout.pages.all { readerTextAnchor(text, it.endExclusive) == it.endExclusive })
+            assertEquals(layout.pages.lastIndex, layout.pageFor(text.length + 100))
+        }
+    }
+
+    @Test
     fun blankParagraphsCrLfAndLongParagraphsPreserveEverySourceCharacter() = runTest {
         val text = "\n\r\nfirst paragraph\n\n" + "x".repeat(30_000) + "\nlast\n"
         val layout = paginateNovelText(text, 200, 12) { lines(it) }

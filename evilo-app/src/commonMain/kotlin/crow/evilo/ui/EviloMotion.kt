@@ -167,7 +167,11 @@ internal fun <T> EviloPageTransition(
     }
     val latestTargetState = rememberUpdatedState(targetState)
     val transition = rememberTransition(transitionState, label)
-    SideEffect { backState?.mounted(transition.isRunning && !backState.previewing) }
+    // Observe both ends in composition. Seekable transitions can be moving even
+    // when the frame-driven Transition.isRunning flag is false.
+    val moving = transitionState.currentState !== transitionState.targetState || transition.isRunning
+    val ordinary = moving && backState?.previewing != true
+    SideEffect { backState?.mounted(ordinary) }
     DisposableEffect(backState, transitionState) { onDispose { backState?.unmounted(transitionState) } }
     LaunchedEffect(target) {
         // Published routes finish from the held fraction when Back already previewed this target.

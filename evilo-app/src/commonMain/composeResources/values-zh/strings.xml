@@ -106,6 +106,8 @@
     <string name="source_result_count">已加载 %1$d 部作品</string>
     <string name="source_no_results">没有找到作品。</string>
     <string name="source_no_results_description">可以尝试其他作品名称，也可以留空搜索浏览目录。</string>
+    <string name="source_no_results_more_description">本页没有作品。可以手动加载下一页，或重新加载。</string>
+    <string name="source_load_next_page">加载下一页</string>
     <string name="source_load_more">加载更多</string>
     <string name="source_results_end">已加载全部结果</string>
     <string name="source_chapters">章节（%1$d）</string>

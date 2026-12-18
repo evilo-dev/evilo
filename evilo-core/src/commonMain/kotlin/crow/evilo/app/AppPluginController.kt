@@ -103,6 +103,12 @@ class AppPluginController(
             ?: error("This plugin was uninstalled.")
         repository.installationBlockReason(current, targetKind)?.let { error(it) }
         require(publisherId == null || repository.expectedPublisherId(current) == publisherId) { "This work belongs to a different publisher." }
+        if (rememberSource && repository.state.value.preferredInstallations[current.plugin.id] != current.key) {
+            repository.selectPreferredInstallation(current.key)
+            // The preference commit is non-cancellable. Back must still stop the load.
+            currentCoroutineContext().ensureActive()
+            require(repository.isCurrentInstallation(current, targetKind)) { "The installed release is no longer available." }
+        }
         acquire(current.plugin, current.release, current.allowHttp, token, targetKind,
             approvedManifestSha256 = current.approvedManifestSha256) { session ->
             require(current.approvedManifestSha256 == session.verifiedManifestSha256) {
@@ -110,8 +116,6 @@ class AppPluginController(
             }
             require(publisherId == null || session.verifiedPublisherId == publisherId) { "This work belongs to a different publisher." }
             require(repository.isCurrentInstallation(current, targetKind)) { "The installed release is no longer available." }
-            if (rememberSource && repository.state.value.preferredInstallations[current.plugin.id] != current.key)
-                repository.selectPreferredInstallation(current.key)
             current
         }
     }
