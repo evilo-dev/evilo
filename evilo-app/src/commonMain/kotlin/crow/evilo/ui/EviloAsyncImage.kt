@@ -113,7 +113,7 @@ internal fun EviloAsyncImage(
     val latestActive by rememberUpdatedState(active)
     val latestRequest by rememberUpdatedState(request)
     val latestFailure by rememberUpdatedState(failure)
-    val retrySequence = remember(loader, (request?.data as? EviloImageData)?.transferKey()?.substringBeforeLast(':') ?: request) {
+    val retrySequence = remember(loader, (request?.data as? EviloImageData)?.rawKey ?: request) {
         CoverRetrySequence()
     }
     val manualRetry: (() -> Unit)? = onRetry?.let { callback ->
@@ -139,8 +139,12 @@ internal fun EviloAsyncImage(
         }
         // Once shown, keep the indicator through DECODING/READY until painter success arrives.
     }
-    val ratio = image?.let { (it.width.toFloat() / it.height).coerceIn(1f / 32f, 32f) } ?: 1f
-    val sized = if (naturalSize) modifier.aspectRatio(ratio) else modifier
+    val sized = if (naturalSize) {
+        // Reuse the last decoded shape on remount, without subscribing layout to byte updates.
+        val initialRatio = remember(request, loader) { progressFlow?.value?.pageAspectRatio }
+        val ratio = image?.let { it.width.toFloat() / it.height } ?: initialRatio?.takeIf { failure == null } ?: 1f
+        modifier.aspectRatio(ratio.coerceIn(1f / 32f, 32f))
+    } else modifier
     val status = if (request == null) stringResource(when (presentation) {
         ImagePresentation.PAGE -> Res.string.image_missing_page
         ImagePresentation.ICON -> Res.string.image_missing_icon

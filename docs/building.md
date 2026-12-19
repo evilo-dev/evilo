@@ -94,7 +94,10 @@ operation, iteration counts and a checksum.
 | --- | --- |
 | catalog-filter-sort-10000 | Filter 10,000 titles by author and sort matches by title |
 | chapter-groups-2000 | Project 2,000 chapters into groups and read a display title |
+| reader-spreads-5000 | Project 5,000 pages into spreads and read a source page index |
 | library-window | Calculate the fetch limit and slice a list with one extra row |
+| image-state-lookup | Read the transfer state and key for one of 128 repeated icon requests |
+| image-progress-2048 | Replay a synthetic 16 MiB transfer in 2,048 chunks through the transfer state, without network or pixel decoding |
 
 Run at least three times per revision on the same machine. Compare matching
 workloads and checksums. Report the JDK, host, revisions and spread of the

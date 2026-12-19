@@ -1,6 +1,7 @@
 package crow.evilo.app
 
 import crow.evilo.feature.reader.ImageFailure
+import crow.evilo.feature.reader.PluginImageLimitException
 import crow.evilo.feature.reader.imageFailure
 import crow.evilo.network.ktor.HttpTransferProgress
 import crow.evilo.network.ktor.redactedHttpOrigin
@@ -22,7 +23,7 @@ internal enum class ImageLoadPhase { QUEUED, DOWNLOADING, DECODING, READY, FAILE
 internal data class ImageMetadata(val width: Int, val height: Int, val mimeType: String, val byteSize: Long)
 internal data class ImageLoadState(val phase: ImageLoadPhase = ImageLoadPhase.QUEUED,
     val progress: HttpTransferProgress = HttpTransferProgress(), val metadata: ImageMetadata? = null,
-    val origin: String? = null, val failure: ImageFailure? = null)
+    val origin: String? = null, val failure: ImageFailure? = null, val pageAspectRatio: Float? = null)
 internal data class OriginalImage(val bytes: ByteArray, val metadata: ImageMetadata)
 
 /** Raw bytes live only while an active consumer holds the shared transfer, never as a chapter cache.
@@ -71,26 +72,7 @@ internal class ImageTransfers {
                     val state = observe(key, url)
                     val deferred = scope.async(start = CoroutineStart.LAZY) {
                         (if (background) speculative else foreground).withPermit {
-                            state.update { it.copy(phase = ImageLoadPhase.DOWNLOADING, progress = HttpTransferProgress(), failure = null) }
-                            try {
-                                val bytes = fetch { progress -> state.update { it.copy(progress = progress) } }
-                                currentCoroutineContext().ensureActive()
-                                if (bytes.size > 16 * 1024 * 1024) throw crow.evilo.feature.reader.PluginImageLimitException(maxBytes = 16L * 1024 * 1024)
-                                validatePluginImage(bytes)
-                                val (width, height) = pluginImageDimensions(bytes)
-                                val mime = when {
-                                    bytes[0] == 0x89.toByte() -> "image/png"
-                                    bytes[0] == 0xff.toByte() -> "image/jpeg"
-                                    else -> "image/webp"
-                                }
-                                val metadata = ImageMetadata(width, height, mime, bytes.size.toLong())
-                                state.update { it.copy(phase = ImageLoadPhase.DECODING, metadata = metadata) }
-                                OriginalImage(bytes, metadata)
-                            } catch (cancelled: CancellationException) { throw cancelled }
-                            catch (failure: Exception) {
-                                state.update { it.copy(phase = ImageLoadPhase.FAILED, failure = imageFailure(failure, url)) }
-                                throw failure
-                            }
+                            download(url, state, fetch)
                         }
                     }
                     Entry(deferred, background, 1).also { active[key] = it; ownsAdmission = true; deferred.start() }
@@ -107,6 +89,44 @@ internal class ImageTransfers {
             return original
         } finally { if (!retained) releaseEntry(key, entry) }
     }
+
+    private suspend fun download(
+        url: String,
+        state: MutableStateFlow<ImageLoadState>,
+        fetch: suspend ((HttpTransferProgress) -> Unit) -> ByteArray,
+    ): OriginalImage {
+        val owner = currentCoroutineContext().job
+        // The visible replacement observes the same flow while a cancelled fetch may still be unwinding.
+        fun publish(change: (ImageLoadState) -> ImageLoadState) = lock.withLock {
+            if (owner.isActive) state.update(change)
+        }
+        publish { it.copy(phase = ImageLoadPhase.DOWNLOADING, progress = HttpTransferProgress(), failure = null) }
+        val reporter = ImageProgressReporter { progress -> publish { it.copy(progress = progress) } }
+        try {
+            val bytes = fetch(reporter::report)
+            owner.ensureActive()
+            reporter.finish()
+            if (bytes.size > 16 * 1024 * 1024) throw PluginImageLimitException(maxBytes = 16L * 1024 * 1024)
+            val (width, height) = validatePluginImage(bytes)
+            val mime = when (bytes[0]) {
+                0x89.toByte() -> "image/png"
+                0xff.toByte() -> "image/jpeg"
+                else -> "image/webp"
+            }
+            val metadata = ImageMetadata(width, height, mime, bytes.size.toLong())
+            publish { it.copy(phase = ImageLoadPhase.DECODING, metadata = metadata) }
+            return OriginalImage(bytes, metadata)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            owner.ensureActive()
+            reporter.finish()
+            val error = imageFailure(failure, url)
+            publish { it.copy(phase = ImageLoadPhase.FAILED, failure = error) }
+            throw failure
+        }
+    }
+
     private fun releaseEntry(key: String, entry: Entry) = lock.withLock {
         entry.users--
         if (entry.users == 0) {
@@ -116,7 +136,11 @@ internal class ImageTransfers {
             admission.release()
         }
     }
-    fun decoded(key: String, url: String) { observe(key, url).update { it.copy(phase = ImageLoadPhase.READY, failure = null) } }
+    fun decoded(key: String, url: String, pageAspectRatio: Float?) {
+        observe(key, url).update {
+            it.copy(phase = ImageLoadPhase.READY, failure = null, pageAspectRatio = pageAspectRatio ?: it.pageAspectRatio)
+        }
+    }
     fun failed(key: String, url: String, failure: Throwable) { observe(key, url).update { it.copy(phase = ImageLoadPhase.FAILED, failure = imageFailure(failure, url)) } }
     fun release(prefix: String) = lock.withLock {
         active.filterKeys { it.startsWith(prefix) }.values.forEach { it.result.cancel() }
