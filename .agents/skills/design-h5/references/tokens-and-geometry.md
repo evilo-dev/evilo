@@ -25,9 +25,9 @@
   - `8dp` (`ExtraSmall`): compact tags, inline code pills
   - `12dp` (`Small`): icon buttons, compact metadata chips, toast close buttons
   - `16dp` (`Medium`): media covers, chapter/episode rows, settings cards
-  - `24dp` (`Large`): plugin cards, `EviloSettingsGroup`, floating navigation capsule, empty states
+  - `24dp` (`Large`): plugin cards, `EviloSettingsGroup`, empty states
   - `28dp` (`ExtraLarge`): `AlertDialog` and `ModalBottomSheet` top corners
-  - `CircleShape` / `999px` (`Pill`): search fields, standard Material buttons, filter/history capsules, MD3 slider tracks and thumbs
+  - `CircleShape` / `999px` (`Pill`): floating navigation capsule and selection, search fields, standard Material buttons, filter/history capsules, MD3 slider tracks and thumbs
 - **Elevation**: `0dp` flat cards with `1dp` `outlineVariant` border; `3dp` ordinary AppBar; `6dp` floating controls & toasts.
 
 ## 4. Glass & Surface Tiers

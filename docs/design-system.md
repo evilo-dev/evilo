@@ -304,16 +304,18 @@ semantics.
   otherwise it uses the new default. A retained destination reads the new type's
   data without starting a provider check. A failed preference write restores the
   committed type.
-- The Compose bar is a rounded rectangle with 24dp corners, 68dp height, 52dp
+- The Compose bar is a full pill with 34dp ends, 68dp height, 52dp
   controls, 8dp shell padding, and 4dp gaps. It sits 12dp above the safe drawing
-  inset. The 0.5 × 32dp hairline divider is decorative and does not accept focus
+  inset. The 0.5 × 24dp hairline divider is decorative and does not accept focus
   or taps. The selected fill and each control's ripple share one 2dp inset, so the
-  two rounded rectangles align on all four sides. The first group can narrow to
+  48dp circular selection and ripple align. The first group can narrow to
   48dp per control before it scrolls; the divider, More and Type stay in place.
   The selected fill slides between destinations over 300ms, with a separate icon
   tint transition.
-  The bar and both anchored panels use a bright upper edge, tinted gradient and
-  shadow; the type panel uses 52dp rows with a selected fill and checkmark. The
+  The bar has a bright upper edge, a softer lower reflection and a translucent
+  center. The selected fill retains its solid tone if transparency would reduce
+  icon contrast below 4.5:1. Anchored panels retain a denser tint. The type
+  panel uses 52dp rows with a selected fill and checkmark. The
   anchored panel reserves outer shadow padding inside its `AnimatedVisibility`
   wrapper and isolates its clipped `graphicsLayer` interior from `dropShadow` so
   enter/exit scale and fade never produce rectangular shadow artifacts. Compose
