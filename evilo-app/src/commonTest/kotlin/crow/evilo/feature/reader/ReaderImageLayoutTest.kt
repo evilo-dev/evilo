@@ -21,10 +21,10 @@ class ReaderImageLayoutTest {
                 spread = spread), wideViewport = true)
             repeat(2000) { image ->
                 val unit = requireNotNull(readerSourceImageUnit(state, image))
-                assertTrue(unit in groups[readerDisplayIndex(groups, unit)])
+                assertTrue(unit in groups[groups.displayIndex(unit)])
             }
-            assertEquals(0, readerDisplayIndex(groups, 2000))
-            assertEquals(0, readerDisplayIndex(groups, -1))
+            assertEquals(0, groups.displayIndex(2000))
+            assertEquals(0, groups.displayIndex(-1))
         }
     }
 
@@ -33,7 +33,7 @@ class ReaderImageLayoutTest {
         val groups = readerDisplayGroups(state, ReaderSettings(layout = ReaderLayout.PAGED,
             spread = ReaderSpread.FIRST_PAGE_ALONE), wideViewport = true)
         assertEquals(listOf(listOf(0), listOf(1, 2), listOf(3, 4)), groups)
-        assertEquals(1, readerDisplayIndex(groups, 2))
+        assertEquals(1, groups.displayIndex(2))
         assertEquals((0..4).toList(), groups.flatten())
     }
 

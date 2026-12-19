@@ -88,6 +88,7 @@ import crow.evilo.ui.eviloTransitionInput
 import crow.evilo.ui.eviloVerticalEdgeFade
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloToastState
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
@@ -139,17 +140,13 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
         if (downloadManager != null && work != null && !video) downloadManager.store.downloadedChapterIds(work.key)
         else kotlinx.coroutines.flow.flowOf(emptySet())
     }.collectAsState(emptySet())
-    val downloadQueueState = downloadManager?.queueState?.collectAsState()?.value
-    val activeDownloadTasks = remember(downloadQueueState, work?.key) {
-        if (downloadQueueState == null || work == null) emptyMap()
-        else downloadQueueState.tasks
-            .filter {
-                it.workKey == work.key &&
-                    (it.status == crow.evilo.feature.downloads.OfflineDownloadStatus.QUEUED ||
-                        it.status == crow.evilo.feature.downloads.OfflineDownloadStatus.DOWNLOADING)
-            }
-            .associateBy { it.chapterId }
-    }
+    // Per-page progress should not invalidate every chapter row.
+    val activeDownloads by remember(downloadManager, work?.key, video) {
+        if (downloadManager == null || work == null || video) kotlinx.coroutines.flow.flowOf(emptySet<String>())
+        else downloadManager.queueState.map { queue ->
+            queue.tasks.asSequence().filter { it.workKey == work.key && it.isActive }.map { it.chapterId }.toSet()
+        }.distinctUntilChanged()
+    }.collectAsState(emptySet())
     val favorited by key(work?.key) {
         produceState<Boolean?>(null, library, work?.key, favoriteRetry) {
             val workKey = work?.key ?: return@produceState
@@ -164,7 +161,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     val chapterProjection = remember(state.chapters) { chapterGroups(state.chapters) }
     var selectedGroup by remember(item.id) { mutableStateOf<ChapterGroupId?>(null) }
     val effectiveGroup = effectiveChapterGroup(chapterProjection.groups, selectedGroup)
-    val chapters = chapterProjection.entriesFor(effectiveGroup)
+    val chapters = remember(chapterProjection, effectiveGroup) { chapterProjection.entriesFor(effectiveGroup) }
     val headerKey = Triple(item.id, state.listOrigin, LocalMediaCoverTransitionContext.current?.sourceKey)
     // Compact controls live in the fixed AppBar; the cover and its controls stay here.
     val effectiveHeaderMode = if (item.coverUrl.isNullOrBlank()) DetailHeaderMode.COMPACT else headerMode
@@ -389,12 +386,12 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     }
                 }
             }
-            itemsIndexed(chapters, key = { _, entry -> "${entry.sourceIndex}:${entry.chapter.id}" }) { index, entry ->
+            itemsIndexed(chapters, contentType = { _, _ -> "chapter" }, key = { _, entry -> "${entry.sourceIndex}:${entry.chapter.id}" }) { index, entry ->
                 val chapter = entry.chapter
                 val bookmark = work?.let { chapter.libraryBookmarkFor(it.key) }
                 val rowEnabled = active && !state.busy
                 val isDownloaded = chapter.id in downloadedIds
-                val activeDownload = activeDownloadTasks[chapter.id]
+                val activeDownload = chapter.id in activeDownloads
                 val isSelectedForDownload = chapter.id in selectedDownloadIds
                 val canDownloadChapter = !video && work != null && downloadSession != null && downloadManager != null && !needsAccess
                 Surface(Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
@@ -433,7 +430,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                         if (canDownloadChapter && !selectingDownloads) {
                             val enqueuedOne = stringResource(Res.string.downloads_enqueued_toast, 1)
                             when {
-                                activeDownload != null -> {
+                                activeDownload -> {
                                     IconButton(
                                         enabled = rowEnabled,
                                         onClick = { downloadManager.cancel(work.key, chapter.id) },

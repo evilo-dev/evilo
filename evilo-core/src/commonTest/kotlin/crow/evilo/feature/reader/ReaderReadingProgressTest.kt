@@ -56,6 +56,29 @@ class ReaderReadingProgressTest {
     }
 
     @Test
+    fun hugeChapterUsesDirectIndexingAndKeepsMixedContentOffsets() {
+        val groups = ReaderDisplayGroups(2, Int.MAX_VALUE - 2, ReaderSpread.FIRST_PAGE_ALONE, true)
+        assertEquals(listOf(0), groups[0])
+        assertEquals(listOf(2), groups[2])
+        assertEquals(listOf(3, 4), groups[3])
+        assertEquals(groups.lastIndex, groups.displayIndex(Int.MAX_VALUE - 1))
+        assertEquals(listOf(Int.MAX_VALUE - 2, Int.MAX_VALUE - 1), groups.last())
+        assertEquals(0, groups.displayIndex(Int.MAX_VALUE))
+        assertFailsWith<IndexOutOfBoundsException> { groups[groups.size] }
+        assertFailsWith<IllegalArgumentException> { ReaderDisplayGroups(2, Int.MAX_VALUE, ReaderSpread.DOUBLE, true) }
+    }
+
+    @Test
+    fun everySpreadHasAnInverseForOddEvenAndEmptyChapters() {
+        for (images in 0..9) for (prefix in 0..3) for (wide in listOf(false, true)) for (spread in ReaderSpread.entries) {
+            val groups = ReaderDisplayGroups(prefix, images, spread, wide)
+            assertEquals((0 until prefix + images).toList(), groups.flatten())
+            assertEquals(groups.any { it.size == 2 }, groups.hasPairs)
+            groups.forEachIndexed { i, units -> units.forEach { assertEquals(i, groups.displayIndex(it)) } }
+        }
+    }
+
+    @Test
     fun spreadsKeepSourceIndicesWithFirstAloneAndOddLastPage() {
         assertEquals(listOf(listOf(0), listOf(1, 2), listOf(3, 4), listOf(5)),
             readerImageSpreads(6, ReaderSpread.FIRST_PAGE_ALONE, true))

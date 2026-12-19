@@ -28,6 +28,11 @@ fun main() {
         val groups = chapterGroups(chapters)
         groups.entries[i % chapters.size].displayTitle.hashCode() + groups.groups.size
     })
+    println(benchmark("reader-spreads-5000", iterations = 100) { i ->
+        val groups = readerImageSpreads(5000, ReaderSpread.FIRST_PAGE_ALONE, true)
+        val page = groups[(i * 991) % groups.size]
+        page.last() + groups.size
+    })
     println(benchmark("library-window", iterations = 10000) { i ->
         val limit = (i % 300 + 1) * 30
         val page = WindowPage(rows.subList(0, pagingWindowSize(limit, 30)), limit)

@@ -45,19 +45,28 @@ internal class ImageTransfers {
             MutableStateFlow(ImageLoadState(origin = redactedHttpOrigin(url)))
         }
     }
+    // Called under lock. A cancelled prefetch can still be unwinding when its page becomes visible.
+    private fun joinTransfer(key: String, background: Boolean): Entry? {
+        val entry = active[key] ?: return null
+        if (entry.background && entry.result.isCancelled) return null
+        entry.users++
+        if (!background) entry.background = false
+        return entry
+    }
+
     suspend fun obtain(key: String, url: String, background: Boolean,
         retainUntilDecoded: ((() -> Unit) -> Unit)? = null,
         fetch: suspend ((HttpTransferProgress) -> Unit) -> ByteArray): OriginalImage {
         val existing = lock.withLock {
             // A queued/running lookahead for another page cannot delay visible demand.
             if (!background) active.filter { it.key != key && it.value.background }.values.forEach { it.result.cancel() }
-            active[key]?.also { it.users++; if (!background) it.background = false }
+            joinTransfer(key, background)
         }
         val entry = existing ?: run {
             admission.acquire()
             var ownsAdmission = false
             try { lock.withLock {
-                active[key]?.also { it.users++; if (!background) it.background = false } ?: run {
+                joinTransfer(key, background) ?: run {
                     check(lifetime.isActive) { "Image transfers are closed." }
                     val state = observe(key, url)
                     val deferred = scope.async(start = CoroutineStart.LAZY) {
@@ -100,8 +109,9 @@ internal class ImageTransfers {
     }
     private fun releaseEntry(key: String, entry: Entry) = lock.withLock {
         entry.users--
-        if (entry.users == 0 && active[key] === entry) {
-            active.remove(key)
+        if (entry.users == 0) {
+            // A replacement owns a separate admission permit and must stay registered.
+            if (active[key] === entry) active.remove(key)
             entry.result.cancel()
             admission.release()
         }

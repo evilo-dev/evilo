@@ -16,6 +16,18 @@ class ImagePlanContractsTest {
         assertEquals(emptyList(), readerLookaheadIndices(500, Int.MAX_VALUE, 4))
         assertEquals(emptyList(), readerLookaheadIndices(500, 0, 100))
     }
+    @Test fun prefetchSkipsVisiblePagesAndRejectsStaleViewportBounds() {
+        assertEquals(listOf(14, 15), readerLookaheadIndices(5000, 10, 2, 13))
+        assertEquals(listOf(12, 13), readerLookaheadIndices(5000, 10, 2, 11))
+        assertEquals(emptyList(), readerLookaheadIndices(5000, 10, 2, 9))
+        assertEquals(emptyList(), readerLookaheadIndices(5000, 10, 2, 5000))
+        assertEquals(emptyList(), readerLookaheadIndices(5000, 4998, 4, 4999))
+        assertEquals(listOf(Int.MAX_VALUE - 1), readerLookaheadIndices(Int.MAX_VALUE, Int.MAX_VALUE - 2, 4))
+        assertEquals(emptyList(), readerLookaheadIndices(5000, -1, 4, 10))
+        assertEquals(listOf(4998, 4999), readerLookaheadIndices(5000, 4997, 4))
+        assertEquals(emptyList(), readerLookaheadIndices(Int.MAX_VALUE, Int.MAX_VALUE - 1, 4))
+    }
+
     @Test fun conservativeImageSettingsRetainBoundedCacheOptions() {
         assertEquals(0, ImageSettings().readerPrefetchPages)
         assertEquals(32, ImageSettings().memoryCacheMiB)
