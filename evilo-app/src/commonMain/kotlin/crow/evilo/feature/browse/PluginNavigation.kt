@@ -105,7 +105,6 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloNavigationBackdrop
-import crow.evilo.ui.EviloRadius
 import crow.evilo.ui.eviloNavigationGlass
 import crow.evilo.ui.eviloNavigationSelection
 import kotlin.math.roundToInt
@@ -115,7 +114,7 @@ import org.jetbrains.compose.resources.stringResource
 private val CapsuleSlot = 52.dp
 private val CapsuleGap = 4.dp
 private val CapsuleDividerWidth = 0.5.dp
-private val CapsuleDividerHeight = 32.dp
+private val CapsuleDividerHeight = 24.dp
 private val CapsulePadding = 8.dp
 // One inset for the selection fill, the icon and its ripple, on every side.
 private val CapsuleItemInset = 2.dp
@@ -123,8 +122,6 @@ private val CapsuleMenuGap = 10.dp
 private val CapsuleMenuShadowPad = 24.dp
 private val CapsuleMenuWidth = 224.dp
 private val CapsuleMenuRowHeight = 52.dp
-private val CapsuleShape = RoundedCornerShape(EviloRadius.Large)
-private val CapsuleItemShape = RoundedCornerShape(EviloRadius.Medium)
 private val CapsulePanelShape = RoundedCornerShape(26.dp)
 internal val HomeCapsuleHeight = CapsuleSlot + CapsulePadding * 2
 internal val HomeCapsuleMargin = 12.dp
@@ -164,7 +161,7 @@ internal fun HomeNavigationCapsule(
         // Draw the backing without a pointer handler. The list can accept touches during the exit.
         BoxWithConstraints(Modifier.widthIn(max = capsuleWidth).fillMaxWidth().height(HomeCapsuleHeight)
             .onGloballyPositioned { onBounds(it.boundsInRoot()) }
-            .eviloNavigationGlass(CapsuleShape, backdrop)) {
+            .eviloNavigationGlass(CircleShape, backdrop)) {
             val tabWidth = with(density) {
                 ((constraints.maxWidth - fixedPx) / tabs.size).coerceIn(EviloLayout.MinimumTouchTarget.roundToPx(), slotPx).toDp()
             }
@@ -173,7 +170,7 @@ internal fun HomeNavigationCapsule(
                 horizontalArrangement = Arrangement.spacedBy(CapsuleGap), verticalAlignment = Alignment.CenterVertically) {
                 HomeCapsuleTabs(tabs, state.rootDestination, tabWidth, scroll, tabsEnabled, Modifier.weight(1f), dispatch)
                 Box(Modifier.size(CapsuleDividerWidth, CapsuleDividerHeight)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.40f), CircleShape))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f), CircleShape))
                 val dismissMore = { dispatch(PluginHomeIntent.DismissExpectedOverlay(HomeOverlay.More)) }
                 // Both fixed controls stay clickable while the other menu is open, so a click swaps the panel.
                 HomeCapsuleEdge(interactive, enabled = interactive, open = moreOpen,
@@ -222,8 +219,8 @@ private fun HomeCapsuleEdge(
     }
     Box(Modifier.size(CapsuleSlot), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxSize().padding(CapsuleItemInset), contentAlignment = Alignment.Center) {
-            if (open) Box(Modifier.fillMaxSize().eviloNavigationSelection(CapsuleItemShape))
-            val action = if (interactive) Modifier.fillMaxSize().clip(CapsuleItemShape)
+            if (open) Box(Modifier.fillMaxSize().eviloNavigationSelection(CircleShape))
+            val action = if (interactive) Modifier.fillMaxSize().clip(CircleShape)
                 .focusRequester(triggerFocus)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -362,7 +359,7 @@ private fun HomeCapsuleMenuItem(label: String, icon: ImageVector, onClick: () ->
     DropdownMenuItem(
         text = { Text(label) }, onClick = onClick, enabled = enabled,
         modifier = modifier.fillMaxWidth().heightIn(min = CapsuleMenuRowHeight)
-            .then(if (selected) Modifier.eviloNavigationSelection(shape) else Modifier).clip(shape),
+            .then(if (selected) Modifier.eviloNavigationSelection(shape, panel = true) else Modifier).clip(shape),
         colors = MenuDefaults.itemColors(textColor = foreground, leadingIconColor = foreground,
             trailingIconColor = if (selected) foreground else colors.onSurfaceVariant),
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
@@ -410,14 +407,14 @@ private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestinatio
             val selection by animateFloatAsState(selectionOffset.toFloat(), EviloMotion.capsuleSelectionSpec(), label = "capsule-selection")
             // offset and Row both place from logical Start, including in RTL.
             Box(Modifier.offset { IntOffset(selection.roundToInt(), 0) }
-                .size(tabWidth, CapsuleSlot).padding(CapsuleItemInset).eviloNavigationSelection(CapsuleItemShape))
+                .size(tabWidth, CapsuleSlot).padding(CapsuleItemInset).eviloNavigationSelection(CircleShape))
         }
         Row(if (enabled) Modifier.selectableGroup() else Modifier, horizontalArrangement = Arrangement.spacedBy(CapsuleGap)) {
             tabs.forEach { tab -> key(tab) {
                 val selected = tab == current
                 val tint by animateColorAsState(if (selected) colors.onPrimaryContainer else colors.onSurface,
                     EviloMotion.componentSpec(), label = "capsule-icon-tint")
-                val action = if (enabled) Modifier.clip(CapsuleItemShape).selectable(selected = selected, role = Role.Tab,
+                val action = if (enabled) Modifier.clip(CircleShape).selectable(selected = selected, role = Role.Tab,
                     onClick = { if (!selected) dispatch(PluginHomeIntent.Navigate(tab)) }) else Modifier
                 Box(Modifier.size(tabWidth, CapsuleSlot).padding(CapsuleItemInset).then(action),
                     contentAlignment = Alignment.Center) {

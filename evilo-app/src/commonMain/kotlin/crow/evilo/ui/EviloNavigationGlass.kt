@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -69,17 +70,31 @@ internal fun Modifier.eviloNavigationGlass(
     val dark = colors.surface.luminance() < 0.5f
     val top = if (dark) lerp(colors.surfaceContainerHigh, Color.White, 0.08f) else colors.surface
     val bottom = if (dark) colors.surfaceContainerLow else colors.surfaceContainerHigh
-    val edge = Brush.verticalGradient(0f to Color.White.copy(alpha = if (dark) 0.36f else 0.96f),
+    val edge = if (panel) Brush.verticalGradient(0f to Color.White.copy(alpha = if (dark) 0.36f else 0.96f),
         0.55f to colors.outlineVariant.copy(alpha = if (dark) 0.70f else 0.65f),
         1f to colors.outline.copy(alpha = 0.45f))
-    val tint = Brush.verticalGradient(listOf(top.copy(alpha = if (panel) 0.82f else if (dark) 0.74f else 0.62f),
-        bottom.copy(alpha = if (panel) 0.90f else 0.77f)))
-    val fallback = Brush.verticalGradient(listOf(top.copy(alpha = if (panel) 0.96f else 0.90f),
+    else Brush.verticalGradient(
+        0f to Color.White.copy(alpha = if (dark) 0.33f else 0.92f),
+        0.48f to colors.outline.copy(alpha = 0.16f),
+        1f to Color.White.copy(alpha = if (dark) 0.12f else 0.44f),
+    )
+    val tint = if (panel) Brush.verticalGradient(listOf(top.copy(alpha = 0.82f), bottom.copy(alpha = 0.90f)))
+    else Brush.verticalGradient(listOf(
+        top.copy(alpha = if (dark) 0.78f else 0.68f),
+        colors.surface.copy(alpha = if (dark) 0.68f else 0.55f),
+        bottom.copy(alpha = if (dark) 0.76f else 0.68f),
+    ))
+    val fallback = Brush.verticalGradient(listOf(top.copy(alpha = if (panel) 0.96f else 0.92f),
         bottom.copy(alpha = if (panel) 0.98f else 0.96f)))
+    val shadowAlpha = when {
+        panel -> if (dark) 0.48f else 0.23f
+        dark -> 0.32f
+        else -> 0.15f
+    }
     var origin by remember { mutableStateOf<Offset?>(null) }
     return dropShadow(shape, Shadow(radius = if (panel) 14.dp else 12.dp,
-        color = Color.Black.copy(alpha = if (dark) 0.48f else 0.23f),
-        offset = DpOffset(0.dp, 5.dp)))
+        color = Color.Black.copy(alpha = shadowAlpha),
+        offset = DpOffset(0.dp, if (panel) 5.dp else 4.dp)))
         .graphicsLayer {
             this.shape = shape
             this.clip = true
@@ -89,10 +104,7 @@ internal fun Modifier.eviloNavigationGlass(
         .drawWithCache {
             val clipPath = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
             val sample = backdrop?.let { capture ->
-                obtainGraphicsLayer().apply {
-                    renderEffect = capture.effect
-                    clip = true
-                }
+                obtainGraphicsLayer().apply { renderEffect = capture.effect }
             }
             val bleed = 32.dp.roundToPx()
             val sampleSize = IntSize(size.width.roundToInt() + 2 * bleed, size.height.roundToInt() + 2 * bleed)
@@ -108,6 +120,8 @@ internal fun Modifier.eviloNavigationGlass(
                         sample.record(density = this, layoutDirection = layoutDirection, size = sampleSize) {
                             translate(delta.x + bleed, delta.y + bleed) { drawLayer(page) }
                         }
+                        // Skia resolves the rectangular clip from the recorded size. A new layer starts at 0 × 0.
+                        sample.clip = true
                         translate(-bleed.toFloat(), -bleed.toFloat()) { drawLayer(sample) }
                         drawRect(tint)
                     } else {
@@ -119,16 +133,40 @@ internal fun Modifier.eviloNavigationGlass(
 }
 
 @Composable
-internal fun Modifier.eviloNavigationSelection(shape: Shape): Modifier {
+internal fun Modifier.eviloNavigationSelection(shape: Shape, panel: Boolean = false): Modifier {
     val colors = MaterialTheme.colorScheme
     val base = colors.primaryContainer
     val dark = colors.surface.luminance() < 0.5f
-    val lifted = lerp(base, Color.White, if (dark) 0.12f else 0f)
+    val lifted = when {
+        !dark -> base
+        panel -> lerp(base, Color.White, 0.12f)
+        else -> lerp(base, Color.White, 0.24f)
+    }
     val highlight = lerp(lifted, Color.White, 0.12f)
     val foreground = colors.onPrimaryContainer
     val bottom = lifted.takeIf { themeContrast(it, foreground) >= 4.5 } ?: base
     val top = highlight.takeIf { themeContrast(it, foreground) >= 4.5 } ?: bottom
-    return dropShadow(shape, Shadow(4.dp, color = Color.Black.copy(alpha = 0.23f), offset = DpOffset(0.dp, 1.dp)))
+    if (panel) return dropShadow(shape, Shadow(4.dp, color = Color.Black.copy(alpha = 0.23f), offset = DpOffset(0.dp, 1.dp)))
         .background(Brush.verticalGradient(listOf(top, bottom)), shape)
         .border(1.dp, foreground.copy(alpha = 0.14f), shape)
+    val fill = remember(top, bottom, foreground) {
+        Brush.verticalGradient(listOf(
+            navigationSelectionTint(top, foreground, 0.88f),
+            navigationSelectionTint(bottom, foreground, 0.96f),
+        ))
+    }
+    val rim = Brush.verticalGradient(listOf(
+        Color.White.copy(alpha = if (dark) 0.26f else 0.8f),
+        foreground.copy(alpha = 0.04f),
+    ))
+    return dropShadow(shape, Shadow(3.dp, color = Color.Black.copy(alpha = 0.13f), offset = DpOffset(0.dp, 1.dp)))
+        .background(fill, shape)
+        .border(1.dp, rim, shape)
+}
+
+/** Keep the opaque selection when a translucent fill would lose contrast over bright or dark artwork. */
+internal fun navigationSelectionTint(fill: Color, icon: Color, alpha: Float): Color {
+    val tint = fill.copy(alpha = alpha)
+    return if (themeContrast(tint.compositeOver(Color.White), icon) >= 4.5 &&
+        themeContrast(tint.compositeOver(Color.Black), icon) >= 4.5) tint else fill
 }
