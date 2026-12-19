@@ -62,6 +62,11 @@ internal fun settingsSearchIndex(state: PluginHomeState, host: HostDescriptor): 
         listOf(stringResource(Res.string.settings_licenses)), destination = HomePage.Libraries),
     SettingsSearchItem("about.font_license", SettingsSection.ABOUT, "about.licenses", stringResource(Res.string.settings_font_license), stringResource(Res.string.settings_license_description)),
     SettingsSearchItem("fonts.application", SettingsSection.FONTS, "fonts", stringResource(Res.string.goal_settings_font_title), stringResource(Res.string.goal_settings_font_summary)),
+    SettingsSearchItem("data.export", SettingsSection.DATA, "data", stringResource(Res.string.backup_export_title), stringResource(Res.string.backup_export_summary)),
+    SettingsSearchItem("data.import_merge", SettingsSection.DATA, "data", stringResource(Res.string.backup_import_merge_title), stringResource(Res.string.backup_import_merge_summary)),
+    SettingsSearchItem("data.import_replace", SettingsSection.DATA, "data", stringResource(Res.string.backup_import_replace_title), stringResource(Res.string.backup_import_replace_summary)),
+    SettingsSearchItem("data.stats", SettingsSection.DATA, "data", stringResource(Res.string.stats_title), stringResource(Res.string.stats_summary), destination = HomePage.Statistics),
+    SettingsSearchItem("data.downloads", SettingsSection.DATA, "data", stringResource(Res.string.downloads_title), stringResource(Res.string.downloads_summary), destination = HomePage.Downloads),
 ) + fontState.catalog.map { font ->
         val text = font.text(languageTags)
         SettingsSearchItem("font.${font.id}", SettingsSection.FONTS, "fonts",

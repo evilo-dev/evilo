@@ -7,7 +7,10 @@ import crow.evilo.feature.library.MediaLibraryWorkSnapshot
 import crow.evilo.feature.library.mediaLibraryEpochMillis
 import crow.evilo.feature.library.mediaLibraryOpaqueId
 import crow.evilo.model.MediaKind
+import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -49,9 +52,18 @@ class ReaderExperienceStore(
     private val library: MediaLibraryStore? = null,
 ) {
     private class LibraryReading(val work: MediaLibraryWorkSnapshot, val position: MediaLibraryPosition)
+    private data class ActivityCursor(val timestamp: Long, val chapterId: String)
+    private data class StatDelta(
+        val durationMillis: Long = 0L,
+        val chaptersCompleted: Int = 0,
+        val sessionsCount: Int = 0,
+        val updatedAtEpochMillis: Long = 0L,
+    )
     private data class LibraryQueue(
         val open: Boolean = true,
         val readings: Map<MediaLibraryWorkKey, LibraryReading> = emptyMap(),
+        val cursors: Map<MediaLibraryWorkKey, ActivityCursor> = emptyMap(),
+        val stats: Map<Pair<String, MediaKind>, StatDelta> = emptyMap(),
     )
     private val lifetime = SupervisorJob(parentScope.coroutineContext[Job])
     private val scope = CoroutineScope(parentScope.coroutineContext + lifetime)
@@ -128,13 +140,43 @@ class ReaderExperienceStore(
     private fun enqueue(work: MediaLibraryWorkSnapshot, position: MediaLibraryPosition) {
         val readAtEpochMillis = position.updatedAtEpochMillis
         val reading = LibraryReading(work, position)
+        val day = Instant.fromEpochMilliseconds(readAtEpochMillis)
+            .toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
         libraryQueue.update { queue ->
             val key = work.key
             if (!queue.open || (queue.readings[key]?.position?.updatedAtEpochMillis ?: -1L) > readAtEpochMillis) queue
             else {
                 val readings = queue.readings - key + (key to reading)
-                queue.copy(readings = if (readings.size <= ReaderProgressLimits.MAX_ENTRIES) readings else
-                    readings - readings.minBy { it.value.position.updatedAtEpochMillis }.key)
+                val boundedReadings = if (readings.size <= ReaderProgressLimits.MAX_ENTRIES) readings else
+                    readings - readings.minBy { it.value.position.updatedAtEpochMillis }.key
+                val previous = queue.cursors[key]
+                val nextCursors: Map<MediaLibraryWorkKey, ActivityCursor>
+                val nextStats: Map<Pair<String, MediaKind>, StatDelta>
+                if (previous != null && readAtEpochMillis < previous.timestamp) {
+                    nextCursors = queue.cursors
+                    nextStats = queue.stats
+                } else {
+                    val gap = if (previous == null) -1L else readAtEpochMillis - previous.timestamp
+                    val durationDelta = if (gap in 1..MAX_ACTIVE_READING_GAP_MS) gap else 0L
+                    val sessionDelta = if (previous == null || gap > MAX_ACTIVE_READING_GAP_MS) 1 else 0
+                    val chapterDelta = if (previous == null || previous.chapterId != position.chapterId) 1 else 0
+                    val cursors = queue.cursors + (key to ActivityCursor(readAtEpochMillis, position.chapterId))
+                    nextCursors = if (cursors.size <= ReaderProgressLimits.MAX_ENTRIES) cursors else
+                        cursors - cursors.minBy { it.value.timestamp }.key
+                    nextStats = if (durationDelta > 0L || sessionDelta > 0 || chapterDelta > 0) {
+                        val statKey = day to key.mediaId.kind
+                        val currentStat = queue.stats[statKey] ?: StatDelta()
+                        queue.stats + (statKey to StatDelta(
+                            durationMillis = currentStat.durationMillis + durationDelta,
+                            chaptersCompleted = currentStat.chaptersCompleted + chapterDelta,
+                            sessionsCount = currentStat.sessionsCount + sessionDelta,
+                            updatedAtEpochMillis = maxOf(currentStat.updatedAtEpochMillis, readAtEpochMillis),
+                        ))
+                    } else {
+                        queue.stats
+                    }
+                }
+                queue.copy(readings = boundedReadings, cursors = nextCursors, stats = nextStats)
             }
         }
         libraryWakeUp.trySend(Unit)
@@ -203,7 +245,10 @@ class ReaderExperienceStore(
     }
 
     fun flushLibraryWrites() {
-        if (lifetime.isActive && libraryQueue.value.readings.isNotEmpty()) scope.launch { drainLibrary() }
+        val queue = libraryQueue.value
+        if (lifetime.isActive && (queue.readings.isNotEmpty() || queue.stats.isNotEmpty())) {
+            scope.launch { drainLibrary() }
+        }
     }
 
     private suspend fun commitLibraryReading(store: MediaLibraryStore, key: MediaLibraryWorkKey) {
@@ -216,11 +261,44 @@ class ReaderExperienceStore(
         }
     }
 
+    private suspend fun commitReadingStats(store: MediaLibraryStore) {
+        val snapshot = libraryQueue.value.stats
+        if (snapshot.isEmpty()) return
+        for ((statKey, delta) in snapshot) {
+            withContext(NonCancellable) {
+                store.recordReadingActivity(
+                    day = statKey.first,
+                    kind = statKey.second,
+                    durationDeltaMillis = delta.durationMillis,
+                    chaptersDelta = delta.chaptersCompleted,
+                    sessionsDelta = delta.sessionsCount,
+                    updatedAtEpochMillis = delta.updatedAtEpochMillis,
+                )
+                libraryQueue.update { queue ->
+                    val current = queue.stats[statKey] ?: return@update queue
+                    val remainingDuration = (current.durationMillis - delta.durationMillis).coerceAtLeast(0L)
+                    val remainingChapters = (current.chaptersCompleted - delta.chaptersCompleted).coerceAtLeast(0)
+                    val remainingSessions = (current.sessionsCount - delta.sessionsCount).coerceAtLeast(0)
+                    if (remainingDuration == 0L && remainingChapters == 0 && remainingSessions == 0) {
+                        queue.copy(stats = queue.stats - statKey)
+                    } else {
+                        queue.copy(stats = queue.stats + (statKey to current.copy(
+                            durationMillis = remainingDuration,
+                            chaptersCompleted = remainingChapters,
+                            sessionsCount = remainingSessions,
+                        )))
+                    }
+                }
+            }
+        }
+    }
+
     private suspend fun drainLibrary(): Boolean {
         val store = library ?: return true
         return libraryMutex.withLock {
             try {
                 for (key in libraryQueue.value.readings.keys) commitLibraryReading(store, key)
+                commitReadingStats(store)
                 mutable.update { it.copy(libraryWriteError = false) }
                 true
             } catch (cancelled: CancellationException) {
@@ -258,9 +336,13 @@ class ReaderExperienceStore(
         libraryQueue.update { it.copy(open = false) }
         lifetime.cancelAndJoin()
         libraryWakeUp.cancel()
-        val librarySaved = libraryQueue.value.readings.isEmpty() || drainLibrary()
+        val librarySaved = (libraryQueue.value.readings.isEmpty() && libraryQueue.value.stats.isEmpty()) || drainLibrary()
         val legacySaved = pending.value.isEmpty() || drain()
         mutable.update { it.copy(saving = false) }
         check(librarySaved && legacySaved) { "Reading position could not be saved at shutdown." }
+    }
+
+    private companion object {
+        const val MAX_ACTIVE_READING_GAP_MS = 120_000L
     }
 }

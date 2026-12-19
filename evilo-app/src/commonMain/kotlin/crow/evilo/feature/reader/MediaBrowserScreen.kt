@@ -110,12 +110,20 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     onReopen: () -> Unit = onClose, onPluginDetails: (() -> Unit)? = null, loadTimings: List<PluginLoadTiming> = emptyList(),
     pluginName: String = "", pluginVersion: String = "", connecting: Boolean = false, connectionError: String? = null,
     installationKey: String = "", chromeKey: String? = null, saved: MediaLibraryLaunch? = null,
-    libraryIssue: LibraryIssue? = null, onLibraryRecovery: (LibraryIssue) -> Unit = {}) {
+    libraryIssue: LibraryIssue? = null, onLibraryRecovery: (LibraryIssue) -> Unit = {},
+    initialItem: crow.evilo.model.MediaItem? = null, initialChapterId: String? = null,
+    unmanagedSession: Boolean = false) {
     val imageLoader = koinInject<EviloImages>()
     val sessionOwner = koinInject<crow.evilo.app.AppPluginController>()
-    val browserSession = remember(session, sessionOwner) {
-        try { session?.let(sessionOwner::retainSession) }
-        catch (_: PluginSessionClosedException) { null }
+    val offlineDownloadManager = koinInject<crow.evilo.feature.downloads.OfflineDownloadManager>()
+    val browserSession = remember(session, sessionOwner, unmanagedSession, installationKey, offlineDownloadManager) {
+        if (session == null) null
+        else if (unmanagedSession) session
+        else {
+            val retained = try { sessionOwner.retainSession(session) }
+            catch (_: PluginSessionClosedException) { null }
+            retained?.let { crow.evilo.feature.downloads.OfflineFirstMediaSourceSession(it, installationKey, offlineDownloadManager.store) }
+        }
     }
     val readerSettingsStore = koinInject<ReaderSettingsStore>()
     val readerSettings by readerSettingsStore.state.collectAsState()
@@ -362,11 +370,17 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
         try { awaitCancellation() }
         finally { closeResources({ controller?.close() }, { browserSession?.close() }) }
     }
-    var opened by remember(controller, saved) { mutableStateOf(false) }
-    LaunchedEffect(controller, saved, routeActive) {
+    var opened by remember(controller, saved, initialItem) { mutableStateOf(false) }
+    LaunchedEffect(controller, saved, initialItem, initialChapterId, routeActive) {
         if (controller != null && routeActive && !opened) {
             opened = true
-            controller.dispatch(if (saved == null) MediaBrowserIntent.Search("") else MediaBrowserIntent.OpenSaved(saved))
+            controller.dispatch(
+                when {
+                    saved != null -> MediaBrowserIntent.OpenSaved(saved)
+                    initialItem != null -> MediaBrowserIntent.OpenExternalItem(initialItem, initialChapterId)
+                    else -> MediaBrowserIntent.Search("")
+                },
+            )
         }
     }
     val escape: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = {
@@ -537,14 +551,24 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                                     onBack = back, onSettings = { if (displayedActive) catalogSettingsOpen = true },
                                     onCover = { target -> if (displayedActive && !backTransition.ordinaryTransitionRunning && !coverTransitions.isTransitionActive) {
                                         previewTarget = target; previewOpen = true
-                                    } })
-                                MediaBrowserPage.READER -> MediaContentRoute(displayed, browserSession ?: session, images,
-                                    displayedReaderSettings,
-                                    { if (displayedActive) controller.dispatch(MediaBrowserIntent.OpenChapter(it)) }, back, close,
-                                    onSettings = { if (displayedActive) settingsOpen = true }, onPluginDetails = onPluginDetails,
-                                    onRetry = retry, installationKey = installationKey,
-                                    onAccess = openAccess, guideSession = guideSession, onAccessInteraction = openAccessInteraction,
-                                    guideEnabled = !settingsOpen && !accessOpen && !interactionOpen, libraryWork = work)
+                                    } },
+                                    downloadSession = if (unmanagedSession) null else browserSession,
+                                    downloadManager = offlineDownloadManager)
+                                MediaBrowserPage.READER -> {
+                                    val downloadedFlow = remember(offlineDownloadManager, work?.key) {
+                                        work?.key?.let { offlineDownloadManager.store.downloadedChapterIds(it) }
+                                            ?: MutableStateFlow(emptySet())
+                                    }
+                                    val downloadedChapterIds by downloadedFlow.collectAsState(initial = emptySet())
+                                    MediaContentRoute(displayed, browserSession ?: session, images,
+                                        displayedReaderSettings,
+                                        { if (displayedActive) controller.dispatch(MediaBrowserIntent.OpenChapter(it)) }, back, close,
+                                        onSettings = { if (displayedActive) settingsOpen = true }, onPluginDetails = onPluginDetails,
+                                        onRetry = retry, installationKey = installationKey,
+                                        onAccess = openAccess, guideSession = guideSession, onAccessInteraction = openAccessInteraction,
+                                        guideEnabled = !settingsOpen && !accessOpen && !interactionOpen, libraryWork = work,
+                                        downloadedChapterIds = downloadedChapterIds)
+                                }
                             }
                         }
                     }

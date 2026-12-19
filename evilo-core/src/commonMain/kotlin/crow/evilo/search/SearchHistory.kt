@@ -8,7 +8,7 @@ import kotlinx.serialization.protobuf.ProtoNumber
 
 // Append kinds: Protobuf stores enum indices.
 @Serializable
-enum class SearchHistoryKind { SETTINGS, BROWSE, INSTALLED_PLUGINS, SOURCE_CATALOG, SOURCE_SETTINGS, MEDIA_SOURCE }
+enum class SearchHistoryKind { SETTINGS, BROWSE, INSTALLED_PLUGINS, SOURCE_CATALOG, SOURCE_SETTINGS, MEDIA_SOURCE, GLOBAL_MEDIA }
 
 /** App-owned identifiers only; URLs, source names and credentials are never scope keys. */
 @Serializable
@@ -24,10 +24,11 @@ data class SearchHistoryScope private constructor(
         SearchHistoryKind.SOURCE_CATALOG -> "catalog:$sourceId"
         SearchHistoryKind.SOURCE_SETTINGS -> "source-settings:$sourceId"
         SearchHistoryKind.MEDIA_SOURCE -> "media:$installationKey"
+        SearchHistoryKind.GLOBAL_MEDIA -> "global-media"
     }
 
     fun isValid(): Boolean = when (kind) {
-        SearchHistoryKind.SETTINGS, SearchHistoryKind.BROWSE, SearchHistoryKind.INSTALLED_PLUGINS ->
+        SearchHistoryKind.SETTINGS, SearchHistoryKind.BROWSE, SearchHistoryKind.INSTALLED_PLUGINS, SearchHistoryKind.GLOBAL_MEDIA ->
             sourceId.isEmpty() && installationKey.isEmpty()
         SearchHistoryKind.SOURCE_CATALOG, SearchHistoryKind.SOURCE_SETTINGS ->
             SOURCE_ID.matches(sourceId) && installationKey.isEmpty()
@@ -38,6 +39,7 @@ data class SearchHistoryScope private constructor(
         val Settings = SearchHistoryScope(SearchHistoryKind.SETTINGS)
         val Browse = SearchHistoryScope(SearchHistoryKind.BROWSE)
         val InstalledPlugins = SearchHistoryScope(SearchHistoryKind.INSTALLED_PLUGINS)
+        val GlobalMedia = SearchHistoryScope(SearchHistoryKind.GLOBAL_MEDIA)
 
         fun SourceCatalog(sourceId: String) = SearchHistoryScope(SearchHistoryKind.SOURCE_CATALOG, sourceId).approved()
         fun SourceSettings(sourceId: String) = SearchHistoryScope(SearchHistoryKind.SOURCE_SETTINGS, sourceId).approved()
@@ -49,6 +51,7 @@ data class SearchHistoryScope private constructor(
                 key == "settings" -> Settings
                 key == "browse" -> Browse
                 key == "installed" -> InstalledPlugins
+                key == "global-media" -> GlobalMedia
                 key.startsWith("catalog:") -> SearchHistoryScope(SearchHistoryKind.SOURCE_CATALOG, key.removePrefix("catalog:"))
                 key.startsWith("source-settings:") -> SearchHistoryScope(SearchHistoryKind.SOURCE_SETTINGS, key.removePrefix("source-settings:"))
                 key.startsWith("media:") -> SearchHistoryScope(SearchHistoryKind.MEDIA_SOURCE, installationKey = key.removePrefix("media:"))

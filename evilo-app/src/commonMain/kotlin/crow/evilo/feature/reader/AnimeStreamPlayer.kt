@@ -297,6 +297,10 @@ internal fun AnimePlayerScreen(
         if (fullscreen) fullscreen = false else onBack()
     }
 
+    androidx.compose.runtime.SideEffect {
+        controller.overlayObscured = settingsSheetOpen || episodesSheetOpen || state.access.isNotEmpty() || !active
+    }
+
     Surface(
         modifier = modifier
             .fillMaxSize()
@@ -324,9 +328,50 @@ internal fun AnimePlayerScreen(
                 )
             }
 
+            // When the platform renders a browser-native video surface above the canvas,
+            // keep Back / Settings / Fullscreen in a dedicated top bar outside the video bounds.
+            if (controller.inlineSupported && controller.usesNativeControls) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.Black)
+                        .then(
+                            if (fullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                            else Modifier,
+                        )
+                        .padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = handleBack) {
+                        Icon(EviloIcons.Back, stringResource(Res.string.source_back), tint = Color.White)
+                    }
+                    Text(
+                        text = chapter.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { settingsSheetOpen = true }) {
+                        Icon(EviloIcons.Settings, stringResource(Res.string.anime_player_settings), tint = Color.White)
+                    }
+                    IconButton(onClick = { fullscreen = !fullscreen }) {
+                        Icon(
+                            imageVector = if (fullscreen) EviloIcons.FullscreenExit else EviloIcons.Fullscreen,
+                            contentDescription = stringResource(
+                                if (fullscreen) Res.string.anime_fullscreen_exit else Res.string.anime_fullscreen_enter,
+                            ),
+                            tint = Color.White,
+                        )
+                    }
+                }
+            }
+
             // Video Player Viewport
             val playerModifier = if (fullscreen) {
-                Modifier.fillMaxSize()
+                if (controller.inlineSupported && controller.usesNativeControls) Modifier.fillMaxWidth().weight(1f)
+                else Modifier.fillMaxSize()
             } else {
                 Modifier.fillMaxWidth().aspectRatio(16f / 9f)
             }
@@ -378,7 +423,7 @@ internal fun AnimePlayerScreen(
                                 streamTitle = activeStream.title,
                                 onRetry = if (controller.errorMessage != null || approvedRequest == null)
                                     ({ playback.retry() }) else null,
-                                message = controller.errorMessage ?: stringResource(
+                                message = controller.errorMessage ?: controller.fallbackHint ?: stringResource(
                                     if (approvedRequest == null) Res.string.video_unapproved
                                     else Res.string.source_external_player_description
                                 ),
@@ -388,7 +433,7 @@ internal fun AnimePlayerScreen(
                         }
 
                         // Gesture capture layer (single tap toggles overlay, double-tap left/right seeks -10s/+10s).
-                        if (renderedInline) {
+                        if (renderedInline && !controller.usesNativeControls) {
                             BoxWithConstraints(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -464,7 +509,7 @@ internal fun AnimePlayerScreen(
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
-                        } else {
+                        } else if (!renderedInline) {
                             // Minimal top bar over theatre fallback so user can always go back or open settings.
                             Row(
                                 modifier = Modifier

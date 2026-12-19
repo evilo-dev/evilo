@@ -70,6 +70,10 @@ internal object EviloIcons {
     val Previous = PreviousChapter
     val Next = NextChapter
     val Delete = glyph("Delete", "M5,7h14l-1,12q0,2 -2,2H8q-2,0 -2,-2z M4,4h16 M9,4V2h6v2 M10,10v7 M14,10v7")
+    val Folder = glyph("Folder", "M3,6.5q0,-1.5 1.5,-1.5h4.2l2,2h8.8q1.5,0 1.5,1.5v9q0,1.5 -1.5,1.5h-15q-1.5,0 -1.5,-1.5z")
+    val Upload = glyph("Upload", "M12,15V3 M7.5,7.5L11.3,3.7Q12,3 12.7,3.7L16.5,7.5 M4,16v3q0,1 1,1h14q1,0 1,-1v-3")
+    val BarChart = glyph("BarChart", "M5,19v-6 M12,19V5 M19,19v-9 M3,19h18")
+    val Stop = glyph("Stop", "M6.5,6.5h11q1,0 1,1v9q0,1 -1,1h-11q-1,0 -1,-1v-9q0,-1 1,-1z")
     val Reload = Refresh
 
     fun kind(kind: MediaKind): ImageVector = when (kind) {

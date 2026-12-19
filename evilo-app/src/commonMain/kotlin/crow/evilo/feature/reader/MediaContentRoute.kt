@@ -14,7 +14,8 @@ internal fun MediaContentRoute(state: MediaBrowserState, session: MediaSourceSes
     onSettings: () -> Unit, onPluginDetails: (() -> Unit)?, onRetry: () -> Unit,
     installationKey: String = "", onAccess: () -> Unit = {}, guideSession: ReaderGuideSession? = null,
     guideEnabled: Boolean = true, onAccessInteraction: (String, String) -> Unit = { _, _ -> },
-    libraryWork: MediaLibraryWorkSnapshot? = null) {
+    libraryWork: MediaLibraryWorkSnapshot? = null,
+    downloadedChapterIds: Set<String> = emptySet()) {
     val index = state.chapterIndex ?: return
     val chapter = state.chapters.getOrNull(index) ?: return
     val matchedWork = libraryWork?.takeIf {
@@ -39,7 +40,8 @@ internal fun MediaContentRoute(state: MediaBrowserState, session: MediaSourceSes
     }
     ReaderScreen(state, session, images, settings, onChapter, onBack, onClose,
         onSettings, onPluginDetails, onRetry, installationKey, onAccess, guideSession,
-        guideEnabled, onAccessInteraction, matchedWork, experienceStore)
+        guideEnabled, onAccessInteraction, matchedWork, experienceStore,
+        downloadedChapterIds = downloadedChapterIds)
 }
 
 internal fun usesVideoPlayer(kind: MediaKind, content: MediaContent?): Boolean =

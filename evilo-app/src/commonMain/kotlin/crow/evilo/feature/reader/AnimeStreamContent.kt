@@ -163,7 +163,7 @@ internal fun AnimeStreamContent(
                 AnimeTheatreFallback(
                     episodeTitle = episodeTitle,
                     streamTitle = stream.title,
-                    message = controller.errorMessage ?: stringResource(
+                    message = controller.errorMessage ?: controller.fallbackHint ?: stringResource(
                         if (approvedRequest == null) Res.string.video_unapproved else Res.string.source_external_player_description),
                     onRetry = if (controller.errorMessage != null || approvedRequest == null) ({ playback.retry() }) else null,
                     onOpenExternal = if (externalUrl != null) ({

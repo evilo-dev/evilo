@@ -1,0 +1,294 @@
+package crow.evilo.feature.downloads
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import crow.evilo.app.resources.*
+import crow.evilo.feature.browse.PluginHomeIntent
+import crow.evilo.feature.browse.mediaKindLabel
+import crow.evilo.ui.EviloEmptyState
+import crow.evilo.ui.EviloIcons
+import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloSpacing
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+
+@Composable
+internal fun DownloadsScreen(
+    dispatch: (PluginHomeIntent) -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val manager = koinInject<OfflineDownloadManager>()
+    val queue by manager.queueState.collectAsState()
+    val works by remember(manager) { manager.store.works() }.collectAsState(emptyList())
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+    var confirmClearAll by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+
+    if (queue.tasks.isEmpty() && works.isEmpty()) {
+        Box(modifier.fillMaxSize().padding(EviloLayout.PagePadding), contentAlignment = Alignment.Center) {
+            EviloEmptyState(
+                icon = EviloIcons.Download,
+                title = stringResource(Res.string.downloads_title),
+                description = stringResource(Res.string.downloads_empty),
+            )
+        }
+        return
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(EviloLayout.PagePadding),
+        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+    ) {
+        if (queue.tasks.isNotEmpty()) {
+            item(key = "downloads-queue-header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().widthIn(max = EviloLayout.ContentMaxWidth),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(Res.string.downloads_queue_title), style = MaterialTheme.typography.titleMedium)
+                    if (queue.tasks.any { it.status != OfflineDownloadStatus.QUEUED && it.status != OfflineDownloadStatus.DOWNLOADING }) {
+                        TextButton(onClick = { manager.clearFinished() }) {
+                            Text(stringResource(Res.string.downloads_select_done))
+                        }
+                    }
+                }
+            }
+            items(queue.tasks, key = { "task:${it.taskId}" }) { task ->
+                DownloadTaskCard(
+                    task = task,
+                    onCancel = { manager.cancel(task.workKey, task.chapterId) },
+                )
+            }
+        }
+
+        if (works.isNotEmpty()) {
+            item(key = "downloads-saved-header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().widthIn(max = EviloLayout.ContentMaxWidth),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(Res.string.downloads_saved_title), style = MaterialTheme.typography.titleMedium)
+                    TextButton(enabled = enabled && !busy, onClick = { confirmClearAll = true }) {
+                        Text(stringResource(Res.string.downloads_clear_all))
+                    }
+                }
+            }
+            items(works, key = { "work:${it.workKey.sourceId}:${it.workKey.mediaId.pluginId}:${it.workKey.mediaId.value}" }) { work ->
+                DownloadedWorkCard(
+                    work = work,
+                    enabled = enabled && !busy,
+                    onOpenOffline = {
+                        dispatch(PluginHomeIntent.OpenOfflineWork(work.workKey))
+                    },
+                    onDelete = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                manager.store.deleteWork(work.workKey)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    if (confirmClearAll) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) confirmClearAll = false },
+            title = { Text(stringResource(Res.string.downloads_clear_all)) },
+            text = { Text(stringResource(Res.string.downloads_clear_confirm)) },
+            confirmButton = {
+                Button(
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError),
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                manager.store.clearAll()
+                                confirmClearAll = false
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                ) {
+                    Text(stringResource(Res.string.downloads_clear_all))
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { confirmClearAll = false }) {
+                    Text(stringResource(Res.string.my_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun DownloadTaskCard(
+    task: OfflineDownloadTask,
+    onCancel: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val active = task.status == OfflineDownloadStatus.QUEUED || task.status == OfflineDownloadStatus.DOWNLOADING
+    Surface(
+        modifier = Modifier.fillMaxWidth().widthIn(max = EviloLayout.ContentMaxWidth),
+        shape = MaterialTheme.shapes.medium,
+        color = colors.surface,
+        border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(EviloSpacing.Medium),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(task.workTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(task.chapterTitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (active) {
+                    TextButton(onClick = onCancel) {
+                        Text(stringResource(Res.string.downloads_cancel))
+                    }
+                }
+            }
+            val statusLabel = when (task.status) {
+                OfflineDownloadStatus.QUEUED -> stringResource(Res.string.downloads_queued)
+                OfflineDownloadStatus.DOWNLOADING -> if (task.totalPages > 0) {
+                    stringResource(Res.string.downloads_downloading_pages, task.completedPages, task.totalPages)
+                } else {
+                    stringResource(Res.string.downloads_downloading_text)
+                }
+                OfflineDownloadStatus.COMPLETED -> stringResource(Res.string.downloads_downloaded_chapter)
+                OfflineDownloadStatus.FAILED -> task.error ?: stringResource(Res.string.downloads_failed)
+                OfflineDownloadStatus.CANCELLED -> stringResource(Res.string.downloads_cancel)
+            }
+            Text(
+                text = statusLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (task.status == OfflineDownloadStatus.FAILED) colors.error else colors.onSurfaceVariant,
+            )
+            if (task.status == OfflineDownloadStatus.DOWNLOADING) {
+                if (task.totalPages > 0) {
+                    LinearProgressIndicator(
+                        progress = { (task.completedPages.toFloat() / task.totalPages.toFloat()).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadedWorkCard(
+    work: OfflineDownloadedWork,
+    enabled: Boolean,
+    onOpenOffline: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth().widthIn(max = EviloLayout.ContentMaxWidth),
+        shape = MaterialTheme.shapes.large,
+        color = colors.surface,
+        border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = enabled, onClick = onOpenOffline)
+                .padding(EviloSpacing.Medium),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+        ) {
+            Icon(EviloIcons.kind(work.kind), null, tint = colors.primary)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                Text(
+                    text = "${mediaKindLabel(work.kind)} · ${work.pluginName}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                )
+                Text(
+                    text = work.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(Res.string.downloads_chapter_count, work.chapterCount, formatDownloadBytes(work.totalBytes)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+            OutlinedButton(enabled = enabled, onClick = onOpenOffline) {
+                Text(stringResource(Res.string.downloads_open_offline))
+            }
+            IconButton(enabled = enabled, onClick = onDelete) {
+                Icon(EviloIcons.Delete, stringResource(Res.string.downloads_delete_work))
+            }
+        }
+    }
+}
+
+internal fun formatDownloadBytes(bytes: Long): String {
+    val safe = bytes.coerceAtLeast(0L)
+    return when {
+        safe >= 1024L * 1024L -> "${(safe * 10L / (1024L * 1024L)) / 10.0} MB"
+        safe >= 1024L -> "${safe / 1024L} KB"
+        else -> "$safe B"
+    }
+}

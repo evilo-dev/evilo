@@ -273,6 +273,7 @@ installed copy and does not silently replace its data.
 | `protocol` | Inherits plugin requirements; otherwise SDK defaults. Explicit objects replace the common object and use SDK defaults for omitted members. |
 | `signing` | Optional publisher Ed25519 `keyId` and 32-byte lowercase `publicKeyHex`; may inherit from the plugin. Omission only supports legacy official-signed releases. Never automatically trusted. |
 | `manifestSha256` | Exact signed manifest SHA-256; required with `signing`. Installation records pin the verified digest, including for legacy official releases. |
+| `notes` / `changelog` | Optional plain-text release notes (up to 4,096 characters). Extracted by `CatalogJson` into `CatalogPlugin.releaseNotes` keyed by `versionCode` so editing notes does not invalidate installed release metadata. |
 
 Release identity, kinds, languages, and protocol requirements must match
 `evilo.descriptor` in the signed manifest and the guest's runtime descriptor.

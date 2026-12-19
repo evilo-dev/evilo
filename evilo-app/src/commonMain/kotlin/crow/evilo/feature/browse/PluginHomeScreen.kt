@@ -300,17 +300,21 @@ private fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host: 
                                 label = "home-page", backState = backTransition) { displayed ->
                                 val displayedPage = displayed.page
                                 val contentWidth = when (displayedPage) {
-                                    null, is HomePage.SourceCatalog, HomePage.InstalledPlugins -> EviloLayout.ContentMaxWidth
+                                    null, is HomePage.SourceCatalog, HomePage.InstalledPlugins,
+                                    is HomePage.GlobalSearch, HomePage.PluginUpdates, HomePage.Downloads, HomePage.Statistics ->
+                                        EviloLayout.ContentMaxWidth
                                     is HomePage.Settings -> if (displayedPage.section == SettingsSection.ROOT) EviloLayout.ContentMaxWidth
                                         else EviloLayout.ReaderMaxWidth
                                     else -> EviloLayout.ReaderMaxWidth
                                 }
                                 val sceneInsets = when {
-                                    displayedPage is HomePage.PluginBrowser -> Modifier
+                                    displayedPage is HomePage.PluginBrowser || displayedPage is HomePage.OfflineBrowser -> Modifier
                                     displayedPage == page -> Modifier.padding(padding).consumeWindowInsets(padding)
                                     else -> Modifier.eviloOrdinaryAppBarSpace().windowInsetsPadding(homeBodyWindowInsets(displayedPage))
                                 }
-                                val edgeToEdge = displayedPage is HomePage.PluginBrowser || displayedPage is HomePage.PluginDetail
+                                val edgeToEdge = displayedPage is HomePage.PluginBrowser ||
+                                    displayedPage is HomePage.OfflineBrowser ||
+                                    displayedPage is HomePage.PluginDetail
                                 Box(sceneInsets.then(if (edgeToEdge) Modifier else Modifier.widthIn(max = contentWidth)).fillMaxSize()) {
                                     val routeKey = homeTransitionKey(displayed)
                                     savedPages.SaveableStateProvider(routeKey) {
@@ -339,6 +343,16 @@ private fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host: 
                                             is HomePage.PluginDetail -> displayed.entries[displayedPage.key]?.let { PluginDetailScreen(displayed, it, images, dispatch) }
                                             is HomePage.ChooseSource -> ChoosePluginSourceScreen(displayed, displayedPage.pluginId, images, dispatch)
                                             HomePage.InstalledPlugins -> InstalledPluginsScreen(displayed, images, dispatch)
+                                            HomePage.PluginUpdates -> PluginUpdatesScreen(displayed, pageDispatch, enabled = LocalEviloPageActive.current)
+                                            is HomePage.GlobalSearch -> crow.evilo.feature.search.GlobalSearchScreen(
+                                                displayedPage.kind, pageDispatch, enabled = LocalEviloPageActive.current)
+                                            HomePage.Downloads -> crow.evilo.feature.downloads.DownloadsScreen(
+                                                pageDispatch, enabled = LocalEviloPageActive.current)
+                                            HomePage.Statistics -> crow.evilo.feature.library.ReadingStatsScreen(
+                                                library = koinInject<MediaLibraryStore>(), enabled = LocalEviloPageActive.current)
+                                            is HomePage.OfflineBrowser -> CompositionLocalProvider(crow.evilo.ui.LocalEviloBrowserBackOwner provides browserBackOwner) {
+                                                HomeOfflineBrowserRoute(displayedPage, routeKey, onClose = { dispatch(PluginHomeIntent.Back) })
+                                            }
                                             is HomePage.Settings -> SettingsScreen(displayed, displayedPage.section, host, pageDispatch)
                                             HomePage.Safety -> AppSafetyScreen()
                                             HomePage.About -> AppAboutScreen(host, pageDispatch)
@@ -410,7 +424,7 @@ private fun PluginHomeState.activeBrowser(page: HomePage.PluginBrowser) = connec
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun homeBodyWindowInsets(page: HomePage?): WindowInsets = when (page) {
-    is HomePage.PluginBrowser -> WindowInsets(0, 0, 0, 0)
+    is HomePage.PluginBrowser, is HomePage.OfflineBrowser -> WindowInsets(0, 0, 0, 0)
     is HomePage.PluginDetail -> NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal)
     else -> NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
 }
@@ -448,10 +462,48 @@ private fun HomeBrowserRoute(
         installationKey = page.key,
         chromeKey = routeKey,
         saved = saved,
+        initialItem = page.initialItem,
         libraryIssue = state.libraryIssue,
         onLibraryRecovery = { issue ->
             if (active && saved != null) dispatch(saved.work.recoveryIntent(issue))
         },
+    )
+}
+
+@Composable
+private fun HomeOfflineBrowserRoute(
+    page: HomePage.OfflineBrowser,
+    routeKey: String,
+    onClose: () -> Unit,
+) {
+    val store = koinInject<crow.evilo.feature.downloads.OfflineDownloadStore>()
+    val loaded by androidx.compose.runtime.produceState<Pair<crow.evilo.feature.downloads.OfflineDownloadedWork, List<crow.evilo.feature.downloads.OfflineDownloadedChapter>>?>(
+        initialValue = null,
+        key1 = page.workKey,
+        key2 = store,
+    ) {
+        val work = store.work(page.workKey)
+        value = if (work != null) work to store.chapterList(page.workKey) else null
+    }
+    val offline = loaded
+    val session = remember(offline, page.workKey, store) {
+        offline?.let { (work, chapters) ->
+            crow.evilo.feature.downloads.OfflineMediaSourceSession(page.workKey, store, work, chapters)
+        }
+    }
+    MediaBrowserRoute(
+        session = session,
+        kind = page.workKey.mediaId.kind,
+        onClose = onClose,
+        onReopen = onClose,
+        pluginName = offline?.first?.pluginName.orEmpty(),
+        pluginVersion = "offline",
+        connecting = offline == null,
+        installationKey = "${page.workKey.sourceId}:${page.workKey.mediaId.pluginId}",
+        chromeKey = routeKey,
+        initialItem = offline?.first?.item,
+        initialChapterId = page.initialChapterId,
+        unmanagedSession = true,
     )
 }
 
@@ -535,9 +587,16 @@ internal fun homeTransitionKey(state: PluginHomeState): String = when (val page 
     is HomePage.ChooseSource -> "choose-source:${page.pluginId}"
     is HomePage.PluginBrowser -> {
         val work = page.saved?.work?.key
-        "plugin-browser:${page.key}:${page.targetKind}" + (work?.let { ":${it.publisherId}:${it.mediaId.value}" } ?: "")
+        "plugin-browser:${page.key}:${page.targetKind}" +
+            (work?.let { ":${it.publisherId}:${it.mediaId.value}" } ?: "") +
+            (page.initialItem?.let { ":item:${it.id.value}" } ?: "")
     }
     HomePage.InstalledPlugins -> "installed-plugins"
+    HomePage.PluginUpdates -> "plugin-updates"
+    is HomePage.GlobalSearch -> "global-search:${page.kind.name}"
+    HomePage.Downloads -> "downloads"
+    is HomePage.OfflineBrowser -> "offline-browser:${page.workKey.sourceId}:${page.workKey.mediaId.pluginId}:${page.workKey.mediaId.value}"
+    HomePage.Statistics -> "statistics"
     // Opening an indexed row in the originating category must not reuse its
     // saved scroll position or erase that category's original return entry.
     is HomePage.Settings -> "settings:${page.section}:${state.pages.count { it == page }}"
@@ -572,7 +631,7 @@ private fun homeBackPreview(state: PluginHomeState): PluginHomeState? {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeShellAppBar(state: PluginHomeState, barHost: MediaBrowserBarHost, dispatch: (PluginHomeIntent) -> Unit) {
-    val browser = if (state.page is HomePage.PluginBrowser) barHost.entry(homeTransitionKey(state)) else null
+    val browser = if (state.page is HomePage.PluginBrowser || state.page is HomePage.OfflineBrowser) barHost.entry(homeTransitionKey(state)) else null
     val browserSpec = browser?.spec
     // Immersive details, fullscreen cover preview and reading paint their own status area.
     if (browser != null && browserSpec == null) return
@@ -676,6 +735,11 @@ private fun pageTitle(state: PluginHomeState): String = when (val page = state.p
     is HomePage.PluginDetail -> stringResource(Res.string.plugin_details)
     is HomePage.ChooseSource -> stringResource(Res.string.plugin_choose_source)
     HomePage.InstalledPlugins -> stringResource(Res.string.browse_manage_installed)
+    HomePage.PluginUpdates -> stringResource(Res.string.plugin_updates_title)
+    is HomePage.GlobalSearch -> stringResource(Res.string.global_search_title)
+    HomePage.Downloads -> stringResource(Res.string.downloads_title)
+    is HomePage.OfflineBrowser -> stringResource(Res.string.downloads_open_offline)
+    HomePage.Statistics -> stringResource(Res.string.stats_title)
     is HomePage.Settings -> settingsSectionTitle(page.section)
     HomePage.Safety -> stringResource(Res.string.more_safety)
     HomePage.About -> stringResource(Res.string.settings_experience_about)
@@ -714,6 +778,10 @@ private fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, disp
                                     historyScope = crow.evilo.search.SearchHistoryScope.Browse, showHistory = false)
                                 val filterDescription = sourceId?.let { sourceName(state, it) }
                                     ?: stringResource(Res.string.browse_all_sources)
+                                IconButton(onClick = { dispatch(PluginHomeIntent.ShowGlobalSearch(displayedKind)) }, enabled = enabled) {
+                                    Icon(EviloIcons.Search, stringResource(Res.string.global_search_title),
+                                        tint = MaterialTheme.colorScheme.primary)
+                                }
                                 IconButton(onClick = { dispatch(PluginHomeIntent.ShowBrowseSources) }, enabled = enabled,
                                     modifier = Modifier.semantics { stateDescription = filterDescription }) {
                                     Icon(EviloIcons.Tune, stringResource(Res.string.browse_filter_source),
@@ -805,6 +873,18 @@ private fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages, 
         item(span = { GridItemSpan(maxLineSpan) }) {
             EviloSearchField(state.installedQuery, { dispatch(PluginHomeIntent.SearchInstalled(it)) }, stringResource(Res.string.browse_search_installed), Modifier.fillMaxWidth(),
                 historyScope = crow.evilo.search.SearchHistoryScope.InstalledPlugins)
+        }
+        val availableUpdates = state.entries.values.count { entry ->
+            val installed = entry.installation
+            val recommended = entry.recommended
+            installed != null && recommended != null && recommended.versionCode > installed.release.versionCode
+        }
+        if (availableUpdates > 0) item(key = "installed-updates-banner", span = { GridItemSpan(maxLineSpan) }) {
+            androidx.compose.material3.OutlinedButton(onClick = { dispatch(PluginHomeIntent.ShowPluginUpdates) }) {
+                Icon(EviloIcons.Refresh, null)
+                Text(stringResource(Res.string.plugin_updates_entry_count, availableUpdates),
+                    Modifier.padding(start = EviloSpacing.Small))
+            }
         }
         if (projection.hiddenNsfw > 0) item(span = { GridItemSpan(maxLineSpan) }) {
             TextButton(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }) {

@@ -217,9 +217,9 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
             }
             return
         }
-        if (state.value.savedEntry && intent !is MediaBrowserIntent.OpenSaved && intent !is MediaBrowserIntent.OpenChapter &&
-            intent !is MediaBrowserIntent.ResumeWork && intent !is MediaBrowserIntent.OpenInteraction &&
-            intent != MediaBrowserIntent.Retry && intent != MediaBrowserIntent.Back) return
+        if (state.value.savedEntry && intent !is MediaBrowserIntent.OpenSaved && intent !is MediaBrowserIntent.OpenExternalItem &&
+            intent !is MediaBrowserIntent.OpenChapter && intent !is MediaBrowserIntent.ResumeWork &&
+            intent !is MediaBrowserIntent.OpenInteraction && intent != MediaBrowserIntent.Retry && intent != MediaBrowserIntent.Back) return
         when (intent) {
             is MediaBrowserIntent.OpenSaved -> openSaved(intent.launch)
             is MediaBrowserIntent.OpenInteraction -> openInteraction(intent)
@@ -233,6 +233,7 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
             is MediaBrowserIntent.ApplyFilters -> applyFilters(intent.values)
             MediaBrowserIntent.LoadMore -> loadMore()
             is MediaBrowserIntent.OpenItem -> openItem(intent.item)
+            is MediaBrowserIntent.OpenExternalItem -> openItem(intent.item, launch = null, externalEntry = true, initialChapterId = intent.initialChapterId)
             is MediaBrowserIntent.OpenChapter -> openChapter(intent.index)
             is MediaBrowserIntent.ResumeWork -> resumeFromDetails(intent.key)
             MediaBrowserIntent.Retry -> retry()
@@ -445,7 +446,8 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
         else openItem(item, launch)
     }
 
-    private fun openItem(item: MediaItem, launch: MediaLibraryLaunch? = null) {
+    private fun openItem(item: MediaItem, launch: MediaLibraryLaunch? = null, externalEntry: Boolean = false,
+        initialChapterId: String? = null) {
         val current = state.value
         val origin = when (current.page) {
             MediaBrowserPage.SEARCH -> MediaBrowserPage.SEARCH
@@ -455,7 +457,7 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
         replace(begin = { retainList(it).copy(page = MediaBrowserPage.DETAILS, listOrigin = origin,
             selectedItem = item, chapters = emptyList(), chapterIndex = null, requestedChapterIndex = null, content = null,
             readerTextBlocks = emptyList(), detailsLoaded = false, access = emptyList(), accessBeforeReader = emptyList(),
-            savedEntry = launch != null, returnFromReaderToOrigin = false, savedChapterMissing = false,
+            savedEntry = launch != null || externalEntry, returnFromReaderToOrigin = false, savedChapterMissing = false,
             savedReferenceUnavailable = false, savedChapterListIncomplete = false, chapterListComplete = false,
             detailsResponseComplete = false, resumePositionFailure = null) }) {
             val request = operation(PluginOperationKind.DETAILS, item = item)
@@ -469,8 +471,12 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
             require(details.id == item.id) { "The provider returned a different work." }
             val detailsComplete = !result.hasNextPage && !needsAccess
             mutableState.update { it.copy(selectedItem = details, detailsLoaded = true, detailsResponseComplete = detailsComplete) }
-            if (launch != null && needsAccess) return@replace
+            if ((launch != null || externalEntry) && needsAccess) return@replace
             if (!fetchChapters(details, detailsComplete)) return@replace
+            if (initialChapterId != null && state.value.access.none { it.status != PluginAccessStatus.READY }) {
+                openSavedChapter(details, initialChapterId, returnToOrigin = false)
+                return@replace
+            }
             if (launch == null || state.value.access.any { it.status != PluginAccessStatus.READY }) return@replace
             when (val target = launch.target) {
                 MediaLibraryOpenTarget.Details -> Unit

@@ -8,6 +8,7 @@ import crow.evilo.network.ktor.NetworkPolicyException
 import crow.evilo.network.ktor.PluginUrlPolicy
 import kotlin.jvm.JvmInline
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /** [publisherId] is the lowercase SHA-256 fingerprint of the verified publisher key. */
 data class MediaLibraryWorkKey(val sourceId: String, val mediaId: MediaId, val publisherId: String) {
@@ -108,6 +109,63 @@ data class MediaLibraryUpdate(val work: MediaLibraryWorkSnapshot, val chapter: M
 
 data class MediaLibraryBookmark(val work: MediaLibraryWorkSnapshot, val chapter: MediaLibraryChapter, val addedAtEpochMillis: Long)
 
+/** User-defined bookshelf category. Names are trimmed, non-blank, and unique (case-insensitively). */
+data class MediaLibraryCategory(
+    val id: Long,
+    val name: String,
+    val sortOrder: Int = 0,
+    val createdAtEpochMillis: Long = 0L,
+) {
+    init {
+        require(mediaLibraryCategoryName(name) && sortOrder >= 0 && mediaLibraryEpochMillis(createdAtEpochMillis)) {
+            "Invalid bookshelf category."
+        }
+    }
+}
+
+/** Daily reading or watching activity aggregated by local calendar day (YYYY-MM-DD) and MediaKind. */
+data class DailyReadingStat(
+    val day: String,
+    val kind: MediaKind,
+    val durationMillis: Long,
+    val chaptersCompleted: Int,
+    val sessionsCount: Int,
+    val updatedAtEpochMillis: Long,
+) {
+    init {
+        require(
+            mediaLibraryDayKey(day) &&
+                durationMillis in 0..MEDIA_LIBRARY_MAX_SAFE_INTEGER &&
+                chaptersCompleted >= 0 &&
+                sessionsCount >= 0 &&
+                mediaLibraryEpochMillis(updatedAtEpochMillis),
+        ) { "Invalid reading statistics record." }
+    }
+}
+
+enum class BackupRestoreMode { MERGE, REPLACE }
+
+data class MediaLibraryExportData(
+    val works: List<MediaLibraryWorkSnapshot> = emptyList(),
+    val favorites: List<MediaLibraryFavorite> = emptyList(),
+    val categories: List<MediaLibraryCategory> = emptyList(),
+    val favoriteCategories: Map<MediaLibraryWorkKey, Set<Long>> = emptyMap(),
+    val positions: Map<MediaLibraryWorkKey, MediaLibraryPosition> = emptyMap(),
+    val history: List<MediaLibraryHistoryEntry> = emptyList(),
+    val bookmarks: List<MediaLibraryBookmark> = emptyList(),
+    val readingStats: List<DailyReadingStat> = emptyList(),
+)
+
+data class MediaLibraryImportResult(
+    val worksImported: Int = 0,
+    val favoritesImported: Int = 0,
+    val categoriesImported: Int = 0,
+    val positionsImported: Int = 0,
+    val historyImported: Int = 0,
+    val bookmarksImported: Int = 0,
+    val statsImported: Int = 0,
+)
+
 /** Writes return after commit. Flows observe committed state only; they do not start provider requests. */
 interface MediaLibraryStore {
     fun snapshot(key: MediaLibraryWorkKey): Flow<MediaLibraryWorkSnapshot?>
@@ -181,7 +239,52 @@ interface MediaLibraryStore {
         positions: List<ReaderReadingProgress>,
         confirmedPublisher: (ReaderReadingProgress) -> String? = { null },
     ): Int
+
+    /** Observe favorites filtered by an optional custom category (null returns all favorites). */
+    fun favoritesInCategory(kind: MediaKind? = null, categoryId: Long?, limit: Int = 100, offset: Int = 0): Flow<List<MediaLibraryFavorite>> =
+        favorites(kind, limit, offset)
+
+    fun favoritesWindowInCategory(kind: MediaKind?, categoryId: Long?, limit: Int): Flow<List<MediaLibraryFavorite>> =
+        favoritesWindow(kind, limit)
+
+    fun categories(): Flow<List<MediaLibraryCategory>> = flowOf(emptyList())
+
+    fun favoriteCategoryIds(key: MediaLibraryWorkKey): Flow<Set<Long>> = flowOf(emptySet())
+
+    suspend fun createCategory(name: String): MediaLibraryCategory = error("Categories are not supported.")
+
+    suspend fun renameCategory(id: Long, name: String) = Unit
+
+    suspend fun deleteCategory(id: Long) = Unit
+
+    suspend fun setFavoriteCategories(key: MediaLibraryWorkKey, categoryIds: Set<Long>) = Unit
+
+    fun readingStats(limitDays: Int = 90): Flow<List<DailyReadingStat>> = flowOf(emptyList())
+
+    suspend fun recordReadingActivity(
+        day: String,
+        kind: MediaKind,
+        durationDeltaMillis: Long,
+        chaptersDelta: Int = 0,
+        sessionsDelta: Int = 0,
+        updatedAtEpochMillis: Long,
+    ) = Unit
+
+    suspend fun clearReadingStats() = Unit
+
+    suspend fun exportLibraryData(): MediaLibraryExportData = MediaLibraryExportData()
+
+    suspend fun importLibraryData(data: MediaLibraryExportData, mode: BackupRestoreMode): MediaLibraryImportResult =
+        MediaLibraryImportResult()
 }
+
+internal fun mediaLibraryCategoryName(value: String): Boolean {
+    val trimmed = value.trim()
+    return trimmed.isNotEmpty() && trimmed.length <= 64 && trimmed == value && isMediaMetadataText(trimmed)
+}
+
+private val libraryDayPattern = Regex("\\d{4}-\\d{2}-\\d{2}")
+internal fun mediaLibraryDayKey(value: String): Boolean = libraryDayPattern.matches(value)
 
 internal fun mediaLibraryOpaqueId(value: String): Boolean = value.isNotBlank() && value.length <= 512 &&
     mediaLibraryWellFormedText(value) && "://" !in value && '?' !in value && '#' !in value

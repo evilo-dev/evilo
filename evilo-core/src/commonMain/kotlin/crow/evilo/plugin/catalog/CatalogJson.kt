@@ -30,12 +30,29 @@ internal fun normalizePluginJson(plugin: JsonObject): JsonObject {
     // Only omitted fields inherit defaults; an explicit release override is never merged or replaced.
     val inherited = listOf("kinds", "languages", "sourceUrl", "signing", "protocol")
         .mapNotNull { key -> plugin[key]?.let { key to it } }.toTypedArray()
-    val releases = versions.map { normalizeDates(it.jsonObject.withDefaults(*inherited), "publishedAt") }
+    val collectedNotes = mutableMapOf<String, JsonElement>()
+    (plugin["releaseNotes"] as? JsonObject)?.forEach { (code, text) ->
+        if (text is JsonPrimitive && text.isString) collectedNotes[code] = text
+    }
+    val releases = versions.map { entry ->
+        val raw = entry.jsonObject
+        val code = raw["versionCode"]?.jsonPrimitive?.longOrNull
+        val inlineNote = raw["notes"] ?: raw["changelog"]
+        if (code != null && inlineNote is JsonPrimitive && inlineNote.isString && inlineNote.content.isNotBlank()) {
+            val key = code.toString()
+            if (key !in collectedNotes) collectedNotes[key] = inlineNote
+        }
+        val cleaned = JsonObject(raw - "notes" - "changelog")
+        normalizeDates(cleaned.withDefaults(*inherited), "publishedAt")
+    }
     val latest = releases.maxBy { release ->
         requireNotNull(release["versionCode"]?.jsonPrimitive?.longOrNull) { "A release must declare its integer versionCode." }
     }
     val dates = releases.map { requireNotNull(it["publishedAt"]) { "A release must declare its publishedAt date." } }
     fields["availableVersions"] = JsonArray(releases)
+    if (collectedNotes.isNotEmpty()) {
+        fields["releaseNotes"] = JsonObject(collectedNotes)
+    }
     plugin["authors"]?.let { authors ->
         fields["authors"] = JsonArray(authors.jsonArray.map { author ->
             if (author is JsonPrimitive && author.isString) JsonObject(mapOf("name" to author)) else author

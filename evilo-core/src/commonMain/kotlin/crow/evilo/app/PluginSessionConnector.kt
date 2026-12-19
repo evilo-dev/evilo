@@ -26,6 +26,11 @@ fun interface PluginSessionConnector {
     suspend fun connectForChapterCheck(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
         approvedManifestSha256: String): MediaSourceSession = error("An isolated chapter-check session is unavailable.")
 
+    /** A pinned session isolated for aggregated cross-plugin search with no durable KV writes. */
+    suspend fun connectForSearch(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
+        approvedManifestSha256: String): MediaSourceSession =
+        connectInstalled(plugin, release, allowHttp, approvedManifestSha256) {}
+
     /** Persist downloaded bytes only after signed loading and installation acceptance both succeed. */
     suspend fun cacheVerifiedManifest(session: MediaSourceSession) = Unit
 }

@@ -235,25 +235,106 @@ private fun MyFavoriteWorks(
     enabled: Boolean,
     modifier: Modifier,
 ) {
+    val categories by remember(library) { library.categories() }.collectAsState(emptyList())
+    var selectedCategoryId by rememberSaveable(kind) { mutableStateOf<Long?>(null) }
+    val effectiveCategoryId = selectedCategoryId?.takeIf { id -> categories.any { it.id == id } }
+    LaunchedEffect(effectiveCategoryId, selectedCategoryId) {
+        if (selectedCategoryId != null && effectiveCategoryId == null) selectedCategoryId = null
+    }
+    var manageCategoriesOpen by remember { mutableStateOf(false) }
+    var assignCategoriesWork by remember { mutableStateOf<MediaLibraryWorkSnapshot?>(null) }
+
     val paging = rememberWindowPaging()
-    val query = rememberWindowQuery(library, kind, paging) { limit ->
-        library.favoritesWindow(kind, limit)
+    val query = rememberWindowQuery(library, kind to effectiveCategoryId, paging) { limit ->
+        library.favoritesWindowInCategory(kind, effectiveCategoryId, limit)
     }
     val rows = query.page?.rows.orEmpty()
     val removal = remember(library) { MyRemovalState() }
-    MyLibraryList(modifier, paging.list, query.initialLoad, enabled, removal) {
-        myCount("favorites", query.page)
-        if (rows.isEmpty() && !query.loading && !query.failed) item("favorites-empty") {
-            EviloEmptyState(if (shelf) EviloIcons.Book else EviloIcons.Favorite,
-                stringResource(if (shelf) Res.string.my_shelf_empty else Res.string.my_favorites_empty),
-                stringResource(Res.string.my_favorites_empty_description))
+    Column(modifier.fillMaxSize()) {
+        MyCategoryChips(
+            categories = categories,
+            selectedCategoryId = effectiveCategoryId,
+            enabled = enabled,
+            onSelect = { selectedCategoryId = it },
+            onManage = { manageCategoriesOpen = true },
+        )
+        MyLibraryList(Modifier.weight(1f), paging.list, query.initialLoad, enabled, removal) {
+            myCount("favorites", query.page)
+            if (rows.isEmpty() && !query.loading && !query.failed) item("favorites-empty") {
+                EviloEmptyState(if (shelf) EviloIcons.Book else EviloIcons.Favorite,
+                    stringResource(if (shelf) Res.string.my_shelf_empty else Res.string.my_favorites_empty),
+                    stringResource(Res.string.my_favorites_empty_description))
+            }
+            items(rows, key = { "favorite:${it.work.key.savedKey()}" }) { entry ->
+                MyFavoriteRow(
+                    library = library,
+                    work = entry.work,
+                    onOpen = onOpen,
+                    enabled = enabled,
+                    onCategories = { assignCategoriesWork = entry.work },
+                    onRemove = { removal.request = MyRemoval.Favorite(entry.work) },
+                )
+            }
+            myQueryStatus("favorites", query, enabled, paging::loadMore)
         }
-        items(rows, key = { "favorite:${it.work.key.savedKey()}" }) { entry ->
-            MyFavoriteRow(library, entry.work, onOpen, enabled) { removal.request = MyRemoval.Favorite(entry.work) }
-        }
-        myQueryStatus("favorites", query, enabled, paging::loadMore)
     }
     MyRemovalDialog(removal, library, enabled)
+    if (manageCategoriesOpen && enabled) {
+        CategoryManagementDialog(library = library, onDismiss = { manageCategoriesOpen = false })
+    }
+    val assigning = assignCategoriesWork
+    if (assigning != null && enabled) {
+        WorkCategoriesDialog(
+            library = library,
+            work = assigning,
+            onManageCategories = {
+                assignCategoriesWork = null
+                manageCategoriesOpen = true
+            },
+            onDismiss = { assignCategoriesWork = null },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MyCategoryChips(
+    categories: List<MediaLibraryCategory>,
+    selectedCategoryId: Long?,
+    enabled: Boolean,
+    onSelect: (Long?) -> Unit,
+    onManage: () -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+        FlowRow(
+            Modifier.widthIn(max = EviloLayout.ContentMaxWidth).fillMaxWidth().padding(horizontal = padding),
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+        ) {
+            FilterChip(
+                selected = selectedCategoryId == null,
+                onClick = { onSelect(null) },
+                enabled = enabled,
+                label = { Text(stringResource(Res.string.category_all)) },
+            )
+            categories.forEach { category ->
+                FilterChip(
+                    selected = selectedCategoryId == category.id,
+                    onClick = { onSelect(if (selectedCategoryId == category.id) null else category.id) },
+                    enabled = enabled,
+                    label = { Text(category.name) },
+                    leadingIcon = { Icon(EviloIcons.Folder, null) },
+                )
+            }
+            FilterChip(
+                selected = false,
+                onClick = onManage,
+                enabled = enabled,
+                label = { Text(stringResource(Res.string.category_manage)) },
+                leadingIcon = { Icon(EviloIcons.Add, null) },
+            )
+        }
+    }
 }
 
 @Composable
@@ -464,6 +545,7 @@ private fun MyFavoriteRow(
     work: MediaLibraryWorkSnapshot,
     onOpen: (MediaLibraryWorkSnapshot, MediaLibraryOpenTarget) -> Unit,
     enabled: Boolean,
+    onCategories: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val flow = remember(library, work.key) { library.position(work.key).catch { emit(null) } }
@@ -472,6 +554,7 @@ private fun MyFavoriteRow(
         actionLabel = stringResource(Res.string.my_open_details), enabled = enabled,
         completed = position?.videoCompleted == true,
         onResume = if (position != null) ({ onOpen(work, MediaLibraryOpenTarget.Resume) }) else null,
+        onCategories = onCategories,
         onRemove = onRemove, removeDescription = stringResource(Res.string.my_favorites_remove_work, work.displayTitle()))
 }
 
@@ -487,6 +570,7 @@ private fun MyWorkCard(
     caption: String? = null,
     completed: Boolean = false,
     onResume: (() -> Unit)? = null,
+    onCategories: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     removeDescription: String? = null,
 ) {
@@ -514,7 +598,7 @@ private fun MyWorkCard(
                 }
                 Icon(EviloIcons.ChevronRight, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.onSurfaceVariant)
             }
-            if (onResume != null || onRemove != null) {
+            if (onResume != null || onCategories != null || onRemove != null) {
                 FlowRow(Modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Small), horizontalArrangement = Arrangement.End) {
                     if (onResume != null) {
                         val description = stringResource(when {
@@ -528,6 +612,11 @@ private fun MyWorkCard(
                                 completed -> Res.string.video_replay
                                 else -> Res.string.video_resume
                             }))
+                        }
+                    }
+                    if (onCategories != null) {
+                        IconButton(onClick = onCategories, enabled = enabled) {
+                            Icon(EviloIcons.Folder, stringResource(Res.string.category_assign_action))
                         }
                     }
                     if (onRemove != null) IconButton(onClick = onRemove, enabled = enabled) { Icon(EviloIcons.Delete, removeDescription) }

@@ -83,6 +83,11 @@ class CatalogParser {
         }
         require(plugin.version == plugin.latestRelease.version) { "Plugin version must match its newest listed release." }
         require(plugin.minimumUsableVersionCode in 1..plugin.latestRelease.versionCode) { "Invalid minimum usable plugin version." }
+        require(plugin.releaseNotes.size <= 128) { "Too many release note entries." }
+        plugin.releaseNotes.forEach { (versionCode, note) ->
+            require(versionCode > 0) { "Invalid release note version code." }
+            requireText(note, 4096, "release notes", allowEmpty = true)
+        }
     }
 
     private fun sourceUrl(value: String, allowHttp: Boolean) {

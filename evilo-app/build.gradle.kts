@@ -66,6 +66,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.core)
+            implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.androidx.media3.exoplayer)
             implementation(libs.androidx.media3.exoplayer.hls)
@@ -73,6 +74,7 @@ kotlin {
         }
         jvmMain.dependencies {
             implementation(libs.androidx.sqlite.bundled)
+            implementation(libs.vlcj)
         }
         jvmTest.dependencies {
             // Dock/cover geometry tests build real Skia paths, which need the host runtime.

@@ -331,6 +331,10 @@ private fun CapsuleMenuPanel(menu: HomeOverlay, state: PluginHomeState, maxHeigh
                             onClick = { dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.SETTINGS)) })
                         HomeCapsuleMenuItem(stringResource(Res.string.browse_manage_installed), EviloIcons.Link,
                             onClick = { dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.PLUGINS)) })
+                        HomeCapsuleMenuItem(stringResource(Res.string.plugin_updates_title), EviloIcons.Refresh,
+                            onClick = { dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.UPDATES)) })
+                        HomeCapsuleMenuItem(stringResource(Res.string.downloads_title), EviloIcons.Download,
+                            onClick = { dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.DOWNLOADS)) })
                     }
                     HomeOverlay.ContentKinds -> MediaKind.entries.forEach { choice ->
                         HomeCapsuleMenuItem(mediaKindLabel(choice), EviloIcons.kind(choice),

@@ -13,6 +13,7 @@ kotlin {
             api(libs.wasmline.loader)
             api(libs.ktor.client.core)
             api(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.immutable)
             api(libs.androidx.datastore.core)
             api(libs.androidx.room3.runtime)

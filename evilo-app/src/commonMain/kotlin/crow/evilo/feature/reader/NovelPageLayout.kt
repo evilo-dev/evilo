@@ -6,7 +6,13 @@ import kotlinx.coroutines.yield
 
 /** Logical source offsets survive font, viewport, and paragraph-spacing changes. */
 internal data class NovelReaderAnchor(val textCharacter: Int = 0, val trailingUnitIndex: Int? = null)
-internal data class NovelReaderPosition(val pageIndex: Int, val pageCount: Int, val anchor: NovelReaderAnchor)
+internal data class NovelReaderPosition(
+    val pageIndex: Int,
+    val pageCount: Int,
+    val anchor: NovelReaderAnchor,
+    val pageStart: Int = 0,
+    val pageEnd: Int = 0,
+)
 internal data class NovelMeasuredLine(val endExclusive: Int, val bottomPx: Float)
 internal data class NovelPageFragment(val start: Int, val endExclusive: Int, val displayEnd: Int,
     val topPx: Int, val heightPx: Int)

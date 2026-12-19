@@ -3,6 +3,8 @@ package crow.evilo.feature.browse
 import crow.evilo.app.PluginConnectionState
 import crow.evilo.feature.library.LibraryIssue
 import crow.evilo.feature.library.MediaLibraryLaunch
+import crow.evilo.feature.library.MediaLibraryWorkKey
+import crow.evilo.model.MediaItem
 import crow.evilo.model.MediaKind
 import crow.evilo.plugin.catalog.CatalogListing
 import crow.evilo.plugin.catalog.InstalledPlugin
@@ -11,7 +13,7 @@ import crow.evilo.plugin.catalog.PluginRepositoryState
 import crow.evilo.plugin.catalog.PluginBlock
 
 enum class HomeDestination { BROWSE, HISTORY, UPDATES, FAVORITES }
-enum class HomeMoreDestination { SETTINGS, PLUGINS }
+enum class HomeMoreDestination { SETTINGS, PLUGINS, DOWNLOADS, UPDATES }
 
 /** Ordered slots are presentation; each destination keeps its identity across media types. */
 data class HomeNavigation(
@@ -54,7 +56,7 @@ data class PluginEntry(
     val sourceId get() = listing?.snapshot?.subscription?.id ?: checkNotNull(installation).sourceId
 }
 
-enum class SettingsSection { ROOT, BROWSE, PLUGINS, IMAGES, APPEARANCE, THEMING, SECURITY, ABOUT, FONTS }
+enum class SettingsSection { ROOT, BROWSE, PLUGINS, IMAGES, APPEARANCE, THEMING, SECURITY, ABOUT, FONTS, DATA }
 
 sealed interface HomePage {
     data object Sources : HomePage
@@ -63,9 +65,19 @@ sealed interface HomePage {
     data class SourceSettings(val id: String) : HomePage
     data class PluginDetail(val key: String, val rememberSourceOnOpen: Boolean = true) : HomePage
     data class ChooseSource(val pluginId: String) : HomePage
-    data class PluginBrowser(val key: String, val rememberSourceOnOpen: Boolean = true,
-        val targetKind: MediaKind = MediaKind.MANGA, val saved: MediaLibraryLaunch? = null) : HomePage
+    data class PluginBrowser(
+        val key: String,
+        val rememberSourceOnOpen: Boolean = true,
+        val targetKind: MediaKind = MediaKind.MANGA,
+        val saved: MediaLibraryLaunch? = null,
+        val initialItem: MediaItem? = null,
+    ) : HomePage
     data object InstalledPlugins : HomePage
+    data object PluginUpdates : HomePage
+    data class GlobalSearch(val kind: MediaKind) : HomePage
+    data object Downloads : HomePage
+    data class OfflineBrowser(val workKey: MediaLibraryWorkKey, val initialChapterId: String? = null) : HomePage
+    data object Statistics : HomePage
     data class Settings(val section: SettingsSection = SettingsSection.ROOT) : HomePage
     data object SettingsSearch : HomePage
     data object Libraries : HomePage
@@ -160,6 +172,12 @@ sealed interface PluginHomeIntent {
     data class NavigateSettingsSearch(val section: SettingsSection, val itemId: String, val query: String,
         val destination: HomePage = HomePage.Settings(section)) : PluginHomeIntent
     data object ShowInstalled : PluginHomeIntent
+    data object ShowPluginUpdates : PluginHomeIntent
+    data class ShowGlobalSearch(val kind: MediaKind? = null) : PluginHomeIntent
+    data object ShowDownloads : PluginHomeIntent
+    data object ShowStatistics : PluginHomeIntent
+    data class OpenPluginItem(val key: String, val kind: MediaKind, val item: MediaItem) : PluginHomeIntent
+    data class OpenOfflineWork(val workKey: MediaLibraryWorkKey, val initialChapterId: String? = null) : PluginHomeIntent
     data object ShowContentKinds : PluginHomeIntent
     data object ShowMore : PluginHomeIntent
     data class SelectKind(val kind: MediaKind) : PluginHomeIntent

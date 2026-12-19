@@ -46,6 +46,7 @@ class WasmlinePluginLoader(
         onManifestChecked: (String) -> Unit = {},
         onSignerChecked: (algorithm: String, keyId: String?) -> Unit = { _, _ -> },
         chapterCheck: Boolean = false,
+        searchOnly: Boolean = false,
     ): MediaSource {
         require(options.trustedKeys != null && options.manifestTtlMs == 0L) {
             "Plugin loads require explicit trusted keys and a freshly verified manifest."
@@ -72,7 +73,7 @@ class WasmlinePluginLoader(
             requireRuntimeDescriptorMatch(descriptor, signedDescriptor)
             crow.evilo.plugin.api.validatePluginDescriptorConfiguration(descriptor)
             require(descriptor.protocol.incompatibility(host) == null) { descriptor.protocol.incompatibility(host).orEmpty() }
-            return WasmlineMediaSource(descriptor, service, http, wasmline, host, credentials, chapterCheck, debugDiagnostics)
+            return WasmlineMediaSource(descriptor, service, http, wasmline, host, credentials, chapterCheck, debugDiagnostics, searchOnly)
         } catch (failure: Throwable) {
             try {
                 wasmline.close()

@@ -38,7 +38,10 @@ internal class AnimeVideoController(val startPositionMs: Long = 0L, val startPla
     private var _scaleMode by mutableStateOf(VideoScaleMode.FIT)
     val scaleMode: VideoScaleMode get() = _scaleMode
     var errorMessage by mutableStateOf<String?>(null)
+    var fallbackHint by mutableStateOf<String?>(null)
     var inlineSupported by mutableStateOf(false)
+    var usesNativeControls by mutableStateOf(false)
+    var overlayObscured by mutableStateOf(false)
 
     internal var onPlay: (() -> Unit)? = null
     internal var onPause: (() -> Unit)? = null
@@ -95,6 +98,7 @@ internal class AnimeVideoController(val startPositionMs: Long = 0L, val startPla
         durationMs = 0L
         bufferedMs = 0L
         errorMessage = null
+        fallbackHint = null
     }
 }
 

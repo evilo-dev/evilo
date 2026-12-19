@@ -51,6 +51,7 @@ data class ReaderSettings(
     // Protobuf cannot encode null optional properties, even with encodeDefaults enabled.
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     @ProtoNumber(16) val brightnessPercent: Int? = null,
+    @ProtoNumber(17) val ttsSpeechRatePercent: Int = 100,
 ) {
     fun normalized(): ReaderSettings = copy(
         textSizeSp = textSizeSp.coerceIn(14, 32),
@@ -59,6 +60,7 @@ data class ReaderSettings(
         paragraphSpacingDp = paragraphSpacingDp.coerceIn(0, 32),
         pageGapDp = pageGapDp.coerceIn(0, 32),
         brightnessPercent = brightnessPercent?.coerceIn(1, 100),
+        ttsSpeechRatePercent = ttsSpeechRatePercent.coerceIn(50, 200),
     )
 }
 

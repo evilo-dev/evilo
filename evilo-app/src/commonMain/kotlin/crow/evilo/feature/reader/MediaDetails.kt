@@ -26,12 +26,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -39,8 +42,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -97,7 +102,9 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     onInteraction: (String) -> Unit, onResume: (MediaLibraryWorkKey) -> Unit,
     library: MediaLibraryStore, work: MediaLibraryWorkSnapshot?, headerMode: DetailHeaderMode = DetailHeaderMode.FULL_WIDTH,
     sourceName: String = "", onBack: () -> Unit = {}, onSettings: () -> Unit = {},
-    onCover: (MediaCoverPreviewTarget) -> Unit = {}) {
+    onCover: (MediaCoverPreviewTarget) -> Unit = {},
+    downloadSession: MediaSourceSession? = null,
+    downloadManager: crow.evilo.feature.downloads.OfflineDownloadManager? = null) {
     val item = state.selectedItem ?: return
     val active = LocalEviloPageActive.current
     val colors = MaterialTheme.colorScheme
@@ -124,6 +131,25 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     var savingFavorite by remember(work?.key) { mutableStateOf(false) }
     var favoriteRetry by remember(work?.key) { mutableStateOf(0) }
     var favoriteReadFailed by remember(work?.key) { mutableStateOf(false) }
+    var categoriesDialogOpen by remember(work?.key) { mutableStateOf(false) }
+    var manageCategoriesOpen by remember(work?.key) { mutableStateOf(false) }
+    var selectingDownloads by remember(work?.key) { mutableStateOf(false) }
+    var selectedDownloadIds by remember(work?.key) { mutableStateOf(emptySet<String>()) }
+    val downloadedIds by remember(downloadManager, work?.key) {
+        if (downloadManager != null && work != null && !video) downloadManager.store.downloadedChapterIds(work.key)
+        else kotlinx.coroutines.flow.flowOf(emptySet())
+    }.collectAsState(emptySet())
+    val downloadQueueState = downloadManager?.queueState?.collectAsState()?.value
+    val activeDownloadTasks = remember(downloadQueueState, work?.key) {
+        if (downloadQueueState == null || work == null) emptyMap()
+        else downloadQueueState.tasks
+            .filter {
+                it.workKey == work.key &&
+                    (it.status == crow.evilo.feature.downloads.OfflineDownloadStatus.QUEUED ||
+                        it.status == crow.evilo.feature.downloads.OfflineDownloadStatus.DOWNLOADING)
+            }
+            .associateBy { it.chapterId }
+    }
     val favorited by key(work?.key) {
         produceState<Boolean?>(null, library, work?.key, favoriteRetry) {
             val workKey = work?.key ?: return@produceState
@@ -201,23 +227,36 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             } }
             if (work != null) item(key = "favorite") {
                 val selected = favorited
-                if (favoriteReadFailed) OutlinedButton(onClick = { favoriteReadFailed = false; favoriteRetry++ },
-                    modifier = Modifier.padding(horizontal = pagePadding), enabled = active) {
-                    Text(stringResource(Res.string.library_storage_failed))
-                } else OutlinedButton(onClick = {
-                    if (selected != null && active && !savingFavorite) {
-                        savingFavorite = true
-                        detailScope.launch {
-                            try { library.setFavorite(work, !selected) }
-                            catch (cancelled: CancellationException) { throw cancelled }
-                            catch (_: Exception) { toasts.show(favoriteFailure, error = true) }
-                            finally { savingFavorite = false }
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.padding(horizontal = pagePadding),
+                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                ) {
+                    if (favoriteReadFailed) OutlinedButton(onClick = { favoriteReadFailed = false; favoriteRetry++ },
+                        enabled = active) {
+                        Text(stringResource(Res.string.library_storage_failed))
+                    } else OutlinedButton(onClick = {
+                        if (selected != null && active && !savingFavorite) {
+                            savingFavorite = true
+                            detailScope.launch {
+                                try { library.setFavorite(work, !selected) }
+                                catch (cancelled: CancellationException) { throw cancelled }
+                                catch (_: Exception) { toasts.show(favoriteFailure, error = true) }
+                                finally { savingFavorite = false }
+                            }
+                        }
+                    }, enabled = active && selected != null && !savingFavorite) {
+                        Icon(if (selected == true) EviloIcons.Check else EviloIcons.Favorite, null)
+                        Spacer(Modifier.width(EviloSpacing.Small))
+                        Text(stringResource(if (selected == true) Res.string.library_favorite_remove else Res.string.library_favorite_add))
+                    }
+                    if (selected == true) {
+                        OutlinedButton(onClick = { categoriesDialogOpen = true }, enabled = active) {
+                            Icon(EviloIcons.Folder, null)
+                            Spacer(Modifier.width(EviloSpacing.Small))
+                            Text(stringResource(Res.string.category_assign_action))
                         }
                     }
-                }, modifier = Modifier.padding(horizontal = pagePadding), enabled = active && selected != null && !savingFavorite) {
-                    Icon(if (selected == true) EviloIcons.Check else EviloIcons.Favorite, null)
-                    Spacer(Modifier.width(EviloSpacing.Small))
-                    Text(stringResource(if (selected == true) Res.string.library_favorite_remove else Res.string.library_favorite_add))
                 }
             }
             val entries = configuration.entries.filter { PluginInteractionLocation.WORK_DETAILS in it.locations }
@@ -274,6 +313,67 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                         fadeOutSpec = EviloMotion.exitSpec()),
                     enabled = active && !state.busy, horizontalPadding = pagePadding)
             }
+            if (!video && work != null && downloadSession != null && downloadManager != null &&
+                chapters.isNotEmpty() && !needsAccess) item(key = "offline-downloads-bar") {
+                val enqueuedToast = stringResource(Res.string.downloads_enqueued_toast, 0)
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.padding(horizontal = pagePadding),
+                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                ) {
+                    if (!selectingDownloads) {
+                        OutlinedButton(
+                            enabled = active && !state.busy,
+                            onClick = {
+                                val missing = chapters
+                                    .filter { it.chapter.id !in downloadedIds }
+                                    .map { it.sourceIndex to it.chapter }
+                                val count = downloadManager.enqueue(work.key, sourceName, item, missing, downloadSession)
+                                if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
+                            },
+                        ) {
+                            Icon(EviloIcons.Download, null)
+                            Spacer(Modifier.width(EviloSpacing.Small))
+                            Text(stringResource(Res.string.downloads_download_all))
+                        }
+                        TextButton(
+                            enabled = active && !state.busy,
+                            onClick = {
+                                selectingDownloads = true
+                                selectedDownloadIds = emptySet()
+                            },
+                        ) {
+                            Text(stringResource(Res.string.downloads_select_mode))
+                        }
+                    } else {
+                        OutlinedButton(
+                            enabled = active && !state.busy && selectedDownloadIds.isNotEmpty(),
+                            onClick = {
+                                val chosen = chapters
+                                    .filter { it.chapter.id in selectedDownloadIds }
+                                    .map { it.sourceIndex to it.chapter }
+                                val count = downloadManager.enqueue(work.key, sourceName, item, chosen, downloadSession)
+                                if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
+                                selectingDownloads = false
+                                selectedDownloadIds = emptySet()
+                            },
+                        ) {
+                            Icon(EviloIcons.Download, null)
+                            Spacer(Modifier.width(EviloSpacing.Small))
+                            Text(stringResource(Res.string.downloads_download_selected, selectedDownloadIds.size))
+                        }
+                        TextButton(
+                            enabled = active,
+                            onClick = {
+                                selectingDownloads = false
+                                selectedDownloadIds = emptySet()
+                            },
+                        ) {
+                            Text(stringResource(Res.string.downloads_select_done))
+                        }
+                    }
+                }
+            }
             if (state.chapters.isEmpty() && !needsAccess && !state.savedChapterMissing && !state.savedChapterListIncomplete) item(key = "chapter-status") {
                 MediaLoadStateTransition(state, hasContent = false, label = "chapter-load-state",
                     modifier = Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
@@ -293,12 +393,32 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                 val chapter = entry.chapter
                 val bookmark = work?.let { chapter.libraryBookmarkFor(it.key) }
                 val rowEnabled = active && !state.busy
+                val isDownloaded = chapter.id in downloadedIds
+                val activeDownload = activeDownloadTasks[chapter.id]
+                val isSelectedForDownload = chapter.id in selectedDownloadIds
+                val canDownloadChapter = !video && work != null && downloadSession != null && downloadManager != null && !needsAccess
                 Surface(Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
                     placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
                     shape = MaterialTheme.shapes.medium, color = colors.surface,
                     border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f).clickable(enabled = rowEnabled, role = Role.Button) { onChapter(entry.sourceIndex) }
+                        if (selectingDownloads && canDownloadChapter) {
+                            Checkbox(
+                                checked = isSelectedForDownload,
+                                enabled = rowEnabled,
+                                onCheckedChange = { checked ->
+                                    selectedDownloadIds = if (checked) selectedDownloadIds + chapter.id else selectedDownloadIds - chapter.id
+                                },
+                                modifier = Modifier.padding(start = EviloSpacing.Small),
+                            )
+                        }
+                        Row(Modifier.weight(1f).clickable(enabled = rowEnabled, role = Role.Button) {
+                            if (selectingDownloads && canDownloadChapter) {
+                                selectedDownloadIds = if (isSelectedForDownload) selectedDownloadIds - chapter.id else selectedDownloadIds + chapter.id
+                            } else {
+                                onChapter(entry.sourceIndex)
+                            }
+                        }
                             .heightIn(min = EviloLayout.MinimumTouchTarget).padding(EviloSpacing.Large),
                             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalAlignment = Alignment.CenterVertically) {
                             Surface(shape = MaterialTheme.shapes.small, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
@@ -308,7 +428,45 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                             EviloEllipsisText(if (effectiveGroup == null) chapter.title else entry.displayTitle,
                                 Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2,
                                 identity = item.id to chapter.id, enabled = rowEnabled)
-                            if (bookmark == null) Icon(EviloIcons.ChevronRight, null, tint = colors.onSurfaceVariant)
+                            if (bookmark == null && !canDownloadChapter) Icon(EviloIcons.ChevronRight, null, tint = colors.onSurfaceVariant)
+                        }
+                        if (canDownloadChapter && !selectingDownloads) {
+                            val enqueuedOne = stringResource(Res.string.downloads_enqueued_toast, 1)
+                            when {
+                                activeDownload != null -> {
+                                    IconButton(
+                                        enabled = rowEnabled,
+                                        onClick = { downloadManager.cancel(work.key, chapter.id) },
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    }
+                                }
+                                isDownloaded -> {
+                                    IconButton(
+                                        enabled = rowEnabled,
+                                        onClick = {
+                                            detailScope.launch {
+                                                runCatching { downloadManager.store.deleteChapter(work.key, chapter.id) }
+                                            }
+                                        },
+                                    ) {
+                                        Icon(EviloIcons.Check, stringResource(Res.string.downloads_downloaded_chapter), tint = colors.primary)
+                                    }
+                                }
+                                else -> {
+                                    IconButton(
+                                        enabled = rowEnabled,
+                                        onClick = {
+                                            val added = downloadManager.enqueue(
+                                                work.key, sourceName, item, listOf(entry.sourceIndex to chapter), downloadSession,
+                                            )
+                                            if (added > 0) toasts.show(enqueuedOne)
+                                        },
+                                    ) {
+                                        Icon(EviloIcons.Download, stringResource(Res.string.downloads_download_chapter), tint = colors.onSurfaceVariant)
+                                    }
+                                }
+                            }
                         }
                         if (work != null && bookmark != null) {
                             val name = if (effectiveGroup == null) chapter.title else entry.displayTitle
@@ -341,6 +499,23 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                 settingsModifier = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.SETTINGS, this)
                     .then(mediaCoverChrome(coverTransitions, fadeWithHeader = false)))
         }
+    }
+    if (categoriesDialogOpen && work != null && active) {
+        crow.evilo.feature.library.WorkCategoriesDialog(
+            library = library,
+            work = work,
+            onManageCategories = {
+                categoriesDialogOpen = false
+                manageCategoriesOpen = true
+            },
+            onDismiss = { categoriesDialogOpen = false },
+        )
+    }
+    if (manageCategoriesOpen && active) {
+        crow.evilo.feature.library.CategoryManagementDialog(
+            library = library,
+            onDismiss = { manageCategoriesOpen = false },
+        )
     }
 }
 

@@ -82,6 +82,7 @@ sealed interface MediaBrowserIntent {
     data object RetryInteractionOpen : MediaBrowserIntent
     data object LoadMore : MediaBrowserIntent
     data class OpenItem(val item: MediaItem) : MediaBrowserIntent
+    data class OpenExternalItem(val item: MediaItem, val initialChapterId: String? = null) : MediaBrowserIntent
     data class OpenSaved(val launch: crow.evilo.feature.library.MediaLibraryLaunch) : MediaBrowserIntent
     data class OpenChapter(val index: Int) : MediaBrowserIntent
     data class ResumeWork(val key: MediaLibraryWorkKey) : MediaBrowserIntent

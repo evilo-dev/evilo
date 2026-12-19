@@ -66,6 +66,7 @@ internal class WasmlineMediaSource(
     private val credentials: PluginSessionCredentials? = null,
     private val chapterCheck: Boolean = false,
     private val debugDiagnostics: Boolean = false,
+    private val searchOnly: Boolean = false,
 ) : MediaSource {
     private val calls = Mutex()
     private var closed = false
@@ -104,6 +105,8 @@ internal class WasmlineMediaSource(
         val operation = validateOperation(input)
         if (chapterCheck) require(operation.operation in setOf(PluginOperationKind.DETAILS, PluginOperationKind.CHAPTERS) &&
             operation.credentialRefs.isEmpty()) { "Chapter checks only load work and chapter metadata without session credentials." }
+        if (searchOnly) require(operation.operation == PluginOperationKind.SEARCH &&
+            operation.credentialRefs.isEmpty()) { "Aggregated search only runs search operations without session credentials." }
         val auxiliary = operation.operation == PluginOperationKind.FILTER_OPTIONS || operation.operation == PluginOperationKind.INTERACTION
         if (!auxiliary) missingAccess(operation).takeIf { it.isNotEmpty() }?.let { return PluginResult(access = it) }
         val operationJson = PluginJson.encodeToString(operation)
@@ -140,9 +143,9 @@ internal class WasmlineMediaSource(
                 "Plugin continuation limit exceeded."
             }
             val request = requireNotNull(step.request)
-            if (chapterCheck && request.accessRequirementId != null) {
+            if ((chapterCheck || searchOnly) && request.accessRequirementId != null) {
                 val requirement = descriptor.configuration.access.singleOrNull { it.id == request.accessRequirementId }
-                    ?: error("Undeclared chapter access requirement.")
+                    ?: error("Undeclared access requirement.")
                 return PluginResult(access = listOf(PluginAccessState(requirement.id, PluginAccessStatus.MISSING,
                     actionId = requirement.actionId)))
             }
