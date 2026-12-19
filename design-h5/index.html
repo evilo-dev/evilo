@@ -1095,13 +1095,53 @@
       border-radius: var(--r-lg);
     }
 
-    .tier-nav-glass {
-      background: linear-gradient(180deg, color-mix(in srgb, var(--m3-surface) 74%, transparent), color-mix(in srgb, var(--m3-surface-container-high) 86%, transparent));
+    .tier-nav-glass,
+    .floating-capsule {
+      --nav-top: var(--m3-surface);
+      --nav-bottom: var(--m3-surface-container-high);
+      --nav-tint: 68%;
+      --nav-center: 55%;
+      --nav-base: 68%;
+      --nav-rim: rgba(255, 255, 255, 0.92);
+      --nav-reflection: rgba(255, 255, 255, 0.44);
+      --nav-shadow: rgba(0, 0, 0, 0.15);
+      --nav-selection: var(--m3-primary-container);
+      background: linear-gradient(180deg,
+        color-mix(in srgb, var(--nav-top) var(--nav-tint), transparent),
+        color-mix(in srgb, var(--m3-surface) var(--nav-center), transparent),
+        color-mix(in srgb, var(--nav-bottom) var(--nav-base), transparent));
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      border: 1px solid color-mix(in srgb, #ffffff 55%, var(--m3-outline-variant));
-      border-radius: var(--r-lg);
-      box-shadow: var(--shadow-capsule);
+      box-shadow:
+        inset 0 1px 0 var(--nav-rim),
+        inset 0 -1px 0 var(--nav-reflection),
+        inset 0 0 0 1px color-mix(in srgb, var(--m3-outline) 16%, transparent),
+        0 4px 16px var(--nav-shadow);
+    }
+
+    [data-tone="dark"] :is(.tier-nav-glass, .floating-capsule) {
+      --nav-top: color-mix(in srgb, var(--m3-surface-container-high) 92%, white);
+      --nav-bottom: var(--m3-surface-container-low);
+      --nav-tint: 78%;
+      --nav-center: 68%;
+      --nav-base: 76%;
+      --nav-rim: rgba(255, 255, 255, 0.33);
+      --nav-reflection: rgba(255, 255, 255, 0.12);
+      --nav-shadow: rgba(0, 0, 0, 0.32);
+      --nav-selection: color-mix(in oklab, var(--m3-primary-container) 76%, white);
+    }
+
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      .tier-nav-glass,
+      .floating-capsule {
+        background: linear-gradient(180deg,
+          color-mix(in srgb, var(--nav-top) 92%, transparent),
+          color-mix(in srgb, var(--nav-bottom) 96%, transparent));
+      }
+    }
+
+    .tier-nav-glass {
+      border-radius: 34px;
     }
 
     .tier-sheet {
@@ -2033,16 +2073,12 @@
 
     .floating-capsule {
       height: 68px;
+      max-width: 100%;
       padding: 8px;
-      border-radius: var(--r-lg);
+      border-radius: var(--r-pill);
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      background: linear-gradient(180deg, color-mix(in srgb, var(--m3-surface) 74%, transparent), color-mix(in srgb, var(--m3-surface-container-high) 86%, transparent));
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid color-mix(in srgb, #ffffff 55%, var(--m3-outline-variant));
-      box-shadow: var(--shadow-capsule);
     }
 
     .capsule-tabs-wrap {
@@ -2050,60 +2086,78 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
+      /* Leave room for the indicator shadow inside the scrolling viewport. */
+      padding-block: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .capsule-selection-pill,
+    .floating-capsule > .capsule-btn::before {
+      position: absolute;
+      inset: 2px;
+      border-radius: var(--r-pill);
+      background: linear-gradient(180deg,
+        color-mix(in srgb, var(--nav-selection) 88%, transparent),
+        color-mix(in srgb, var(--nav-selection) 96%, transparent));
+      box-shadow: inset 0 1px 0 var(--nav-rim), 0 1px 3px var(--nav-shadow);
+      pointer-events: none;
     }
 
     .capsule-selection-pill {
-      position: absolute;
-      left: 2px;
-      top: 2px;
+      inset: 6px auto auto 2px;
       width: 48px;
       height: 48px;
-      border-radius: var(--r-md);
-      background: var(--m3-primary-container);
-      border: 1px solid color-mix(in srgb, var(--m3-on-primary-container) 14%, transparent);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
       transform: translateX(0);
       transition: transform var(--dur-selection) var(--ease-nav), background-color var(--dur-component) var(--ease-evilo);
-      pointer-events: none;
+    }
+
+    .floating-capsule > .capsule-btn::before {
+      content: "";
+      z-index: -1;
+      opacity: 0;
+      transition: opacity var(--dur-component) var(--ease-evilo);
+    }
+
+    .floating-capsule > .capsule-btn.edge-active::before {
+      opacity: 1;
     }
 
     .capsule-btn {
       position: relative;
       z-index: 1;
+      flex: none;
       width: 52px;
       height: 52px;
-      border-radius: var(--r-md);
-      border: 1px solid transparent;
+      border-radius: var(--r-pill);
+      border: 0;
       background: transparent;
-      color: var(--m3-on-surface-variant);
+      color: var(--m3-on-surface);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
     }
 
-    .capsule-btn:hover {
+    .capsule-btn:focus-visible {
+      outline-offset: -2px;
+    }
+
+    .capsule-btn:hover:not(.active, .edge-active) {
       background: color-mix(in srgb, var(--m3-on-surface) 6%, transparent);
-      color: var(--m3-on-surface);
     }
 
-    .capsule-btn.active {
-      color: var(--m3-on-primary-container);
-    }
-
+    .capsule-btn.active,
     .capsule-btn.edge-active {
-      background: var(--m3-primary-container);
       color: var(--m3-on-primary-container);
-      border-color: color-mix(in srgb, var(--m3-on-primary-container) 14%, transparent);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
     }
 
     .capsule-divider {
-      width: 1px;
-      height: 32px;
-      margin: 0 4px;
+      flex: none;
+      width: 0.5px;
+      height: 24px;
       border-radius: var(--r-pill);
-      background: var(--m3-outline-variant);
+      background: color-mix(in srgb, var(--m3-on-surface) 22%, transparent);
     }
 
     /* Empty & Retry States */
@@ -2550,9 +2604,9 @@
             <div class="radius-chip"><div class="radius-box" style="border-radius:8px;"></div><div class="radius-val">8dp</div><div class="radius-use">微元素</div></div>
             <div class="radius-chip"><div class="radius-box" style="border-radius:12px;"></div><div class="radius-val">12dp</div><div class="radius-use">小控件</div></div>
             <div class="radius-chip"><div class="radius-box" style="border-radius:16px;"></div><div class="radius-val">16dp</div><div class="radius-use">封面 / 章节</div></div>
-            <div class="radius-chip"><div class="radius-box" style="border-radius:24px;"></div><div class="radius-val">24dp</div><div class="radius-use">分组 / 胶囊</div></div>
+            <div class="radius-chip"><div class="radius-box" style="border-radius:24px;"></div><div class="radius-val">24dp</div><div class="radius-use">分组 / 卡片</div></div>
             <div class="radius-chip"><div class="radius-box" style="border-radius:28px;"></div><div class="radius-val">28dp</div><div class="radius-use">弹窗 / Sheet</div></div>
-            <div class="radius-chip"><div class="radius-box" style="border-radius:999px;"></div><div class="radius-val">Pill</div><div class="radius-use">搜索 / 按钮</div></div>
+            <div class="radius-chip"><div class="radius-box" style="border-radius:999px;"></div><div class="radius-val">Pill</div><div class="radius-use">搜索 / 按钮 / 导航</div></div>
           </div>
         </div>
       </div>
@@ -2581,7 +2635,7 @@
             <div class="tier-card tier-nav-glass">
               <span class="tier-label">03 · EviloNavigationGlass</span>
               <div class="tier-title">浮层导航玻璃</div>
-              <div class="tier-desc">16dp 背景模糊 + 亮色上边缘 + 垂直渐变着色 + 悬浮投影，不支持模糊时自动降级高不透明渐变。</div>
+              <div class="tier-desc">16dp 背景模糊，顶边高光与底边微光勾勒轮廓。中央更通透，不支持模糊时使用较实的渐变底色。</div>
             </div>
             <div class="tier-card tier-sheet">
               <div class="sheet-handle" aria-hidden="true"></div>
@@ -2729,7 +2783,7 @@
           </div>
 
           <div class="capsule-demo-stage">
-            <div class="card-sub" style="position:absolute;top:14px;left:16px;">Floating Navigation Capsule · 68dp 高 / 24dp 圆角 / 300ms 滑动指示器</div>
+            <div class="card-sub" style="position:absolute;top:14px;left:16px;">Floating Navigation Capsule · 68dp 高 / 34dp 圆角 / 48dp 圆形选中态 / 300ms 滑动</div>
             <div class="capsule-popover" id="capsule-popover"></div>
             <div class="floating-capsule" role="toolbar" aria-label="浮层导航胶囊组件演示">
               <div class="capsule-tabs-wrap" id="capsule-tabs-wrap">

@@ -34,7 +34,7 @@
 - Settings home places **Appearance** first (`Appearance -> Browse -> Plugins -> Images -> Security`).
 
 ## 8. Floating Navigation Capsule & Anchored Glass Popover (`PluginNavigation.kt`, `EviloNavigationGlass.kt`)
-- `68dp` tall, `24dp` radius, `8dp` shell padding, `4dp` gaps, `52dp` slots, `0.5 × 32dp` hairline divider separating scrollable root tabs from the two fixed end controls (`More`, `MediaKind`).
+- `68dp` tall, `34dp` ends, `8dp` shell padding, `4dp` gaps, `52dp` slots with circular selection, `0.5 × 24dp` hairline divider separating scrollable root tabs from the two fixed end controls (`More`, `MediaKind`).
 - Smooth sliding selection pill (`300ms`, `NavigationEasing`) across tabs; anchored glass popover (`224dp` wide, `26dp` radius) scales from the active trigger's center with isolated shadow padding so no rectangular shadow clip occurs during fade/scale.
 
 ## 9. Work Cards: Cover Grid & Coverless Dynamic-Tag Rows (`MediaCatalogCard.kt`)

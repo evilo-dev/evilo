@@ -197,16 +197,16 @@ internal fun AppearanceThemePreview(settings: AppearanceSettings, modifier: Modi
                 val destinations = kind.homeNavigation.destinations
                 val icons = destinations.map(::homeDestinationIcon) + listOf(EviloIcons.More, EviloIcons.kind(kind))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
-                    .eviloNavigationGlass(RoundedCornerShape(10.dp)).padding(horizontal = 5.dp, vertical = 4.dp),
+                    .eviloNavigationGlass(CircleShape).padding(horizontal = 5.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                     icons.forEachIndexed { index, icon ->
                         if (index == destinations.size) {
                             Box(Modifier.size(1.dp, 9.dp)
-                                .background(colors.onSurfaceVariant.copy(alpha = 0.40f), CircleShape))
+                                .background(colors.onSurface.copy(alpha = 0.22f), CircleShape))
                         }
                         val selected = icon == EviloIcons.Browse
                         Box(Modifier.weight(1f).height(19.dp)
-                            .then(if (selected) Modifier.eviloNavigationSelection(RoundedCornerShape(5.dp)) else Modifier),
+                            .then(if (selected) Modifier.eviloNavigationSelection(CircleShape) else Modifier),
                             contentAlignment = Alignment.Center) {
                             Icon(icon, null, Modifier.size(11.dp),
                                 tint = if (selected) colors.onPrimaryContainer else colors.onSurface)
