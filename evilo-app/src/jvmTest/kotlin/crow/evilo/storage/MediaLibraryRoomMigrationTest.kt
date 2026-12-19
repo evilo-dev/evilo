@@ -3,6 +3,8 @@ package crow.evilo.storage
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import crow.evilo.feature.downloads.OfflineChapterPage
+import crow.evilo.feature.library.BackupRestoreMode
 import crow.evilo.feature.library.MediaLibraryBookmark
 import crow.evilo.feature.library.MediaLibraryChapter
 import crow.evilo.feature.library.MediaLibraryPosition
@@ -11,7 +13,9 @@ import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.feature.library.MediaLibraryWorkSnapshot
 import crow.evilo.feature.reader.ReaderReadingProgress
 import crow.evilo.feature.reader.ReaderWorkKey
+import crow.evilo.model.MediaChapter
 import crow.evilo.model.MediaId
+import crow.evilo.model.MediaItem
 import crow.evilo.model.MediaKind
 import java.nio.file.Files
 import kotlin.test.Test
@@ -270,6 +274,114 @@ class MediaLibraryRoomMigrationTest {
         }
     }
 
+    @Test
+    fun versionFiveMigratesToSixAndPersistsCategoriesStatsAndOfflineDownloads() = runTest {
+        val directory = Files.createTempDirectory("evilo-library-v5-").toString().toPath()
+        val path = (directory / "catalogs.db").toString()
+        val publisher = "a".repeat(64)
+        val mangaKey = MediaLibraryWorkKey("source", MediaId("plugin", MediaKind.MANGA, "provider:id"), publisher)
+        val manga = MediaLibraryWorkSnapshot(mangaKey, "Manga Work", authors = listOf("Author"))
+        val item = MediaItem(mangaKey.mediaId, "Manga Work", "https://provider.example/work", authors = listOf("Author"))
+        val chapter = MediaChapter(mangaKey.mediaId, "ch:1", "Chapter 1", "https://provider.example/work/ch1", number = 1.0)
+        try {
+            createLegacyFile(path, version = 5)
+            val storedKey = "source:plugin:MANGA:$publisher:provider:id"
+            BundledSQLiteDriver().open(path).use { connection ->
+                connection.execSQL("""INSERT INTO media_library_works VALUES ('$storedKey', 'MANGA', 'Manga Work', '["Author"]', NULL, 1000)""")
+                connection.execSQL("INSERT INTO media_library_favorites VALUES ('$storedKey', 900, 1, 1)")
+                connection.execSQL("INSERT INTO media_library_positions VALUES ('$storedKey', 'ch:1', 0, 2, 10, 1000, NULL, NULL, 0)")
+                connection.execSQL("INSERT INTO media_library_history VALUES ('$storedKey', 1000)")
+            }
+
+            val first = open(path)
+            val categoryId: Long
+            try {
+                val library = first.library()
+                val downloads = first.downloads()
+                assertEquals(1, library.favorites(MediaKind.MANGA).first().size)
+                assertEquals(2, library.position(mangaKey).first()?.imageIndex)
+
+                val created = library.createCategory("Action")
+                categoryId = created.id
+                library.renameCategory(categoryId, "Shonen")
+                library.setFavoriteCategories(mangaKey, setOf(categoryId))
+                assertEquals(listOf("Shonen"), library.categories().first().map { it.name })
+                assertEquals(setOf(categoryId), library.favoriteCategoryIds(mangaKey).first())
+                assertEquals(listOf(mangaKey), library.favoritesInCategory(MediaKind.MANGA, categoryId).first().map { it.work.key })
+                assertEquals(listOf(mangaKey), library.favoritesWindowInCategory(MediaKind.MANGA, categoryId, 10).first().map { it.work.key })
+
+                library.recordReadingActivity("2026-12-19", MediaKind.MANGA, 45_000L, chaptersDelta = 1, sessionsDelta = 1, updatedAtEpochMillis = 2000L)
+                library.recordReadingActivity("2026-12-19", MediaKind.MANGA, 15_000L, chaptersDelta = 1, sessionsDelta = 0, updatedAtEpochMillis = 3000L)
+                val stat = library.readingStats().first().single()
+                assertEquals(60_000L, stat.durationMillis)
+                assertEquals(2, stat.chaptersCompleted)
+                assertEquals(1, stat.sessionsCount)
+
+                val pageBytes = byteArrayOf(1, 2, 3, 4)
+                downloads.saveChapter(
+                    workKey = mangaKey,
+                    pluginName = "Test Plugin",
+                    item = item,
+                    chapter = chapter,
+                    chapterIndex = 0,
+                    textContent = null,
+                    pages = listOf(
+                        OfflineChapterPage(1, "https://cdn.example/p2.png", byteArrayOf(5)),
+                        OfflineChapterPage(0, "https://cdn.example/p1.png", pageBytes),
+                    ),
+                    coverBytes = byteArrayOf(9, 8),
+                )
+                assertEquals(setOf("ch:1"), downloads.downloadedChapterIds(mangaKey).first())
+                assertTrue(pageBytes.contentEquals(downloads.pageBytes(mangaKey, "ch:1", 0)))
+                assertTrue(pageBytes.contentEquals(downloads.pageBytesByUrl(mangaKey, "ch:1", "https://cdn.example/p1.png")))
+            } finally {
+                first.close()
+            }
+
+            val second = open(path)
+            try {
+                val library = second.library()
+                val downloads = second.downloads()
+                assertEquals(listOf("Shonen"), library.categories().first().map { it.name })
+                assertEquals(listOf(mangaKey), library.favoritesInCategory(MediaKind.MANGA, categoryId).first().map { it.work.key })
+                assertEquals(60_000L, library.readingStats().first().single().durationMillis)
+                val exported = library.exportLibraryData()
+                assertEquals(1, exported.favorites.size)
+                assertEquals(1, exported.categories.size)
+                assertEquals(1, exported.readingStats.size)
+                val merged = library.importLibraryData(exported, BackupRestoreMode.MERGE)
+                // Re-merging existing data is idempotent: 0 duplicate favorites added, stats not doubled.
+                assertEquals(0, merged.favoritesImported)
+                assertEquals(1, library.favorites(MediaKind.MANGA).first().size)
+                assertEquals(60_000L, library.readingStats().first().single().durationMillis)
+                val replaced = library.importLibraryData(exported, BackupRestoreMode.REPLACE)
+                assertEquals(1, replaced.favoritesImported)
+                assertEquals(60_000L, library.readingStats().first().single().durationMillis)
+                val restoredCategoryId = library.categories().first().single().id
+
+                val savedWork = assertNotNull(downloads.work(mangaKey))
+                assertEquals(1, savedWork.chapterCount)
+                val savedContent = assertNotNull(downloads.chapterContent(mangaKey, "ch:1"))
+                assertEquals(listOf(0, 1), savedContent.pageIndices)
+                assertTrue(byteArrayOf(5).contentEquals(downloads.pageBytes(mangaKey, "ch:1", 1)))
+                downloads.deleteChapter(mangaKey, "ch:1")
+                assertNull(downloads.work(mangaKey))
+
+                library.deleteCategory(restoredCategoryId)
+                assertTrue(library.categories().first().isEmpty())
+                // Deleting a category keeps the favorite itself.
+                assertEquals(1, library.favorites(MediaKind.MANGA).first().size)
+                library.clearReadingStats()
+                assertTrue(library.readingStats().first().isEmpty())
+            } finally {
+                second.close()
+            }
+            assertLegacyRows(path, 5)
+        } finally {
+            FileSystem.SYSTEM.deleteRecursively(directory)
+        }
+    }
+
     private suspend fun checkLibrary(startVersion: Int) {
         val directory = Files.createTempDirectory("evilo-library-").toString().toPath()
         val path = (directory / "catalogs.db").toString()
@@ -337,7 +449,13 @@ class MediaLibraryRoomMigrationTest {
     }
 
     private fun open(path: String): EviloDatabase = Room.databaseBuilder<EviloDatabase>(path, EviloDatabaseConstructor::initialize)
-        .addMigrations(EviloDatabase.MIGRATION_1_2, EviloDatabase.MIGRATION_2_3, EviloDatabase.MIGRATION_3_4, EviloDatabase.MIGRATION_4_5)
+        .addMigrations(
+            EviloDatabase.MIGRATION_1_2,
+            EviloDatabase.MIGRATION_2_3,
+            EviloDatabase.MIGRATION_3_4,
+            EviloDatabase.MIGRATION_4_5,
+            EviloDatabase.MIGRATION_5_6,
+        )
         .setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.Default).build()
 
     private suspend fun createLegacyFile(path: String, version: Int) = BundledSQLiteDriver().open(path).use { connection ->
@@ -362,11 +480,13 @@ class MediaLibraryRoomMigrationTest {
         }
         if (version >= 3) EviloDatabase.MIGRATION_2_3.migrate(connection)
         if (version >= 4) EviloDatabase.MIGRATION_3_4.migrate(connection)
+        if (version >= 5) EviloDatabase.MIGRATION_4_5.migrate(connection)
         val hash = when (version) {
             1 -> "5453681f4426a4c5a98e7a196794fff7"
             2 -> "dc0bd90e86698c0a40b0a864951c7551"
             3 -> "dc967dd516d450f7c1be57d6fb41c6bd"
             4 -> "a1ff349036d4bdd52a6d0cd0da4e6236"
+            5 -> "aeb4eb0d8129f9a82d6f407a3475b8af"
             else -> error("No legacy fixture for version $version")
         }
         connection.execSQL("INSERT INTO room_master_table VALUES (42, '$hash')")
@@ -375,7 +495,7 @@ class MediaLibraryRoomMigrationTest {
     private fun assertLegacyRows(path: String, startVersion: Int) = BundledSQLiteDriver().open(path).use { connection ->
         connection.prepare("PRAGMA user_version").use {
             assertTrue(it.step())
-            assertEquals(5L, it.getLong(0))
+            assertEquals(6L, it.getLong(0))
         }
         for ((table, expression, expected) in listOf(
             Triple("catalog_sources", "url", "https://provider.example/plugins.json"),

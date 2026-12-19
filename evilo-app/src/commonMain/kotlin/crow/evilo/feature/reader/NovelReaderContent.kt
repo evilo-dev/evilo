@@ -208,7 +208,15 @@ internal fun NovelReaderContent(
                             firstReport = false
                             reportedViewport = viewport
                             retained = logical
-                            latestPosition(NovelReaderPosition(index, count, logical))
+                            latestPosition(
+                                NovelReaderPosition(
+                                    pageIndex = index,
+                                    pageCount = count,
+                                    anchor = logical,
+                                    pageStart = page?.start ?: 0,
+                                    pageEnd = page?.endExclusive ?: 0,
+                                ),
+                            )
                         }
                         if (visible && page != null && retained.trailingUnitIndex == null) {
                             latestVisibleText?.invoke(retained.textCharacter)

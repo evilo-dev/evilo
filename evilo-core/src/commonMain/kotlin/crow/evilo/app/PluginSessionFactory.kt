@@ -61,7 +61,11 @@ class PluginSessionFactory(
 
     override suspend fun connectForChapterCheck(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
         approvedManifestSha256: String): MediaSourceSession = connectVerified(plugin, release, allowHttp, approvedManifestSha256,
-        useCachedManifest = true, onPhase = {}, isolated = true)
+        useCachedManifest = true, onPhase = {}, isolated = true, chapterCheck = true)
+
+    override suspend fun connectForSearch(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
+        approvedManifestSha256: String): MediaSourceSession = connectVerified(plugin, release, allowHttp, approvedManifestSha256,
+        useCachedManifest = true, onPhase = {}, isolated = true, searchOnly = true)
 
     override suspend fun cacheVerifiedManifest(session: MediaSourceSession) {
         require(session is PluginMediaSession) { "The verified session must belong to the package loader." }
@@ -70,7 +74,7 @@ class PluginSessionFactory(
 
     private suspend fun connectVerified(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
         expectedManifestSha256: String?, useCachedManifest: Boolean, onPhase: (PluginLoadPhase) -> Unit,
-        isolated: Boolean = false): MediaSourceSession {
+        isolated: Boolean = false, chapterCheck: Boolean = false, searchOnly: Boolean = false): MediaSourceSession {
         val callerContext = currentCoroutineContext()
         suspend fun report(phase: PluginLoadPhase) = withContext(callerContext) { onPhase(phase) }
         val expected = PluginDescriptor(plugin.id, plugin.name, release.version, release.versionCode, release.kinds,
@@ -118,7 +122,8 @@ class PluginSessionFactory(
                     onSignerChecked = { algorithm, keyId ->
                         publisherId = verificationKeys.getPublicKey(algorithm, keyId)?.toByteString()?.sha256()?.hex()
                     },
-                    chapterCheck = isolated,
+                    chapterCheck = chapterCheck,
+                    searchOnly = searchOnly,
                 ) }
             }
             currentCoroutineContext().ensureActive()

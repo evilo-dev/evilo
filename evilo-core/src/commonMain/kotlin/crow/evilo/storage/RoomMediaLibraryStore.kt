@@ -10,17 +10,25 @@ import androidx.room3.OnConflictStrategy
 import androidx.room3.PrimaryKey
 import androidx.room3.Query
 import androidx.room3.Transaction
+import crow.evilo.feature.library.BackupRestoreMode
+import crow.evilo.feature.library.DailyReadingStat
 import crow.evilo.feature.library.MEDIA_LIBRARY_MAX_SAFE_INTEGER
 import crow.evilo.feature.library.MediaLibraryBookmark
+import crow.evilo.feature.library.MediaLibraryCategory
 import crow.evilo.feature.library.MediaLibraryChapter
+import crow.evilo.feature.library.MediaLibraryExportData
 import crow.evilo.feature.library.MediaLibraryFavorite
 import crow.evilo.feature.library.MediaLibraryHistoryEntry
+import crow.evilo.feature.library.MediaLibraryImportResult
 import crow.evilo.feature.library.MediaLibraryPosition
 import crow.evilo.feature.library.MediaLibraryReopenReference
 import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryUpdate
 import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.feature.library.MediaLibraryWorkSnapshot
+import crow.evilo.feature.library.mediaLibraryCategoryName
+import crow.evilo.feature.library.mediaLibraryDayKey
+import crow.evilo.feature.library.mediaLibraryEpochMillis
 import crow.evilo.feature.reader.ReaderReadingProgress
 import crow.evilo.model.MediaKind
 import kotlin.time.Clock
@@ -107,6 +115,52 @@ data class MediaLibraryBookmarkEntity(
 @Entity(tableName = "media_library_state")
 data class MediaLibraryStateEntity(@PrimaryKey val key: String, val value: Long)
 
+@Entity(
+    tableName = "media_library_categories",
+    indices = [Index(value = ["name"], unique = true)],
+)
+data class MediaLibraryCategoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val name: String,
+    val sortOrder: Int,
+    val createdAtEpochMillis: Long,
+) {
+    fun toModel() = MediaLibraryCategory(id, name, sortOrder, createdAtEpochMillis)
+}
+
+@Entity(
+    tableName = "media_library_favorite_categories",
+    primaryKeys = ["workKey", "categoryId"],
+    indices = [Index(value = ["categoryId", "workKey"])],
+)
+data class MediaLibraryFavoriteCategoryEntity(
+    val workKey: String,
+    val categoryId: Long,
+)
+
+@Entity(
+    tableName = "media_library_reading_stats",
+    primaryKeys = ["day", "kind"],
+    indices = [Index(value = ["day", "kind"], orders = [Index.Order.DESC, Index.Order.ASC])],
+)
+data class MediaLibraryReadingStatEntity(
+    val day: String,
+    val kind: String,
+    val durationMillis: Long,
+    val chaptersCompleted: Int,
+    val sessionsCount: Int,
+    val updatedAtEpochMillis: Long,
+) {
+    fun toModel() = DailyReadingStat(
+        day = day,
+        kind = MediaKind.valueOf(kind),
+        durationMillis = durationMillis,
+        chaptersCompleted = chaptersCompleted,
+        sessionsCount = sessionsCount,
+        updatedAtEpochMillis = updatedAtEpochMillis,
+    )
+}
+
 data class MediaLibraryFavoriteRow(
     @Embedded val work: MediaLibraryWorkEntity,
     val addedAtEpochMillis: Long,
@@ -184,6 +238,148 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
 
     @Query(FAVORITE_ROWS + " WHERE (:kind IS NULL OR w.kind = :kind)" + FAVORITE_ORDER + " LIMIT :limit OFFSET :offset")
     protected abstract fun favoritePage(kind: String?, limit: Int, offset: Int): Flow<List<MediaLibraryFavoriteRow>>
+
+    @Query(
+        FAVORITE_ROWS +
+            " WHERE (:kind IS NULL OR w.kind = :kind)" +
+            " AND (:categoryId IS NULL OR EXISTS(SELECT 1 FROM media_library_favorite_categories fc WHERE fc.workKey = f.workKey AND fc.categoryId = :categoryId))" +
+            FAVORITE_ORDER + " LIMIT :limit OFFSET :offset",
+    )
+    protected abstract fun favoritePageInCategory(kind: String?, categoryId: Long?, limit: Int, offset: Int): Flow<List<MediaLibraryFavoriteRow>>
+
+    @Query("SELECT * FROM media_library_categories ORDER BY sortOrder ASC, id ASC")
+    protected abstract fun categoriesFlow(): Flow<List<MediaLibraryCategoryEntity>>
+
+    @Query("SELECT * FROM media_library_categories ORDER BY sortOrder ASC, id ASC")
+    protected abstract suspend fun allCategories(): List<MediaLibraryCategoryEntity>
+
+    @Query("SELECT * FROM media_library_categories WHERE LOWER(name) = LOWER(:name) LIMIT 1")
+    protected abstract suspend fun categoryByNameIgnoreCase(name: String): MediaLibraryCategoryEntity?
+
+    @Query("SELECT * FROM media_library_categories WHERE id = :id LIMIT 1")
+    protected abstract suspend fun categoryById(id: Long): MediaLibraryCategoryEntity?
+
+    @Query("SELECT MAX(sortOrder) FROM media_library_categories")
+    protected abstract suspend fun maxCategorySortOrder(): Int?
+
+    @Insert
+    protected abstract suspend fun insertCategory(category: MediaLibraryCategoryEntity): Long
+
+    @Query("UPDATE media_library_categories SET name = :name WHERE id = :id")
+    protected abstract suspend fun updateCategoryName(id: Long, name: String)
+
+    @Query("DELETE FROM media_library_favorite_categories WHERE categoryId = :categoryId")
+    protected abstract suspend fun deleteFavoriteCategoriesByCategory(categoryId: Long)
+
+    @Query("DELETE FROM media_library_categories WHERE id = :id")
+    protected abstract suspend fun deleteCategoryRow(id: Long)
+
+    @Query("SELECT categoryId FROM media_library_favorite_categories WHERE workKey = :workKey")
+    protected abstract fun favoriteCategoryIdsFlow(workKey: String): Flow<List<Long>>
+
+    @Query("SELECT * FROM media_library_favorite_categories")
+    protected abstract suspend fun allFavoriteCategories(): List<MediaLibraryFavoriteCategoryEntity>
+
+    @Query("DELETE FROM media_library_favorite_categories WHERE workKey = :workKey")
+    protected abstract suspend fun deleteFavoriteCategoriesForWork(workKey: String)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    protected abstract suspend fun insertFavoriteCategories(entries: List<MediaLibraryFavoriteCategoryEntity>)
+
+    @Query("SELECT * FROM media_library_reading_stats ORDER BY day DESC, kind ASC LIMIT :limitRows")
+    protected abstract fun readingStatsFlow(limitRows: Int): Flow<List<MediaLibraryReadingStatEntity>>
+
+    @Query("SELECT * FROM media_library_reading_stats ORDER BY day DESC, kind ASC")
+    protected abstract suspend fun allReadingStats(): List<MediaLibraryReadingStatEntity>
+
+    @Query("""
+        INSERT INTO media_library_reading_stats(day, kind, durationMillis, chaptersCompleted, sessionsCount, updatedAtEpochMillis)
+        VALUES (:day, :kind, :durationDelta, :chaptersDelta, :sessionsDelta, :updatedAt)
+        ON CONFLICT(day, kind) DO UPDATE SET
+            durationMillis = MIN($MEDIA_LIBRARY_MAX_SAFE_INTEGER, media_library_reading_stats.durationMillis + excluded.durationMillis),
+            chaptersCompleted = media_library_reading_stats.chaptersCompleted + excluded.chaptersCompleted,
+            sessionsCount = media_library_reading_stats.sessionsCount + excluded.sessionsCount,
+            updatedAtEpochMillis = MAX(media_library_reading_stats.updatedAtEpochMillis, excluded.updatedAtEpochMillis)
+    """)
+    protected abstract suspend fun upsertReadingStatDelta(
+        day: String,
+        kind: String,
+        durationDelta: Long,
+        chaptersDelta: Int,
+        sessionsDelta: Int,
+        updatedAt: Long,
+    )
+
+    @Query("""
+        INSERT INTO media_library_reading_stats(day, kind, durationMillis, chaptersCompleted, sessionsCount, updatedAtEpochMillis)
+        VALUES (:day, :kind, :durationMillis, :chaptersCompleted, :sessionsCount, :updatedAt)
+        ON CONFLICT(day, kind) DO UPDATE SET
+            durationMillis = MAX(media_library_reading_stats.durationMillis, excluded.durationMillis),
+            chaptersCompleted = MAX(media_library_reading_stats.chaptersCompleted, excluded.chaptersCompleted),
+            sessionsCount = MAX(media_library_reading_stats.sessionsCount, excluded.sessionsCount),
+            updatedAtEpochMillis = MAX(media_library_reading_stats.updatedAtEpochMillis, excluded.updatedAtEpochMillis)
+    """)
+    protected abstract suspend fun mergeReadingStat(
+        day: String,
+        kind: String,
+        durationMillis: Long,
+        chaptersCompleted: Int,
+        sessionsCount: Int,
+        updatedAt: Long,
+    )
+
+    @Query("DELETE FROM media_library_reading_stats")
+    protected abstract suspend fun deleteAllReadingStats()
+
+    @Query("SELECT * FROM media_library_works ORDER BY workKey ASC")
+    protected abstract suspend fun allWorks(): List<MediaLibraryWorkEntity>
+
+    @Query("SELECT * FROM media_library_positions ORDER BY workKey ASC")
+    protected abstract suspend fun allPositions(): List<MediaLibraryPositionEntity>
+
+    @Query("""
+        SELECT w.*, h.readAtEpochMillis, p.chapterId, p.textCharacter, p.imageIndex, p.scrollOffset,
+            p.updatedAtEpochMillis, p.videoPositionMs, p.videoDurationMs, p.videoCompleted
+        FROM media_library_history h
+        JOIN media_library_works w ON w.workKey = h.workKey
+        JOIN media_library_positions p ON p.workKey = h.workKey
+        ORDER BY h.readAtEpochMillis DESC, h.workKey
+    """)
+    protected abstract suspend fun allHistoryRows(): List<MediaLibraryHistoryRow>
+
+    @Query(BOOKMARK_ROWS + " ORDER BY b.addedAtEpochMillis DESC, b.workKey, b.chapterId")
+    protected abstract suspend fun allBookmarkRows(): List<MediaLibraryBookmarkRow>
+
+    @Query("DELETE FROM media_library_favorite_categories")
+    protected abstract suspend fun deleteAllFavoriteCategories()
+
+    @Query("DELETE FROM media_library_categories")
+    protected abstract suspend fun deleteAllCategories()
+
+    @Query("DELETE FROM media_library_favorites")
+    protected abstract suspend fun deleteAllFavorites()
+
+    @Query("DELETE FROM media_library_chapters")
+    protected abstract suspend fun deleteAllChapters()
+
+    @Query("DELETE FROM media_library_bookmarks")
+    protected abstract suspend fun deleteAllBookmarks()
+
+    @Query("DELETE FROM media_library_positions")
+    protected abstract suspend fun deleteAllPositions()
+
+    @Query("DELETE FROM media_library_works")
+    protected abstract suspend fun deleteAllWorks()
+
+    @Query("DELETE FROM media_library_state WHERE key = 'history' OR key LIKE 'history:%'")
+    protected abstract suspend fun clearHistoryCutoffs()
+
+    @Query("""
+        INSERT INTO media_library_history(workKey, readAtEpochMillis)
+        VALUES (:workKey, :readAt)
+        ON CONFLICT(workKey) DO UPDATE SET readAtEpochMillis = MAX(media_library_history.readAtEpochMillis, excluded.readAtEpochMillis)
+    """)
+    protected abstract suspend fun upsertHistoryDirect(workKey: String, readAt: Long)
 
     @Query(FAVORITE_ROWS + FAVORITE_ORDER)
     protected abstract suspend fun refreshFavorites(): List<MediaLibraryFavoriteRow>
@@ -363,8 +559,22 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
         return favoritesRows(kind, limit, 0)
     }
 
+    override fun favoritesInCategory(kind: MediaKind?, categoryId: Long?, limit: Int, offset: Int): Flow<List<MediaLibraryFavorite>> {
+        checkLibraryPage(limit, offset)
+        return favoritesRowsInCategory(kind, categoryId, limit, offset)
+    }
+
+    override fun favoritesWindowInCategory(kind: MediaKind?, categoryId: Long?, limit: Int): Flow<List<MediaLibraryFavorite>> {
+        require(limit > 0)
+        return favoritesRowsInCategory(kind, categoryId, limit, 0)
+    }
+
     private fun favoritesRows(kind: MediaKind?, limit: Int, offset: Int): Flow<List<MediaLibraryFavorite>> {
         return favoritePage(kind?.name, limit, offset).map { rows -> rows.map { it.favorite() } }.distinctUntilChanged()
+    }
+
+    private fun favoritesRowsInCategory(kind: MediaKind?, categoryId: Long?, limit: Int, offset: Int): Flow<List<MediaLibraryFavorite>> {
+        return favoritePageInCategory(kind?.name, categoryId, limit, offset).map { rows -> rows.map { it.favorite() } }.distinctUntilChanged()
     }
 
     override suspend fun favoritesForRefresh() = refreshFavorites().map { it.favorite() }
@@ -419,6 +629,7 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
     override suspend fun removeFavorite(key: MediaLibraryWorkKey) = eraseFavorite(key.storageKey())
 
     private suspend fun eraseFavorite(key: String) {
+        deleteFavoriteCategoriesForWork(key)
         deleteFavorite(key)
         deleteChapters(key)
         deleteUnneededSnapshot(key)
@@ -509,6 +720,219 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
         }
         currentCoroutineContext().ensureActive()
         return count
+    }
+
+    override fun categories(): Flow<List<MediaLibraryCategory>> =
+        categoriesFlow().map { rows -> rows.map { it.toModel() } }.distinctUntilChanged()
+
+    override fun favoriteCategoryIds(key: MediaLibraryWorkKey): Flow<Set<Long>> =
+        favoriteCategoryIdsFlow(key.storageKey()).map { it.toSet() }.distinctUntilChanged()
+
+    @Transaction
+    override suspend fun createCategory(name: String): MediaLibraryCategory {
+        val trimmed = name.trim()
+        require(mediaLibraryCategoryName(trimmed)) { "Invalid category name." }
+        require(categoryByNameIgnoreCase(trimmed) == null) { "Category already exists." }
+        val now = libraryNow(Clock.System)
+        val sortOrder = (maxCategorySortOrder() ?: -1) + 1
+        val id = insertCategory(MediaLibraryCategoryEntity(name = trimmed, sortOrder = sortOrder, createdAtEpochMillis = now))
+        return MediaLibraryCategory(id, trimmed, sortOrder, now)
+    }
+
+    @Transaction
+    override suspend fun renameCategory(id: Long, name: String) {
+        val trimmed = name.trim()
+        require(mediaLibraryCategoryName(trimmed)) { "Invalid category name." }
+        require(categoryById(id) != null) { "Category does not exist." }
+        val conflict = categoryByNameIgnoreCase(trimmed)
+        require(conflict == null || conflict.id == id) { "Category already exists." }
+        updateCategoryName(id, trimmed)
+    }
+
+    @Transaction
+    override suspend fun deleteCategory(id: Long) {
+        deleteFavoriteCategoriesByCategory(id)
+        deleteCategoryRow(id)
+    }
+
+    @Transaction
+    override suspend fun setFavoriteCategories(key: MediaLibraryWorkKey, categoryIds: Set<Long>) {
+        val workKey = key.storageKey()
+        if (favoriteRecord(workKey) == null) return
+        val validIds = allCategories().mapTo(mutableSetOf()) { it.id }
+        val filtered = categoryIds.filterTo(mutableListOf()) { it in validIds }
+        deleteFavoriteCategoriesForWork(workKey)
+        if (filtered.isNotEmpty()) {
+            insertFavoriteCategories(filtered.map { MediaLibraryFavoriteCategoryEntity(workKey, it) })
+        }
+    }
+
+    override fun readingStats(limitDays: Int): Flow<List<DailyReadingStat>> {
+        require(limitDays in 1..3650) { "Invalid reading stats day window." }
+        return readingStatsFlow(limitDays * MediaKind.entries.size)
+            .map { rows -> rows.map { it.toModel() } }
+            .distinctUntilChanged()
+    }
+
+    @Transaction
+    override suspend fun recordReadingActivity(
+        day: String,
+        kind: MediaKind,
+        durationDeltaMillis: Long,
+        chaptersDelta: Int,
+        sessionsDelta: Int,
+        updatedAtEpochMillis: Long,
+    ) {
+        require(
+            mediaLibraryDayKey(day) &&
+                durationDeltaMillis in 0..MEDIA_LIBRARY_MAX_SAFE_INTEGER &&
+                chaptersDelta >= 0 &&
+                sessionsDelta >= 0 &&
+                mediaLibraryEpochMillis(updatedAtEpochMillis),
+        ) { "Invalid reading activity increment." }
+        if (durationDeltaMillis == 0L && chaptersDelta == 0 && sessionsDelta == 0) return
+        upsertReadingStatDelta(day, kind.name, durationDeltaMillis, chaptersDelta, sessionsDelta, updatedAtEpochMillis)
+    }
+
+    @Transaction
+    override suspend fun clearReadingStats() {
+        deleteAllReadingStats()
+    }
+
+    @Transaction
+    override suspend fun exportLibraryData(): MediaLibraryExportData {
+        val works = allWorks().map { it.snapshot() }
+        val favorites = refreshFavorites().map { it.favorite() }
+        val categories = allCategories().map { it.toModel() }
+        val favCategories = allFavoriteCategories()
+            .groupBy { libraryWorkKey(it.workKey) }
+            .mapValues { (_, list) -> list.mapTo(mutableSetOf()) { it.categoryId } }
+        val positions = allPositions().associate { libraryWorkKey(it.workKey) to it.position() }
+        val history = allHistoryRows().map { it.entry() }
+        val bookmarks = allBookmarkRows().map { it.bookmark() }
+        val stats = allReadingStats().map { it.toModel() }
+        return MediaLibraryExportData(
+            works = works,
+            favorites = favorites,
+            categories = categories,
+            favoriteCategories = favCategories,
+            positions = positions,
+            history = history,
+            bookmarks = bookmarks,
+            readingStats = stats,
+        )
+    }
+
+    @Transaction
+    override suspend fun importLibraryData(data: MediaLibraryExportData, mode: BackupRestoreMode): MediaLibraryImportResult {
+        if (mode == BackupRestoreMode.REPLACE) {
+            deleteAllFavoriteCategories()
+            deleteAllCategories()
+            deleteAllFavorites()
+            deleteAllChapters()
+            deleteAllBookmarks()
+            deleteAllHistory()
+            deleteAllPositions()
+            deleteAllReadingStats()
+            deleteAllWorks()
+            clearHistoryCutoffs()
+        }
+
+        val now = libraryNow(Clock.System)
+        var worksCount = 0
+        for (work in data.works) {
+            saveWork(work.key.storageKey(), work.freeze(), now)
+            worksCount++
+        }
+
+        val categoryIdMap = mutableMapOf<Long, Long>()
+        var categoriesCount = 0
+        for (category in data.categories.sortedBy { it.sortOrder }) {
+            val trimmed = category.name.trim()
+            if (!mediaLibraryCategoryName(trimmed)) continue
+            val existing = categoryByNameIgnoreCase(trimmed)
+            val resolvedId = if (existing != null) {
+                existing.id
+            } else {
+                val sortOrder = (maxCategorySortOrder() ?: -1) + 1
+                categoriesCount++
+                insertCategory(MediaLibraryCategoryEntity(name = trimmed, sortOrder = sortOrder, createdAtEpochMillis = category.createdAtEpochMillis))
+            }
+            categoryIdMap[category.id] = resolvedId
+        }
+
+        var favoritesCount = 0
+        var nextGeneration = stateValue(FAVORITE_GENERATION) ?: 0L
+        for (fav in data.favorites) {
+            val key = fav.work.key.storageKey()
+            saveWork(key, fav.work.freeze(), fav.addedAtEpochMillis)
+            if (favoriteRecord(key) == null) {
+                check(nextGeneration < MEDIA_LIBRARY_MAX_SAFE_INTEGER) { "Favorite generation exhausted." }
+                nextGeneration += 1L
+                saveState(MediaLibraryStateEntity(FAVORITE_GENERATION, nextGeneration))
+                insertFavorite(MediaLibraryFavoriteEntity(key, fav.addedAtEpochMillis, nextGeneration, hasBaseline = false))
+                favoritesCount++
+            }
+        }
+
+        for ((workKey, oldIds) in data.favoriteCategories) {
+            val key = workKey.storageKey()
+            if (favoriteRecord(key) == null) continue
+            val mapped = oldIds.mapNotNull { categoryIdMap[it] }.distinct()
+            if (mapped.isNotEmpty()) {
+                insertFavoriteCategories(mapped.map { MediaLibraryFavoriteCategoryEntity(key, it) })
+            }
+        }
+
+        var positionsCount = 0
+        for ((workKey, position) in data.positions) {
+            checkLibraryPosition(workKey.mediaId.kind, position)
+            savePosition(workKey.storageKey(), position)
+            positionsCount++
+        }
+
+        var historyCount = 0
+        for (entry in data.history) {
+            val key = entry.work.key.storageKey()
+            checkLibraryReading(entry.work.key, entry.position, entry.readAtEpochMillis)
+            saveWork(key, entry.work.freeze(), maxOf(entry.readAtEpochMillis, entry.position.updatedAtEpochMillis))
+            savePosition(key, entry.position)
+            upsertHistoryDirect(key, entry.readAtEpochMillis)
+            historyCount++
+        }
+
+        var bookmarksCount = 0
+        for (bookmark in data.bookmarks) {
+            if (!isLibraryBookmarkTarget(bookmark.work.key, bookmark.chapter.id)) continue
+            val key = bookmark.work.key.storageKey()
+            saveWork(key, bookmark.work.freeze(), BOOKMARK_ONLY_SNAPSHOT_AT)
+            insertBookmark(MediaLibraryBookmarkEntity(key, bookmark.chapter.id, bookmark.chapter.title, bookmark.addedAtEpochMillis))
+            bookmarksCount++
+        }
+
+        var statsCount = 0
+        for (stat in data.readingStats) {
+            mergeReadingStat(
+                day = stat.day,
+                kind = stat.kind.name,
+                durationMillis = stat.durationMillis,
+                chaptersCompleted = stat.chaptersCompleted,
+                sessionsCount = stat.sessionsCount,
+                updatedAt = stat.updatedAtEpochMillis,
+            )
+            statsCount++
+        }
+
+        currentCoroutineContext().ensureActive()
+        return MediaLibraryImportResult(
+            worksImported = worksCount,
+            favoritesImported = favoritesCount,
+            categoriesImported = categoriesCount,
+            positionsImported = positionsCount,
+            historyImported = historyCount,
+            bookmarksImported = bookmarksCount,
+            statsImported = statsCount,
+        )
     }
 
     private suspend fun saveWork(key: String, work: MediaLibraryWorkSnapshot, timestamp: Long) =

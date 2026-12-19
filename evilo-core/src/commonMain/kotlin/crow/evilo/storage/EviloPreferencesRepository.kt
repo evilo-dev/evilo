@@ -47,6 +47,11 @@ class EviloPreferencesRepository(private val dataStore: DataStore<EviloPreferenc
         dataStore.updateData { it.copy(readerWorkOverrides = it.readerWorkOverrides.filterNot { value -> value.work == work }) }
     }
 
+    suspend fun replaceReaderWorkOverrides(overrides: List<crow.evilo.feature.reader.ReaderWorkOverride>) {
+        val normalized = crow.evilo.feature.reader.ReaderWorkOverrideLimits.normalized(overrides)
+        dataStore.updateData { it.copy(readerWorkOverrides = normalized) }
+    }
+
     override val catalogDisplayPreferences = dataStore.data.map {
         CatalogDisplayPreferences(it.catalogDisplaySettings, it.catalogDisplayOverrides)
     }.distinctUntilChanged()

@@ -14,6 +14,8 @@ import crow.evilo.plugin.catalog.PluginRelease
 import crow.evilo.plugin.catalog.browseKind
 import crow.evilo.feature.reader.MediaSourceSession
 import crow.evilo.model.MediaKind
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -95,6 +97,74 @@ class AppPluginController(
         }
         currentCoroutineContext().ensureActive()
         mutableState.update { it.copy(completedInstallation = InstallationCompletion(token, installation.key)) }
+    }
+
+    /**
+     * Sequentially installs a single release without opening a browser session and returns its
+     * outcome to callers such as batch plugin updates.
+     */
+    suspend fun installNow(
+        listing: CatalogListing,
+        release: PluginRelease,
+        publisherApproved: Boolean = false,
+    ): Result<InstalledPlugin> {
+        if (closed) return Result.failure(IllegalStateException("Plugin controller is closed."))
+        val outcome = CompletableDeferred<Result<InstalledPlugin>>()
+        val token = ++serial
+        operations.launch(
+            onStart = {
+                loadStarted = if (debugDiagnostics) TimeSource.Monotonic.markNow() else null
+                mutableState.value = PluginConnectionState(
+                    busy = true,
+                    installationKey = listing.key,
+                    phase = PluginLoadPhase.PRECHECK,
+                    loadTimings = if (debugDiagnostics) listOf(PluginLoadTiming(PluginLoadPhase.PRECHECK, 0)) else emptyList(),
+                )
+            },
+            onFailure = { failure ->
+                val message = (failure.message ?: failure.toString()).take(4000)
+                mutableState.update { it.copy(error = message) }
+                if (!outcome.isCompleted) outcome.complete(Result.failure(failure))
+            },
+            onFinish = {
+                val elapsed = loadStarted?.elapsedNow()?.inWholeMilliseconds ?: 0L
+                mutableState.update { it.copy(busy = false, phase = null, loadTimings = finishTimings(it.loadTimings, elapsed)) }
+                if (!outcome.isCompleted) outcome.complete(Result.failure(CancellationException("Installation cancelled.")))
+            },
+        ) {
+            closeSession(false)
+            val current = repository.state.value.listings.firstOrNull { it.key == listing.key }
+                ?: error("This plugin source is no longer available.")
+            repository.releaseBlockReason(current, release, null)?.let { error(it) }
+            require(repository.officialRelease(release) || publisherApproved) {
+                "Explicit publisher approval is required for this third-party release."
+            }
+            repository.prepareInstallation(current.plugin.id, release)
+            val existing = repository.state.value.installed.firstOrNull { it.key == current.key }
+            val pinned = existing?.approvedManifestSha256?.takeIf { existing.release.versionCode == release.versionCode }
+            val installation = acquire(current.plugin, release, current.snapshot.subscription.allowHttp, token, null,
+                approvedManifestSha256 = pinned) { session ->
+                phase(token, PluginLoadPhase.RECORDING_INSTALLATION)
+                require(pinned == null || pinned == session.verifiedManifestSha256) {
+                    "The signed manifest changed without a new version."
+                }
+                repository.releaseBlockReason(current, release, null)?.let { error(it) }
+                val installed = repository.state.value.installed.firstOrNull { it.key == current.key && it.release == release }
+                if (installed?.approvedManifestSha256 == null)
+                    repository.recordInstallation(current, release, session.source.descriptor, session.verifiedManifestSha256)
+                val accepted = repository.state.value.installed.firstOrNull { it.key == current.key && it.release == release }
+                    ?: error("This plugin was uninstalled.")
+                require(accepted.approvedManifestSha256 == session.verifiedManifestSha256) {
+                    "The signed manifest differs from the installed approval."
+                }
+                repository.installationBlockReason(accepted, null)?.let { error(it) }
+                accepted
+            }
+            currentCoroutineContext().ensureActive()
+            mutableState.update { it.copy(completedInstallation = InstallationCompletion(token, installation.key)) }
+            outcome.complete(Result.success(installation))
+        }
+        return outcome.await()
     }
 
     fun open(installation: InstalledPlugin, rememberSource: Boolean = false,

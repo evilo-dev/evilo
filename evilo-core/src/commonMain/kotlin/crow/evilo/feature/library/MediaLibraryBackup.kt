@@ -1,0 +1,373 @@
+package crow.evilo.feature.library
+
+import crow.evilo.feature.reader.ReaderSettings
+import crow.evilo.feature.reader.ReaderSettingsIntent
+import crow.evilo.feature.reader.ReaderSettingsStore
+import crow.evilo.feature.reader.ReaderWorkOverride
+import crow.evilo.feature.reader.ReaderWorkOverrideLimits
+import crow.evilo.model.MediaId
+import crow.evilo.model.MediaKind
+import crow.evilo.search.SearchHistory
+import crow.evilo.search.SearchHistoryLimits
+import crow.evilo.search.SearchHistoryStore
+import crow.evilo.storage.EviloPreferencesRepository
+import crow.evilo.storage.libraryNow
+import kotlin.time.Clock
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class BackupWorkKey(
+    val sourceId: String,
+    val pluginId: String,
+    val kind: MediaKind,
+    val mediaId: String,
+    val publisherId: String,
+) {
+    fun toDomain(): MediaLibraryWorkKey = MediaLibraryWorkKey(sourceId, MediaId(pluginId, kind, mediaId), publisherId)
+
+    companion object {
+        fun from(key: MediaLibraryWorkKey) = BackupWorkKey(
+            sourceId = key.sourceId,
+            pluginId = key.mediaId.pluginId,
+            kind = key.mediaId.kind,
+            mediaId = key.mediaId.value,
+            publisherId = key.publisherId,
+        )
+    }
+}
+
+@Serializable
+data class BackupWorkSnapshot(
+    val key: BackupWorkKey,
+    val title: String,
+    val authors: List<String> = emptyList(),
+    val reopenUrl: String? = null,
+) {
+    fun toDomain(): MediaLibraryWorkSnapshot = MediaLibraryWorkSnapshot(
+        key = key.toDomain(),
+        title = title,
+        authors = authors,
+        reopenReference = reopenUrl?.let { MediaLibraryReopenReference.parse(it) },
+    )
+
+    companion object {
+        fun from(snapshot: MediaLibraryWorkSnapshot) = BackupWorkSnapshot(
+            key = BackupWorkKey.from(snapshot.key),
+            title = snapshot.title,
+            authors = snapshot.authors,
+            reopenUrl = snapshot.reopenReference?.value,
+        )
+    }
+}
+
+@Serializable
+data class BackupFavorite(
+    val work: BackupWorkSnapshot,
+    val addedAtEpochMillis: Long,
+    val generation: Long = 1L,
+    val categoryIds: List<Long> = emptyList(),
+)
+
+@Serializable
+data class BackupCategory(
+    val id: Long,
+    val name: String,
+    val sortOrder: Int = 0,
+    val createdAtEpochMillis: Long = 0L,
+) {
+    fun toDomain(): MediaLibraryCategory = MediaLibraryCategory(id, name.trim(), sortOrder, createdAtEpochMillis)
+
+    companion object {
+        fun from(category: MediaLibraryCategory) = BackupCategory(
+            id = category.id,
+            name = category.name,
+            sortOrder = category.sortOrder,
+            createdAtEpochMillis = category.createdAtEpochMillis,
+        )
+    }
+}
+
+@Serializable
+data class BackupPosition(
+    val key: BackupWorkKey,
+    val chapterId: String,
+    val textCharacter: Int = 0,
+    val imageIndex: Int? = null,
+    val offset: Int = 0,
+    val updatedAtEpochMillis: Long,
+    val videoPositionMs: Long? = null,
+    val videoDurationMs: Long? = null,
+    val videoCompleted: Boolean = false,
+) {
+    fun toDomain(): Pair<MediaLibraryWorkKey, MediaLibraryPosition> = key.toDomain() to MediaLibraryPosition(
+        chapterId = chapterId,
+        textCharacter = textCharacter,
+        imageIndex = imageIndex,
+        offset = offset,
+        updatedAtEpochMillis = updatedAtEpochMillis,
+        videoPositionMs = videoPositionMs,
+        videoDurationMs = videoDurationMs,
+        videoCompleted = videoCompleted,
+    ).also { crow.evilo.storage.checkLibraryPosition(key.kind, it) }
+
+    companion object {
+        fun from(key: MediaLibraryWorkKey, position: MediaLibraryPosition) = BackupPosition(
+            key = BackupWorkKey.from(key),
+            chapterId = position.chapterId,
+            textCharacter = position.textCharacter,
+            imageIndex = position.imageIndex,
+            offset = position.offset,
+            updatedAtEpochMillis = position.updatedAtEpochMillis,
+            videoPositionMs = position.videoPositionMs,
+            videoDurationMs = position.videoDurationMs,
+            videoCompleted = position.videoCompleted,
+        )
+    }
+}
+
+@Serializable
+data class BackupHistoryEntry(
+    val work: BackupWorkSnapshot,
+    val readAtEpochMillis: Long,
+    val position: BackupPosition,
+)
+
+@Serializable
+data class BackupBookmark(
+    val work: BackupWorkSnapshot,
+    val chapterId: String,
+    val chapterTitle: String = "",
+    val addedAtEpochMillis: Long,
+)
+
+@Serializable
+data class BackupReadingStat(
+    val day: String,
+    val kind: MediaKind,
+    val durationMillis: Long,
+    val chaptersCompleted: Int = 0,
+    val sessionsCount: Int = 0,
+    val updatedAtEpochMillis: Long = 0L,
+) {
+    fun toDomain(): DailyReadingStat = DailyReadingStat(
+        day = day,
+        kind = kind,
+        durationMillis = durationMillis,
+        chaptersCompleted = chaptersCompleted,
+        sessionsCount = sessionsCount,
+        updatedAtEpochMillis = updatedAtEpochMillis,
+    )
+
+    companion object {
+        fun from(stat: DailyReadingStat) = BackupReadingStat(
+            day = stat.day,
+            kind = stat.kind,
+            durationMillis = stat.durationMillis,
+            chaptersCompleted = stat.chaptersCompleted,
+            sessionsCount = stat.sessionsCount,
+            updatedAtEpochMillis = stat.updatedAtEpochMillis,
+        )
+    }
+}
+
+@Serializable
+data class EviloBackupDocument(
+    val schemaVersion: Int,
+    val exportedAtEpochMillis: Long,
+    val works: List<BackupWorkSnapshot>,
+    val categories: List<BackupCategory>,
+    val favorites: List<BackupFavorite>,
+    val positions: List<BackupPosition>,
+    val history: List<BackupHistoryEntry>,
+    val bookmarks: List<BackupBookmark>,
+    val readingStats: List<BackupReadingStat>,
+    val readerSettings: ReaderSettings,
+    val readerWorkOverrides: List<ReaderWorkOverride>,
+    val searchHistories: List<SearchHistory>,
+)
+
+class PreparedLibraryBackup internal constructor(
+    internal val data: MediaLibraryExportData,
+    internal val document: EviloBackupDocument,
+) {
+    val favorites = data.favorites.size
+    val history = data.history.size
+    val positions = data.positions.size
+    val bookmarks = data.bookmarks.size
+}
+
+data class BackupRestoreSummary(
+    val library: MediaLibraryImportResult,
+    val readerSettingsRestored: Boolean,
+    val workOverridesRestored: Int,
+    val searchHistoriesRestored: Int,
+)
+
+const val CURRENT_BACKUP_SCHEMA_VERSION = 1
+private const val MAX_BACKUP_JSON_BYTES = 32 * 1024 * 1024
+
+class MediaLibraryBackupService(
+    private val library: MediaLibraryStore,
+    private val preferences: EviloPreferencesRepository,
+    private val readerSettingsStore: ReaderSettingsStore,
+    private val searchHistoryStore: SearchHistoryStore,
+    private val clock: Clock = Clock.System,
+) {
+    private val json = Json {
+        prettyPrint = true
+        encodeDefaults = true
+    }
+
+    suspend fun exportJson(): String {
+        val exported = library.exportLibraryData()
+        val settings = preferences.readerSettings.first().normalized()
+        val overrides = ReaderWorkOverrideLimits.normalized(preferences.readerWorkOverrides.first())
+        val searchHistories = SearchHistoryLimits.normalized(preferences.searchHistories.first())
+        val document = EviloBackupDocument(
+            schemaVersion = CURRENT_BACKUP_SCHEMA_VERSION,
+            exportedAtEpochMillis = libraryNow(clock),
+            works = exported.works.map(BackupWorkSnapshot::from),
+            categories = exported.categories.map(BackupCategory::from),
+            favorites = exported.favorites.map { fav ->
+                BackupFavorite(
+                    work = BackupWorkSnapshot.from(fav.work),
+                    addedAtEpochMillis = fav.addedAtEpochMillis,
+                    generation = fav.generation,
+                    categoryIds = exported.favoriteCategories[fav.work.key].orEmpty().sorted(),
+                )
+            },
+            positions = exported.positions.entries.map { (k, pos) -> BackupPosition.from(k, pos) },
+            history = exported.history.map { entry ->
+                BackupHistoryEntry(
+                    work = BackupWorkSnapshot.from(entry.work),
+                    readAtEpochMillis = entry.readAtEpochMillis,
+                    position = BackupPosition.from(entry.work.key, entry.position),
+                )
+            },
+            bookmarks = exported.bookmarks.map { bm ->
+                BackupBookmark(
+                    work = BackupWorkSnapshot.from(bm.work),
+                    chapterId = bm.chapter.id,
+                    chapterTitle = bm.chapter.title,
+                    addedAtEpochMillis = bm.addedAtEpochMillis,
+                )
+            },
+            readingStats = exported.readingStats.map(BackupReadingStat::from),
+            readerSettings = settings,
+            readerWorkOverrides = overrides,
+            searchHistories = searchHistories,
+        )
+        return json.encodeToString(EviloBackupDocument.serializer(), document)
+    }
+
+    suspend fun importJson(rawJson: String, mode: BackupRestoreMode): BackupRestoreSummary =
+        restore(prepareImport(rawJson), mode)
+
+    fun prepareImport(rawJson: String): PreparedLibraryBackup {
+        require(rawJson.encodeToByteArray().size <= MAX_BACKUP_JSON_BYTES) {
+            "Backup file exceeds the 32 MiB limit."
+        }
+        val document = json.decodeFromString(EviloBackupDocument.serializer(), rawJson)
+        require(document.schemaVersion == CURRENT_BACKUP_SCHEMA_VERSION) {
+            "Unsupported backup schema version: ${document.schemaVersion}."
+        }
+        require(mediaLibraryEpochMillis(document.exportedAtEpochMillis)) {
+            "Invalid backup export timestamp."
+        }
+
+        val works = document.works.map { it.toDomain() }
+        val categories = document.categories.map { it.toDomain() }
+        val categoryIds = categories.mapTo(mutableSetOf()) { it.id }
+        require(categoryIds.size == categories.size) { "Duplicate category." }
+        val favoriteCategories = mutableMapOf<MediaLibraryWorkKey, Set<Long>>()
+        val favorites = document.favorites.map { fav ->
+            val work = fav.work.toDomain()
+            require(mediaLibraryEpochMillis(fav.addedAtEpochMillis)) { "Invalid favorite timestamp." }
+            if (fav.categoryIds.isNotEmpty()) {
+                require(fav.categoryIds.all { it in categoryIds }) { "Unknown favorite category." }
+                favoriteCategories[work.key] = fav.categoryIds.toSet()
+            }
+            MediaLibraryFavorite(work, fav.addedAtEpochMillis, fav.generation.coerceAtLeast(1L))
+        }
+        val positions = document.positions.associate { it.toDomain() }
+        val history = document.history.map { entry ->
+            val work = entry.work.toDomain()
+            val (posKey, pos) = entry.position.toDomain()
+            require(posKey == work.key) { "History work key does not match its position." }
+            require(mediaLibraryEpochMillis(entry.readAtEpochMillis)) { "Invalid history timestamp." }
+            MediaLibraryHistoryEntry(work, entry.readAtEpochMillis, pos)
+        }
+        val bookmarks = document.bookmarks.map { bm ->
+            require(mediaLibraryEpochMillis(bm.addedAtEpochMillis)) { "Invalid bookmark timestamp." }
+            MediaLibraryBookmark(
+                work = bm.work.toDomain(),
+                chapter = MediaLibraryChapter(bm.chapterId, bm.chapterTitle),
+                addedAtEpochMillis = bm.addedAtEpochMillis,
+            )
+        }
+        val stats = document.readingStats.map { it.toDomain() }
+
+        require(positions.size == document.positions.size) { "Duplicate reading position." }
+        require(works.distinctBy { it.key }.size == works.size) { "Duplicate work." }
+        require(favorites.distinctBy { it.work.key }.size == favorites.size) { "Duplicate favorite." }
+        require(stats.distinctBy { it.day to it.kind }.size == stats.size) { "Duplicate reading statistic." }
+        return PreparedLibraryBackup(
+            MediaLibraryExportData(
+                works = works,
+                favorites = favorites,
+                categories = categories,
+                favoriteCategories = favoriteCategories,
+                positions = positions,
+                history = history,
+                bookmarks = bookmarks,
+                readingStats = stats,
+            ),
+            document,
+        )
+    }
+
+    suspend fun restore(prepared: PreparedLibraryBackup, mode: BackupRestoreMode): BackupRestoreSummary {
+        val document = prepared.document
+        val importResult = library.importLibraryData(prepared.data, mode)
+        preferences.setReaderSettings(document.readerSettings.normalized())
+        readerSettingsStore.dispatch(ReaderSettingsIntent.Reload)
+
+        val validOverrides = ReaderWorkOverrideLimits.normalized(document.readerWorkOverrides)
+        if (mode == BackupRestoreMode.REPLACE) {
+            preferences.replaceReaderWorkOverrides(validOverrides)
+            readerSettingsStore.dispatch(ReaderSettingsIntent.Reload)
+        } else if (validOverrides.isNotEmpty()) {
+            val current = preferences.readerWorkOverrides.first()
+            val merged = (validOverrides + current).distinctBy { it.work }
+            preferences.replaceReaderWorkOverrides(merged)
+            readerSettingsStore.dispatch(ReaderSettingsIntent.Reload)
+        }
+
+        val validHistories = SearchHistoryLimits.normalized(document.searchHistories)
+        if (mode == BackupRestoreMode.REPLACE) {
+            preferences.updateSearchHistories { validHistories }
+            searchHistoryStore.initialize()
+        } else if (validHistories.isNotEmpty()) {
+            preferences.updateSearchHistories { existing ->
+                val byScope = existing.associateBy { it.scope }.toMutableMap()
+                for (incoming in validHistories) {
+                    val current = byScope[incoming.scope]?.queries.orEmpty()
+                    val merged = (current + incoming.queries).distinctBy { it.lowercase() }
+                        .take(SearchHistoryLimits.QUERIES_PER_SCOPE)
+                    byScope[incoming.scope] = SearchHistory(incoming.scope, merged)
+                }
+                byScope.values.toList()
+            }
+            searchHistoryStore.initialize()
+        }
+
+        return BackupRestoreSummary(
+            library = importResult,
+            readerSettingsRestored = true,
+            workOverridesRestored = validOverrides.size,
+            searchHistoriesRestored = validHistories.size,
+        )
+    }
+}

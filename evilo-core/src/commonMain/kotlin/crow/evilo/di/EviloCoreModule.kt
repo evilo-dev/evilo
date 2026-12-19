@@ -7,10 +7,16 @@ import crow.evilo.search.SearchHistoryStore
 import crow.evilo.app.AppPluginController
 import crow.evilo.app.PluginSessionFactory
 import crow.evilo.feature.browse.PluginHomeStore
+import crow.evilo.feature.browse.PluginUpdatesStore
+import crow.evilo.feature.downloads.OfflineDownloadManager
+import crow.evilo.feature.downloads.OfflineDownloadStore
+import crow.evilo.feature.library.MediaLibraryBackupService
 import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryUpdates
 import crow.evilo.feature.reader.ReaderExperienceStore
+import crow.evilo.feature.search.AggregatedSearchStore
 import crow.evilo.storage.MemoryMediaLibraryStore
+import crow.evilo.storage.MemoryOfflineDownloadStore
 import crow.evilo.feature.reader.MediaBrowserController
 import crow.evilo.feature.reader.MediaSourceSession
 import crow.evilo.model.MediaKind
@@ -36,6 +42,7 @@ fun eviloCoreModule(
     debugDiagnostics: Boolean = false,
     manifests: PluginManifestCache = MemoryPluginManifestCache(),
     mediaLibrary: MediaLibraryStore = MemoryMediaLibraryStore(),
+    offlineDownloads: OfflineDownloadStore = MemoryOfflineDownloadStore(),
 ) = module {
     single { host }
     single { trustedKeys }
@@ -43,6 +50,7 @@ fun eviloCoreModule(
     single<PluginCatalogStore> { catalogs }
     single<PluginManifestCache> { manifests }
     single<MediaLibraryStore> { mediaLibrary }
+    single<OfflineDownloadStore> { offlineDownloads }
     single { EviloPreferencesRepository(get()) }
     single { AppearanceSettingsStore(get<EviloPreferencesRepository>(), appScope) }
     single { ReaderSettingsStore(get<EviloPreferencesRepository>(), appScope) }
@@ -59,6 +67,10 @@ fun eviloCoreModule(
     single { PluginSessionFactory(get(), get(), get(), get(), get(), debugDiagnostics) }
     single { AppPluginController(get(), get<PluginSessionFactory>(), appScope, debugDiagnostics) }
     single { PluginHomeStore(get(), get(), appScope) }
+    single { PluginUpdatesStore(get(), get(), appScope) }
+    single { AggregatedSearchStore(get(), get<PluginSessionFactory>(), appScope) }
+    single { OfflineDownloadManager(get(), appScope) }
+    single { MediaLibraryBackupService(get(), get(), get(), get()) }
     single { MediaLibraryUpdates(get(), get(), get<PluginSessionFactory>(), appScope) }
     factory { (session: MediaSourceSession, kind: MediaKind, installationKey: String) ->
         val reader = get<ReaderExperienceStore>()

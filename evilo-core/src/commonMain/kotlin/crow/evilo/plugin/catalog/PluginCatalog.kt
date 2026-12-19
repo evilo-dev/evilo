@@ -58,8 +58,10 @@ data class CatalogPlugin(
     val forceUpdate: Boolean = false,
     val minimumUsableVersionCode: Long = 1,
     val availableVersions: List<PluginRelease>,
+    val releaseNotes: Map<Long, String> = emptyMap(),
 ) {
     val latestRelease: PluginRelease get() = availableVersions.maxBy { it.versionCode }
+    fun notesFor(versionCode: Long): String? = releaseNotes[versionCode]?.takeIf { it.isNotBlank() }
 }
 
 @Serializable

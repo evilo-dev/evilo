@@ -194,9 +194,17 @@ internal fun ReaderSettingsSheet(
                     }
                 }
 
+                val ttsGroup: @Composable () -> Unit = {
+                    if (isNovel) ReaderSettingsGroup(Res.string.tts_section_title, EviloIcons.VolumeUp) {
+                        ReaderSettingSlider(Res.string.tts_speed_title, settings.ttsSpeechRatePercent, 50f..200f,
+                            Res.string.reader_experience_value_percent, enabled) { onIntent(ReaderSettingsIntent.TtsSpeed(it)) }
+                    }
+                }
+
                 if (isNovel) {
-                    // Novel: typography & display first, then reading mode; manga-only image controls hidden when hasImages == false.
+                    // Novel: typography & display first, then reading mode and TTS; manga-only image controls hidden when hasImages == false.
                     textGroup()
+                    ttsGroup()
                     displayGroup()
                     readingGroup()
                     if (work != null && onWorkSettings != null && onClearWorkSettings != null) {

@@ -106,6 +106,9 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
+private enum class ReaderTtsState { OFF, SPEAKING, PAUSED }
+private data class ReaderTtsKey(val chapterId: String, val pageIndex: Int, val ratePercent: Int)
+
 private data class ReaderLibraryResume(val position: MediaLibraryPosition? = null, val failed: Boolean = false)
 private data class ReaderMangaViewport(val imageIndex: Int, val offset: Int)
 private data class ReaderContinuousAnchor(val unit: Int, val offset: Int, val horizontal: Boolean)
@@ -129,7 +132,8 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
     onSettings: () -> Unit, onPluginDetails: (() -> Unit)?, onRetry: () -> Unit,
     installationKey: String = "", onAccess: () -> Unit = {}, guideSession: ReaderGuideSession? = null,
     guideEnabled: Boolean = true, onAccessInteraction: (String, String) -> Unit = { _, _ -> },
-    verifiedWork: MediaLibraryWorkSnapshot?, experienceStore: ReaderExperienceStore) {
+    verifiedWork: MediaLibraryWorkSnapshot?, experienceStore: ReaderExperienceStore,
+    downloadedChapterIds: Set<String> = emptySet()) {
     val index = state.chapterIndex ?: return
     val chapter = state.chapters.getOrNull(index) ?: return
     val imageSettingsStore = koinInject<ImageSettingsStore>()
@@ -233,7 +237,12 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             }
         }
         if (chapterPicker && active) ReaderChapterPicker(state, onSelect = { chapterPicker = false; onChapter(it) },
-            onDismiss = { chapterPicker = false })
+            onDismiss = { chapterPicker = false }, downloadedChapterIds = downloadedChapterIds)
+        val speechEngine = rememberReaderSpeechEngine()
+        var ttsState by remember { mutableStateOf(ReaderTtsState.OFF) }
+        var ttsSpokenKey by remember { mutableStateOf<ReaderTtsKey?>(null) }
+        val ttsUnsupportedText = stringResource(Res.string.tts_unsupported)
+        val ttsErrorText = stringResource(Res.string.tts_error)
         val list = rememberLazyListState()
         val pager = rememberPagerState { if (novel) unitCount else displayGroups.size }
         val scope = rememberCoroutineScope()
@@ -251,6 +260,120 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                     position.intValue = page
                 } else list.scrollToItem(page)
             }
+        }
+        val latestTtsState by rememberUpdatedState(ttsState)
+        val latestChapterId by rememberUpdatedState(chapter.id)
+        val latestChapterIndex by rememberUpdatedState(index)
+        val latestChapters by rememberUpdatedState(state.chapters)
+        val latestUnitCount by rememberUpdatedState(unitCount)
+        val latestNovelPageIndex by rememberUpdatedState(novelPosition.pageIndex)
+        val latestGoTo by rememberUpdatedState(goTo)
+        val latestOnChapter by rememberUpdatedState(onChapter)
+        val stopTts: () -> Unit = {
+            speechEngine.stop()
+            ttsSpokenKey = null
+            ttsState = ReaderTtsState.OFF
+        }
+        val toggleTts: () -> Unit = {
+            if (!speechEngine.supported) {
+                toasts.show(ttsUnsupportedText, error = true)
+            } else {
+                when (ttsState) {
+                    ReaderTtsState.OFF -> {
+                        ttsSpokenKey = null
+                        ttsState = ReaderTtsState.SPEAKING
+                    }
+                    ReaderTtsState.SPEAKING -> {
+                        speechEngine.pause()
+                        ttsState = ReaderTtsState.PAUSED
+                    }
+                    ReaderTtsState.PAUSED -> {
+                        speechEngine.resume()
+                        ttsState = ReaderTtsState.SPEAKING
+                    }
+                }
+            }
+        }
+        val ttsLifecycle = LocalLifecycleOwner.current.lifecycle
+        DisposableEffect(speechEngine, ttsLifecycle) {
+            val observer = LifecycleEventObserver { _, event ->
+                if ((event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) &&
+                    latestTtsState == ReaderTtsState.SPEAKING
+                ) {
+                    speechEngine.pause()
+                    ttsState = ReaderTtsState.PAUSED
+                }
+            }
+            ttsLifecycle.addObserver(observer)
+            onDispose {
+                ttsLifecycle.removeObserver(observer)
+                speechEngine.stop()
+            }
+        }
+        LaunchedEffect(active, novel) {
+            if (!active || !novel) {
+                if (ttsState != ReaderTtsState.OFF) stopTts()
+            }
+        }
+        LaunchedEffect(
+            ttsState,
+            active,
+            novel,
+            viewportReady,
+            chapter.id,
+            chapterContent?.text,
+            novelPosition.pageIndex,
+            novelPosition.pageCount,
+            novelPosition.pageStart,
+            novelPosition.pageEnd,
+            settings.ttsSpeechRatePercent,
+        ) {
+            if (ttsState != ReaderTtsState.SPEAKING) return@LaunchedEffect
+            if (!active || !novel || !viewportReady || novelPosition.pageCount <= 0) return@LaunchedEffect
+            val targetKey = ReaderTtsKey(chapter.id, novelPosition.pageIndex, settings.ttsSpeechRatePercent)
+            if (ttsSpokenKey == targetKey) return@LaunchedEffect
+            ttsSpokenKey = targetKey
+            val fullText = chapterContent?.text.orEmpty()
+            val slice = if (novelPosition.pageEnd > novelPosition.pageStart && novelPosition.pageEnd <= fullText.length) {
+                fullText.substring(novelPosition.pageStart, novelPosition.pageEnd)
+            } else {
+                ""
+            }
+            val pageBeingSpoken = novelPosition.pageIndex
+            val chapterBeingSpoken = chapter.id
+            val advance: () -> Unit = {
+                if (latestTtsState == ReaderTtsState.SPEAKING &&
+                    latestChapterId == chapterBeingSpoken &&
+                    latestNovelPageIndex == pageBeingSpoken
+                ) {
+                    if (pageBeingSpoken + 1 < latestUnitCount) {
+                        latestGoTo(pageBeingSpoken + 1)
+                    } else {
+                        val nextChapter = chapterAdjacentIndex(latestChapters, latestChapterIndex, 1)
+                        if (nextChapter != null) {
+                            ttsSpokenKey = null
+                            latestOnChapter(nextChapter)
+                        } else {
+                            stopTts()
+                        }
+                    }
+                }
+            }
+            if (slice.isBlank()) {
+                advance()
+                return@LaunchedEffect
+            }
+            speechEngine.speak(
+                text = slice,
+                ratePercent = settings.ttsSpeechRatePercent,
+                onDone = { scope.launch { advance() } },
+                onError = {
+                    scope.launch {
+                        stopTts()
+                        toasts.show(ttsErrorText, error = true)
+                    }
+                },
+            )
         }
         val turnPage: (Int) -> Unit = { delta ->
             val target = if (!novel && paged) {
@@ -516,17 +639,34 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                         .windowInsetsPadding(controlsInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
                         EviloBarTransition(!imeVisible, alignment = Alignment.Bottom) {
                             if (state.kind == MediaKind.NOVEL) {
-                                NovelReaderControls(
-                                    state = state,
-                                    chapterTitle = chapter.title,
-                                    position = position,
-                                    count = unitCount,
-                                    enabled = active && chrome && !imeVisible,
-                                    onPage = goTo,
-                                    onChapter = onChapter,
-                                    onChapters = { chapterPicker = true },
-                                    onSettings = onSettings,
-                                )
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+                                ) {
+                                    if (novel && ttsState != ReaderTtsState.OFF) {
+                                        ReaderTtsFloatingBar(
+                                            speaking = ttsState == ReaderTtsState.SPEAKING,
+                                            ratePercent = settings.ttsSpeechRatePercent,
+                                            onPlayPause = toggleTts,
+                                            onStop = stopTts,
+                                        )
+                                    }
+                                    NovelReaderControls(
+                                        state = state,
+                                        chapterTitle = chapter.title,
+                                        position = position,
+                                        count = unitCount,
+                                        enabled = active && chrome && !imeVisible,
+                                        onPage = goTo,
+                                        onChapter = onChapter,
+                                        onChapters = { chapterPicker = true },
+                                        onSettings = onSettings,
+                                        ttsSupported = novel && speechEngine.supported,
+                                        ttsActive = ttsState != ReaderTtsState.OFF,
+                                        onToggleTts = toggleTts,
+                                    )
+                                }
                             } else {
                                 ReaderControls(state, position, unitCount, images, readerReverseLayout(settings),
                                     active && chrome && !imeVisible, goTo, onChapter,
@@ -544,6 +684,21 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             if (!chrome && !imeVisible) IconButton(onClick = { chrome = true }, modifier = Modifier.align(Alignment.BottomEnd)
                 .windowInsetsPadding(viewportInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(EviloSpacing.Small)) {
                 Icon(EviloIcons.Tune, stringResource(Res.string.reader_show_controls), tint = scheme.onBackground)
+            }
+            if (!chrome && !imeVisible && novel && ttsState != ReaderTtsState.OFF) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(viewportInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                        .padding(bottom = if (settings.showPageIndicator && unitCount > 0) 44.dp else EviloSpacing.Small),
+                ) {
+                    ReaderTtsFloatingBar(
+                        speaking = ttsState == ReaderTtsState.SPEAKING,
+                        ratePercent = settings.ttsSpeechRatePercent,
+                        onPlayPause = toggleTts,
+                        onStop = stopTts,
+                    )
+                }
             }
             if (!chrome && !imeVisible && settings.showPageIndicator && unitCount > 0) Surface(Modifier.align(Alignment.BottomCenter)
                 .windowInsetsPadding(viewportInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(EviloSpacing.Small),
@@ -662,4 +817,43 @@ private fun ReaderPageImage(url: String?, headers: Map<String, String>, images: 
     }
     if (actions && active) ReaderImageActionsSheet(images, request, pageNumber, chapterTitle,
         onDismiss = { actions = false }, onReload = onReload)
+}
+
+@Composable
+private fun ReaderTtsFloatingBar(
+    speaking: Boolean,
+    ratePercent: Int,
+    onPlayPause: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = scheme.surfaceContainerHigh.copy(alpha = 0.94f),
+        border = androidx.compose.foundation.BorderStroke(EviloLayout.BorderWidth, scheme.outlineVariant.copy(alpha = 0.55f)),
+        shadowElevation = 2.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = EviloSpacing.Medium, end = EviloSpacing.ExtraSmall, top = 2.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+        ) {
+            Icon(EviloIcons.VolumeUp, null, tint = scheme.primary)
+            Text(
+                text = stringResource(if (speaking) Res.string.tts_speaking else Res.string.tts_paused, ratePercent),
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.onSurface,
+                modifier = Modifier.padding(horizontal = EviloSpacing.ExtraSmall),
+            )
+            IconButton(onClick = onPlayPause) {
+                Icon(
+                    if (speaking) EviloIcons.Pause else EviloIcons.Play,
+                    stringResource(if (speaking) Res.string.tts_pause else Res.string.tts_play),
+                )
+            }
+            IconButton(onClick = onStop) {
+                Icon(EviloIcons.Stop, stringResource(Res.string.tts_stop))
+            }
+        }
+    }
 }

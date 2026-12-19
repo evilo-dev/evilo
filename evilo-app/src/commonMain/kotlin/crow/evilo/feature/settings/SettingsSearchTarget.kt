@@ -108,5 +108,6 @@ internal fun settingsLazyKeys(section: crow.evilo.feature.browse.SettingsSection
     crow.evilo.feature.browse.SettingsSection.SECURITY -> listOf("security")
     crow.evilo.feature.browse.SettingsSection.ABOUT -> listOf("about", "about.licenses")
     crow.evilo.feature.browse.SettingsSection.FONTS -> listOf("fonts")
+    crow.evilo.feature.browse.SettingsSection.DATA -> listOf("data")
     else -> emptyList()
 }

@@ -52,6 +52,7 @@ internal fun settingsSectionTitle(section: SettingsSection): String = stringReso
     SettingsSection.FONTS -> Res.string.goal_settings_font_title
     SettingsSection.SECURITY -> Res.string.goal_settings_network_title
     SettingsSection.ABOUT -> Res.string.settings_experience_about
+    SettingsSection.DATA -> Res.string.settings_data
 })
 
 /** Canonical hierarchy belongs to the actual page toolbar, independent of its search origin. */
@@ -108,8 +109,9 @@ internal fun SettingsScreen(state: PluginHomeState, section: SettingsSection, ho
                     } }
                     item(key = "plugins.updates") { SettingsDetailGroup {
                         SettingsSearchAnchor("plugins.updates") {
-                            SettingLink(EviloIcons.Refresh, stringResource(Res.string.settings_experience_updates_action), stringResource(Res.string.settings_experience_updates_summary),
-                                enabled = !state.catalog.refreshing && state.catalog.subscriptions.any { it.enabled }) { pageDispatch(PluginHomeIntent.Refresh) }
+                            SettingLink(EviloIcons.Refresh, stringResource(Res.string.plugin_updates_title), stringResource(Res.string.plugin_updates_summary)) {
+                                pageDispatch(PluginHomeIntent.ShowPluginUpdates)
+                            }
                         }
                     } }
                 }
@@ -135,6 +137,9 @@ internal fun SettingsScreen(state: PluginHomeState, section: SettingsSection, ho
                 SettingsSection.THEMING -> {
                     item(key = "appearance.theming") { AppearanceSettingsSection() }
                 }
+                SettingsSection.DATA -> {
+                    item(key = "data") { DataSettingsSection(pageDispatch) }
+                }
                 else -> Unit
             }
         }
@@ -143,7 +148,7 @@ internal fun SettingsScreen(state: PluginHomeState, section: SettingsSection, ho
 }
 
 internal val settingsHomeSections = listOf(SettingsSection.APPEARANCE, SettingsSection.BROWSE,
-    SettingsSection.PLUGINS, SettingsSection.IMAGES, SettingsSection.SECURITY)
+    SettingsSection.PLUGINS, SettingsSection.IMAGES, SettingsSection.DATA, SettingsSection.SECURITY)
 
 @Composable
 private fun SettingsHome(dispatch: (PluginHomeIntent) -> Unit) {
@@ -255,6 +260,7 @@ private fun sectionIcon(section: SettingsSection) = when (section) {
     SettingsSection.IMAGES -> EviloIcons.Image
     SettingsSection.APPEARANCE -> EviloIcons.Palette
     SettingsSection.SECURITY -> EviloIcons.Shield
+    SettingsSection.DATA -> EviloIcons.Save
     else -> EviloIcons.Info
 }
 
@@ -266,5 +272,6 @@ private fun sectionDescription(section: SettingsSection) = stringResource(when (
     SettingsSection.APPEARANCE -> Res.string.settings_experience_appearance_summary
     SettingsSection.FONTS -> Res.string.settings_experience_fonts_summary
     SettingsSection.SECURITY -> Res.string.settings_experience_security_summary
+    SettingsSection.DATA -> Res.string.settings_data_summary
     else -> Res.string.settings_experience_about_summary
 })

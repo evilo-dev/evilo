@@ -45,6 +45,7 @@ sealed interface ReaderSettingsIntent {
     data class Orientation(val value: ReaderOrientation) : ReaderSettingsIntent
     data class VolumeKeys(val value: Boolean) : ReaderSettingsIntent
     data class Brightness(val value: Int?) : ReaderSettingsIntent
+    data class TtsSpeed(val value: Int) : ReaderSettingsIntent
 }
 
 /** Publish settings only after the host preference transaction commits. */
@@ -96,6 +97,7 @@ class ReaderSettingsStore(
                         is ReaderSettingsIntent.Orientation -> mutable.value.settings.copy(orientation = intent.value)
                         is ReaderSettingsIntent.VolumeKeys -> mutable.value.settings.copy(volumeKeyNavigation = intent.value)
                         is ReaderSettingsIntent.Brightness -> mutable.value.settings.copy(brightnessPercent = intent.value)
+                        is ReaderSettingsIntent.TtsSpeed -> mutable.value.settings.copy(ttsSpeechRatePercent = intent.value)
                         ReaderSettingsIntent.Reload -> return@withLock
                     }.normalized()
                     // An in-flight DataStore commit and the published setting must agree at shutdown.

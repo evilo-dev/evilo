@@ -26,6 +26,7 @@ okio = "3.18.1"
 room3 = "3.1.0-alpha04"
 sqlite = "2.8.0-alpha03"
 sqlite-wasm = "3.54.1-build1"
+vlcj = "4.12.1"
 wasmline = "1.0.0-beta1"
 evilo-plugin-sdk = "2.1.0"
 
@@ -80,6 +81,7 @@ wasmline = { module = "io.github.crowforkotlin:wasmline", version.ref = "wasmlin
 evilo-library = { module = "io.github.crowforkotlin.evilo:evilo-library", version.ref = "evilo-plugin-sdk" }
 wasmline-loader = { module = "io.github.crowforkotlin:wasmline-loader", version.ref = "wasmline" }
 wasmline-engine-pulley = { module = "io.github.crowforkotlin:wasmline-engine-pulley", version.ref = "wasmline" }
+vlcj = { module = "uk.co.caprica:vlcj", version.ref = "vlcj" }
 
 [plugins]
 aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "aboutlibraries" }

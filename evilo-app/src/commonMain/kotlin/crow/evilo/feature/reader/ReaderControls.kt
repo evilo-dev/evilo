@@ -81,6 +81,9 @@ internal fun NovelReaderControls(
     onChapter: (Int) -> Unit,
     onChapters: () -> Unit,
     onSettings: () -> Unit,
+    ttsSupported: Boolean = false,
+    ttsActive: Boolean = false,
+    onToggleTts: () -> Unit = {},
 ) {
     val chapter = state.chapterIndex ?: return
     val adjacent = remember(state.chapters, chapter) {
@@ -167,6 +170,15 @@ internal fun NovelReaderControls(
                     Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
                         IconButton(onClick = onChapters, enabled = enabled) {
                             Icon(EviloIcons.Book, stringResource(Res.string.novel_chapters))
+                        }
+                        if (ttsSupported) {
+                            IconButton(onClick = onToggleTts, enabled = enabled && count > 0) {
+                                Icon(
+                                    EviloIcons.VolumeUp,
+                                    stringResource(Res.string.tts_read_aloud),
+                                    tint = if (ttsActive) scheme.primary else scheme.onSurface,
+                                )
+                            }
                         }
                         IconButton(onClick = onSettings, enabled = enabled) {
                             Icon(EviloIcons.Font, stringResource(Res.string.novel_typography))

@@ -9,6 +9,7 @@ import crow.evilo.feature.library.LibraryIssue
 import crow.evilo.feature.library.MediaLibraryLaunch
 import crow.evilo.feature.library.installationKey
 import crow.evilo.feature.library.resolveLibraryInstallation
+import crow.evilo.model.MediaItem
 import crow.evilo.model.MediaKind
 import crow.evilo.plugin.catalog.browseKind
 import crow.evilo.plugin.catalog.CatalogListing
@@ -174,6 +175,12 @@ class PluginHomeStore(
                 push(intent.destination, SettingsSearchTarget(intent.section, intent.itemId, intent.query, intent.destination))
             }
             PluginHomeIntent.ShowInstalled -> push(HomePage.InstalledPlugins)
+            PluginHomeIntent.ShowPluginUpdates -> push(HomePage.PluginUpdates)
+            is PluginHomeIntent.ShowGlobalSearch -> push(HomePage.GlobalSearch(intent.kind ?: state.value.displayedKind))
+            PluginHomeIntent.ShowDownloads -> push(HomePage.Downloads)
+            PluginHomeIntent.ShowStatistics -> push(HomePage.Statistics)
+            is PluginHomeIntent.OpenPluginItem -> openItem(intent.key, intent.kind, intent.item)
+            is PluginHomeIntent.OpenOfflineWork -> push(HomePage.OfflineBrowser(intent.workKey, intent.initialChapterId))
             PluginHomeIntent.ShowSafety -> push(HomePage.Safety)
             PluginHomeIntent.ShowAbout -> push(HomePage.About)
             PluginHomeIntent.ShowContentKinds -> update { current ->
@@ -194,6 +201,8 @@ class PluginHomeStore(
                 push(when (intent.destination) {
                     HomeMoreDestination.SETTINGS -> HomePage.Settings()
                     HomeMoreDestination.PLUGINS -> HomePage.InstalledPlugins
+                    HomeMoreDestination.DOWNLOADS -> HomePage.Downloads
+                    HomeMoreDestination.UPDATES -> HomePage.PluginUpdates
                 })
             }
             is PluginHomeIntent.DismissExpectedOverlay -> update { current ->
@@ -312,6 +321,18 @@ class PluginHomeStore(
         if (repository.installationBlockReason(installation, kind) != null) return manage(key, rememberSource)
         showBrowser(HomePage.PluginBrowser(key, rememberSource, kind))
         connections.open(installation, rememberSource, kind)
+    }
+
+    private fun openItem(key: String, kind: MediaKind, item: MediaItem) {
+        val current = state.value
+        if (current.changing || current.selectingKind) return
+        val entry = current.entries[key] ?: return fail("This plugin source is no longer available.")
+        val installation = entry.installation ?: return manage(key, rememberSource = false)
+        if (item.id.pluginId != installation.plugin.id) return fail("This work belongs to a different plugin.")
+        if (hidden(installation.plugin.id)) return push(HomePage.Settings(SettingsSection.BROWSE))
+        if (repository.installationBlockReason(installation, kind) != null) return manage(key, rememberSource = false)
+        showBrowser(HomePage.PluginBrowser(key, rememberSourceOnOpen = false, targetKind = kind, initialItem = item))
+        connections.open(installation, rememberSource = false, targetKind = kind)
     }
 
     private fun openSaved(launch: MediaLibraryLaunch, origin: List<HomePage>? = null) {

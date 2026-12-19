@@ -1,0 +1,122 @@
+<resources>
+    <!-- Bookshelf custom categories -->
+    <string name="category_all">All</string>
+    <string name="category_manage">Categories</string>
+    <string name="category_manage_title">Bookshelf categories</string>
+    <string name="category_create">New category</string>
+    <string name="category_rename">Rename category</string>
+    <string name="category_delete">Delete category</string>
+    <string name="category_delete_message">Delete "%1$s"? Works in this category will remain in Favorites.</string>
+    <string name="category_name_hint">Category name</string>
+    <string name="category_empty">No custom categories yet. Create one to organize your favorites.</string>
+    <string name="category_assign_title">Assign categories</string>
+    <string name="category_assign_action">Categories</string>
+    <string name="category_save_failed">Could not save category changes.</string>
+    <string name="category_save">Save</string>
+    <string name="category_duplicate_or_invalid">Enter a unique name (1–64 characters).</string>
+
+    <!-- Data settings: Backup & restore + Statistics -->
+    <string name="settings_data">Data</string>
+    <string name="settings_data_summary">Backup, restore, downloads, and reading statistics</string>
+    <string name="backup_section_title">Backup &amp; restore</string>
+    <string name="backup_export_title">Export reading data</string>
+    <string name="backup_export_summary">Save favorites, categories, history, progress, bookmarks, stats, and reader settings to a JSON file</string>
+    <string name="backup_import_merge_title">Import backup (Merge)</string>
+    <string name="backup_import_merge_summary">Merge a backup JSON file into your existing library without deleting current items</string>
+    <string name="backup_import_replace_title">Import backup (Replace)</string>
+    <string name="backup_import_replace_summary">Replace current library data and settings with a backup JSON file</string>
+    <string name="backup_replace_confirm_title">Replace existing library data?</string>
+    <string name="backup_replace_confirm_message">This backup contains %1$d favorites, %2$d history items, %3$d positions and %4$d bookmarks. Continuing replaces your library, categories, reading stats, reader settings and search history.</string>
+    <string name="backup_export_done">Backup saved.</string>
+    <string name="backup_export_presented">Choose where to save the backup file.</string>
+    <string name="backup_export_failed">Could not export backup.</string>
+    <string name="backup_import_done">Restored %1$d favorites, %2$d history items, %3$d positions, and %4$d bookmarks.</string>
+    <string name="backup_import_failed">Could not import backup: %1$s</string>
+    <string name="backup_file_unsupported">File picker is not available on this device.</string>
+
+    <!-- Reading statistics -->
+    <string name="stats_title">Reading statistics</string>
+    <string name="stats_summary">View reading time, chapters finished, and 14-day activity</string>
+    <string name="stats_total_time">Total time</string>
+    <string name="stats_chapters_finished">Chapters / episodes</string>
+    <string name="stats_active_days">Active days</string>
+    <string name="stats_sessions">Sessions</string>
+    <string name="stats_by_kind">By media type</string>
+    <string name="stats_recent_14_days">Last 14 days</string>
+    <string name="stats_empty">No reading or watching activity recorded yet.</string>
+    <string name="stats_clear">Clear statistics</string>
+    <string name="stats_clear_confirm">Delete all recorded reading and watching statistics?</string>
+    <string name="stats_duration_hours_minutes">%1$dh %2$dm</string>
+    <string name="stats_duration_minutes">%1$dm</string>
+    <string name="stats_duration_seconds">%1$ds</string>
+    <string name="stats_kind_detail">%1$s · %2$d chapters · %3$d sessions</string>
+
+    <!-- Multi-plugin aggregated search -->
+    <string name="global_search_title">Search all plugins</string>
+    <string name="global_search_hint">Search across installed plugins</string>
+    <string name="global_search_empty_prompt">Enter a title or keyword to search all installed plugins for this media type.</string>
+    <string name="global_search_no_plugins">No ready installed plugins support %1$s.</string>
+    <string name="global_search_progress">Searching %1$d of %2$d plugins…</string>
+    <string name="global_search_summary">%1$d plugins searched · %2$d results</string>
+    <string name="global_search_needs_access">Plugin access required. Open the plugin to sign in or configure access.</string>
+    <string name="global_search_open_plugin">Open plugin</string>
+    <string name="global_search_load_more">Load more</string>
+    <string name="global_search_no_matches">No matches</string>
+
+    <!-- Plugin updates experience -->
+    <string name="plugin_updates_title">Plugin updates</string>
+    <string name="plugin_updates_summary">Check installed plugins and apply available updates</string>
+    <string name="plugin_updates_entry_count">%1$d updates available</string>
+    <string name="plugin_updates_empty">All installed plugins are up to date.</string>
+    <string name="plugin_updates_check_all">Check updates</string>
+    <string name="plugin_updates_update_all">Update selected (%1$d)</string>
+    <string name="plugin_updates_version_transition">v%1$s → v%2$s</string>
+    <string name="plugin_updates_notes_title">Release notes</string>
+    <string name="plugin_updates_approve_third_party">I approve v%1$s from this publisher (%2$s)</string>
+    <string name="plugin_updates_blocked_publisher">Publisher changed — uninstall the current copy before installing the replacement.</string>
+    <string name="plugin_updates_progress">Updating %1$d of %2$d: %3$s…</string>
+    <string name="plugin_updates_batch_done">Updated %1$d plugins (%2$d failed).</string>
+    <string name="plugin_updates_batch_success">Updated %1$d plugins.</string>
+    <string name="plugin_updates_update_one">Update</string>
+
+    <!-- Offline reading / downloads -->
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_summary">Manage downloaded manga and novel chapters for offline reading</string>
+    <string name="downloads_empty">No downloaded chapters yet. Open a manga or novel detail page to download chapters.</string>
+    <string name="downloads_queue_title">Download queue</string>
+    <string name="downloads_saved_title">Downloaded works</string>
+    <string name="downloads_chapter_count">%1$d chapters · %2$s</string>
+    <string name="downloads_download_chapter">Download chapter</string>
+    <string name="downloads_downloaded_chapter">Downloaded</string>
+    <string name="downloads_select_mode">Select chapters</string>
+    <string name="downloads_select_done">Done</string>
+    <string name="downloads_download_selected">Download (%1$d)</string>
+    <string name="downloads_download_all">Download all</string>
+    <string name="downloads_cancel">Cancel</string>
+    <string name="downloads_delete_work">Delete downloads</string>
+    <string name="downloads_delete_chapter">Delete chapter</string>
+    <string name="downloads_clear_all">Clear all downloads</string>
+    <string name="downloads_clear_confirm">Delete all downloaded chapters and cached offline pages?</string>
+    <string name="downloads_queued">Queued</string>
+    <string name="downloads_downloading_pages">Downloading %1$d / %2$d</string>
+    <string name="downloads_downloading_text">Downloading…</string>
+    <string name="downloads_failed">Download failed</string>
+    <string name="downloads_open_offline">Read offline</string>
+    <string name="downloads_enqueued_toast">Added %1$d chapters to download queue.</string>
+
+    <!-- Novel TTS read-aloud -->
+    <string name="tts_read_aloud">Read aloud</string>
+    <string name="tts_play">Play</string>
+    <string name="tts_pause">Pause</string>
+    <string name="tts_stop">Stop</string>
+    <string name="tts_speed_title">Read-aloud speed</string>
+    <string name="tts_section_title">Read aloud (TTS)</string>
+    <string name="tts_unsupported">Text-to-speech is not available on this device.</string>
+    <string name="tts_error">Text-to-speech playback failed.</string>
+    <string name="tts_speaking">Reading aloud · %1$d%%</string>
+    <string name="tts_paused">Paused · %1$d%%</string>
+
+    <!-- Desktop / Web video notices -->
+    <string name="video_desktop_vlc_missing">VLC runtime was not found on this computer. Install VLC for built-in playback, or use External player.</string>
+    <string name="video_web_headers_unsupported">This stream requires custom HTTP headers that browsers cannot attach to HTML5 video.</string>
+</resources>

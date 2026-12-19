@@ -1,0 +1,122 @@
+<resources>
+    <!-- Bookshelf custom categories -->
+    <string name="category_all">全部</string>
+    <string name="category_manage">分类管理</string>
+    <string name="category_manage_title">书架分类</string>
+    <string name="category_create">新建分类</string>
+    <string name="category_rename">重命名分类</string>
+    <string name="category_delete">删除分类</string>
+    <string name="category_delete_message">确定删除“%1$s”吗？该分类中的作品仍会保留在收藏中。</string>
+    <string name="category_name_hint">输入分类名称</string>
+    <string name="category_empty">暂无自定义分类，可新建分类整理收藏作品。</string>
+    <string name="category_assign_title">设置分类</string>
+    <string name="category_assign_action">分类</string>
+    <string name="category_save_failed">分类保存失败。</string>
+    <string name="category_save">保存</string>
+    <string name="category_duplicate_or_invalid">请输入不重复的分类名称（1–64 个字符）。</string>
+
+    <!-- Data settings: Backup & restore + Statistics -->
+    <string name="settings_data">数据</string>
+    <string name="settings_data_summary">备份恢复、离线下载与阅读统计</string>
+    <string name="backup_section_title">备份与恢复</string>
+    <string name="backup_export_title">导出阅读数据</string>
+    <string name="backup_export_summary">将收藏、分类、历史、进度、书签、统计和阅读设置导出为 JSON 文件</string>
+    <string name="backup_import_merge_title">导入备份（合并）</string>
+    <string name="backup_import_merge_summary">将 JSON 备份合并到当前书架，不删除已有记录</string>
+    <string name="backup_import_replace_title">导入备份（覆盖）</string>
+    <string name="backup_import_replace_summary">清空当前书架与统计数据并恢复为备份内容</string>
+    <string name="backup_replace_confirm_title">覆盖现有书架数据？</string>
+    <string name="backup_replace_confirm_message">备份包含 %1$d 条收藏、%2$d 条历史、%3$d 条进度和 %4$d 条书签。继续将替换当前书库、分类、阅读统计、阅读设置和搜索历史。</string>
+    <string name="backup_export_done">备份已保存。</string>
+    <string name="backup_export_presented">请选择备份文件的保存位置。</string>
+    <string name="backup_export_failed">备份导出失败。</string>
+    <string name="backup_import_done">已恢复 %1$d 条收藏、%2$d 条历史、%3$d 条进度和 %4$d 条书签。</string>
+    <string name="backup_import_failed">备份导入失败：%1$s</string>
+    <string name="backup_file_unsupported">当前设备不支持文件选择。</string>
+
+    <!-- Reading statistics -->
+    <string name="stats_title">阅读统计</string>
+    <string name="stats_summary">查看阅读与观看时长、章节数和近 14 天趋势</string>
+    <string name="stats_total_time">累计时长</string>
+    <string name="stats_chapters_finished">章节 / 剧集</string>
+    <string name="stats_active_days">活跃天数</string>
+    <string name="stats_sessions">阅读会话</string>
+    <string name="stats_by_kind">按内容类型</string>
+    <string name="stats_recent_14_days">近 14 天</string>
+    <string name="stats_empty">暂无阅读或观看统计记录。</string>
+    <string name="stats_clear">清空统计</string>
+    <string name="stats_clear_confirm">确定清空全部阅读与观看统计记录吗？</string>
+    <string name="stats_duration_hours_minutes">%1$d 小时 %2$d 分</string>
+    <string name="stats_duration_minutes">%1$d 分钟</string>
+    <string name="stats_duration_seconds">%1$d 秒</string>
+    <string name="stats_kind_detail">%1$s · %2$d 章/集 · %3$d 次会话</string>
+
+    <!-- Multi-plugin aggregated search -->
+    <string name="global_search_title">多插件聚合搜索</string>
+    <string name="global_search_hint">跨已安装插件搜索</string>
+    <string name="global_search_empty_prompt">输入作品名或关键词，同时搜索当前类型下所有已安装插件。</string>
+    <string name="global_search_no_plugins">当前没有可用的 %1$s 已安装插件。</string>
+    <string name="global_search_progress">正在搜索 %1$d / %2$d 个插件…</string>
+    <string name="global_search_summary">已搜索 %1$d 个插件 · 共 %2$d 条结果</string>
+    <string name="global_search_needs_access">插件需要访问授权，请打开插件完成配置或登录。</string>
+    <string name="global_search_open_plugin">打开插件</string>
+    <string name="global_search_load_more">加载更多</string>
+    <string name="global_search_no_matches">无匹配结果</string>
+
+    <!-- Plugin updates experience -->
+    <string name="plugin_updates_title">插件更新</string>
+    <string name="plugin_updates_summary">批量检查已安装插件更新并查看变更说明</string>
+    <string name="plugin_updates_entry_count">有 %1$d 个插件可更新</string>
+    <string name="plugin_updates_empty">所有已安装插件均为最新版本。</string>
+    <string name="plugin_updates_check_all">检查全部更新</string>
+    <string name="plugin_updates_update_all">更新已选 (%1$d)</string>
+    <string name="plugin_updates_version_transition">v%1$s → v%2$s</string>
+    <string name="plugin_updates_notes_title">更新说明</string>
+    <string name="plugin_updates_approve_third_party">我确认授权此发布者的 v%1$s 版本（%2$s）</string>
+    <string name="plugin_updates_blocked_publisher">发布者已变更，请先卸载当前副本再安装替换版本。</string>
+    <string name="plugin_updates_progress">正在更新 %1$d / %2$d：%3$s…</string>
+    <string name="plugin_updates_batch_done">已更新 %1$d 个插件（%2$d 个失败）。</string>
+    <string name="plugin_updates_batch_success">已成功更新 %1$d 个插件。</string>
+    <string name="plugin_updates_update_one">更新</string>
+
+    <!-- Offline reading / downloads -->
+    <string name="downloads_title">离线下载</string>
+    <string name="downloads_summary">管理已下载的漫画和小说章节，支持离线阅读</string>
+    <string name="downloads_empty">暂无离线下载章节，可在漫画或小说详情页下载章节。</string>
+    <string name="downloads_queue_title">下载队列</string>
+    <string name="downloads_saved_title">已下载作品</string>
+    <string name="downloads_chapter_count">%1$d 章 · %2$s</string>
+    <string name="downloads_download_chapter">下载章节</string>
+    <string name="downloads_downloaded_chapter">已下载</string>
+    <string name="downloads_select_mode">多选下载</string>
+    <string name="downloads_select_done">完成</string>
+    <string name="downloads_download_selected">下载所选 (%1$d)</string>
+    <string name="downloads_download_all">全部下载</string>
+    <string name="downloads_cancel">取消</string>
+    <string name="downloads_delete_work">删除整部离线缓存</string>
+    <string name="downloads_delete_chapter">删除章节</string>
+    <string name="downloads_clear_all">清空全部下载</string>
+    <string name="downloads_clear_confirm">确定删除所有离线章节和缓存页面吗？</string>
+    <string name="downloads_queued">排队中</string>
+    <string name="downloads_downloading_pages">下载中 %1$d / %2$d</string>
+    <string name="downloads_downloading_text">下载中…</string>
+    <string name="downloads_failed">下载失败</string>
+    <string name="downloads_open_offline">离线阅读</string>
+    <string name="downloads_enqueued_toast">已将 %1$d 个章节加入下载队列。</string>
+
+    <!-- Novel TTS read-aloud -->
+    <string name="tts_read_aloud">语音朗读</string>
+    <string name="tts_play">播放</string>
+    <string name="tts_pause">暂停</string>
+    <string name="tts_stop">停止</string>
+    <string name="tts_speed_title">朗读语速</string>
+    <string name="tts_section_title">语音朗读 (TTS)</string>
+    <string name="tts_unsupported">当前设备不支持语音朗读。</string>
+    <string name="tts_error">语音朗读失败。</string>
+    <string name="tts_speaking">正在朗读 · %1$d%%</string>
+    <string name="tts_paused">已暂停 · %1$d%%</string>
+
+    <!-- Desktop / Web video notices -->
+    <string name="video_desktop_vlc_missing">未在当前电脑检测到 VLC 运行时。安装 VLC 可启用内置播放，或使用外部播放器。</string>
+    <string name="video_web_headers_unsupported">此视频流需要自定义 HTTP 请求头，浏览器 HTML5 视频无法携带。</string>
+</resources>

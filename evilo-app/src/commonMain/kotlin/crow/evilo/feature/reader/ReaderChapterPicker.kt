@@ -44,7 +44,12 @@ import org.jetbrains.compose.resources.stringResource
 /** Retains original chapter indices. Selection dispatches once, after ordinary sheet dismissal. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun ReaderChapterPicker(state: MediaBrowserState, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
+internal fun ReaderChapterPicker(
+    state: MediaBrowserState,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    downloadedChapterIds: Set<String> = emptySet(),
+) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -102,6 +107,14 @@ internal fun ReaderChapterPicker(state: MediaBrowserState, onSelect: (Int) -> Un
                                     Text(stringResource(Res.string.reader_chapter_number,
                                         chapter.number?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: (index + 1).toString()),
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                if (chapter.id in downloadedChapterIds) {
+                                    Icon(
+                                        EviloIcons.Download,
+                                        stringResource(Res.string.downloads_downloaded_chapter),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(end = EviloSpacing.Small),
+                                    )
                                 }
                                 if (current) Icon(EviloIcons.Check, stringResource(Res.string.reader_current_chapter))
                             }

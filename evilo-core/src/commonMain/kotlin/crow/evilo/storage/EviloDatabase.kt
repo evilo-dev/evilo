@@ -127,8 +127,10 @@ abstract class RoomPluginCatalogStore : PluginCatalogStore {
         PluginUpdateFloorEntity::class, PluginDataDeletionEntity::class, PluginManifestCacheEntity::class,
         MediaLibraryWorkEntity::class, MediaLibraryFavoriteEntity::class, MediaLibraryPositionEntity::class,
         MediaLibraryHistoryEntity::class, MediaLibraryChapterEntity::class, MediaLibraryStateEntity::class,
-        MediaLibraryBookmarkEntity::class],
-    version = 5,
+        MediaLibraryBookmarkEntity::class, MediaLibraryCategoryEntity::class,
+        MediaLibraryFavoriteCategoryEntity::class, MediaLibraryReadingStatEntity::class,
+        OfflineWorkEntity::class, OfflineChapterEntity::class, OfflineChapterPageEntity::class],
+    version = 6,
     exportSchema = true,
 )
 @ConstructedBy(EviloDatabaseConstructor::class)
@@ -136,6 +138,7 @@ abstract class EviloDatabase : RoomDatabase() {
     abstract fun catalogs(): RoomPluginCatalogStore
     abstract fun manifests(): RoomPluginManifestCache
     abstract fun library(): RoomMediaLibraryStore
+    abstract fun downloads(): RoomOfflineDownloadStore
 
     companion object {
         val MIGRATION_1_2: Migration = object : Migration(1, 2) {
@@ -207,6 +210,85 @@ abstract class EviloDatabase : RoomDatabase() {
                 connection.executeSQL("ALTER TABLE `media_library_positions` ADD COLUMN `videoPositionMs` INTEGER")
                 connection.executeSQL("ALTER TABLE `media_library_positions` ADD COLUMN `videoDurationMs` INTEGER")
                 connection.executeSQL("ALTER TABLE `media_library_positions` ADD COLUMN `videoCompleted` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `media_library_categories` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `sortOrder` INTEGER NOT NULL,
+                        `createdAtEpochMillis` INTEGER NOT NULL)
+                """)
+                connection.executeSQL("""
+                    CREATE UNIQUE INDEX IF NOT EXISTS `index_media_library_categories_name`
+                    ON `media_library_categories` (`name`)
+                """)
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `media_library_favorite_categories` (
+                        `workKey` TEXT NOT NULL,
+                        `categoryId` INTEGER NOT NULL,
+                        PRIMARY KEY(`workKey`, `categoryId`))
+                """)
+                connection.executeSQL("""
+                    CREATE INDEX IF NOT EXISTS `index_media_library_favorite_categories_categoryId_workKey`
+                    ON `media_library_favorite_categories` (`categoryId`, `workKey`)
+                """)
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `media_library_reading_stats` (
+                        `day` TEXT NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `durationMillis` INTEGER NOT NULL,
+                        `chaptersCompleted` INTEGER NOT NULL,
+                        `sessionsCount` INTEGER NOT NULL,
+                        `updatedAtEpochMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`day`, `kind`))
+                """)
+                connection.executeSQL("""
+                    CREATE INDEX IF NOT EXISTS `index_media_library_reading_stats_day_kind`
+                    ON `media_library_reading_stats` (`day` DESC, `kind` ASC)
+                """)
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `offline_works` (
+                        `workKey` TEXT NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `pluginId` TEXT NOT NULL,
+                        `pluginName` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `authorsJson` TEXT NOT NULL,
+                        `coverBytes` BLOB,
+                        `itemJson` TEXT NOT NULL,
+                        `updatedAtEpochMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`workKey`))
+                """)
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `offline_chapters` (
+                        `workKey` TEXT NOT NULL,
+                        `chapterId` TEXT NOT NULL,
+                        `chapterIndex` INTEGER NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `chapterJson` TEXT NOT NULL,
+                        `textContent` TEXT,
+                        `pageCount` INTEGER NOT NULL,
+                        `totalBytes` INTEGER NOT NULL,
+                        `downloadedAtEpochMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`workKey`, `chapterId`))
+                """)
+                connection.executeSQL("""
+                    CREATE INDEX IF NOT EXISTS `index_offline_chapters_workKey_chapterIndex`
+                    ON `offline_chapters` (`workKey`, `chapterIndex`)
+                """)
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `offline_chapter_pages` (
+                        `workKey` TEXT NOT NULL,
+                        `chapterId` TEXT NOT NULL,
+                        `pageIndex` INTEGER NOT NULL,
+                        `imageUrl` TEXT NOT NULL,
+                        `bytes` BLOB NOT NULL,
+                        PRIMARY KEY(`workKey`, `chapterId`, `pageIndex`))
+                """)
             }
         }
     }
