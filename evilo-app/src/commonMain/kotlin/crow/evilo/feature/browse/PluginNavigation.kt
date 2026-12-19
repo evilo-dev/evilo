@@ -70,6 +70,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.InputMode
@@ -419,7 +421,9 @@ private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestinatio
                     onClick = { if (!selected) dispatch(PluginHomeIntent.Navigate(tab)) }) else Modifier
                 Box(Modifier.size(tabWidth, CapsuleSlot).padding(CapsuleItemInset).then(action),
                     contentAlignment = Alignment.Center) {
-                    Icon(homeDestinationIcon(tab), if (enabled) homeDestinationLabel(tab) else null, tint = tint)
+                    Icon(homeDestinationIcon(tab), if (enabled) homeDestinationLabel(tab) else null,
+                        modifier = Modifier.graphicsLayer { colorFilter = ColorFilter.tint(tint) },
+                        tint = Color.Unspecified)
                 }
             } }
         }

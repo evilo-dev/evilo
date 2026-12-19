@@ -41,6 +41,42 @@ shared code, and the ARM64 iOS simulator target on macOS. JVM test failures
 upload test reports for seven days. The matrix does not install apps or
 exercise playback on a device.
 
+## Android navigation benchmark
+
+Build with the official public key using `./gradlew :evilo-android:assemblePerformance`.
+This local, non-debuggable variant inherits the release configuration and uses the
+debug signing key. It installs as **Evilo Perf** (`crow.evilo.app.performance`),
+with storage separate from the regular app. Do not distribute it as a release.
+
+On a test phone, install the APK, unlock the screen and open Browse in portrait
+with the English or Simplified Chinese bottom navigation visible. Run from the
+repository root with Python 3 and Android platform tools on PATH.
+
+```sh
+adb -s SERIAL install -r evilo-android/build/outputs/apk/performance/evilo-android-performance.apk
+python scripts/benchmark-navigation.py --serial SERIAL --output navigation.csv
+```
+
+The script taps History, Favorites and Browse. Leave the phone untouched until
+it finishes. It samples Android gfxinfo counter differences without resetting
+them and excludes warmup round 0 from the printed totals. Use a new output
+path for every run. Pass `--debug` for the regular app. Compare identical
+data sets, refresh rates, temperatures and compilation states. The janky-frame
+ratio measures missed deadlines, not display refresh rate or average FPS.
+
+To test profile-guided compilation separately on a supported device, run these
+commands on the performance app before repeating the benchmark.
+
+```sh
+adb -s SERIAL shell am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE -n crow.evilo.app.performance/androidx.profileinstaller.ProfileInstallReceiver
+adb -s SERIAL shell cmd package compile -f -m speed-profile crow.evilo.app.performance
+adb -s SERIAL shell am force-stop crow.evilo.app.performance
+```
+
+The app profile in `evilo-android/src/main/baseline-prof.txt` supplements
+dependency profiles. Recheck method descriptors against the built DEX after
+changes to Compose signatures or compiler upgrades.
+
 ## JVM benchmarks
 
 Run `:evilo-app:benchmarkMedia` with the same JDK and app configuration as the

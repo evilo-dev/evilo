@@ -124,6 +124,7 @@ internal fun EviloMorphText(
     overflow: TextOverflow = TextOverflow.Clip,
     label: String = "text-morph",
     animate: Boolean = true,
+    wave: Boolean = true,
 ) {
     val durationScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
     val motion = animate && LocalEviloPageActive.current && durationScale > 0f
@@ -154,7 +155,15 @@ internal fun EviloMorphText(
                     if (it == item) 1f else 0f
                 }
                 val revealing = item == transition.targetState
-                Text(
+                if (!wave) {
+                    // Keep tab titles laid out once. Only the layer changes on animation frames.
+                    Text(item, color = color, style = renderStyle, maxLines = maxLines, overflow = overflow,
+                        modifier = Modifier.graphicsLayer {
+                            val phase = eviloMorphPhase(progress, revealing)
+                            alpha = if (revealing) phase else 1f - phase
+                            translationY = size.height * (if (revealing) MorphRise * (1f - phase) else -MorphLift * phase)
+                        })
+                } else Text(
                     text = morphString(item, progress, revealing,
                         color.takeOrElse { style.color.takeOrElse { LocalContentColor.current } }),
                     modifier = Modifier,
@@ -203,6 +212,7 @@ internal fun EviloAppBarTitle(
     subtitleStyle: TextStyle = MaterialTheme.typography.bodySmall,
     titleLabel: String = "appbar-title",
     subtitleLabel: String = "appbar-subtitle",
+    titleWave: Boolean = true,
 ) {
     // The exit animation must still draw the last subtitle after the caller cleared it.
     val retained = remember { mutableStateOf(subtitle) }
@@ -228,7 +238,7 @@ internal fun EviloAppBarTitle(
     Column(modifier) {
         Box(Modifier.graphicsLayer { translationY = (1f - subtitleProgress) * settlingPx }) {
             EviloMorphText(title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                label = titleLabel)
+                label = titleLabel, wave = titleWave)
         }
         Box(Modifier.height(slotHeight).graphicsLayer {
             alpha = subtitleProgress

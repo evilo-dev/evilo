@@ -1,0 +1,14 @@
+Lcrow/evilo/app/MainActivity;
+Lcrow/evilo/feature/browse/PluginHomeScreenKt;
+Lcrow/evilo/feature/browse/PluginNavigationKt;
+Lcrow/evilo/ui/EviloMotionKt;
+HSPLcrow/evilo/app/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcrow/evilo/feature/browse/PluginHomeScreenKt;->HomeShellAppBar(Lcrow/evilo/feature/browse/PluginHomeState;Lcrow/evilo/feature/reader/MediaBrowserBarHost;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
+HPLcrow/evilo/feature/browse/PluginHomeScreenKt;->MyLibraryRoute(Lcrow/evilo/feature/library/MyLibrarySection;Lcrow/evilo/model/MediaKind;ZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
+HSPLcrow/evilo/feature/browse/PluginHomeScreenKt;->PluginBrowseScreen(Lcrow/evilo/feature/browse/PluginHomeState;Lcrow/evilo/app/EviloImages;Lkotlin/jvm/functions/Function1;ZLcrow/evilo/model/MediaKind;Landroidx/compose/runtime/Composer;II)V
+HSPLcrow/evilo/feature/browse/PluginHomeScreenKt;->PluginHomeScreen(Lcrow/evilo/feature/browse/PluginHomeState;Lcrow/evilo/app/EviloImages;Lcrow/evilo/plugin/api/HostDescriptor;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
+HSPLcrow/evilo/feature/browse/PluginNavigationKt;->HomeCapsuleTabs-osbwsH8(Ljava/util/List;Lcrow/evilo/feature/browse/HomeDestination;FLandroidx/compose/foundation/ScrollState;ZLandroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
+HSPLcrow/evilo/feature/browse/PluginNavigationKt;->HomeNavigationCapsule(Lcrow/evilo/feature/browse/PluginHomeState;Landroidx/compose/animation/core/MutableTransitionState;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZLcrow/evilo/ui/EviloNavigationBackdrop;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+HPLcrow/evilo/feature/library/LibraryScreenKt;->MyLibraryList(Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/lazy/LazyListState;ZZLcrow/evilo/feature/library/MyRemovalState;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+HSPLcrow/evilo/ui/EviloMotionKt;->EviloContentTransition(Ljava/lang/Object;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function1;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+HSPLcrow/evilo/ui/EviloMotionKt;->EviloPageTransition(Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Ljava/lang/String;Lcrow/evilo/ui/EviloBackTransitionState;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
