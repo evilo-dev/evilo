@@ -653,6 +653,7 @@ private fun HomeShellAppBar(state: PluginHomeState, barHost: MediaBrowserBarHost
                         title = title,
                         subtitle = subtitle,
                         titleLabel = "home-title",
+                        titleWave = false,
                     )
                 },
                 navigationIcon = {

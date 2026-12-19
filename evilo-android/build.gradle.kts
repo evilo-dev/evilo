@@ -60,6 +60,15 @@ android {
                 "proguard-rules.pro"
             )
         }
+        // A release-like variant that can coexist with the regular app on a test device.
+        create("performance") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".performance"
+            versionNameSuffix = "-perf"
+            resValue("string", "app_name", "Evilo Perf")
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.jvm.get())
