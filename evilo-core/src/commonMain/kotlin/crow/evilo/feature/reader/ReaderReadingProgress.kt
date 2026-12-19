@@ -113,15 +113,35 @@ fun readerResumeChapter(chapterIds: List<String>, progress: ReaderReadingProgres
     chapterIds.indexOf(progress.chapterId).takeIf { it >= 0 }
 
 /** Source-order image indices for a viewport spread. RTL reverses presentation, not these identities. */
-fun readerImageSpreads(imageCount: Int, spread: ReaderSpread, wideViewport: Boolean): List<List<Int>> {
-    val count = imageCount.coerceAtLeast(0)
-    if (!wideViewport || spread == ReaderSpread.SINGLE) return List(count) { listOf(it) }
-    val result = ArrayList<List<Int>>()
-    var index = 0
-    if (spread == ReaderSpread.FIRST_PAGE_ALONE && count > 0) { result += listOf(0); index = 1 }
-    while (index < count) {
-        result += if (index + 1 < count) listOf(index, index + 1) else listOf(index)
-        index += 2
+fun readerImageSpreads(imageCount: Int, spread: ReaderSpread, wideViewport: Boolean): List<List<Int>> =
+    ReaderDisplayGroups(0, imageCount.coerceAtLeast(0), spread, wideViewport)
+
+/** Keep text and streams single. Compute each requested spread without materializing the chapter. */
+class ReaderDisplayGroups(prefix: Int, images: Int, spread: ReaderSpread, wideViewport: Boolean) :
+    AbstractList<List<Int>>(), RandomAccess {
+    init {
+        require(prefix >= 0 && images >= 0 && prefix <= Int.MAX_VALUE - images)
     }
-    return result
+
+    private val units = prefix + images
+    private val singles = when {
+        !wideViewport || spread == ReaderSpread.SINGLE || images == 0 -> units
+        spread == ReaderSpread.FIRST_PAGE_ALONE -> prefix + 1
+        else -> prefix
+    }
+    override val size = units - (units - singles) / 2
+    val hasPairs: Boolean get() = size < units
+
+    override fun get(index: Int): List<Int> {
+        if (index !in indices) throw IndexOutOfBoundsException("Display group $index of $size")
+        if (index < singles) return listOf(index)
+        val first = singles + 2 * (index - singles)
+        return if (first + 1 < units) listOf(first, first + 1) else listOf(first)
+    }
+
+    fun displayIndex(unit: Int): Int = when {
+        unit !in 0 until units -> 0
+        unit < singles -> unit
+        else -> singles + (unit - singles) / 2
+    }
 }

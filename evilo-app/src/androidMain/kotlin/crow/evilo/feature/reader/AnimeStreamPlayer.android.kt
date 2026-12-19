@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -30,7 +31,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import kotlinx.coroutines.delay
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -43,9 +43,6 @@ internal actual fun PlatformInlineVideoSurface(
 ): Boolean {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var videoWidth by remember(url) { mutableIntStateOf(0) }
-    var videoHeight by remember(url) { mutableIntStateOf(0) }
-    var textureViewRef by remember { mutableStateOf<TextureView?>(null) }
 
     val player = remember(context, url, headers, controller) {
         val httpFactory = DefaultHttpDataSource.Factory()
@@ -56,6 +53,17 @@ internal actual fun PlatformInlineVideoSurface(
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(mediaSourceFactory)
             .build()
+    }
+
+    var videoWidth by remember(player) { mutableIntStateOf(0) }
+    var videoHeight by remember(player) { mutableIntStateOf(0) }
+    var textureViewRef by remember(player) { mutableStateOf<TextureView?>(null) }
+
+    fun sampleProgress() {
+        if (controller.ended) return
+        player.duration.takeIf { it > 0L }?.let { controller.durationMs = it }
+        controller.positionMs = player.currentPosition.coerceAtLeast(0L)
+        controller.bufferedMs = player.bufferedPosition.coerceAtLeast(0L)
     }
 
     // Bind player commands and listener, and release cleanly on dispose.
@@ -75,13 +83,16 @@ internal actual fun PlatformInlineVideoSurface(
                 controller.isPlaying = isPlaying
             }
 
+            override fun onEvents(player: Player, events: Player.Events) {
+                // A paused seek can complete without ever entering the polling loop.
+                if (events.containsAny(Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_TIMELINE_CHANGED,
+                        Player.EVENT_PLAYBACK_STATE_CHANGED)) sampleProgress()
+            }
+
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
                     videoWidth = videoSize.width
                     videoHeight = videoSize.height
-                    textureViewRef?.let { tv ->
-                        applyTextureScale(tv, videoWidth, videoHeight, controller.scaleMode)
-                    }
                 }
             }
 
@@ -95,16 +106,13 @@ internal actual fun PlatformInlineVideoSurface(
         player.addListener(listener)
 
         controller.onPlay = { player.play() }
-        controller.onPause = { player.pause() }
+        controller.onPause = {
+            player.pause()
+            sampleProgress()
+        }
         controller.onSeekTo = { ms -> player.seekTo(ms) }
         controller.onSetSpeed = { speed -> player.playbackParameters = PlaybackParameters(speed) }
         controller.onSetMuted = { muted -> player.volume = if (muted) 0f else 1f }
-        controller.onSetScaleMode = { mode ->
-            textureViewRef?.let { tv ->
-                applyTextureScale(tv, videoWidth, videoHeight, mode)
-            }
-        }
-
         player.playbackParameters = PlaybackParameters(controller.playbackSpeed)
         player.volume = if (controller.muted) 0f else 1f
         player.setMediaItem(MediaItem.fromUri(url), controller.startPositionMs)
@@ -137,42 +145,38 @@ internal actual fun PlatformInlineVideoSurface(
         }
     }
 
-    // Poll position and buffered progress every 250ms while playing or buffering.
     LaunchedEffect(player, controller) {
-        while (true) {
-            val dur = player.duration
-            if (dur > 0L) controller.durationMs = dur
-            controller.positionMs = player.currentPosition.coerceAtLeast(0L)
-            controller.bufferedMs = player.bufferedPosition.coerceAtLeast(0L)
-            delay(250L)
-        }
+        pollPlaybackProgress(snapshotFlow { controller.isPlaying || controller.isBuffering }, ::sampleProgress)
     }
 
-    // Re-apply scale matrix whenever scaleMode or video dimensions change.
-    LaunchedEffect(textureViewRef, videoWidth, videoHeight, controller.scaleMode) {
-        textureViewRef?.let { tv ->
-            applyTextureScale(tv, videoWidth, videoHeight, controller.scaleMode)
+    val mode = controller.scaleMode
+    DisposableEffect(textureViewRef, videoWidth, videoHeight, mode) {
+        val view = textureViewRef
+        val listener = android.view.View.OnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
+            if (view != null && (r - l != oldR - oldL || b - t != oldB - oldT)) {
+                applyTextureScale(view, videoWidth, videoHeight, mode)
+            }
         }
+        if (view != null) {
+            view.addOnLayoutChangeListener(listener)
+            applyTextureScale(view, videoWidth, videoHeight, mode)
+        }
+        onDispose { view?.removeOnLayoutChangeListener(listener) }
     }
 
     Box(modifier = modifier.background(Color.Black)) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                TextureView(ctx).apply {
-                    textureViewRef = this
-                    addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
-                        applyTextureScale(view as TextureView, videoWidth, videoHeight, controller.scaleMode)
+        // Attach exactly once per player. Progress updates must not rebind the decoder surface.
+        androidx.compose.runtime.key(player) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    TextureView(ctx).also {
+                        textureViewRef = it
+                        player.setVideoTextureView(it)
                     }
-                    player.setVideoTextureView(this)
-                }
-            },
-            update = { view ->
-                textureViewRef = view
-                player.setVideoTextureView(view)
-                applyTextureScale(view, videoWidth, videoHeight, controller.scaleMode)
-            },
-        )
+                },
+            )
+        }
     }
     return true
 }

@@ -12,20 +12,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.video_desktop_vlc_missing
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.skia.ColorAlphaType
-import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.Image as SkiaImage
-import org.jetbrains.skia.ImageInfo
 import uk.co.caprica.vlcj.factory.MediaPlayerFactory
 import uk.co.caprica.vlcj.factory.discovery.NativeDiscovery
 import uk.co.caprica.vlcj.player.base.MediaPlayer
@@ -129,6 +124,9 @@ internal actual fun PlatformInlineVideoSurface(
                 RV32BufferFormat(sourceWidth.coerceAtLeast(1), sourceHeight.coerceAtLeast(1))
         }
 
+        val frames = DesktopVideoFrames({ SwingUtilities.invokeLater(it) }) { bitmap ->
+            if (!disposed.get()) currentFrame = bitmap
+        }
         val renderCallback = object : RenderCallback {
             override fun lock(mediaPlayer: MediaPlayer) = Unit
 
@@ -140,23 +138,7 @@ internal actual fun PlatformInlineVideoSurface(
                 displayHeight: Int,
             ) {
                 if (disposed.get() || nativeBuffers.isEmpty()) return
-                val width = bufferFormat.width
-                val height = bufferFormat.height
-                if (width <= 0 || height <= 0) return
-                val byteCount = width * height * 4
-                val buffer: ByteBuffer = nativeBuffers[0].duplicate()
-                if (buffer.remaining() < byteCount) return
-                val pixels = ByteArray(byteCount)
-                buffer.get(pixels)
-                val bitmap = try {
-                    val info = ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
-                    SkiaImage.makeRaster(info, pixels, width * 4).toComposeImageBitmap()
-                } catch (_: Throwable) {
-                    null
-                } ?: return
-                SwingUtilities.invokeLater {
-                    if (!disposed.get()) currentFrame = bitmap
-                }
+                frames.submit(nativeBuffers[0], bufferFormat.width, bufferFormat.height)
             }
 
             override fun unlock(mediaPlayer: MediaPlayer) = Unit
@@ -174,13 +156,19 @@ internal actual fun PlatformInlineVideoSurface(
 
             override fun paused(mediaPlayer: MediaPlayer) {
                 SwingUtilities.invokeLater {
-                    if (!disposed.get()) controller.isPlaying = false
+                    if (!disposed.get()) {
+                        controller.isPlaying = false
+                        controller.isBuffering = false
+                    }
                 }
             }
 
             override fun stopped(mediaPlayer: MediaPlayer) {
                 SwingUtilities.invokeLater {
-                    if (!disposed.get()) controller.isPlaying = false
+                    if (!disposed.get()) {
+                        controller.isPlaying = false
+                        controller.isBuffering = false
+                    }
                 }
             }
 
@@ -217,7 +205,7 @@ internal actual fun PlatformInlineVideoSurface(
             override fun timeChanged(mediaPlayer: MediaPlayer, newTime: Long) {
                 if (newTime >= 0L) {
                     SwingUtilities.invokeLater {
-                        if (!disposed.get()) controller.positionMs = newTime
+                        if (!disposed.get() && !controller.ended) controller.positionMs = newTime
                     }
                 }
             }
@@ -249,6 +237,7 @@ internal actual fun PlatformInlineVideoSurface(
 
         onDispose {
             disposed.set(true)
+            frames.close()
             controller.onPlay = null
             controller.onPause = null
             controller.onSeekTo = null
@@ -269,14 +258,13 @@ internal actual fun PlatformInlineVideoSurface(
     }
 
     LaunchedEffect(session, controller) {
-        while (true) {
-            runCatching {
+        pollPlaybackProgress(snapshotFlow { controller.isPlaying || controller.isBuffering }) {
+            if (!controller.ended) runCatching {
                 val length = session.player.status().length()
                 if (length > 0L) controller.durationMs = length
                 val time = session.player.status().time()
                 if (time >= 0L) controller.positionMs = time
             }
-            delay(250L)
         }
     }
 

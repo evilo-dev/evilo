@@ -256,7 +256,7 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 zoomedPages.clear()
                 if (novel) novelSeek = page
                 else if (latestPaged) {
-                    pager.scrollToPage(readerDisplayIndex(displayGroups, page))
+                    pager.scrollToPage(displayGroups.displayIndex(page))
                     position.intValue = page
                 } else list.scrollToItem(page)
             }
@@ -377,14 +377,14 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
         }
         val turnPage: (Int) -> Unit = { delta ->
             val target = if (!novel && paged) {
-                val group = (readerDisplayIndex(displayGroups, position.intValue) + delta).coerceIn(0, (displayGroups.size - 1).coerceAtLeast(0))
+                val group = (displayGroups.displayIndex(position.intValue) + delta).coerceIn(0, (displayGroups.size - 1).coerceAtLeast(0))
                 displayGroups.getOrNull(group)?.firstOrNull() ?: position.intValue
             } else position.intValue + delta
             goTo(target)
         }
         // Restore/layout changes move the viewport before it can report a read.
         val viewportPositioned = remember(verifiedKey, chapter.id, chapterContent, resumeRetry, settings.layout, settings.direction,
-            settings.fit, settings.crop, displayGroups) { mutableStateOf(false) }
+            settings.fit, settings.crop, settings.spread, displayGroups.hasPairs) { mutableStateOf(false) }
         LaunchedEffect(viewportPositioned, viewportReady, wideViewport != null, novel, active) {
             viewportPositioned.value = false
             if (!active || !viewportReady || novel || unitCount == 0 || paged && wideViewport == null) return@LaunchedEffect
@@ -397,7 +397,7 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 else -> 0
             }
             if (paged) {
-                pager.scrollToPage(readerDisplayIndex(displayGroups, retained))
+                pager.scrollToPage(displayGroups.displayIndex(retained))
             } else {
                 // The placeholder can be shorter than the saved offset. Wait for the
                 // target image to draw before applying the offset within that item.
@@ -427,7 +427,7 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 else list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
             }.filterNotNull().collect { (unit, scrollOffset) ->
                 if (paged) {
-                    val group = displayGroups.getOrNull(readerDisplayIndex(displayGroups, unit)).orEmpty()
+                    val group = displayGroups.getOrNull(displayGroups.displayIndex(unit)).orEmpty()
                     if (position.intValue !in group) position.intValue = unit
                 } else {
                     position.intValue = unit
@@ -502,15 +502,17 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             val viewportHeight = maxHeight
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 androidx.compose.runtime.SideEffect { wideViewport = viewportWidth >= 720.dp }
-                val displayWidth = if (paged && displayGroups.any { it.size > 1 }) viewportWidth / 2 else viewportWidth
+                val displayWidth = if (paged && displayGroups.hasPairs) viewportWidth / 2 else viewportWidth
                 val density = LocalDensity.current
                 val decodeWidth = with(density) { (if (novel) viewportWidth - settings.textMarginDp.dp * 2 else displayWidth).roundToPx() }
                 val decodeHeight = with(density) { (if (novel) viewportHeight - settings.textMarginDp.dp * 2 else viewportHeight).roundToPx() }
                 val currentImage = if (novel) novelPosition.anchor.trailingUnitIndex
                     ?.minus(state.content?.streams.orEmpty().size)
                     else readerUnitPosition(state, position.intValue)?.let { it.index.takeIf { _ -> it.kind == ReaderUnitKind.IMAGE } }
-                if (active && currentImage != null && currentImage >= 0) ReaderPageLookahead(images, chapter.id,
-                    state.content?.images.orEmpty().size, requestAt = { imageIndex ->
+                val lookahead = imageSettings.settings.readerPrefetchPages
+                if (active && currentImage != null && currentImage >= 0 && lookahead > 0) {
+                    val count = state.content?.images.orEmpty().size
+                    val requestAt: @Composable (Int) -> coil3.request.ImageRequest? = { imageIndex ->
                         state.content?.images?.getOrNull(imageIndex)?.let { page ->
                             val attempt = attempts[imageIndex] ?: 0
                             val wholePage = settings.fit == ReaderFit.PAGE || settings.crop == ReaderCrop.EDGE
@@ -521,7 +523,19 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                                 }
                             }
                         }
-                    }, currentPage = currentImage, lookahead = imageSettings.settings.readerPrefetchPages)
+                    }
+                    val prefix = baseUnitCount - count
+                    when {
+                        novel -> ReaderPageLookahead(images, chapter.id, count, requestAt, currentImage, lookahead)
+                        !paged -> lastVisibleReaderImage(list, prefix)?.let { last ->
+                            ReaderPageLookahead(images, chapter.id, count, requestAt, currentImage, lookahead, last)
+                        }
+                        !pager.isScrollInProgress -> {
+                            val last = displayGroups[displayGroups.displayIndex(prefix + currentImage)].last() - prefix
+                            ReaderPageLookahead(images, chapter.id, count, requestAt, currentImage, lookahead, last)
+                        }
+                    }
+                }
                 val content: @Composable (Int, Dp) -> Unit = { unit, unitWidth ->
                     ReaderUnit(state, unit, session, images, settings, unitWidth, viewportHeight,
                         fixedViewport = paged || horizontal, onTap = tap, onPluginDetails = onPluginDetails,
@@ -589,12 +603,12 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                     horizontal -> LazyRow(state = list, modifier = Modifier.width(viewportWidth).fillMaxSize(),
                         horizontalArrangement = Arrangement.spacedBy(settings.pageGapDp.dp),
                         reverseLayout = readerReverseLayout(settings), userScrollEnabled = scrollEnabled) {
-                        items(unitCount, key = { it }) { content(it, viewportWidth) }
+                        items(unitCount, key = { it }, contentType = { readerUnitPosition(state, it)?.kind }) { content(it, viewportWidth) }
                     }
                     else -> LazyColumn(state = list, modifier = Modifier.width(viewportWidth).fillMaxSize(), userScrollEnabled = scrollEnabled,
                         verticalArrangement = Arrangement.spacedBy(settings.pageGapDp.dp),
                         contentPadding = PaddingValues(bottom = EviloSpacing.ExtraLarge)) {
-                        items(unitCount, key = { it }) { content(it, viewportWidth) }
+                        items(unitCount, key = { it }, contentType = { readerUnitPosition(state, it)?.kind }) { content(it, viewportWidth) }
                     }
                 }
                 ReaderGuideOverlay(settings, guide.visible && guideEligible, Modifier.matchParentSize(),

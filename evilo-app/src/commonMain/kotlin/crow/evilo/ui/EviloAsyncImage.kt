@@ -21,7 +21,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.Composable
@@ -85,7 +86,9 @@ internal fun EviloAsyncImage(
     containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 ) {
     val progressFlow = remember(request) { runCatching { crow.evilo.app.imageRequestLoadState(request) }.getOrNull() }
-    val loadState = progressFlow?.collectAsState()?.value
+    val loadState = progressFlow?.collectAsState()
+    // Byte updates belong to the progress overlay, not to the Coil painter.
+    val phase by remember(loadState) { androidx.compose.runtime.derivedStateOf { loadState?.value?.phase } }
     val active = LocalEviloPageActive.current
     // A memory hit resolves without presenting a queued spinner on every remount.
     var loadingVisible by remember(request, loader) { mutableStateOf(false) }
@@ -126,9 +129,9 @@ internal fun EviloAsyncImage(
     val image = (state as? AsyncImagePainter.State.Success)?.result?.image
     val latestDecodedImage by rememberUpdatedState(onDecodedImage)
     if (onDecodedImage != null) SideEffect { latestDecodedImage?.invoke(image) }
-    LaunchedEffect(request, loader, image != null, failure != null, active, loadState?.phase) {
+    LaunchedEffect(request, loader, image != null, failure != null, active, phase) {
         if (request == null || image != null || failure != null || !active) loadingVisible = false
-        else if (!loadingVisible && loadState?.phase != crow.evilo.app.ImageLoadPhase.READY) {
+        else if (!loadingVisible && phase != crow.evilo.app.ImageLoadPhase.READY) {
             // Presentation only: allow fast cache responses to resolve before mounting an indicator.
             // A retained READY state stays quiet on cache hits; a real refetch publishes DOWNLOADING.
             delay(120L)
@@ -160,7 +163,7 @@ internal fun EviloAsyncImage(
             enter = androidx.compose.animation.fadeIn(EviloMotion.componentSpec()),
             exit = androidx.compose.animation.fadeOut(EviloMotion.componentSpec()),
         ) {
-            ImageTransferIndicator(loadState?.progress, request,
+            ImageTransferIndicator(loadState?.value?.progress, request,
                 if (presentation == ImagePresentation.COVER) minOf(40.dp, maxWidth - 8.dp, maxHeight - 8.dp).coerceAtLeast(1.dp)
                 else EviloLayout.MinimumTouchTarget)
         }
@@ -170,10 +173,17 @@ internal fun EviloAsyncImage(
                 val shimmer = rememberInfiniteTransition(label = "cover shimmer")
                 val fraction by shimmer.animateFloat(-1f, 2f, infiniteRepeatable(tween(1600)), label = "cover shimmer position")
                 val highlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f)
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().drawBehind {
-                    val x = size.width * fraction
-                    drawRect(Brush.linearGradient(listOf(highlight.copy(alpha = 0f), highlight, highlight.copy(alpha = 0f)),
-                        start = Offset(x - size.width / 2, 0f), end = Offset(x + size.width / 2, size.height)))
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().drawWithCache {
+                    val clear = highlight.copy(alpha = 0f)
+                    val brush = Brush.linearGradient(listOf(clear, highlight, clear),
+                        start = Offset.Zero, end = Offset(size.width, size.height))
+                    onDrawBehind {
+                        val x = size.width * fraction
+                        val shift = x - size.width / 2
+                        translate(left = shift) {
+                            drawRect(brush, topLeft = Offset(-shift, 0f))
+                        }
+                    }
                 })
             }
             if (placeholder != null) placeholder()
@@ -228,13 +238,11 @@ private fun ImageTransferIndicator(progress: crow.evilo.network.ktor.HttpTransfe
         }
     }
     val known = lastMeasurement != null
-    val fraction = shown.value
-    val percent = imageTransferPercent(fraction)
-    val percentText = stringResource(Res.string.image_transfer_percent, percent)
+    val percent by remember(shown) { androidx.compose.runtime.derivedStateOf { imageTransferPercent(shown.value) } }
     val stroke = if (size >= 32.dp) 4.dp else 2.5.dp
     androidx.compose.foundation.layout.Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         androidx.compose.animation.Crossfade(known, animationSpec = EviloMotion.componentSpec(), label = "image transfer ring") { determinate ->
-            if (determinate) CircularProgressIndicator(progress = { fraction }, modifier = Modifier.size(size),
+            if (determinate) CircularProgressIndicator(progress = { shown.value }, modifier = Modifier.size(size),
                 strokeWidth = stroke, strokeCap = StrokeCap.Round)
             else CircularProgressIndicator(Modifier.size(size), strokeWidth = stroke, strokeCap = StrokeCap.Round)
         }
@@ -243,6 +251,7 @@ private fun ImageTransferIndicator(progress: crow.evilo.network.ktor.HttpTransfe
         androidx.compose.animation.AnimatedVisibility(known && percent > 0 && fitsLabel,
             enter = androidx.compose.animation.fadeIn(EviloMotion.componentSpec()),
             exit = androidx.compose.animation.fadeOut(EviloMotion.exitSpec())) {
+            val percentText = stringResource(Res.string.image_transfer_percent, percent)
             Text(percentText, style = MaterialTheme.typography.labelSmall.copy(lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
                 alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
                 trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.None,

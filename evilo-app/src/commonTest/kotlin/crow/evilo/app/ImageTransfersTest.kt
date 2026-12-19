@@ -12,6 +12,39 @@ class ImageTransfersTest {
         this[19] = 1
         this[23] = 1
     }
+    @Test fun visiblePageReplacesCancelledPrefetchBeforeCleanup() = runTest {
+        val transfers = ImageTransfers()
+        val url = "https://example.invalid/page"
+        try {
+            // More cycles than admission permits also check that superseded entries release theirs.
+            repeat(10) {
+                val started = CompletableDeferred<Unit>()
+                val cleanup = CompletableDeferred<Unit>()
+                val old = async {
+                    transfers.obtain("a", url, true) {
+                        started.complete(Unit)
+                        try { awaitCancellation() }
+                        finally { withContext(NonCancellable) { cleanup.await() } }
+                    }
+                }
+                started.await()
+                var release: (() -> Unit)? = null
+                try {
+                    transfers.obtain("b", url, false) { pngHeader() }
+                    val page = transfers.obtain("a", url, false, { release = it }) { pngHeader() }
+                    cleanup.complete(Unit)
+                    old.join()
+                    assertTrue(old.isCancelled)
+                    val second = transfers.obtain("a", url, false) { error("Lost replacement") }
+                    assertSame(page, second)
+                } finally {
+                    cleanup.complete(Unit)
+                    release?.invoke()
+                }
+            }
+        } finally { transfers.close() }
+    }
+
     @Test fun thumbnailAndPageJoinRawTransferUntilDecodeLeaseReleases() = runTest {
         val transfers = ImageTransfers()
         val started = CompletableDeferred<Unit>()

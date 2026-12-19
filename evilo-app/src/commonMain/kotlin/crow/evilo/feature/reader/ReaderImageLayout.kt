@@ -13,23 +13,12 @@ internal fun readerSourceImageUnit(state: MediaBrowserState, imageIndex: Int): I
 }
 
 /** Display groups keep source unit identities; seek, progress and export never use spread indices. */
-internal fun readerDisplayGroups(state: MediaBrowserState, settings: ReaderSettings, wideViewport: Boolean): List<List<Int>> {
-    val content = state.content ?: return emptyList()
-    val prefix = state.readerTextBlocks.size + content.streams.size
+internal fun readerDisplayGroups(state: MediaBrowserState, settings: ReaderSettings, wideViewport: Boolean): ReaderDisplayGroups {
+    val content = state.content
+    val prefix = if (content == null) 0 else state.readerTextBlocks.size + content.streams.size
     val spread = if (settings.layout == ReaderLayout.PAGED) settings.spread else ReaderSpread.SINGLE
-    return List(prefix) { listOf(it) } + readerImageSpreads(content.images.size, spread, wideViewport)
-        .map { indices -> indices.map { prefix + it } }
+    return ReaderDisplayGroups(prefix, content?.images.orEmpty().size, spread, wideViewport)
 }
-
-// Spreads are non-empty, ordered ranges of source units, even in right-to-left mode.
-internal fun readerDisplayIndex(groups: List<List<Int>>, sourceUnit: Int): Int =
-    groups.binarySearch { group ->
-        when {
-            sourceUnit < group.first() -> 1
-            sourceUnit > group.last() -> -1
-            else -> 0
-        }
-    }.coerceAtLeast(0)
 
 internal fun readerIntersectsViewport(offset: Int, size: Int, start: Int, end: Int): Boolean =
     size > 0 && end > start && offset < end && offset.toLong() + size > start
