@@ -19,7 +19,7 @@ object PluginUrlPolicy {
         catch (cancelled: CancellationException) { throw cancelled }
         catch (failure: Exception) { throw NetworkPolicyException(NetworkPolicyViolation.INVALID_URL, "Cannot parse the HTTP(S) URL.", failure) }
         val authority = value.substringAfter("://").substringBefore('/').substringBefore('?')
-        requireNetwork(url.host.isNotBlank() && url.host.length <= 253, NetworkPolicyViolation.INVALID_URL) { "Invalid or oversized hostname." }
+        requireNetwork(authority.isNotBlank() && url.host.isNotBlank() && url.host.length <= 253, NetworkPolicyViolation.INVALID_URL) { "Invalid or oversized hostname." }
         requireNetwork(url.user == null && '@' !in authority, NetworkPolicyViolation.URL_CREDENTIALS) { "URL credentials are not allowed." }
         requireNetwork(url.protocol == URLProtocol.HTTPS || (allowHttp && url.protocol == URLProtocol.HTTP), NetworkPolicyViolation.CLEARTEXT_NOT_APPROVED) {
             "HTTP requires explicit cleartext consent; use HTTPS where possible."

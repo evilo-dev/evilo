@@ -1,0 +1,78 @@
+name: Verify Kotlin Multiplatform
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: JVM tests, desktop and catalog
+            target: jvm
+            os: ubuntu-24.04
+            tasks: :evilo-core:jvmTest :evilo-app:jvmTest :evilo-desktop:compileKotlin :evilo-core:checkPluginCatalog -PcatalogFile=docs/example-catalog.json
+          - name: Linux Android Compilation
+            target: android
+            os: ubuntu-24.04
+            tasks: :evilo-app:compileAndroidMain
+          - name: Linux JS/Wasm Compilation
+            target: js-wasm
+            os: ubuntu-24.04
+            tasks: :evilo-app:compileKotlinJs :evilo-app:compileKotlinWasmJs
+          - name: macOS iOS Simulator Compilation
+            target: ios-simulator
+            os: macos-latest
+            tasks: :evilo-app:compileKotlinIosSimulatorArm64
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21 (Zulu)
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+
+      # The runner image ships the Android SDK with accepted licenses; AGP resolves
+      # minor-versioned platforms (such as platforms;android-37.0) automatically.
+      - name: Check the preinstalled Android SDK
+        if: matrix.target == 'android'
+        run: |
+          test -n "$ANDROID_HOME" && test -d "$ANDROID_HOME" || { echo 'No Android SDK on the runner.'; exit 1; }
+          echo "Android SDK at $ANDROID_HOME"
+
+      - name: Run Gradle tasks
+        env:
+          # Public test fixture only. Never publish apps built with this authority.
+          EVILO_PUBLIC_KEY_HEX: "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+        run: ./gradlew ${{ matrix.tasks }} --no-daemon --no-configuration-cache --stacktrace --continue
+
+      - name: Upload JVM test reports on failure
+        if: failure() && matrix.target == 'jvm'
+        uses: actions/upload-artifact@v4
+        with:
+          name: jvm-test-reports
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/**/*.xml
+          if-no-files-found: warn
+          retention-days: 7

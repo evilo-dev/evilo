@@ -112,3 +112,11 @@ compose.resources {
         layout.buildDirectory.dir("generated/mergedCommonMainComposeResources").get()
     })
 }
+
+tasks.register<JavaExec>("benchmarkMedia") {
+    group = "verification"
+    description = "Measure catalog filtering, sorting and library paging on the JVM."
+    val tests = kotlin.targets.getByName("jvm").compilations.getByName("test")
+    classpath(tests.output.allOutputs, tests.runtimeDependencyFiles)
+    mainClass.set("crow.evilo.feature.reader.MediaBenchmarkKt")
+}
