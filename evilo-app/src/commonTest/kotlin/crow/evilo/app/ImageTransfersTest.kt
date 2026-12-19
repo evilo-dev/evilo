@@ -45,6 +45,65 @@ class ImageTransfersTest {
         } finally { transfers.close() }
     }
 
+    @Test fun lateProgressAndFailureFromCancelledPrefetchCannotClobberVisiblePage() = runTest {
+        val transfers = ImageTransfers()
+        val url = "https://example.invalid/page"
+        val started = CompletableDeferred<Unit>()
+        val cleanup = CompletableDeferred<Unit>()
+        val state = transfers.observe("page", url)
+        try {
+            val old = async { runCatching {
+                transfers.obtain("page", url, true) { progress ->
+                    started.complete(Unit)
+                    try { awaitCancellation() }
+                    finally {
+                        withContext(NonCancellable) {
+                            cleanup.await()
+                            progress(HttpTransferProgress(90, 100))
+                            error("Late network failure")
+                        }
+                    }
+                }
+            } }
+            started.await()
+            transfers.obtain("other", url, false) { pngHeader() }
+            transfers.obtain("page", url, false) { progress ->
+                progress(HttpTransferProgress(24, 24))
+                pngHeader()
+            }
+            transfers.decoded("page", url, 1f)
+            cleanup.complete(Unit)
+            val cause = old.await().exceptionOrNull()
+            assertEquals(ImageLoadPhase.READY, state.value.phase)
+            assertEquals(HttpTransferProgress(24, 24), state.value.progress)
+            assertNull(state.value.failure)
+            assertIs<CancellationException>(cause)
+        } finally {
+            cleanup.complete(Unit)
+            transfers.close()
+        }
+    }
+
+    @Test fun finalUnknownLengthProgressSurvivesDecodeAndFailure() = runTest {
+        val transfers = ImageTransfers()
+        val url = "https://example.invalid/page"
+        try {
+            for (fail in listOf(false, true)) {
+                val state = transfers.observe("page", url)
+                val result = runCatching {
+                    transfers.obtain("page", url, false) { progress ->
+                        repeat(24) { progress(HttpTransferProgress(it + 1L)) }
+                        if (fail) error("Connection lost")
+                        pngHeader()
+                    }
+                }
+                assertEquals(fail, result.isFailure)
+                assertEquals(if (fail) ImageLoadPhase.FAILED else ImageLoadPhase.DECODING, state.value.phase)
+                assertEquals(HttpTransferProgress(24), state.value.progress)
+            }
+        } finally { transfers.close() }
+    }
+
     @Test fun thumbnailAndPageJoinRawTransferUntilDecodeLeaseReleases() = runTest {
         val transfers = ImageTransfers()
         val started = CompletableDeferred<Unit>()

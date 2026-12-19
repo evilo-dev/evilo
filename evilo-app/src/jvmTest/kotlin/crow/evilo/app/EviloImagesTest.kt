@@ -2,6 +2,13 @@
 
 package crow.evilo.app
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.dp
 import coil3.Canvas
 import coil3.Image
 import coil3.ImageLoader
@@ -35,6 +42,7 @@ import crow.evilo.plugin.api.PluginDescriptor
 import crow.evilo.plugin.api.PluginOperation
 import crow.evilo.plugin.api.PluginResult
 import crow.evilo.plugin.api.SourceRequest
+import crow.evilo.ui.EviloAsyncImage
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -42,6 +50,7 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -89,6 +98,39 @@ class EviloImagesTest {
             val firstResult = fixture.intercept(first) { fixture.cachedResult(it) }
             val retryResult = fixture.intercept(retry) { fixture.cachedResult(it) }
             assertEquals(firstResult.request.memoryCacheKey, retryResult.request.memoryCacheKey)
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun cachedIdentityKeepsRetriesSeparateAndUsesRewrittenApprovalInputs() {
+        val fixture = ImageFixture()
+        try {
+            val scope = fixture.images.sessionImages(ImageSession())
+            val headers = linkedMapOf("x-language" to "en", "referer" to "https://example.org/")
+            fun request(url: String = URL, values: Map<String, String> = headers, attempt: Int = 0) =
+                assertNotNull(scope.request(url, values, attempt))
+            val page = request()
+            val data = page.data as EviloImageData
+            val retry = request(attempt = 1).data as EviloImageData
+            val prefetch = scope.lookaheadRequest(page).data as EviloImageData
+            val reordered = request(values = headers.entries.reversed().associate { it.toPair() }).data as EviloImageData
+            headers.clear()
+            assertEquals(data.rawKey, retry.rawKey)
+            assertNotEquals(data.transferKey(), retry.transferKey())
+            assertEquals(data.transferKey(), prefetch.transferKey())
+            assertEquals(data.transferKey(), reordered.transferKey())
+            val approved = data.approve()
+            assertEquals(2, approved.headers.size)
+            assertEquals(data.rawKey, data.approvedKey(approved))
+            for (changed in listOf(approved.copy(url = "https://images.example.com/other.png"),
+                approved.copy(headers = emptyMap()))) {
+                assertNotEquals(data.rawKey, data.approvedKey(changed))
+                val expected = request(changed.url, changed.headers).data as EviloImageData
+                assertEquals(expected.rawKey, data.approvedKey(changed))
+            }
+            val http = fixture.images.iconRequest(URL, allowHttp = true)!!.data as EviloImageData
+            val https = fixture.images.iconRequest(URL, allowHttp = false)!!.data as EviloImageData
+            assertNotEquals(http.transferKey(), https.transferKey())
         } finally { fixture.close() }
     }
 
@@ -237,6 +279,57 @@ class EviloImagesTest {
         } finally { fixture.close() }
     }
 
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun firstFrameOfRemountedTallPageReservesItsHeightWhileThePainterIsPending() = runTest {
+        val fixture = ImageFixture()
+        val pending = ImageLoader.Builder(PlatformContext.INSTANCE)
+            .components { add(Interceptor { awaitCancellation() }) }.build()
+        try {
+            val scope = fixture.images.sessionImages(ImageSession())
+            val page = assertNotNull(scope.request(URL, emptyMap()))
+            fixture.intercept(page) { fixture.cachedResult(it, TestImage(500, 2000)) }
+            fixture.images.clearMemoryCache()
+            val remount = assertNotNull(scope.request(URL, emptyMap()))
+            var height = 0
+            val scene = ImageComposeScene(200, 500, coroutineContext = backgroundScope.coroutineContext) {
+                Box {
+                    EviloAsyncImage(remount, pending, "page", Modifier.width(100.dp).onSizeChanged { height = it.height },
+                        naturalSize = true)
+                }
+            }
+            try {
+                scene.render(0L).close()
+                assertEquals(400, height)
+            } finally { scene.close() }
+        } finally {
+            pending.shutdown()
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun remountedPagesKeepDecodedAspectRatioWithoutSharingPreviewOrSessionDimensions() = runTest {
+        val fixture = ImageFixture()
+        try {
+            val scope = fixture.images.sessionImages(ImageSession())
+            fun request() = assertNotNull(scope.request(URL, emptyMap()))
+            fun ratio(request: ImageRequest) = assertNotNull(imageRequestLoadState(request)).value.pageAspectRatio
+            val page = request()
+            assertNull(ratio(page))
+            fixture.intercept(scope.lookaheadRequest(page)) { fixture.cachedResult(it, TestImage(500, 2000)) }
+            assertEquals(0.25f, ratio(request()))
+            val preview = page.newBuilder().memoryCacheKeyExtra("reader-preview", "240x360:v1:0").build()
+            fixture.intercept(preview) { fixture.cachedResult(it, TestImage(240, 360)) }
+            assertEquals(0.25f, ratio(request()))
+            assertNull(ratio(assertNotNull(scope.request(URL, emptyMap(), attempt = 1))))
+            val other = fixture.images.sessionImages(ImageSession())
+            assertNull(ratio(assertNotNull(other.request(URL, emptyMap()))))
+            scope.close()
+            assertNull(ratio(page))
+        } finally { fixture.close() }
+    }
+
     @Test
     fun decodedDimensionLimitsAlsoApplyToCachedResults() = runTest {
         val fixture = ImageFixture()
@@ -258,6 +351,25 @@ class EviloImagesTest {
             val (fetcher, _) = assertNotNull(fixture.images.loader.components.newFetcher(request.data, Options(PlatformContext.INSTANCE), fixture.images.loader))
             assertEquals(403, assertFailsWith<HttpStatusException> { fetcher.fetch() }.statusCode)
         } finally { fixture.close() }
+    }
+
+    @Test
+    fun catalogFetcherAppliesTheStricterIconLimitToValidatedTransferMetadata() = runTest {
+        val header = PNG_HEADER.copyOf().apply {
+            this[18] = 2
+            this[19] = 1 // 513 pixels, valid for reader pages but not for catalog icons.
+        }
+        val transport = BoundedHttpTransport(HttpClient(MockEngine { respond(header) }), requestTimeoutMillis = 0)
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        try {
+            val request = assertNotNull(images.iconRequest("https://plugins.example.com/icon.png", false))
+            val (fetcher, _) = assertNotNull(images.loader.components.newFetcher(request.data, Options(PlatformContext.INSTANCE), images.loader))
+            val failure = assertFailsWith<PluginImageLimitException> { fetcher.fetch() }
+            assertEquals(512, failure.maxDimension)
+        } finally {
+            images.close()
+            transport.close()
+        }
     }
 
     @Test

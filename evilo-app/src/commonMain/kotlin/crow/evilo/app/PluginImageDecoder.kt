@@ -44,10 +44,11 @@ internal suspend fun decodePluginImage(block: suspend () -> DecodeResult): Decod
     throw PluginImageFormatException("The image data could not be decoded.", failure)
 }
 
-internal fun validatePluginImage(bytes: ByteArray, maxDimension: Int = 16_384, maxPixels: Long = 32L * 1024 * 1024) {
+internal fun validatePluginImage(bytes: ByteArray, maxDimension: Int = 16_384, maxPixels: Long = 32L * 1024 * 1024): Pair<Int, Int> {
     // Inspect dimensions before allocating pixels; a small compressed file can describe an enormous image.
-    val (width, height) = pluginImageDimensions(bytes)
-    requirePluginDimensions(width, height, maxDimension, maxPixels)
+    val dimensions = pluginImageDimensions(bytes)
+    requirePluginDimensions(dimensions.first, dimensions.second, maxDimension, maxPixels)
+    return dimensions
 }
 
 internal fun pluginImageDimensions(bytes: ByteArray): Pair<Int, Int> {

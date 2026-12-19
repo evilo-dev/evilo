@@ -94,7 +94,8 @@ internal class EviloImages(
                     ensureOpen()
                     data.approve()
                     if (bytes.size > data.limits.maxBytes) throw PluginImageLimitException(maxBytes = data.limits.maxBytes.toLong())
-                    validatePluginImage(bytes, data.limits.maxDimension, data.limits.maxPixels)
+                    // The shared transfer parsed this header already. Each consumer still enforces its own limits.
+                    requirePluginDimensions(original.metadata.width, original.metadata.height, data.limits.maxDimension, data.limits.maxPixels)
                     SourceFetchResult(ImageSource(Buffer().write(bytes), options.fileSystem), mimeType = null, dataSource = DataSource.NETWORK)
                 }
             })
@@ -123,7 +124,7 @@ internal class EviloImages(
 
     private suspend fun loadApproved(chain: Interceptor.Chain, data: EviloImageData): ImageResult {
         val approved = data.approve()
-        val primaryKey = data.cachePrefix + imageCacheDigest(approved)
+        val primaryKey = data.approvedKey(approved)
         val request = chain.request.newBuilder()
             .memoryCacheKey(primaryKey)
             .diskCachePolicy(CachePolicy.DISABLED)
@@ -153,7 +154,10 @@ internal class EviloImages(
                         cache[key] = value.copy(extras = value.extras + (IMAGE_RETRY_CACHE_EXTRA to data.attempt))
                     } }
                 }
-                transfers.decoded(data.transferKey(), data.url)
+                // Preserve the actual decoded orientation for remounted pages. Thumbnails must not replace it.
+                val pageRatio = if (data is MediaImageData && preview == null && request.transformations.isEmpty())
+                    result.image.width.toFloat() / result.image.height else null
+                transfers.decoded(data.transferKey(), data.url, pageRatio)
             } else if (result is coil3.request.ErrorResult) transfers.failed(data.transferKey(), data.url, result.throwable)
             refreshCacheUsage()
         } catch (failure: Throwable) {
@@ -264,19 +268,26 @@ internal class SessionImages internal constructor(
 
 internal data class PluginImageLimits(val maxBytes: Int, val maxDimension: Int, val maxPixels: Long)
 
-internal sealed interface EviloImageData {
-    val limits: PluginImageLimits
-    val cachePrefix: String
-    val attempt: Int
-    val url: String
-    val speculative: Boolean get() = false
-    fun approve(): SourceRequest
-    fun transferKey() = cachePrefix + imageCacheDigest(SourceRequest(url = url, headers = identityHeaders)) + ":$attempt"
-    val identityHeaders: Map<String, String> get() = emptyMap()
-    suspend fun bytes(transport: BoundedHttpTransport, progress: (crow.evilo.network.ktor.HttpTransferProgress) -> Unit): ByteArray
+internal sealed class EviloImageData {
+    abstract val limits: PluginImageLimits
+    abstract val cachePrefix: String
+    abstract val attempt: Int
+    abstract val url: String
+    open val speculative: Boolean get() = false
+    abstract fun approve(): SourceRequest
+    protected open val identityHeaders: Map<String, String> get() = emptyMap()
+    abstract suspend fun bytes(transport: BoundedHttpTransport, progress: (crow.evilo.network.ktor.HttpTransferProgress) -> Unit): ByteArray
+
+    // The immutable input is shared by observation, retries and fetching. Approval still runs on every load.
+    val rawKey by lazy { cachePrefix + imageCacheDigest(SourceRequest(url = url, headers = identityHeaders)) }
+    private val transfer by lazy { "$rawKey:$attempt" }
+    fun transferKey() = transfer
+    fun approvedKey(approved: SourceRequest) =
+        if (approved.url == url && approved.headers == identityHeaders) rawKey
+        else cachePrefix + imageCacheDigest(approved)
 }
 
-private data class CatalogImageData(val owner: EviloImages, override val url: String, val allowHttp: Boolean, override val attempt: Int) : EviloImageData {
+private data class CatalogImageData(val owner: EviloImages, override val url: String, val allowHttp: Boolean, override val attempt: Int) : EviloImageData() {
     override val limits get() = ICON_LIMITS
     override val cachePrefix get() = "catalog:$allowHttp:"
     override fun approve() = SourceRequest(url = PluginUrlPolicy.check(url, allowHttp).toString())
@@ -287,7 +298,7 @@ private data class CatalogImageData(val owner: EviloImages, override val url: St
     }
 }
 
-private data class MediaImageData(val session: SessionImages, override val url: String, val headers: Map<String, String>, override val attempt: Int, override val speculative: Boolean = false) : EviloImageData {
+private data class MediaImageData(val session: SessionImages, override val url: String, val headers: Map<String, String>, override val attempt: Int, override val speculative: Boolean = false) : EviloImageData() {
     override val limits get() = MEDIA_LIMITS
     override val cachePrefix get() = session.cachePrefix
     override val identityHeaders get() = headers
