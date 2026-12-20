@@ -35,7 +35,8 @@
 
 ## 8. Floating Navigation Capsule & Anchored Glass Popover (`PluginNavigation.kt`, `EviloNavigationGlass.kt`)
 - `68dp` tall, `34dp` ends, `8dp` shell padding, `4dp` gaps, `52dp` slots with circular selection, `0.5 × 24dp` hairline divider separating scrollable root tabs from the two fixed end controls (`More`, `MediaKind`).
-- Smooth sliding selection pill (`300ms`, `NavigationEasing`) across tabs; anchored glass popover (`224dp` wide, `26dp` radius) scales from the active trigger's center with isolated shadow padding so no rectangular shadow clip occurs during fade/scale.
+- The selection stretches by up to 30% as it slides between tabs over `300ms`. Icons shrink on press and spring back on release. The selected icon lifts by `1dp`.
+- The anchored glass popover (`224dp` wide, `26dp` radius) scales from the active trigger's center with isolated shadow padding to avoid rectangular shadow clipping.
 
 ## 9. Work Cards: Cover Grid & Coverless Dynamic-Tag Rows (`MediaCatalogCard.kt`)
 - **Cover Grid / Compact List**: `4:5` portrait covers (`16:9` for video) with `16dp` radius; unpainted centered 2-line title + 1-line author below.

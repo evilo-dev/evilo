@@ -11,6 +11,7 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -67,6 +68,9 @@ internal object EviloMotion {
     val NavigationEasing = CubicBezierEasing(0.48f, 0.19f, 0.10f, 1f)
     const val CapsuleSlideMillis = 260
     const val CapsuleSelectionMillis = 300
+    // A shared finish time prevents a second, trailing animation after a quick tab change.
+    val CapsuleLead = tween<Float>(CapsuleSelectionMillis, easing = CubicBezierEasing(0.34f, 0.20f, 0.08f, 1f))
+    val CapsuleFollow = tween<Float>(CapsuleSelectionMillis, easing = CubicBezierEasing(0.48f, 0.04f, 0.24f, 1f))
     const val ComponentDurationMillis = 220
     const val ExitDurationMillis = 180
     const val SlowDurationMillis = 560
@@ -75,6 +79,8 @@ internal object EviloMotion {
     const val ToastDurationMillis = 5_000L
     val Easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
     val SettleEasing = CubicBezierEasing(0.16f, 0f, 0.12f, 1f)
+    val CapsulePress = tween<Float>(80, easing = SettleEasing)
+    val CapsuleRelease = spring<Float>(dampingRatio = 0.5f, stiffness = 550f, visibilityThreshold = 0.001f)
 
     fun <T> spatialSpec(): TweenSpec<T> = tween(PageDurationMillis, easing = Easing)
     fun <T> pageSlideSpec(): TweenSpec<T> = tween(PageSlideMillis, easing = PageEasing)

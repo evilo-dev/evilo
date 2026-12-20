@@ -13,7 +13,9 @@ Every visual change in both `evilo-app` and `design-h5/index.html` must transiti
 | Modal Sheet (`SheetScheme`) | `400ms` | `cubic-bezier(0.4, 0, 0.2, 1)` — independent of shorter component exits |
 | Content Swap | `380ms` | `cubic-bezier(0.48, 0.19, 0.10, 1)` (`56dp` in / `28dp` out) |
 | Text / Icon Replace | `320ms` | `EviloAnimatedText` `4dp` vertical settle + fade |
-| Capsule Selection / Slide | `300 / 260ms` | `cubic-bezier(0.48, 0.19, 0.10, 1)` |
+| Capsule Selection | `300ms` | Lead `(0.34, 0.20, 0.08, 1)` and follow `(0.48, 0.04, 0.24, 1)` finish together |
+| Capsule Icon | `80ms` press | Press to 88%, spring to 108% if selected or 100% otherwise |
+| Capsule Slide | `260ms` | `cubic-bezier(0.48, 0.19, 0.10, 1)` |
 | Component Enter / Exit | `220 / 180ms` | `cubic-bezier(0.4, 0, 0.2, 1)` |
 | Loading Minimum Presentation | `400ms` | UI-only minimum hold so fast responses don't flash |
 | Floating Toast Timeout | `5000ms` | Keyed to active toast ID; replaced toasts reset timer |
