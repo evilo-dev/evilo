@@ -307,11 +307,14 @@ semantics.
 - The Compose bar is a full pill with 34dp ends, 68dp height, 52dp
   controls, 8dp shell padding, and 4dp gaps. It sits 12dp above the safe drawing
   inset. The 0.5 × 24dp hairline divider is decorative and does not accept focus
-  or taps. The selected fill and each control's ripple share one 2dp inset, so the
-  48dp circular selection and ripple align. The first group can narrow to
-  48dp per control before it scrolls; the divider, More and Type stay in place.
-  The selected fill slides between destinations over 300ms, with a separate icon
-  tint transition.
+  or taps. The selection and controls share a 2dp inset. The first group can
+  narrow to 48dp per control before it scrolls. The divider, More and Type stay in place.
+  Two easing curves move the fill over 300ms. It widens by at most 30% in transit
+  and settles on the latest destination, even when the user reverses direction.
+  Touch presses shrink the icon to 88% over 80ms. On release the selected icon
+  springs to 26dp and rises 1dp. The hit area stays fixed. Keyboard navigation
+  keeps the platform focus indication. More and Type fade and scale their fills
+  in place.
   The bar has a bright upper edge, a softer lower reflection and a translucent
   center. The selected fill retains its solid tone if transparency would reduce
   icon contrast below 4.5:1. Anchored panels retain a denser tint. The type

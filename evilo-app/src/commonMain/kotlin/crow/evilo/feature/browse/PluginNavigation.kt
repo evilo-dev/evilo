@@ -12,12 +12,14 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -70,8 +72,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.InputMode
@@ -107,7 +107,7 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloNavigationBackdrop
 import crow.evilo.ui.eviloNavigationGlass
 import crow.evilo.ui.eviloNavigationSelection
-import kotlin.math.roundToInt
+import kotlin.math.abs
 import kotlinx.coroutines.flow.collect
 import org.jetbrains.compose.resources.stringResource
 
@@ -199,8 +199,7 @@ private fun HomeCapsuleEdge(
     restoreFocus: Boolean,
     currentValue: String? = null,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val foreground = if (open) colors.onPrimaryContainer else colors.onSurface
+    val interactions = remember { MutableInteractionSource() }
     val triggerFocus = remember { FocusRequester() }
     val inputMode = LocalInputModeManager.current
     var returnFocus by remember { mutableStateOf(false) }
@@ -219,12 +218,16 @@ private fun HomeCapsuleEdge(
     }
     Box(Modifier.size(CapsuleSlot), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxSize().padding(CapsuleItemInset), contentAlignment = Alignment.Center) {
-            if (open) Box(Modifier.fillMaxSize().eviloNavigationSelection(CircleShape))
+            AnimatedVisibility(open,
+                enter = fadeIn(EviloMotion.componentSpec()) + scaleIn(EviloMotion.componentSpec(), initialScale = 0.78f),
+                exit = fadeOut(EviloMotion.exitSpec()) + scaleOut(EviloMotion.exitSpec(), targetScale = 0.78f)) {
+                Box(Modifier.fillMaxSize().eviloNavigationSelection(CircleShape))
+            }
             val action = if (interactive) Modifier.fillMaxSize().clip(CircleShape)
                 .focusRequester(triggerFocus)
                 .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
+                    interactionSource = interactions,
+                    indication = capsuleIndication(),
                     enabled = enabled,
                     role = Role.Button,
                     onClick = onClick,
@@ -233,9 +236,37 @@ private fun HomeCapsuleEdge(
                     if (currentValue != null) stateDescription = currentValue
                 } else Modifier.fillMaxSize()
             Box(action, contentAlignment = Alignment.Center) {
-                CompositionLocalProvider(LocalContentColor provides foreground) { icon() }
+                CapsuleIcon(open, interactions, icon)
             }
         }
+    }
+}
+
+// Touch feedback comes from the icon. Keep the platform's focus indication for keyboard users.
+@Composable
+private fun capsuleIndication() =
+    if (LocalInputModeManager.current.inputMode == InputMode.Keyboard) LocalIndication.current else null
+
+/** Animate only the artwork. The action, semantics and focus bounds stay at their full size. */
+@Composable
+private fun CapsuleIcon(selected: Boolean, interactions: MutableInteractionSource, icon: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val pressed by interactions.collectIsPressedAsState()
+    val restingScale = if (selected) 1.08f else 1f
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else restingScale,
+        animationSpec = if (pressed) EviloMotion.CapsulePress else EviloMotion.CapsuleRelease,
+        label = "capsule-icon-scale",
+    )
+    val tint by animateColorAsState(if (selected) colors.onPrimaryContainer else colors.onSurface,
+        EviloMotion.componentSpec(), label = "capsule-icon-tint")
+    // Rasterize the vector at its settled size. Only the transition needs fractional scaling.
+    Box(Modifier.size(if (selected) 26.dp else 24.dp).graphicsLayer {
+        scaleX = scale / restingScale
+        scaleY = scaleX
+        translationY = -(scale - 1f).coerceAtLeast(0f) / 0.08f * 1.dp.roundToPx()
+    }, propagateMinConstraints = true) {
+        CompositionLocalProvider(LocalContentColor provides tint, content = icon)
     }
 }
 
@@ -381,7 +412,6 @@ private fun HomeCapsuleMenuItem(label: String, icon: ImageVector, onClick: () ->
 @Composable
 private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestination, tabWidth: Dp, scroll: ScrollState,
     enabled: Boolean, modifier: Modifier, dispatch: (PluginHomeIntent) -> Unit) {
-    val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val slotPixels = with(density) { tabWidth.roundToPx() }
     val gapPixels = with(density) { CapsuleGap.roundToPx() }
@@ -404,27 +434,41 @@ private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestinatio
         .wrapContentWidth(Alignment.Start, unbounded = true).offset { IntOffset(-scroll.value, 0) }
     Box(modifier.height(CapsuleSlot).then(viewport), contentAlignment = Alignment.TopStart) {
         if (index >= 0) {
-            val selection by animateFloatAsState(selectionOffset.toFloat(), EviloMotion.capsuleSelectionSpec(), label = "capsule-selection")
-            // offset and Row both place from logical Start, including in RTL.
-            Box(Modifier.offset { IntOffset(selection.roundToInt(), 0) }
-                .size(tabWidth, CapsuleSlot).padding(CapsuleItemInset).eviloNavigationSelection(CircleShape))
+            CapsuleIndicator(index, tabWidth, slotPixels + gapPixels)
         }
         Row(if (enabled) Modifier.selectableGroup() else Modifier, horizontalArrangement = Arrangement.spacedBy(CapsuleGap)) {
             tabs.forEach { tab -> key(tab) {
                 val selected = tab == current
-                val tint by animateColorAsState(if (selected) colors.onPrimaryContainer else colors.onSurface,
-                    EviloMotion.componentSpec(), label = "capsule-icon-tint")
+                val interactions = remember { MutableInteractionSource() }
                 val action = if (enabled) Modifier.clip(CircleShape).selectable(selected = selected, role = Role.Tab,
+                    interactionSource = interactions, indication = capsuleIndication(),
                     onClick = { if (!selected) dispatch(PluginHomeIntent.Navigate(tab)) }) else Modifier
                 Box(Modifier.size(tabWidth, CapsuleSlot).padding(CapsuleItemInset).then(action),
                     contentAlignment = Alignment.Center) {
-                    Icon(homeDestinationIcon(tab), if (enabled) homeDestinationLabel(tab) else null,
-                        modifier = Modifier.graphicsLayer { colorFilter = ColorFilter.tint(tint) },
-                        tint = Color.Unspecified)
+                    CapsuleIcon(selected, interactions) {
+                        Icon(homeDestinationIcon(tab), if (enabled) homeDestinationLabel(tab) else null)
+                    }
                 }
             } }
         }
     }
+}
+
+/** The two positions travel in tab units so density and width changes cannot create a false jump. */
+@Composable
+internal fun CapsuleIndicator(index: Int, tabWidth: Dp, stridePx: Int) {
+    val lead by animateFloatAsState(index.toFloat(), EviloMotion.CapsuleLead, label = "capsule-lead")
+    val follow by animateFloatAsState(index.toFloat(), EviloMotion.CapsuleFollow, label = "capsule-follow")
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+    Box(Modifier.size(tabWidth, CapsuleSlot).padding(CapsuleItemInset)
+        .graphicsLayer {
+            val separation = abs(lead - follow) * stridePx
+            val stretch = (separation / size.width.coerceAtLeast(1f)).coerceAtMost(0.30f)
+            translationX = direction * (lead + follow) * 0.5f * stridePx
+            scaleX = 1f + stretch
+            scaleY = 1f - stretch * 0.27f
+        }
+        .eviloNavigationSelection(CircleShape))
 }
 
 @Composable
