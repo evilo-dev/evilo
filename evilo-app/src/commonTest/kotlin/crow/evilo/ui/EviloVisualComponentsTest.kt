@@ -83,7 +83,7 @@ class EviloVisualComponentsTest {
     fun actionIconsKeepSharedViewportAndExplicitChapterDirection() {
         listOf(EviloIcons.Back, EviloIcons.Forward, EviloIcons.PreviousChapter, EviloIcons.NextChapter,
             EviloIcons.Search, EviloIcons.Close, EviloIcons.Save, EviloIcons.Share, EviloIcons.Zoom,
-            EviloIcons.Font, EviloIcons.Fullscreen).forEach { icon ->
+            EviloIcons.Font, EviloIcons.Fullscreen, EviloIcons.Updates, EviloIcons.Refresh).forEach { icon ->
             assertEquals(24.dp, icon.defaultWidth)
             assertEquals(24.dp, icon.defaultHeight)
             assertEquals(24f, icon.viewportWidth)
@@ -93,5 +93,22 @@ class EviloVisualComponentsTest {
         assertTrue(EviloIcons.Forward.autoMirror)
         assertFalse(EviloIcons.PreviousChapter.autoMirror)
         assertFalse(EviloIcons.NextChapter.autoMirror)
+    }
+
+    @Test
+    fun updatesAndRefreshAreDistinctRoundedOutlineIcons() {
+        val updatesPath = EviloIcons.Updates.root[0] as VectorPath
+        val refreshPath = EviloIcons.Refresh.root[0] as VectorPath
+        assertFalse(EviloIcons.Updates == EviloIcons.Refresh)
+        assertEquals("Updates", EviloIcons.Updates.name)
+        assertEquals("Refresh", EviloIcons.Refresh.name)
+        listOf(updatesPath, refreshPath).forEach { path ->
+            assertEquals(null, path.fill)
+            assertTrue(path.stroke != null)
+            assertEquals(2.2f, path.strokeLineWidth)
+            assertEquals(StrokeCap.Round, path.strokeLineCap)
+            assertEquals(StrokeJoin.Round, path.strokeLineJoin)
+            assertTrue(path.pathData.isNotEmpty())
+        }
     }
 }

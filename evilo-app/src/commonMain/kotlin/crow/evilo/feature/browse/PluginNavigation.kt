@@ -482,7 +482,7 @@ internal fun homeDestinationLabel(destination: HomeDestination): String = string
 internal fun homeDestinationIcon(destination: HomeDestination) = when (destination) {
     HomeDestination.BROWSE -> EviloIcons.Browse
     HomeDestination.HISTORY -> EviloIcons.History
-    HomeDestination.UPDATES -> EviloIcons.Refresh
+    HomeDestination.UPDATES -> EviloIcons.Updates
     HomeDestination.FAVORITES -> EviloIcons.Favorite
 }
 

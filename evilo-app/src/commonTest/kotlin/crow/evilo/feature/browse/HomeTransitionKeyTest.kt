@@ -110,4 +110,12 @@ class HomeTransitionKeyTest {
         val pages = EviloTransitionPayloadCache(root, ::homeTransitionKey)
         assertNotSame(pages.target(root), pages.target(page))
     }
+
+    @Test
+    fun homeDestinationIconsAssignDedicatedUpdatesBellDistinctFromRefresh() {
+        val icons = HomeDestination.entries.map(::homeDestinationIcon)
+        assertEquals(HomeDestination.entries.size, icons.distinct().size)
+        assertEquals(crow.evilo.ui.EviloIcons.Updates, homeDestinationIcon(HomeDestination.UPDATES))
+        assertNotEquals(crow.evilo.ui.EviloIcons.Refresh, homeDestinationIcon(HomeDestination.UPDATES))
+    }
 }

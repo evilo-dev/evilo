@@ -1,9 +1,19 @@
 package crow.evilo.feature.downloads
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -37,9 +47,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.PluginHomeIntent
 import crow.evilo.feature.browse.mediaKindLabel
+import crow.evilo.ui.EviloChangingText
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -59,79 +71,95 @@ internal fun DownloadsScreen(
     val colors = MaterialTheme.colorScheme
     var confirmClearAll by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    val isEmpty = queue.tasks.isEmpty() && works.isEmpty()
 
-    if (queue.tasks.isEmpty() && works.isEmpty()) {
-        Box(modifier.fillMaxSize().padding(EviloLayout.PagePadding), contentAlignment = Alignment.Center) {
-            EviloEmptyState(
-                icon = EviloIcons.Download,
-                title = stringResource(Res.string.downloads_title),
-                description = stringResource(Res.string.downloads_empty),
-            )
-        }
-        return
-    }
-
-    LazyColumn(
+    AnimatedContent(
+        targetState = isEmpty,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(EviloLayout.PagePadding),
-        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
-    ) {
-        if (queue.tasks.isNotEmpty()) {
-            item(key = "downloads-queue-header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth().widthIn(max = EviloLayout.ContentMaxWidth),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(stringResource(Res.string.downloads_queue_title), style = MaterialTheme.typography.titleMedium)
-                    if (queue.tasks.any { it.status != OfflineDownloadStatus.QUEUED && it.status != OfflineDownloadStatus.DOWNLOADING }) {
-                        TextButton(onClick = { manager.clearFinished() }) {
-                            Text(stringResource(Res.string.downloads_select_done))
-                        }
-                    }
-                }
-            }
-            items(queue.tasks, key = { "task:${it.taskId}" }) { task ->
-                DownloadTaskCard(
-                    task = task,
-                    onCancel = { manager.cancel(task.workKey, task.chapterId) },
+        label = "downloads-phase",
+        transitionSpec = { fadeIn(EviloMotion.componentSpec()) togetherWith fadeOut(EviloMotion.exitSpec()) },
+    ) { empty ->
+        if (empty) {
+            Box(Modifier.fillMaxSize().padding(EviloLayout.PagePadding), contentAlignment = Alignment.Center) {
+                EviloEmptyState(
+                    icon = EviloIcons.Download,
+                    title = stringResource(Res.string.downloads_title),
+                    description = stringResource(Res.string.downloads_empty),
                 )
             }
-        }
-
-        if (works.isNotEmpty()) {
-            item(key = "downloads-saved-header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth().widthIn(max = EviloLayout.ContentMaxWidth),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+        } else {
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+                LazyColumn(
+                    modifier = Modifier.widthIn(max = EviloLayout.ContentMaxWidth).fillMaxSize(),
+                    contentPadding = PaddingValues(padding),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
                 ) {
-                    Text(stringResource(Res.string.downloads_saved_title), style = MaterialTheme.typography.titleMedium)
-                    TextButton(enabled = enabled && !busy, onClick = { confirmClearAll = true }) {
-                        Text(stringResource(Res.string.downloads_clear_all))
-                    }
-                }
-            }
-            items(works, key = { "work:${it.workKey.sourceId}:${it.workKey.mediaId.pluginId}:${it.workKey.mediaId.value}" }) { work ->
-                DownloadedWorkCard(
-                    work = work,
-                    enabled = enabled && !busy,
-                    onOpenOffline = {
-                        dispatch(PluginHomeIntent.OpenOfflineWork(work.workKey))
-                    },
-                    onDelete = {
-                        busy = true
-                        scope.launch {
-                            try {
-                                manager.store.deleteWork(work.workKey)
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } finally {
-                                busy = false
+                    if (queue.tasks.isNotEmpty()) {
+                        item(key = "downloads-queue-header") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().animateItem(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(stringResource(Res.string.downloads_queue_title), style = MaterialTheme.typography.titleMedium)
+                                AnimatedVisibility(
+                                    visible = queue.tasks.any { it.status != OfflineDownloadStatus.QUEUED && it.status != OfflineDownloadStatus.DOWNLOADING },
+                                    enter = fadeIn(EviloMotion.componentSpec()),
+                                    exit = fadeOut(EviloMotion.exitSpec()),
+                                ) {
+                                    TextButton(onClick = { manager.clearFinished() }) {
+                                        Text(stringResource(Res.string.downloads_select_done))
+                                    }
+                                }
                             }
                         }
-                    },
-                )
+                        items(queue.tasks, key = { "task:${it.taskId}" }) { task ->
+                            DownloadTaskCard(
+                                task = task,
+                                modifier = Modifier.animateItem(),
+                                onCancel = { manager.cancel(task.workKey, task.chapterId) },
+                            )
+                        }
+                    }
+
+                    if (works.isNotEmpty()) {
+                        item(key = "downloads-saved-header") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().animateItem(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(stringResource(Res.string.downloads_saved_title), style = MaterialTheme.typography.titleMedium)
+                                TextButton(enabled = enabled && !busy, onClick = { confirmClearAll = true }) {
+                                    Text(stringResource(Res.string.downloads_clear_all))
+                                }
+                            }
+                        }
+                        items(works, key = { "work:${it.workKey.sourceId}:${it.workKey.mediaId.pluginId}:${it.workKey.mediaId.value}" }) { work ->
+                            DownloadedWorkCard(
+                                work = work,
+                                enabled = enabled && !busy,
+                                modifier = Modifier.animateItem(),
+                                onOpenOffline = {
+                                    dispatch(PluginHomeIntent.OpenOfflineWork(work.workKey))
+                                },
+                                onDelete = {
+                                    busy = true
+                                    scope.launch {
+                                        try {
+                                            manager.store.deleteWork(work.workKey)
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } finally {
+                                            busy = false
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -174,12 +202,13 @@ internal fun DownloadsScreen(
 @Composable
 private fun DownloadTaskCard(
     task: OfflineDownloadTask,
+    modifier: Modifier = Modifier,
     onCancel: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val active = task.status == OfflineDownloadStatus.QUEUED || task.status == OfflineDownloadStatus.DOWNLOADING
     Surface(
-        modifier = Modifier.fillMaxWidth().widthIn(max = EviloLayout.ContentMaxWidth),
+        modifier = modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
         shape = MaterialTheme.shapes.medium,
         color = colors.surface,
         border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant),
@@ -197,7 +226,11 @@ private fun DownloadTaskCard(
                     Text(task.workTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(task.chapterTitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (active) {
+                AnimatedVisibility(
+                    visible = active,
+                    enter = fadeIn(EviloMotion.componentSpec()),
+                    exit = fadeOut(EviloMotion.exitSpec()),
+                ) {
                     TextButton(onClick = onCancel) {
                         Text(stringResource(Res.string.downloads_cancel))
                     }
@@ -214,15 +247,32 @@ private fun DownloadTaskCard(
                 OfflineDownloadStatus.FAILED -> task.error ?: stringResource(Res.string.downloads_failed)
                 OfflineDownloadStatus.CANCELLED -> stringResource(Res.string.downloads_cancel)
             }
-            Text(
-                text = statusLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (task.status == OfflineDownloadStatus.FAILED) colors.error else colors.onSurfaceVariant,
-            )
             if (task.status == OfflineDownloadStatus.DOWNLOADING) {
+                EviloChangingText(
+                    text = statusLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    text = statusLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (task.status == OfflineDownloadStatus.FAILED) colors.error else colors.onSurfaceVariant,
+                )
+            }
+            AnimatedVisibility(
+                visible = task.status == OfflineDownloadStatus.DOWNLOADING,
+                enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+            ) {
                 if (task.totalPages > 0) {
+                    val animatedProgress by animateFloatAsState(
+                        targetValue = (task.completedPages.toFloat() / task.totalPages.toFloat()).coerceIn(0f, 1f),
+                        animationSpec = EviloMotion.componentSpec(),
+                        label = "download-task-progress",
+                    )
                     LinearProgressIndicator(
-                        progress = { (task.completedPages.toFloat() / task.totalPages.toFloat()).coerceIn(0f, 1f) },
+                        progress = { animatedProgress },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
@@ -237,12 +287,13 @@ private fun DownloadTaskCard(
 private fun DownloadedWorkCard(
     work: OfflineDownloadedWork,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
     onOpenOffline: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier = Modifier.fillMaxWidth().widthIn(max = EviloLayout.ContentMaxWidth),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = colors.surface,
         border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant),

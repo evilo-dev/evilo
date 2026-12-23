@@ -250,13 +250,14 @@ spacing scales.
 | Minimum touch target | 48; use Material controls and adequately padded rows |
 
 `EviloIcons` owns all app glyphs, including carousel arrows, fullscreen, chapter
-navigation, Save, Share, Zoom, Font, Search, Close, and Info. Do not define thin
+navigation, Updates, Refresh, Save, Share, Zoom, Font, Search, Close, and Info. Do not define thin
 page-local replacements. Ordinary strokes retain the original 2.2-unit rounded
-joins, turns and endpoints; settings uses the reference-based 2.8-unit six-tooth
-Outline with no solid
-fill and no alternate local variants. Back/Forward and carousel chevrons mirror with layout
-direction; PreviousChapter remains left and NextChapter right so chapter order is
-explicit even in RTL reading. Their drawings reuse the same rounded arrow forms,
+joins, turns and endpoints; `EviloIcons.Updates` renders a rounded outline notification bell for the
+Work Updates destination and empty state, while `EviloIcons.Refresh` uses a clean open circular arc
+whose arrowhead aligns to the circle tangent for refresh actions. Settings uses the reference-based
+2.8-unit six-tooth Outline with no solid fill and no alternate local variants. Back/Forward and
+carousel chevrons mirror with layout direction; PreviousChapter remains left and NextChapter right
+so chapter order is explicit even in RTL reading. Their drawings reuse the same rounded arrow forms,
 with localized action descriptions supplied by each caller.
 
 Do not give every card a shadow. Borders and surface levels separate content;
@@ -376,8 +377,14 @@ and Chapters (independent chapter bookmarks). Work details has a separate bookma
 Details, Resume, and exact chapter/episode are distinct row actions. A direct
 Resume or chapter launch returns to the originating list; opening a reader from
 details returns to details first. Updates checks favorited works of the current
-type on request. Plugin release checks remain in More → Plugin Management and
-installation still requires approval.
+type via the TopAppBar animated refresh action (`EviloSpinningRefreshIcon`) or
+pull-to-refresh (`PullToRefreshBox`), displaying progress, summary, and
+expandable failures inside an animated `MyUpdatesStatusBanner` rather than a
+stranded top-left button in the list body; discovered updates are grouped by
+day, and empty states embed a centered tonal refresh action. Favorites switches
+between Bookshelf and Chapters with `EviloContentTransition`. Plugin release
+checks remain in More → Plugin Updates / Plugin Management and installation
+still requires approval.
 
 ## Portable reader
 
@@ -759,9 +766,12 @@ installation still requires approval.
   The bar's title follows the committed page. Predictive Back seeks
   within the same body transition. Same-route data updates do not restart navigation.
   Keep the root shell key stable and save each list under its type and destination key.
-  `design-h5/` documents shared tokens, themes, palettes, typography, icons, glass
-  surfaces, components, and motion demos (including reduced-motion handling) without
-  implementing full app pages.
+  `design-h5/` serves as the cross-platform visual standard (Android, iOS, Windows,
+  Linux, macOS, and Web) documenting adaptive breakpoints, shared tokens, themes,
+  palettes, typography, 1:1 synchronized `EviloIcons`, glass surfaces, components,
+  canonical patterns (including TopAppBar contextual refresh, Updates feed, and
+  Stats primitives), and zero-frame-jump motion demos (including reduced-motion
+  simulation) without implementing full app routing.
   Animation maps use identity-hashed payload holders, not full page data. Same-route
   updates refresh the holder's observable content without restarting a transition;
   route changes retain the outgoing snapshot and its saveable page key.

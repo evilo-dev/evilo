@@ -1,10 +1,18 @@
 package crow.evilo.feature.search
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -47,9 +55,12 @@ import crow.evilo.feature.reader.MediaCatalogCard
 import crow.evilo.feature.reader.isCoverlessCatalog
 import crow.evilo.model.MediaKind
 import crow.evilo.search.SearchHistoryScope
+import crow.evilo.ui.EviloAnimatedText
+import crow.evilo.ui.EviloChangingText
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloSearchHistory
@@ -77,104 +88,119 @@ internal fun GlobalSearchScreen(
 
     SharedTransitionLayout(modifier = modifier.fillMaxSize()) {
         val transitions = this
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(EviloLayout.PagePadding),
-            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
-        ) {
-            item(key = "global-search-header") {
-                Column(
-                    modifier = Modifier.fillMaxWidth().widthIn(max = EviloLayout.ContentMaxWidth),
-                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
-                ) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                        MediaKind.entries.forEach { kind ->
-                            FilterChip(
-                                selected = state.kind == kind,
-                                enabled = enabled,
-                                onClick = { store.setKind(kind) },
-                                label = { Text(mediaKindLabel(kind)) },
-                                leadingIcon = { Icon(EviloIcons.kind(kind), null) },
-                            )
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+            LazyColumn(
+                modifier = Modifier.widthIn(max = EviloLayout.ContentMaxWidth).fillMaxSize(),
+                contentPadding = PaddingValues(padding),
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+            ) {
+                item(key = "global-search-header") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
+                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                    ) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                            MediaKind.entries.forEach { kind ->
+                                FilterChip(
+                                    selected = state.kind == kind,
+                                    enabled = enabled,
+                                    onClick = { store.setKind(kind) },
+                                    label = { Text(mediaKindLabel(kind)) },
+                                    leadingIcon = { Icon(EviloIcons.kind(kind), null) },
+                                )
+                            }
+                        }
+
+                        EviloSearchField(
+                            value = state.query,
+                            onValueChange = { store.editQuery(it) },
+                            hint = stringResource(Res.string.global_search_hint),
+                            enabled = enabled,
+                            historyScope = SearchHistoryScope.GlobalMedia,
+                            onSearch = { term ->
+                                val clean = term.trim()
+                                if (clean.isNotEmpty()) {
+                                    historyStore?.record(SearchHistoryScope.GlobalMedia, clean)
+                                    store.search(state.kind, clean)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        val showProgress = state.searching && state.totalPlugins > 0
+                        val showSummary = !state.searching && state.submittedQuery.isNotEmpty() && state.totalPlugins > 0
+                        AnimatedVisibility(
+                            visible = showProgress || showSummary,
+                            enter = expandVertically(EviloMotion.spatialSpec()) + fadeIn(EviloMotion.componentSpec()),
+                            exit = shrinkVertically(EviloMotion.spatialSpec()) + fadeOut(EviloMotion.exitSpec()),
+                        ) {
+                            if (showProgress) {
+                                val animatedProgress by animateFloatAsState(
+                                    targetValue = (state.completedPlugins.toFloat() / state.totalPlugins.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f),
+                                    animationSpec = EviloMotion.componentSpec(),
+                                    label = "global-search-progress",
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                                    EviloChangingText(
+                                        text = stringResource(Res.string.global_search_progress, state.completedPlugins, state.totalPlugins),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    LinearProgressIndicator(
+                                        progress = { animatedProgress },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            } else if (showSummary) {
+                                EviloAnimatedText(
+                                    text = stringResource(Res.string.global_search_summary, state.totalPlugins, state.totalItems),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    label = "global-search-summary",
+                                )
+                            }
                         }
                     }
+                }
 
-                    EviloSearchField(
-                        value = state.query,
-                        onValueChange = { store.editQuery(it) },
-                        hint = stringResource(Res.string.global_search_hint),
-                        enabled = enabled,
-                        historyScope = SearchHistoryScope.GlobalMedia,
-                        onSearch = { term ->
-                            val clean = term.trim()
-                            if (clean.isNotEmpty()) {
-                                historyStore?.record(SearchHistoryScope.GlobalMedia, clean)
-                                store.search(state.kind, clean)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    if (state.searching && state.totalPlugins > 0) {
-                        Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                            Text(
-                                text = stringResource(Res.string.global_search_progress, state.completedPlugins, state.totalPlugins),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            LinearProgressIndicator(
-                                progress = {
-                                    (state.completedPlugins.toFloat() / state.totalPlugins.coerceAtLeast(1).toFloat())
-                                        .coerceIn(0f, 1f)
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    } else if (state.submittedQuery.isNotEmpty() && state.totalPlugins > 0) {
-                        Text(
-                            text = stringResource(Res.string.global_search_summary, state.totalPlugins, state.totalItems),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (state.submittedQuery.isEmpty()) {
+                    item(key = "global-search-prompt") {
+                        EviloEmptyState(
+                            icon = EviloIcons.Search,
+                            title = stringResource(Res.string.global_search_title),
+                            description = stringResource(Res.string.global_search_empty_prompt),
                         )
                     }
-                }
-            }
-
-            if (state.submittedQuery.isEmpty()) {
-                item(key = "global-search-prompt") {
-                    EviloEmptyState(
-                        icon = EviloIcons.Search,
-                        title = stringResource(Res.string.global_search_title),
-                        description = stringResource(Res.string.global_search_empty_prompt),
-                    )
-                }
-            } else if (!state.searching && state.groups.isEmpty()) {
-                item(key = "global-search-no-plugins") {
-                    EviloEmptyState(
-                        icon = EviloIcons.Browse,
-                        title = stringResource(Res.string.global_search_title),
-                        description = stringResource(Res.string.global_search_no_plugins, mediaKindLabel(state.kind)),
-                    )
-                }
-            } else {
-                items(state.groups, key = { it.installationKey }) { group ->
-                    AggregatedPluginGroupCard(
-                        group = group,
-                        imageLoader = imageLoader,
-                        transitions = transitions,
-                        enabled = enabled,
-                        onOpenItem = { item ->
-                            dispatch(PluginHomeIntent.OpenPluginItem(group.installationKey, group.kind, item))
-                        },
-                        onOpenPlugin = {
-                            dispatch(PluginHomeIntent.OpenPlugin(group.installationKey, rememberSource = false, targetKind = group.kind))
-                        },
-                        onManagePlugin = {
-                            dispatch(PluginHomeIntent.ManagePlugin(group.installationKey, rememberSourceOnOpen = false))
-                        },
-                        onRetry = { store.retryPlugin(group.installationKey) },
-                        onLoadMore = { store.loadMore(group.installationKey) },
-                    )
+                } else if (!state.searching && state.groups.isEmpty()) {
+                    item(key = "global-search-no-plugins") {
+                        EviloEmptyState(
+                            icon = EviloIcons.Browse,
+                            title = stringResource(Res.string.global_search_title),
+                            description = stringResource(Res.string.global_search_no_plugins, mediaKindLabel(state.kind)),
+                        )
+                    }
+                } else {
+                    items(state.groups, key = { it.installationKey }) { group ->
+                        AggregatedPluginGroupCard(
+                            group = group,
+                            imageLoader = imageLoader,
+                            transitions = transitions,
+                            enabled = enabled,
+                            modifier = Modifier.animateItem(),
+                            onOpenItem = { item ->
+                                dispatch(PluginHomeIntent.OpenPluginItem(group.installationKey, group.kind, item))
+                            },
+                            onOpenPlugin = {
+                                dispatch(PluginHomeIntent.OpenPlugin(group.installationKey, rememberSource = false, targetKind = group.kind))
+                            },
+                            onManagePlugin = {
+                                dispatch(PluginHomeIntent.ManagePlugin(group.installationKey, rememberSourceOnOpen = false))
+                            },
+                            onRetry = { store.retryPlugin(group.installationKey) },
+                            onLoadMore = { store.loadMore(group.installationKey) },
+                        )
+                    }
                 }
             }
         }
@@ -188,6 +214,7 @@ private fun AggregatedPluginGroupCard(
     imageLoader: EviloImages,
     transitions: androidx.compose.animation.SharedTransitionScope,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
     onOpenItem: (crow.evilo.model.MediaItem) -> Unit,
     onOpenPlugin: () -> Unit,
     onManagePlugin: () -> Unit,
@@ -203,7 +230,7 @@ private fun AggregatedPluginGroupCard(
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth().widthIn(max = EviloLayout.ContentMaxWidth),
+        modifier = modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
         shape = MaterialTheme.shapes.large,
         color = colors.surface,
         border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant),

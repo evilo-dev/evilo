@@ -1,6 +1,6 @@
-# evilo Motion, Drag & State Transition Rules
+# evilo Motion, Drag & Zero-Jump Transition Rules
 
-Every visual change in both `evilo-app` and `design-h5/index.html` must transition smoothly without abrupt frame jumps, clipped shadows, or abruptly unmounted exits.
+Every visual change in `evilo-app` and `design-h5/index.html` must transition smoothly without frame jumps, clipped shadows, or abruptly unmounted exits.
 
 ## 1. Timing & Easing Tokens (`EviloMotion.kt`)
 
@@ -9,26 +9,29 @@ Every visual change in both `evilo-app` and `design-h5/index.html` must transiti
 | Theme / Tone Reveal | `450ms` | `cubic-bezier(0.455, 0.03, 0.515, 0.955)` — 40% soft-edge radial gradient mask (`coverRadius = maxCornerDistance / 0.6`). `expand` on dark or palette change; `contract` on dark-to-light same palette. |
 | Page Stack Slide | `400ms` | `cubic-bezier(0.48, 0.19, 0.05, 1.03)` |
 | Page Stack Fade / Scale | `300 / 500ms` | `(0.4, 0.4, 0.17, 0.9)` / `(0.55, 0.55, 0, 1)` (`1.15 -> 1.0`, `1.0 -> 0.95`) |
-| Shared Spatial | `460ms` | `cubic-bezier(0.4, 0, 0.2, 1)` |
+| Shared Spatial / Bar Growth | `460ms` | `cubic-bezier(0.4, 0, 0.2, 1)` |
 | Modal Sheet (`SheetScheme`) | `400ms` | `cubic-bezier(0.4, 0, 0.2, 1)` — independent of shorter component exits |
-| Content Swap | `380ms` | `cubic-bezier(0.48, 0.19, 0.10, 1)` (`56dp` in / `28dp` out) |
-| Text / Icon Replace | `320ms` | `EviloAnimatedText` `4dp` vertical settle + fade |
-| Capsule Selection | `300ms` | Lead `(0.34, 0.20, 0.08, 1)` and follow `(0.48, 0.04, 0.24, 1)` finish together |
-| Capsule Icon | `80ms` press | Press to 88%, spring to 108% if selected or 100% otherwise |
+| Content Swap (`EviloContentTransition`) | `380ms` | `cubic-bezier(0.48, 0.19, 0.10, 1)` (`56dp` in / `28dp` out) |
+| Text / Icon Replace (`EviloAnimatedText`, `EviloAnimatedIcon`) | `320ms` | `4dp` (`6dp` icon) vertical settle + fade |
+| Capsule Selection (`CapsuleLead` / `CapsuleFollow`) | `300ms` | Lead `(0.34, 0.20, 0.08, 1)` and follow `(0.48, 0.04, 0.24, 1)` finish together with up to 30% stretch |
+| Capsule Icon | `80ms` press | Press to 88%, spring (`damping = 0.5, stiffness = 550`) to 108% if selected or 100% otherwise |
 | Capsule Slide | `260ms` | `cubic-bezier(0.48, 0.19, 0.10, 1)` |
 | Component Enter / Exit | `220 / 180ms` | `cubic-bezier(0.4, 0, 0.2, 1)` |
-| Loading Minimum Presentation | `400ms` | UI-only minimum hold so fast responses don't flash |
+| Refresh Icon Spin (`EviloSpinningRefreshIcon`) | `900ms` | Linear infinite rotation while checking; returns to `0°` when idle |
+| Loading Minimum Presentation | `400ms` | UI-only minimum hold so fast responses do not flash |
 | Floating Toast Timeout | `5000ms` | Keyed to active toast ID; replaced toasts reset timer |
 
-## 2. Slider & Pointer Drag Rules
-- **No jump frames on drag**: Track fill, thumb position, and floating value/time tooltip update synchronously on every pointer move (`setPointerCapture` in H5; `MutableInteractionSource` + continuous state in Compose).
-- **Thumb morph**: Animate handle width/height smoothly (`4dp -> 2.5dp`, `32dp -> 38dp`) on press/drag start and release.
-- **Commit vs preview**: Heavy jumps (manga/video seeking) update the local preview target continuously while dragging and commit navigation cleanly on drag end; cancelled drags discard the target without jumping.
+## 2. Zero-Frame-Jump Checklist
 
-## 3. Exit Animation Retention & Layer Safety
-- **Never hide before exit finishes**: Popovers, dialogs, modal sheets, and long-press tooltips stay mounted while their exit fade/scale/slide runs (`MutableTransitionState` in Compose; `.is-closing` + `transitionend` in H5), and only unmount/hide after completion.
-- **Shadow bleed safety**: Any animated layer carrying `dropShadow` (such as `HomeCapsuleMenu`) must reserve outer shadow padding (`24dp`) inside its `AnimatedVisibility` container and isolate `graphicsLayer { shape; clip = true }` from `dropShadow` so Android HWUI never clips the shadow into a right-angle rectangle while `alpha < 1f`.
+- **No raw `if/else` phase snaps**: Use `AnimatedContent` or `EviloContentTransition` when switching between empty/populated views, sub-tabs (e.g., Bookshelf ↔ Chapter Bookmarks), or view modes (Cover Grid ↔ Coverless Row). In `design-h5/index.html`, use layered `.swap-stage` / `.swap-pane` transitions instead of toggling `hidden`.
+- **No abrupt banner or error jumps**: Wrap status banners, batch progress areas, and dialog validation errors in `AnimatedVisibility(expandVertically + fadeIn / shrinkVertically + fadeOut)` paired with `Modifier.animateContentSize(EviloMotion.componentSpec())`. In H5, use CSS `grid-template-rows: 0fr -> 1fr` + opacity transitions.
+- **Smooth progress & counters**: Interpolate determinate `LinearProgressIndicator` values via `animateFloatAsState(EviloMotion.componentSpec())`, animate bar charts via `animateDpAsState(EviloMotion.spatialSpec())`, and render live numeric progress strings via `EviloChangingText` so unchanged characters stay still while only changed digits animate.
+- **List mutations**: Apply `Modifier.animateItem()` on keyed `LazyColumn` items (updates, history, favorites, bookmarks, downloads, plugin updates, aggregated search groups) so insertions, removals, and reorders animate smoothly.
+- **Contextual AppBar icons**: Animate appearing/disappearing TopAppBar actions with `AnimatedVisibility(fadeIn + scaleIn(0.86f) / fadeOut + scaleOut(0.86f))`.
 
-## 4. Layout & State Transitions
-- Use smooth size/placement animations (`animateContentSize`, `animateItem`, `AnimatedContent` in Compose; CSS transitions / `grid-template-rows` / FLIP in H5) when switching between grid/list layouts, tabs (Episodes/Comments), expanding sections, or toggling empty/loading/error/content phases.
-- **Reduced motion**: Honor `MotionDurationScale == 0f` in Compose and `prefers-reduced-motion: reduce` in `design-h5/index.html` by applying theme/state changes immediately without animation.
+## 3. Slider, Drag, Exit Retention & Layer Safety
+
+- **Pointer drag**: Update track fill, thumb position, and floating value tooltip synchronously on every pointer move (`setPointerCapture` in H5; `MutableInteractionSource` + continuous state in Compose); morph thumb smoothly on press/release.
+- **Exit animation retention**: Popovers, dialogs, modal sheets, and long-press tooltips must remain mounted until their exit transition completes (`MutableTransitionState` in Compose; `.is-open` opacity/transform transitions in H5 without premature `hidden`).
+- **Shadow bleed safety**: Reserve outer shadow padding (`24dp`) inside any animated container carrying `dropShadow`, and isolate `graphicsLayer { shape; clip = true }` from `dropShadow` so Android HWUI never clips shadows into rectangles while `alpha < 1f`.
+- **Reduced motion**: Honor `MotionDurationScale == 0f` in Compose and `prefers-reduced-motion: reduce` (plus the interactive simulator toggle in `design-h5/index.html`) by committing state and theme changes immediately without animation.

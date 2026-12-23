@@ -1,9 +1,17 @@
 package crow.evilo.feature.browse
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,18 +20,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,14 +45,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import crow.evilo.app.resources.*
+import crow.evilo.ui.EviloAnimatedText
+import crow.evilo.ui.EviloChangingText
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PluginUpdatesScreen(
     homeState: PluginHomeState,
@@ -51,102 +68,157 @@ internal fun PluginUpdatesScreen(
     val colors = MaterialTheme.colorScheme
     val readyCount = state.readyToBatchUpdate.size
     val progress = state.progress
+    val pullState = rememberPullToRefreshState()
+    val showBanner = state.candidates.isNotEmpty() || progress.total > 0
 
-    LazyColumn(
+    PullToRefreshBox(
+        isRefreshing = homeState.catalog.refreshing,
+        onRefresh = {
+            if (enabled && !progress.running && !homeState.catalog.refreshing) {
+                dispatch(PluginHomeIntent.RefreshInstalled)
+            }
+        },
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(EviloLayout.PagePadding),
-        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+        state = pullState,
+        indicator = {
+            if (homeState.catalog.refreshing || pullState.distanceFraction > 0f) {
+                PullToRefreshDefaults.LoadingIndicator(pullState, homeState.catalog.refreshing, Modifier.align(Alignment.TopCenter))
+            }
+        },
     ) {
-        item(key = "updates-actions") {
-            Column(
-                modifier = Modifier.fillMaxWidth().widthIn(max = EviloLayout.ContentMaxWidth),
-                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+            LazyColumn(
+                modifier = Modifier.widthIn(max = EviloLayout.ContentMaxWidth).fillMaxSize(),
+                contentPadding = PaddingValues(padding),
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
             ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                ) {
-                    OutlinedButton(
-                        enabled = enabled && !progress.running && !homeState.catalog.refreshing,
-                        onClick = { dispatch(PluginHomeIntent.RefreshInstalled) },
+                item(key = "updates-actions") {
+                    AnimatedVisibility(
+                        visible = showBanner,
+                        enter = expandVertically(EviloMotion.spatialSpec()) + fadeIn(EviloMotion.componentSpec()),
+                        exit = shrinkVertically(EviloMotion.spatialSpec()) + fadeOut(EviloMotion.exitSpec()),
                     ) {
-                        Icon(EviloIcons.Refresh, null)
-                        Text(
-                            stringResource(Res.string.plugin_updates_check_all),
-                            Modifier.padding(start = EviloSpacing.Small),
-                        )
-                    }
-                    if (state.candidates.isNotEmpty()) {
-                        Button(
-                            enabled = enabled && !progress.running && !homeState.busy && readyCount > 0,
-                            onClick = { store.updateAllApproved() },
+                        Column(
+                            modifier = Modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
+                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
                         ) {
-                            Text(stringResource(Res.string.plugin_updates_update_all, readyCount))
+                            AnimatedVisibility(
+                                visible = state.candidates.isNotEmpty(),
+                                enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                                exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Button(
+                                        enabled = enabled && !progress.running && !homeState.busy && readyCount > 0,
+                                        onClick = { store.updateAllApproved() },
+                                    ) {
+                                        Text(stringResource(Res.string.plugin_updates_update_all, readyCount))
+                                    }
+                                }
+                            }
+
+                            AnimatedVisibility(
+                                visible = progress.total > 0,
+                                enter = expandVertically(EviloMotion.spatialSpec()) + fadeIn(EviloMotion.componentSpec()),
+                                exit = shrinkVertically(EviloMotion.spatialSpec()) + fadeOut(EviloMotion.exitSpec()),
+                            ) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.large,
+                                    color = colors.surfaceContainerLow,
+                                    border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(EviloSpacing.Large),
+                                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                                    ) {
+                                        if (progress.running) {
+                                            val animatedProgress by animateFloatAsState(
+                                                targetValue = (progress.completed.toFloat() / progress.total.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f),
+                                                animationSpec = EviloMotion.componentSpec(),
+                                                label = "plugin-updates-progress",
+                                            )
+                                            LinearProgressIndicator(
+                                                progress = { animatedProgress },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            EviloChangingText(
+                                                text = stringResource(
+                                                    Res.string.plugin_updates_progress,
+                                                    (progress.completed + 1).coerceAtMost(progress.total),
+                                                    progress.total,
+                                                    progress.currentPluginName,
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.onSurfaceVariant,
+                                            )
+                                        } else {
+                                            val summaryText = if (progress.failed.isEmpty()) {
+                                                stringResource(Res.string.plugin_updates_batch_success, progress.succeeded)
+                                            } else {
+                                                stringResource(Res.string.plugin_updates_batch_done, progress.succeeded, progress.failed.size)
+                                            }
+                                            EviloAnimatedText(
+                                                text = summaryText,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = if (progress.failed.isEmpty()) colors.primary else colors.error,
+                                                label = "plugin-updates-summary",
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
 
-                if (progress.running && progress.total > 0) {
-                    Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                        Text(
-                            text = stringResource(
-                                Res.string.plugin_updates_progress,
-                                (progress.completed + 1).coerceAtMost(progress.total),
-                                progress.total,
-                                progress.currentPluginName,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                        )
-                        LinearProgressIndicator(
-                            progress = { (progress.completed.toFloat() / progress.total.toFloat()).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth(),
+                if (state.candidates.isEmpty()) {
+                    item(key = "updates-empty") {
+                        EviloEmptyState(
+                            icon = EviloIcons.Check,
+                            title = stringResource(Res.string.plugin_updates_title),
+                            description = stringResource(Res.string.plugin_updates_empty),
+                            action = {
+                                FilledTonalButton(
+                                    enabled = enabled && !progress.running && !homeState.catalog.refreshing,
+                                    onClick = { dispatch(PluginHomeIntent.RefreshInstalled) },
+                                ) {
+                                    Icon(EviloIcons.Refresh, null, Modifier.size(EviloLayout.InlineIconSize))
+                                    Text(
+                                        stringResource(Res.string.plugin_updates_check_all),
+                                        Modifier.padding(start = EviloSpacing.Small),
+                                    )
+                                }
+                            },
                         )
                     }
-                } else if (progress.total > 0) {
-                    val summaryText = if (progress.failed.isEmpty()) {
-                        stringResource(Res.string.plugin_updates_batch_success, progress.succeeded)
-                    } else {
-                        stringResource(Res.string.plugin_updates_batch_done, progress.succeeded, progress.failed.size)
+                } else {
+                    items(state.candidates, key = { it.installationKey }) { candidate ->
+                        val approved = state.approvedThirdParty[candidate.installationKey] == candidate.recommended.versionCode
+                        val failureMessage = progress.failed[candidate.installationKey]
+                        PluginUpdateCard(
+                            candidate = candidate,
+                            approvedThirdParty = approved,
+                            failureMessage = failureMessage,
+                            enabled = enabled && !progress.running && !homeState.busy,
+                            modifier = Modifier.animateItem(),
+                            onToggleThirdPartyApproval = { checked ->
+                                store.setThirdPartyApproval(candidate.installationKey, candidate.recommended.versionCode, checked)
+                            },
+                            onReviewUpdate = {
+                                dispatch(PluginHomeIntent.ReviewRelease(candidate.installationKey, candidate.recommended.versionCode))
+                            },
+                            onManage = {
+                                dispatch(PluginHomeIntent.ManagePlugin(candidate.installationKey, rememberSourceOnOpen = false))
+                            },
+                        )
                     }
-                    Text(
-                        text = summaryText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (progress.failed.isEmpty()) colors.primary else colors.error,
-                    )
                 }
-            }
-        }
-
-        if (state.candidates.isEmpty()) {
-            item(key = "updates-empty") {
-                Box(Modifier.fillMaxWidth().padding(vertical = EviloSpacing.Large), contentAlignment = Alignment.Center) {
-                    EviloEmptyState(
-                        icon = EviloIcons.Check,
-                        title = stringResource(Res.string.plugin_updates_title),
-                        description = stringResource(Res.string.plugin_updates_empty),
-                    )
-                }
-            }
-        } else {
-            items(state.candidates, key = { it.installationKey }) { candidate ->
-                val approved = state.approvedThirdParty[candidate.installationKey] == candidate.recommended.versionCode
-                val failureMessage = progress.failed[candidate.installationKey]
-                PluginUpdateCard(
-                    candidate = candidate,
-                    approvedThirdParty = approved,
-                    failureMessage = failureMessage,
-                    enabled = enabled && !progress.running && !homeState.busy,
-                    onToggleThirdPartyApproval = { checked ->
-                        store.setThirdPartyApproval(candidate.installationKey, candidate.recommended.versionCode, checked)
-                    },
-                    onReviewUpdate = {
-                        dispatch(PluginHomeIntent.ReviewRelease(candidate.installationKey, candidate.recommended.versionCode))
-                    },
-                    onManage = {
-                        dispatch(PluginHomeIntent.ManagePlugin(candidate.installationKey, rememberSourceOnOpen = false))
-                    },
-                )
             }
         }
     }
@@ -159,13 +231,14 @@ private fun PluginUpdateCard(
     approvedThirdParty: Boolean,
     failureMessage: String?,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
     onToggleThirdPartyApproval: (Boolean) -> Unit,
     onReviewUpdate: () -> Unit,
     onManage: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier = Modifier.fillMaxWidth().widthIn(max = EviloLayout.ContentMaxWidth),
+        modifier = modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
         shape = MaterialTheme.shapes.large,
         color = colors.surface,
         border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant),

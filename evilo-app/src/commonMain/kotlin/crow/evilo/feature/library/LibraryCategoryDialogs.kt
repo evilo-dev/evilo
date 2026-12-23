@@ -1,5 +1,11 @@
 package crow.evilo.feature.library
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.ui.EviloIcons
+import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -60,7 +67,7 @@ internal fun CategoryManagementDialog(
         title = { Text(stringResource(Res.string.category_manage_title)) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()).animateContentSize(EviloMotion.componentSpec()),
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
             ) {
                 Row(
@@ -100,8 +107,12 @@ internal fun CategoryManagementDialog(
                         Icon(EviloIcons.Add, stringResource(Res.string.category_create))
                     }
                 }
-                errorMessage?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                AnimatedVisibility(
+                    visible = errorMessage != null,
+                    enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                    exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+                ) {
+                    Text(errorMessage.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
                 if (categories.isEmpty()) {
                     Text(

@@ -7,6 +7,8 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -133,6 +135,7 @@ import crow.evilo.ui.EviloPredictiveBackHandler
 import crow.evilo.ui.rememberEviloBackTransition
 import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSpacing
+import crow.evilo.ui.EviloSpinningRefreshIcon
 import crow.evilo.ui.EviloToastHost
 import crow.evilo.ui.EviloToastState
 import crow.evilo.ui.ImagePresentation
@@ -684,16 +687,44 @@ private fun HomeAppBarActions(state: PluginHomeState, dispatch: (PluginHomeInten
         Icon(EviloIcons.Close, stringResource(Res.string.home_cancel))
     }
     when (page) {
+        null -> {
+            val showUpdatesRefresh = state.rootDestination == HomeDestination.UPDATES
+            AnimatedVisibility(
+                visible = showUpdatesRefresh,
+                enter = fadeIn(EviloMotion.componentSpec()) + scaleIn(EviloMotion.componentSpec(), initialScale = 0.86f),
+                exit = fadeOut(EviloMotion.exitSpec()) + scaleOut(EviloMotion.exitSpec(), targetScale = 0.86f),
+            ) {
+                val updates = koinInject<MediaLibraryUpdates>()
+                val check by updates.state.collectAsState()
+                val spinning = check.running && check.kind == state.displayedKind
+                IconButton(
+                    onClick = { updates.refresh(state.displayedKind) },
+                    enabled = !check.running && !state.selectingKind && state.overlay == null,
+                ) {
+                    EviloSpinningRefreshIcon(spinning, stringResource(Res.string.my_updates_refresh))
+                }
+            }
+        }
         HomePage.InstalledPlugins -> {
             val hasEnabledInstallations = state.catalog.subscriptions.any { source ->
                 source.enabled && state.catalog.installed.any { it.sourceId == source.id }
             }
             IconButton(onClick = { dispatch(PluginHomeIntent.RefreshInstalled) },
                 enabled = !state.catalog.refreshing && hasEnabledInstallations) {
-                Icon(EviloIcons.Refresh, stringResource(Res.string.home_check_installed_updates))
+                EviloSpinningRefreshIcon(state.catalog.refreshing, stringResource(Res.string.home_check_installed_updates))
             }
             IconButton(onClick = { dispatch(PluginHomeIntent.ShowSources) }) {
                 Icon(EviloIcons.Link, stringResource(Res.string.home_manage_sources))
+            }
+        }
+        HomePage.PluginUpdates -> {
+            val store = koinInject<PluginUpdatesStore>()
+            val updatesState by store.state.collectAsState()
+            IconButton(
+                onClick = { dispatch(PluginHomeIntent.RefreshInstalled) },
+                enabled = !updatesState.progress.running && !state.catalog.refreshing,
+            ) {
+                EviloSpinningRefreshIcon(state.catalog.refreshing, stringResource(Res.string.plugin_updates_check_all))
             }
         }
         HomePage.Sources -> {
@@ -713,7 +744,7 @@ private fun HomeAppBarActions(state: PluginHomeState, dispatch: (PluginHomeInten
         is HomePage.SourceCatalog -> {
             IconButton(onClick = { dispatch(PluginHomeIntent.RefreshSource(page.id)) },
                 enabled = !state.catalog.refreshing && state.catalog.subscriptions.any { it.id == page.id && it.enabled }) {
-                Icon(EviloIcons.Refresh, stringResource(Res.string.source_check_updates))
+                EviloSpinningRefreshIcon(state.catalog.refreshing, stringResource(Res.string.source_check_updates))
             }
             IconButton(onClick = { dispatch(PluginHomeIntent.ShowSourceSettings(page.id)) }) {
                 Icon(EviloIcons.Settings, stringResource(Res.string.source_settings))

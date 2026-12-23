@@ -435,10 +435,16 @@
       border-radius: var(--r-lg);
       z-index: 150;
       transform-origin: top right;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.95);
+      pointer-events: none;
+      transition: opacity var(--dur-exit) var(--ease-evilo), transform var(--dur-component) var(--ease-evilo);
     }
 
-    .palette-popover[hidden] {
-      display: none;
+    .palette-popover.is-open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
     }
 
     .palette-menu-header {
@@ -1195,6 +1201,32 @@
       align-items: center;
       gap: 8px;
       color: var(--m3-on-surface);
+      cursor: pointer;
+      position: relative;
+      transition: background-color var(--dur-component) var(--ease-evilo), border-color var(--dur-component) var(--ease-evilo), transform var(--dur-exit) var(--ease-evilo);
+    }
+
+    .icon-cell:hover {
+      background: var(--m3-surface-container-low);
+      border-color: var(--m3-primary);
+      transform: translateY(-2px);
+    }
+
+    .icon-cell:active {
+      transform: scale(0.96);
+    }
+
+    .icon-cell svg {
+      transition: width var(--dur-component) var(--ease-evilo), height var(--dur-component) var(--ease-evilo), transform var(--dur-component) var(--ease-evilo);
+    }
+
+    .icon-cell.show-grid svg {
+      background-image:
+        linear-gradient(to right, color-mix(in srgb, var(--m3-primary) 18%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--m3-primary) 18%, transparent) 1px, transparent 1px);
+      background-size: 25% 25%;
+      border-radius: 4px;
+      outline: 1px dashed color-mix(in srgb, var(--m3-primary) 35%, transparent);
     }
 
     .icon-cell span {
@@ -1202,6 +1234,383 @@
       line-height: 14px;
       color: var(--m3-on-surface-variant);
       text-align: center;
+    }
+
+    .icon-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Cross-Platform Adaptive Layout Simulator */
+    .platform-sim-frame {
+      margin: 0 auto;
+      width: 100%;
+      max-width: var(--sim-max-w, 100%);
+      border-radius: var(--r-lg);
+      border: 1px solid var(--m3-outline-variant);
+      background: var(--m3-background);
+      overflow: hidden;
+      transition: max-width var(--dur-spatial) var(--ease-nav), box-shadow var(--dur-component) var(--ease-evilo);
+    }
+
+    .platform-sim-appbar {
+      height: 56px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--evilo-appbar);
+      border-bottom: 1px solid var(--m3-outline-variant);
+    }
+
+    .platform-sim-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .platform-sim-back {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--r-pill);
+      border: 0;
+      background: transparent;
+      color: var(--m3-on-surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+      transition: width var(--dur-component) var(--ease-evilo), opacity var(--dur-exit) var(--ease-evilo), margin var(--dur-component) var(--ease-evilo);
+    }
+
+    .platform-sim-back.is-hidden {
+      width: 0;
+      opacity: 0;
+      margin-right: -10px;
+      pointer-events: none;
+    }
+
+    .platform-sim-titles {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .platform-sim-title {
+      font-size: 18px;
+      line-height: 22px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .platform-sim-subtitle {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--m3-on-surface-variant);
+      max-height: 18px;
+      opacity: 1;
+      transform: translateX(0);
+      transition: opacity var(--dur-replacement) var(--ease-evilo), transform var(--dur-replacement) var(--ease-evilo), max-height var(--dur-replacement) var(--ease-evilo);
+    }
+
+    .platform-sim-subtitle.is-hidden {
+      opacity: 0;
+      max-height: 0;
+      transform: translateX(-10px);
+    }
+
+    .platform-sim-body {
+      padding: var(--sim-pad, 24px);
+      display: grid;
+      grid-template-columns: repeat(var(--sim-cols, 3), minmax(0, 1fr));
+      gap: 12px;
+      transition: padding var(--dur-spatial) var(--ease-nav);
+    }
+
+    .platform-sim-card {
+      border-radius: var(--r-md);
+      border: 1px solid var(--m3-outline-variant);
+      background: var(--m3-surface);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform var(--dur-component) var(--ease-evilo), border-color var(--dur-component) var(--ease-evilo);
+    }
+
+    .platform-sim-card:hover {
+      border-color: var(--m3-primary);
+      transform: translateY(-2px);
+    }
+
+    .platform-sim-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 16px;
+      border-top: 1px solid var(--m3-outline-variant);
+      background: var(--m3-surface-container-low);
+      font-size: 12px;
+      color: var(--m3-on-surface-variant);
+    }
+
+    /* Smooth Tab / Mode Swap Stage (zero frame jump, no abrupt hidden snap) */
+    .swap-stage {
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+
+    .swap-pane {
+      grid-area: 1 / 1;
+      opacity: 0;
+      transform: translateY(8px) scale(0.985);
+      pointer-events: none;
+      visibility: hidden;
+      transition: opacity var(--dur-component) var(--ease-evilo), transform var(--dur-replacement) var(--ease-nav), visibility var(--dur-component);
+    }
+
+    .swap-pane.is-active {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+      visibility: visible;
+    }
+
+    /* Spinning Refresh Action & Redesigned Updates Pattern Demo */
+    @keyframes evilo-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .appbar-action-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--r-pill);
+      border: 0;
+      background: transparent;
+      color: var(--m3-on-surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color var(--dur-component) var(--ease-evilo), transform var(--dur-exit) var(--ease-evilo), opacity var(--dur-exit) var(--ease-evilo);
+    }
+
+    .appbar-action-btn:hover:not(:disabled) {
+      background: var(--m3-surface-container-high);
+    }
+
+    .appbar-action-btn:active:not(:disabled) {
+      transform: scale(0.92);
+    }
+
+    .appbar-action-btn.is-spinning svg {
+      animation: evilo-spin 900ms linear infinite;
+    }
+
+    .updates-pattern-shell {
+      border-radius: var(--r-lg);
+      border: 1px solid var(--m3-outline-variant);
+      background: var(--m3-background);
+      overflow: hidden;
+    }
+
+    .updates-banner-wrap {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows var(--dur-spatial) var(--ease-evilo), opacity var(--dur-component) var(--ease-evilo);
+    }
+
+    .updates-banner-wrap.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+
+    .updates-banner-inner {
+      overflow: hidden;
+    }
+
+    .updates-banner-card {
+      margin: 12px 14px 4px;
+      padding: 14px 16px;
+      border-radius: var(--r-lg);
+      background: var(--m3-surface-container-low);
+      border: 1px solid var(--m3-outline-variant);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .linear-track {
+      height: 4px;
+      width: 100%;
+      border-radius: var(--r-pill);
+      background: var(--m3-surface-container-highest);
+      overflow: hidden;
+    }
+
+    .linear-fill {
+      height: 100%;
+      width: var(--prog, 0%);
+      border-radius: var(--r-pill);
+      background: var(--m3-primary);
+      transition: width var(--dur-component) var(--ease-evilo);
+    }
+
+    .updates-feed-body {
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .updates-day-head {
+      font-size: 13px;
+      line-height: 18px;
+      color: var(--m3-on-surface-variant);
+      padding-left: 2px;
+    }
+
+    .updates-work-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border-radius: var(--r-md);
+      background: var(--m3-surface);
+      border: 1px solid var(--m3-outline-variant);
+      transition: border-color var(--dur-component) var(--ease-evilo), transform var(--dur-component) var(--ease-evilo);
+    }
+
+    .updates-work-row:hover {
+      border-color: var(--m3-primary);
+      transform: translateX(2px);
+    }
+
+    .updates-work-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--r-sm);
+      background: var(--m3-surface-container-highest);
+      color: var(--m3-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Reading Stats Bar Chart Primitive */
+    .stats-bars {
+      display: grid;
+      grid-template-columns: repeat(14, minmax(0, 1fr));
+      gap: 5px;
+      height: 112px;
+      align-items: end;
+      padding-top: 8px;
+    }
+
+    .stats-bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      gap: 4px;
+    }
+
+    .stats-bar-fill {
+      width: 72%;
+      height: var(--bar-h, 4px);
+      border-radius: 4px 4px 0 0;
+      background: var(--m3-primary);
+      transition: height var(--dur-spatial) var(--ease-nav), background-color var(--dur-component) var(--ease-evilo);
+    }
+
+    .stats-bar-fill.is-zero {
+      background: var(--m3-outline-variant);
+    }
+
+    .stats-bar-day {
+      font-size: 10px;
+      line-height: 12px;
+      color: var(--m3-on-surface-variant);
+    }
+
+    /* Page Stack & Content Swap Motion Lab */
+    .motion-stage {
+      position: relative;
+      height: 136px;
+      border-radius: var(--r-lg);
+      border: 1px solid var(--m3-outline-variant);
+      background: var(--m3-surface-container-low);
+      overflow: hidden;
+    }
+
+    .motion-layer {
+      position: absolute;
+      inset: 12px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--m3-outline-variant);
+      background: var(--m3-surface);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition:
+        transform 400ms cubic-bezier(0.48, 0.19, 0.05, 1.03),
+        opacity 300ms cubic-bezier(0.4, 0.4, 0.17, 0.9);
+    }
+
+    .motion-layer.is-under {
+      transform: translateX(-28%) scale(0.95);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .motion-layer.is-next {
+      transform: translateX(100%) scale(1.08);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .motion-layer.is-current {
+      transform: translateX(0) scale(1);
+      opacity: 1;
+    }
+
+    .char-diff-row {
+      display: inline-flex;
+      align-items: baseline;
+      overflow: hidden;
+    }
+
+    .char-diff-cell {
+      display: inline-block;
+      min-width: 0.4ch;
+    }
+
+    .char-diff-cell.is-changing {
+      animation: evilo-char-in var(--dur-component) var(--ease-evilo);
+    }
+
+    @keyframes evilo-char-in {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Simulated reduced motion toggle */
+    :root[data-reduced-motion="true"] *,
+    :root[data-reduced-motion="true"] *::before,
+    :root[data-reduced-motion="true"] *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
     }
 
     /* ========================================================================
@@ -2453,6 +2862,7 @@
       </a>
 
       <nav class="nav-links" aria-label="Section navigation">
+        <a href="#standards">全端规范</a>
         <a href="#themes">主题配色</a>
         <a href="#colors">配色系统</a>
         <a href="#typography">字体字阶</a>
@@ -2468,7 +2878,7 @@
             <span class="palette-dots" id="palette-trigger-dots"><span></span><span></span><span></span></span>
             <svg class="palette-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7,9.5L11.3,13.8Q12,14.5 12.7,13.8L17,9.5"/></svg>
           </button>
-          <div class="palette-popover glass-strong menu-in" id="palette-popover" role="menu" hidden></div>
+          <div class="palette-popover glass-strong" id="palette-popover" role="menu" aria-hidden="true"></div>
         </div>
         <button class="tone-toggle" id="tone-toggle" type="button" aria-label="切换昼夜模式" title="切换昼夜模式">
           <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
@@ -2511,6 +2921,74 @@
         <div class="hero-live-foot">
           <span id="hero-surface-meta">background / primary</span>
           <button class="btn btn-tonal" type="button" id="hero-quick-tone" style="min-height:36px;padding:0 14px;font-size:13px;">切换昼夜</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 00 · Cross-Platform Standards (Android / iOS / Windows / Linux / macOS / Web) -->
+    <section id="standards" class="section">
+      <div class="section-head">
+        <div>
+          <div class="section-index">00 · Cross-Platform Baseline</div>
+          <h2 class="section-title">全端统一设计标准（Android / iOS / Windows / Linux / macOS / Web）</h2>
+          <p class="section-desc">
+            对应 <code>EviloLayout</code>、<code>EviloAppBarTitle</code> 与 <code>EviloMotion</code>：六端共享同一套断点、安全区、内容最大宽度（<code>960dp</code> / 阅读 <code>720dp</code>）、AppBar 对称滑动标题与平滑过渡规范，切换窗口宽度或路由层级均不跳帧。
+          </p>
+        </div>
+        <div class="seg-control" role="group" aria-label="断点宽度模拟" id="platform-sim-seg">
+          <button type="button" class="seg-btn" data-sim-mode="compact">手机 Compact (&lt;600dp)</button>
+          <button type="button" class="seg-btn" data-sim-mode="medium">平板 Medium (600–839dp)</button>
+          <button type="button" class="seg-btn active" data-sim-mode="expanded">桌面/Web Expanded (≥840dp)</button>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:16px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <div class="card-sub">点击下方“切换二级页”体验 <code>EviloAppBarTitle</code> 起始边对称滑入副标题与返回按钮平滑展开。</div>
+          <div class="btn-row">
+            <button class="btn btn-tonal" type="button" id="sim-toggle-subpage" style="min-height:36px;padding:0 14px;font-size:13px;">切换二级页 / 返回根页</button>
+          </div>
+        </div>
+        <div class="platform-sim-frame" id="platform-sim-frame" style="--sim-max-w:100%;--sim-pad:24px;--sim-cols:3;">
+          <div class="platform-sim-appbar">
+            <div class="platform-sim-title-wrap">
+              <button class="platform-sim-back is-hidden" id="sim-back-btn" type="button" aria-label="返回">
+                <svg class="evilo-icon" viewBox="0 0 24 24"><path d="M10,5.5L4.2,11.3Q3.5,12 4.2,12.7L10,18.5 M4,12H20"/></svg>
+              </button>
+              <div class="platform-sim-titles">
+                <span class="platform-sim-title" id="sim-appbar-title">作品更新</span>
+                <span class="platform-sim-subtitle is-hidden" id="sim-appbar-subtitle">设置 / 外观与主题</span>
+              </div>
+            </div>
+            <div style="display:inline-flex;align-items:center;gap:4px;">
+              <button class="appbar-action-btn" id="sim-refresh-btn" type="button" aria-label="检查更新" title="检查更新">
+                <svg class="evilo-icon" viewBox="0 0 24 24"><path d="M18.5,15.75a7.5,7.5 0,1 1,0 -7.5 M18.5,4.5v3.75h-3.75"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="platform-sim-body">
+            <div class="platform-sim-card">
+              <span class="badge badge-primary" style="align-self:flex-start;">ContentMaxWidth</span>
+              <div class="settings-row-title">960dp 居中流</div>
+              <div class="settings-row-sub">桌面与 Web 端自动限制最大宽度并保持左右呼吸留白。</div>
+            </div>
+            <div class="platform-sim-card">
+              <span class="badge badge-neutral" style="align-self:flex-start;">Touch &amp; Pointer</span>
+              <div class="settings-row-title">48dp 触控 + 键盘聚焦</div>
+              <div class="settings-row-sub">触屏由图标缩放反馈；键盘模式保留焦点环与 Escape 返回。</div>
+            </div>
+            <div class="platform-sim-card">
+              <span class="badge badge-installed" style="align-self:flex-start;">Glass &amp; Blur</span>
+              <div class="settings-row-title">16dp 模糊 + 致密回退</div>
+              <div class="settings-row-sub">不支持 backdrop blur 的环境自动回退高不透明度梯度表面。</div>
+            </div>
+          </div>
+          <div class="platform-sim-meta" id="platform-sim-meta">
+            <span>平台参考：Windows / Linux / macOS / Web</span>
+            <span>· 页面边距：24dp</span>
+            <span>· 网格列数：3 列</span>
+            <span>· 最大内容宽：960dp</span>
+          </div>
         </div>
       </div>
     </section>
@@ -2706,14 +3184,21 @@
             常规图标采用 <strong>2.2 描边</strong>（饱满圆润、既不过粗也不过细，行内尺寸依然保留清晰中空），设置齿轮统一为空心六齿 <strong>2.8 描边</strong>。
           </p>
         </div>
-        <div class="seg-control" role="group" aria-label="图标尺寸预览" id="icon-size-seg">
-          <button type="button" class="seg-btn" data-icon-size="18">18dp 行内</button>
-          <button type="button" class="seg-btn active" data-icon-size="24">24dp 标准</button>
-          <button type="button" class="seg-btn" data-icon-size="32">32dp 状态</button>
+        <div class="icon-toolbar">
+          <div class="seg-control" role="group" aria-label="图标尺寸预览" id="icon-size-seg">
+            <button type="button" class="seg-btn" data-icon-size="18">18dp 行内</button>
+            <button type="button" class="seg-btn active" data-icon-size="24">24dp 标准</button>
+            <button type="button" class="seg-btn" data-icon-size="32">32dp 状态</button>
+          </div>
+          <button class="filter-chip" type="button" id="icon-grid-toggle">
+            <span class="chip-check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5,12L8.3,15.3Q9,16 9.7,15.3L19,6"/></svg></span>
+            24×24 网格线
+          </button>
         </div>
       </div>
 
       <div class="icon-grid" id="icon-grid"></div>
+      <div class="card-sub" style="margin-top:-8px;">点击任意图标可一键复制对应 <code>EviloIcons.&lt;Name&gt;</code> 引用；<code>Updates</code>（更新通知铃铛）与修复后的 <code>Refresh</code>（圆弧切线箭头）已与 <code>EviloIcons.kt</code> 1:1 同步。</div>
     </section>
 
     <!-- 06 · UI Components -->
@@ -2841,8 +3326,8 @@
                 <button class="capsule-btn" type="button" data-cap-dest="history" data-cap-idx="1" title="历史" aria-label="历史">
                   <svg class="evilo-icon" viewBox="0 0 24 24"><path d="M12,3a9,9 0,1 0,0 18a9,9 0,1 0,0 -18z M12,7.5v4.7l3,1.8"/></svg>
                 </button>
-                <button class="capsule-btn" type="button" data-cap-dest="updates" data-cap-idx="2" title="更新" aria-label="更新">
-                  <svg class="evilo-icon" viewBox="0 0 24 24"><path d="M20,7v4a1,1 0,0 1,-1 1h-4 M20,12a8,8 0,1 0,-2 5"/></svg>
+                <button class="capsule-btn" type="button" data-cap-dest="updates" data-cap-idx="2" title="作品更新" aria-label="作品更新">
+                  <svg class="evilo-icon" viewBox="0 0 24 24"><path d="M12,3v1 M18,10a6,6 0,0 0,-12 0c0,3.2 -0.9,4.7 -1.7,5.7Q3.7,16.5 4.7,17H19.3Q20.3,16.5 19.7,15.7C18.9,14.7 18,13.2 18,10z M9.7,19.8a2.7,2.7 0,0 0,4.6 0"/></svg>
                 </button>
                 <button class="capsule-btn" type="button" data-cap-dest="favorites" data-cap-idx="3" title="收藏" aria-label="收藏">
                   <svg class="evilo-icon" viewBox="0 0 24 24"><path d="M5,5a4,4 0,0 1,7 1.5A4,4 0,0 1,19 5q3.5,3.5 0,7L12,19l-7,-7q-3.5,-3.5 0,-7z"/></svg>
@@ -2927,32 +3412,34 @@
                 <button type="button" class="seg-btn" data-work-mode="cover">封面网格</button>
               </div>
             </div>
-            <div id="work-preview-coverless">
-              <div class="work-coverless-row">
-                <div class="settings-row-title">星海漂流记 · 远航篇（无封面插件条目示例）</div>
-                <div class="tag-flow">
-                  <span class="meta-tag author">作者：林雾</span>
-                  <span class="meta-tag stat">已完结</span>
-                  <span class="meta-tag stat">42,800 字</span>
-                  <span class="meta-tag stat">12 章</span>
-                  <span class="meta-tag tag">科幻</span>
-                  <span class="meta-tag tag">群像</span>
-                  <span class="meta-tag tag">中文</span>
+            <div class="swap-stage">
+              <div id="work-preview-coverless" class="swap-pane is-active">
+                <div class="work-coverless-row">
+                  <div class="settings-row-title">星海漂流记 · 远航篇（无封面插件条目示例）</div>
+                  <div class="tag-flow">
+                    <span class="meta-tag author">作者：林雾</span>
+                    <span class="meta-tag stat">已完结</span>
+                    <span class="meta-tag stat">42,800 字</span>
+                    <span class="meta-tag stat">12 章</span>
+                    <span class="meta-tag tag">科幻</span>
+                    <span class="meta-tag tag">群像</span>
+                    <span class="meta-tag tag">中文</span>
+                  </div>
+                  <div class="settings-row-sub">当插件声明 <code>evilo.catalog.coverless = true</code> 时自动切换为单列行排版，动态呈现标题、作者、字数与标签。</div>
                 </div>
-                <div class="settings-row-sub">当插件声明 <code>evilo.catalog.coverless = true</code> 时自动切换为单列行排版，动态呈现标题、作者、字数与标签。</div>
               </div>
-            </div>
-            <div id="work-preview-cover" hidden>
-              <div class="work-preview-grid">
-                <div class="work-cover-card">
-                  <div class="work-cover-art">4:5 封面</div>
-                  <div class="settings-row-title" style="font-size:13px;">作品主标题（最多两行）</div>
-                  <div class="settings-row-sub" style="font-size:12px;">作者名</div>
-                </div>
-                <div class="work-cover-card">
-                  <div class="work-cover-art">4:5 封面</div>
-                  <div class="settings-row-title" style="font-size:13px;">极简透明无底卡排版</div>
-                  <div class="settings-row-sub" style="font-size:12px;">16dp 仅裁切封面</div>
+              <div id="work-preview-cover" class="swap-pane">
+                <div class="work-preview-grid">
+                  <div class="work-cover-card">
+                    <div class="work-cover-art">4:5 封面</div>
+                    <div class="settings-row-title" style="font-size:13px;">作品主标题（最多两行）</div>
+                    <div class="settings-row-sub" style="font-size:12px;">作者名</div>
+                  </div>
+                  <div class="work-cover-card">
+                    <div class="work-cover-art">4:5 封面</div>
+                    <div class="settings-row-title" style="font-size:13px;">极简透明无底卡排版</div>
+                    <div class="settings-row-sub" style="font-size:12px;">16dp 仅裁切封面</div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2981,14 +3468,16 @@
                   <button type="button" class="seg-btn active" data-anime-tab="episodes">选集</button>
                   <button type="button" class="seg-btn" data-anime-tab="comments">评论（插件声明时显示）</button>
                 </div>
-                <div class="ep-grid" id="demo-ep-grid">
-                  <button class="ep-chip active" type="button" data-ep>第 1 话</button>
-                  <button class="ep-chip" type="button" data-ep>第 2 话</button>
-                  <button class="ep-chip" type="button" data-ep>第 3 话</button>
-                  <button class="ep-chip" type="button" data-ep>第 4 话</button>
-                </div>
-                <div id="demo-comments-box" class="settings-row-sub" hidden>
-                  仅当插件声明支持评论时展示评论标签，点击可平滑切换查看，不与选集硬塞在同一区域。
+                <div class="swap-stage">
+                  <div class="ep-grid swap-pane is-active" id="demo-ep-grid">
+                    <button class="ep-chip active" type="button" data-ep>第 1 话</button>
+                    <button class="ep-chip" type="button" data-ep>第 2 话</button>
+                    <button class="ep-chip" type="button" data-ep>第 3 话</button>
+                    <button class="ep-chip" type="button" data-ep>第 4 话</button>
+                  </div>
+                  <div id="demo-comments-box" class="settings-row-sub swap-pane">
+                    仅当插件声明支持评论时展示评论标签，点击可平滑切换查看，不与选集硬塞在同一区域。
+                  </div>
                 </div>
               </div>
             </div>
@@ -2996,17 +3485,91 @@
         </div>
       </div>
 
+      <!-- Redesigned Updates Feed Pattern & Reading Stats / Downloads Primitives -->
+      <div class="grid-2">
+        <div class="card" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card-title">
+            <span>作品更新排版规范 · TopAppBar 检查 + 状态横幅 + 按日分组</span>
+            <button class="btn btn-tonal" type="button" id="demo-updates-run" style="min-height:36px;padding:0 14px;font-size:13px;">模拟检查更新</button>
+          </div>
+          <div class="updates-pattern-shell">
+            <div class="platform-sim-appbar">
+              <div class="platform-sim-title-wrap">
+                <svg class="evilo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,3v1 M18,10a6,6 0,0 0,-12 0c0,3.2 -0.9,4.7 -1.7,5.7Q3.7,16.5 4.7,17H19.3Q20.3,16.5 19.7,15.7C18.9,14.7 18,13.2 18,10z M9.7,19.8a2.7,2.7 0,0 0,4.6 0"/></svg>
+                <span class="platform-sim-title">作品更新</span>
+              </div>
+              <button class="appbar-action-btn" id="demo-updates-appbar-btn" type="button" aria-label="检查作品更新" title="检查作品更新">
+                <svg class="evilo-icon" viewBox="0 0 24 24"><path d="M18.5,15.75a7.5,7.5 0,1 1,0 -7.5 M18.5,4.5v3.75h-3.75"/></svg>
+              </button>
+            </div>
+            <div class="updates-banner-wrap" id="demo-updates-banner">
+              <div class="updates-banner-inner">
+                <div class="updates-banner-card">
+                  <div class="linear-track"><div class="linear-fill" id="demo-updates-prog" style="--prog:0%;"></div></div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                    <span class="settings-row-sub" id="demo-updates-status">正在检查已收藏作品…</span>
+                    <button class="btn btn-text" type="button" id="demo-updates-dismiss" style="min-height:28px;font-size:12px;">收起</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="updates-feed-body">
+              <div class="updates-day-head">2026-12-22</div>
+              <div class="updates-work-row">
+                <div class="updates-work-avatar">
+                  <svg class="evilo-icon" viewBox="0 0 24 24"><path d="M12,6c-2.5,-1.7 -5,-1.9 -7.9,-1.2q-1.1,.3 -1.1,1.4V18q0,1 1.1,.7c2.6,-.6 5.3,-.6 7.9,1.3c2.6,-1.9 5.3,-1.9 7.9,-1.3q1.1,.3 1.1,-.7V6.2q0,-1.1 -1.1,-1.4C17,4.1 14.5,4.3 12,6z M12,6v14 M6,9h3 M15,9h3"/></svg>
+                </div>
+                <div style="flex:1;min-width:0;">
+                  <div class="settings-row-sub">漫画 · 21:40</div>
+                  <div class="settings-row-title">苍穹绘卷</div>
+                  <div class="settings-row-sub">新章节：第 148 话 · 星门重启</div>
+                </div>
+                <svg class="evilo-icon inline" viewBox="0 0 24 24" style="color:var(--m3-on-surface-variant);"><path d="M8.5,6L13.8,11.3Q14.5,12 13.8,12.7L8.5,18"/></svg>
+              </div>
+            </div>
+          </div>
+          <div class="card-sub">不再在页面左上角孤立摆放“检查作品更新”描边按钮：操作收入 TopAppBar 旋转刷新按钮并支持下拉刷新，仅在检查中或有结果摘要时平滑展开状态横幅，列表按发现日期分组。</div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:16px;justify-content:space-between;">
+          <div>
+            <div class="card-title">
+              <span>阅读统计与离线下载原语 · Stats &amp; Downloads</span>
+              <button class="btn btn-tonal" type="button" id="demo-stats-replay" style="min-height:36px;padding:0 14px;font-size:13px;">重播柱状过渡</button>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px;">
+              <div class="platform-sim-card">
+                <span class="settings-row-sub">近 90 天总阅读</span>
+                <span style="font-size:22px;line-height:30px;" id="demo-stats-kpi-time">18 小时 42 分</span>
+              </div>
+              <div class="platform-sim-card">
+                <span class="settings-row-sub">完成章节</span>
+                <span style="font-size:22px;line-height:30px;" id="demo-stats-kpi-ch">126</span>
+              </div>
+            </div>
+            <div class="platform-sim-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span class="settings-row-title">最近 14 天活跃度</span>
+                <span class="settings-row-sub">460ms 高度平滑插值</span>
+              </div>
+              <div class="stats-bars" id="demo-stats-bars"></div>
+            </div>
+          </div>
+          <div class="card-sub">KPI 数值遵守系统默认单字重规范（不强制加粗），柱状条与离线下载进度条均使用平滑插值，避免状态切换跳帧。</div>
+        </div>
+      </div>
+
       <div class="grid-2">
         <div class="state-box">
           <div class="state-emblem empty">
-            <svg class="evilo-icon" viewBox="0 0 24 24"><path d="M12,3a9,9 0,1 0,0 18a9,9 0,1 0,0 -18z M15.2,8.5q.8,-.5 .3,.3l-2.3,3.9q-.2,.3 -.5,.5l-3.9,2.3q-.8,.5 -.3,-.3l2.3,-3.9q.2,-.3 .5,-.5z"/></svg>
+            <svg class="evilo-icon" viewBox="0 0 24 24"><path d="M12,3v1 M18,10a6,6 0,0 0,-12 0c0,3.2 -0.9,4.7 -1.7,5.7Q3.7,16.5 4.7,17H19.3Q20.3,16.5 19.7,15.7C18.9,14.7 18,13.2 18,10z M9.7,19.8a2.7,2.7 0,0 0,4.6 0"/></svg>
           </div>
           <div class="state-title">EviloEmptyState · 空状态</div>
-          <div class="state-hint">直接居中绘制在页面画布上（不套边框卡片），使用 <code>primaryContainer</code> 徽标并限制内容最大宽度 480dp。</div>
+          <div class="state-hint">直接居中绘制在页面画布上（不套边框卡片），使用 <code>primaryContainer</code> 徽标并限制内容最大宽度 480dp；需要主操作时居中内嵌 <code>FilledTonalButton</code>。</div>
         </div>
         <div class="state-box">
           <div class="state-emblem retry">
-            <svg class="evilo-icon" viewBox="0 0 24 24"><path d="M20,7v4a1,1 0,0 1,-1 1h-4 M20,12a8,8 0,1 0,-2 5"/></svg>
+            <svg class="evilo-icon" viewBox="0 0 24 24"><path d="M18.5,15.75a7.5,7.5 0,1 1,0 -7.5 M18.5,4.5v3.75h-3.75"/></svg>
           </div>
           <div class="state-title">EviloRetryState · 可恢复错误态</div>
           <div class="state-hint">使用 <code>errorContainer</code> 徽标、清晰错误摘要与显式重试按钮，不将失败伪装为空结果。</div>
@@ -3061,18 +3624,39 @@
           </div>
 
           <div>
-            <div class="card-title" style="margin-bottom:8px;"><span>EviloAnimatedText · 数值替换（320ms）</span></div>
+            <div class="card-title" style="margin-bottom:8px;">
+              <span>EviloPageTransition · 页面栈推入/返回（400ms 滑入 + 缩放）</span>
+              <button class="btn btn-tonal" type="button" id="demo-page-toggle" style="min-height:36px;padding:0 14px;font-size:13px;">推入 / 返回</button>
+            </div>
+            <div class="motion-stage">
+              <div class="motion-layer is-current" id="motion-page-root">
+                <div class="settings-row-title">根页面 · 浏览 / 书架 / 作品更新</div>
+                <div class="settings-row-sub">推入二级页时，底层页向左微退并缩放到 0.95 同时淡出。</div>
+              </div>
+              <div class="motion-layer is-next" id="motion-page-detail">
+                <div class="settings-row-title">二级页面 · 插件详情 / 作品详情</div>
+                <div class="settings-row-sub">新页面带轻微过冲滑入并从 1.08 平滑落位至 1.0，返回时完整逆向播放。</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card-title" style="margin-bottom:8px;"><span>EviloChangingText · 字符级差分替换（220ms）</span></div>
             <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
               <div class="animated-value-box">
                 <span class="card-sub">当前进度</span>
-                <span class="animated-value-text" id="animated-value-text">12 / 48</span>
+                <span class="animated-value-text char-diff-row" id="animated-value-text">12 / 48</span>
               </div>
               <button class="btn btn-tonal" type="button" id="animated-value-next" style="min-height:40px;">切换数值</button>
+              <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--m3-on-surface-variant);cursor:pointer;">
+                <button class="m3-switch" type="button" role="switch" aria-checked="false" aria-label="模拟减弱动态效果" id="reduced-motion-switch"></button>
+                <span>模拟减弱动态效果</span>
+              </label>
             </div>
           </div>
 
           <div class="card-sub">
-            提示：在系统辅助功能开启“减弱动态效果（<code>prefers-reduced-motion: reduce</code>）”时，所有过渡与主题扩散圆盘将自动跳过并直接生效。
+            提示：开启上方开关或系统“减弱动态效果（<code>prefers-reduced-motion: reduce</code>）”时，所有过渡与主题扩散圆盘将自动跳过并直接生效。
           </div>
         </div>
       </div>
@@ -3341,7 +3925,8 @@
       let revealSequence = 0;
 
       function prefersReducedMotion() {
-        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        return document.documentElement.dataset.reducedMotion === 'true' ||
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       }
 
       function originFromEvent(event, fallbackEl) {
@@ -3622,14 +4207,16 @@
       function openPaletteMenu() {
         paletteOpen = true;
         renderPaletteMenu();
-        palettePopover.hidden = false;
+        palettePopover.classList.add('is-open');
+        palettePopover.setAttribute('aria-hidden', 'false');
         paletteTrigger.setAttribute('aria-expanded', 'true');
       }
 
       function closePaletteMenu() {
         if (!paletteOpen) return;
         paletteOpen = false;
-        palettePopover.hidden = true;
+        palettePopover.classList.remove('is-open');
+        palettePopover.setAttribute('aria-hidden', 'true');
         paletteTrigger.setAttribute('aria-expanded', 'false');
       }
 
@@ -3756,48 +4343,118 @@
       });
 
       /* ======================================================================
-         7. EviloIcons Showcase (exact paths from EviloIcons.kt)
+         7. EviloIcons Showcase (exact 1:1 paths from EviloIcons.kt)
          ====================================================================== */
       const EVILO_ICONS = [
         ['Browse', 'M12,3a9,9 0,1 0,0 18a9,9 0,1 0,0 -18z M15.2,8.5q.8,-.5 .3,.3l-2.3,3.9q-.2,.3 -.5,.5l-3.9,2.3q-.8,.5 -.3,-.3l2.3,-3.9q.2,-.3 .5,-.5z'],
         ['History', 'M12,3a9,9 0,1 0,0 18a9,9 0,1 0,0 -18z M12,7.5v4.7l3,1.8'],
-        ['Refresh', 'M20,7v4a1,1 0,0 1,-1 1h-4 M20,12a8,8 0,1 0,-2 5'],
+        ['Updates', 'M12,3v1 M18,10a6,6 0,0 0,-12 0c0,3.2 -0.9,4.7 -1.7,5.7Q3.7,16.5 4.7,17H19.3Q20.3,16.5 19.7,15.7C18.9,14.7 18,13.2 18,10z M9.7,19.8a2.7,2.7 0,0 0,4.6 0'],
+        ['Refresh', 'M18.5,15.75a7.5,7.5 0,1 1,0 -7.5 M18.5,4.5v3.75h-3.75'],
         ['Favorite', 'M5,5a4,4 0,0 1,7 1.5A4,4 0,0 1,19 5q3.5,3.5 0,7L12,19l-7,-7q-3.5,-3.5 0,-7z'],
         ['More', 'M5,11a1,1 0,1 0,0 2a1,1 0,1 0,0 -2z M12,11a1,1 0,1 0,0 2a1,1 0,1 0,0 -2z M19,11a1,1 0,1 0,0 2a1,1 0,1 0,0 -2z'],
-        ['Settings (2.8)', 'M10.1,3H13.9Q14.4,3 14.5,3.5L14.9,5.2Q15,5.5 15.3,5.7L16.9,6.6Q17.2,6.8 17.5,6.7L19.1,6.2Q19.6,6 19.9,6.5L21.4,9.1Q21.7,9.6 21.3,9.9L20.2,11.4Q20,11.6 20,12Q20,12.4 20.2,12.6L21.3,14.1Q21.7,14.4 21.4,14.9L19.9,17.5Q19.6,18 19.1,17.8L17.5,17.3Q17.2,17.2 16.9,17.4L15.3,18.3Q15,18.5 14.9,18.8L14.5,20.5Q14.4,21 13.9,21H10.1Q9.6,21 9.5,20.5L9.1,18.8Q9,18.5 8.7,18.3L7.1,17.4Q6.8,17.2 6.5,17.3L4.9,17.8Q4.4,18 4.1,17.5L2.6,14.9Q2.3,14.4 2.7,14.1L3.8,12.6Q4,12.4 4,12Q4,11.6 3.8,11.4L2.7,9.9Q2.3,9.6 2.6,9.1L4.1,6.5Q4.4,6 4.9,6.2L6.5,6.7Q6.8,6.8 7.1,6.6L8.7,5.7Q9,5.5 9.1,5.2L9.5,3.5Q9.6,3 10.1,3z M12,8.5a3.5,3.5 0,1 0,0 7a3.5,3.5 0,1 0,0 -7z', true],
-        ['Book (Manga)', 'M12,6c-2.5,-1.7 -5,-1.9 -7.9,-1.2q-1.1,.3 -1.1,1.4V18q0,1 1.1,.7c2.6,-.6 5.3,-.6 7.9,1.3c2.6,-1.9 5.3,-1.9 7.9,-1.3q1.1,.3 1.1,-.7V6.2q0,-1.1 -1.1,-1.4C17,4.1 14.5,4.3 12,6z M12,6v14 M6,9h3 M15,9h3'],
+        ['Settings', 'M10.1,3H13.9Q14.4,3 14.5,3.5L14.9,5.2Q15,5.5 15.3,5.7L16.9,6.6Q17.2,6.8 17.5,6.7L19.1,6.2Q19.6,6 19.9,6.5L21.4,9.1Q21.7,9.6 21.3,9.9L20.2,11.4Q20,11.6 20,12Q20,12.4 20.2,12.6L21.3,14.1Q21.7,14.4 21.4,14.9L19.9,17.5Q19.6,18 19.1,17.8L17.5,17.3Q17.2,17.2 16.9,17.4L15.3,18.3Q15,18.5 14.9,18.8L14.5,20.5Q14.4,21 13.9,21H10.1Q9.6,21 9.5,20.5L9.1,18.8Q9,18.5 8.7,18.3L7.1,17.4Q6.8,17.2 6.5,17.3L4.9,17.8Q4.4,18 4.1,17.5L2.6,14.9Q2.3,14.4 2.7,14.1L3.8,12.6Q4,12.4 4,12Q4,11.6 3.8,11.4L2.7,9.9Q2.3,9.6 2.6,9.1L4.1,6.5Q4.4,6 4.9,6.2L6.5,6.7Q6.8,6.8 7.1,6.6L8.7,5.7Q9,5.5 9.1,5.2L9.5,3.5Q9.6,3 10.1,3z M12,8.5a3.5,3.5 0,1 0,0 7a3.5,3.5 0,1 0,0 -7z', true],
+        ['Book', 'M12,6c-2.5,-1.7 -5,-1.9 -7.9,-1.2q-1.1,.3 -1.1,1.4V18q0,1 1.1,.7c2.6,-.6 5.3,-.6 7.9,1.3c2.6,-1.9 5.3,-1.9 7.9,-1.3q1.1,.3 1.1,-.7V6.2q0,-1.1 -1.1,-1.4C17,4.1 14.5,4.3 12,6z M12,6v14 M6,9h3 M15,9h3'],
         ['Novel', 'M6,3h10a2,2 0,0 1,2 2v16H6a2,2 0,0 1,-2 -2V5a2,2 0,0 1,2 -2z M4,17h14 M8,7h6 M8,11h6'],
         ['Anime', 'M5,5h14a2,2 0,0 1,2 2v10a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2V7a2,2 0,0 1,2 -2z M10,8.7q0,-.7 .6,-.3l4.8,3.1q.7,.5 0,1l-4.8,3.1q-.6,.4 -.6,-.3z'],
         ['Film', 'M3,9h18v10a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2z M3,9L2.4,5.3q-.2,-1 .8,-1.2L19.1,1.6q1,-.2 1.2,.8l.6,3.1q.2,1 -.8,1.2z M7,3.5l2,4 M13,2.5l2,4 M10,12.7q0,-.7 .6,-.3l3.8,2.2q.7,.4 0,.8l-3.8,2.2q-.6,.4 -.6,-.3z'],
         ['Search', 'M10.5,3.5a7,7 0,1 0,0 14a7,7 0,1 0,0 -14z M16,16l5,5'],
+        ['Link', 'M10,13a5,5 0,0 0,7 0l3,-3a5,5 0,0 0,-7 -7l-1.7,1.7 M14,11a5,5 0,0 0,-7 0l-3,3a5,5 0,0 0,7 7l1.7,-1.7'],
+        ['Add', 'M12,5v14 M5,12h14'],
+        ['Back', 'M10,5.5L4.2,11.3Q3.5,12 4.2,12.7L10,18.5 M4,12H20'],
+        ['Check', 'M5,12L8.3,15.3Q9,16 9.7,15.3L19,6'],
+        ['Close', 'M6,6l12,12 M18,6L6,18'],
         ['Info', 'M12,3a9,9 0,1 0,0 18a9,9 0,1 0,0 -18z M12,11v6 M12,7v.01'],
         ['Palette', 'M12,3a9,9 0,1 0,0 18h1a2,2 0,0 0,1 -4a2,2 0,0 1,1 -4h2a4,4 0,0 0,4 -4c0,-4 -5,-6 -9,-6z M7,9v.01 M10,6v.01 M15,6v.01 M6,13v.01'],
         ['Font', 'M3.5,19L8.2,5.4q.8,-2.2 1.6,0L14.5,19 M5.5,14h7 M17,10h4 M19,10v9'],
         ['Image', 'M5,3h14a2,2 0,0 1,2 2v14a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2V5a2,2 0,0 1,2 -2z M3,16l4.3,-4.3q.7,-.7 1.4,0L12,15l2.3,-2.3q.7,-.7 1.4,0L21,18 M15,7v.01'],
         ['Bookmark', 'M7,3.5h10a1,1 0,0 1,1 1V20l-6,-4l-6,4V4.5a1,1 0,0 1,1 -1z'],
         ['Download', 'M12,3v12 M7.5,10.5L11.3,14.3Q12,15 12.7,14.3L16.5,10.5 M4,16v3q0,1 1,1h14q1,0 1,-1v-3'],
+        ['Upload', 'M12,15V3 M7.5,7.5L11.3,3.7Q12,3 12.7,3.7L16.5,7.5 M4,16v3q0,1 1,1h14q1,0 1,-1v-3'],
+        ['Folder', 'M3,6.5q0,-1.5 1.5,-1.5h4.2l2,2h8.8q1.5,0 1.5,1.5v9q0,1.5 -1.5,1.5h-15q-1.5,0 -1.5,-1.5z'],
+        ['BarChart', 'M5,19v-6 M12,19V5 M19,19v-9 M3,19h18'],
+        ['Delete', 'M5,7h14l-1,12q0,2 -2,2H8q-2,0 -2,-2z M4,4h16 M9,4V2h6v2 M10,10v7 M14,10v7'],
         ['Shield', 'M11.2,3.6q.8,-.4 1.6,0l6.4,2.4q.8,.3 .8,1.2V12c0,4.2 -5.8,7.7 -7.2,8.5q-.8,.5 -1.6,0C9.8,19.7 4,16.2 4,12V7.2q0,-.9 .8,-1.2z M8,12l2.3,2.3q.7,.7 1.4,-.1L16,9'],
         ['Tune', 'M4,6h8 M16,6h4 M4,12h2 M10,12h10 M4,18h10 M18,18h2 M14,4v4 M8,10v4 M16,16v4'],
+        ['Play', 'M7.5,5.2q0,-.9 .8,-.4l10.4,6.4q.8,.5 0,1L8.3,19.2q-.8,.5 -.8,-.4z'],
+        ['Pause', 'M7.5,5.5h2.5q.5,0 .5,.5v12q0,.5 -.5,.5H7.5q-.5,0 -.5,-.5V6q0,-.5 .5,-.5z M14,5.5h2.5q.5,0 .5,.5v12q0,.5 -.5,.5H14q-.5,0 -.5,-.5V6q0,-.5 .5,-.5z'],
         ['Fullscreen', 'M8,3.5H4.5q-1,0 -1,1V8 M16,3.5h3.5q1,0 1,1V8 M20.5,16v3.5q0,1 -1,1H16 M8,20.5H4.5q-1,0 -1,-1V16'],
       ];
 
       const iconGrid = document.getElementById('icon-grid');
-      function renderIcons(px) {
+      let currentIconPx = 24;
+      let showIconGridOverlay = false;
+
+      function renderIcons() {
         iconGrid.innerHTML = EVILO_ICONS.map(([name, path, isGear]) => `
-          <div class="icon-cell">
-            <svg class="evilo-icon${isGear ? ' gear' : ''}" style="width:${px}px;height:${px}px;" viewBox="0 0 24 24" aria-hidden="true">
+          <button class="icon-cell${showIconGridOverlay ? ' show-grid' : ''}" type="button" data-icon-name="${name}" title="复制 EviloIcons.${name}">
+            <svg class="evilo-icon${isGear ? ' gear' : ''}" style="width:${currentIconPx}px;height:${currentIconPx}px;" viewBox="0 0 24 24" aria-hidden="true">
               <path d="${path}"/>
             </svg>
-            <span>${name}</span>
-          </div>`).join('');
+            <span>${isGear ? `${name} (2.8)` : name}</span>
+          </button>`).join('');
+        iconGrid.querySelectorAll('[data-icon-name]').forEach((cell) => {
+          cell.addEventListener('click', () => copyValue(`EviloIcons.${cell.dataset.iconName}`));
+        });
       }
-      renderIcons(24);
+      renderIcons();
 
       document.querySelectorAll('[data-icon-size]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          renderIcons(Number(btn.dataset.iconSize));
+          currentIconPx = Number(btn.dataset.iconSize);
+          iconGrid.querySelectorAll('svg.evilo-icon').forEach((svg) => {
+            svg.style.width = `${currentIconPx}px`;
+            svg.style.height = `${currentIconPx}px`;
+          });
           document.querySelectorAll('[data-icon-size]').forEach((b) => b.classList.toggle('active', b === btn));
         });
+      });
+
+      const iconGridToggle = document.getElementById('icon-grid-toggle');
+      iconGridToggle.addEventListener('click', () => {
+        showIconGridOverlay = !showIconGridOverlay;
+        iconGridToggle.classList.toggle('active', showIconGridOverlay);
+        iconGrid.querySelectorAll('.icon-cell').forEach((c) => c.classList.toggle('show-grid', showIconGridOverlay));
+      });
+
+      /* Cross-Platform Breakpoint & AppBar Simulator */
+      const simFrame = document.getElementById('platform-sim-frame');
+      const simMeta = document.getElementById('platform-sim-meta');
+      const SIM_MODES = {
+        compact: { maxW: '390px', pad: '16px', cols: 1, meta: '<span>平台参考：Android / iOS 手机</span><span>· 页面边距：16dp</span><span>· 网格列数：1 列</span><span>· 触控热区：48dp</span>' },
+        medium: { maxW: '680px', pad: '16px', cols: 2, meta: '<span>平台参考：折叠屏 / 平板竖屏</span><span>· 页面边距：16dp</span><span>· 网格列数：2 列</span><span>· 居中流：≤960dp</span>' },
+        expanded: { maxW: '100%', pad: '24px', cols: 3, meta: '<span>平台参考：Windows / Linux / macOS / Web</span><span>· 页面边距：24dp</span><span>· 网格列数：3 列</span><span>· 最大内容宽：960dp</span>' },
+      };
+      document.querySelectorAll('[data-sim-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cfg = SIM_MODES[btn.dataset.simMode] || SIM_MODES.expanded;
+          simFrame.style.setProperty('--sim-max-w', cfg.maxW);
+          simFrame.style.setProperty('--sim-pad', cfg.pad);
+          simFrame.style.setProperty('--sim-cols', String(cfg.cols));
+          simMeta.innerHTML = cfg.meta;
+          document.querySelectorAll('[data-sim-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+        });
+      });
+
+      const simBackBtn = document.getElementById('sim-back-btn');
+      const simAppBarTitle = document.getElementById('sim-appbar-title');
+      const simAppBarSubtitle = document.getElementById('sim-appbar-subtitle');
+      const simRefreshBtn = document.getElementById('sim-refresh-btn');
+      let simSubpage = false;
+      function setSimSubpage(next) {
+        simSubpage = next;
+        simBackBtn.classList.toggle('is-hidden', !simSubpage);
+        simAppBarSubtitle.classList.toggle('is-hidden', !simSubpage);
+        simAppBarTitle.textContent = simSubpage ? '外观与主题' : '作品更新';
+      }
+      document.getElementById('sim-toggle-subpage').addEventListener('click', () => setSimSubpage(!simSubpage));
+      simBackBtn.addEventListener('click', () => setSimSubpage(false));
+      simRefreshBtn.addEventListener('click', () => {
+        if (simRefreshBtn.classList.contains('is-spinning')) return;
+        simRefreshBtn.classList.add('is-spinning');
+        setTimeout(() => {
+          simRefreshBtn.classList.remove('is-spinning');
+          showToast('TopAppBar 上下文刷新完成');
+        }, 900);
       });
 
       /* ======================================================================
@@ -3955,15 +4612,15 @@
         }
       });
 
-      // Work Card Mode Toggle (Coverless vs Cover Grid)
+      // Work Card Mode Toggle (Coverless vs Cover Grid — smooth crossfade, zero snap)
       const workCoverless = document.getElementById('work-preview-coverless');
       const workCover = document.getElementById('work-preview-cover');
       document.querySelectorAll('[data-work-mode]').forEach((btn) => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('[data-work-mode]').forEach((b) => b.classList.toggle('active', b === btn));
           const isCoverless = btn.dataset.workMode === 'coverless';
-          workCoverless.hidden = !isCoverless;
-          workCover.hidden = isCoverless;
+          workCoverless.classList.toggle('is-active', isCoverless);
+          workCover.classList.toggle('is-active', !isCoverless);
         });
       });
 
@@ -3980,8 +4637,8 @@
         btn.addEventListener('click', () => {
           document.querySelectorAll('[data-anime-tab]').forEach((b) => b.classList.toggle('active', b === btn));
           const isEp = btn.dataset.animeTab === 'episodes';
-          epGrid.hidden = !isEp;
-          commentsBox.hidden = isEp;
+          epGrid.classList.toggle('is-active', isEp);
+          commentsBox.classList.toggle('is-active', !isEp);
         });
       });
       document.querySelectorAll('[data-ep]').forEach((btn) => {
@@ -3990,6 +4647,69 @@
           showToast(`已切换选集：${btn.textContent}`);
         });
       });
+
+      // Redesigned Updates Pattern Demo (TopAppBar Spinning Refresh + Animated Status Banner)
+      const updatesBanner = document.getElementById('demo-updates-banner');
+      const updatesProg = document.getElementById('demo-updates-prog');
+      const updatesStatus = document.getElementById('demo-updates-status');
+      const updatesAppbarBtn = document.getElementById('demo-updates-appbar-btn');
+      const updatesRunBtn = document.getElementById('demo-updates-run');
+      let updatesCheckRunning = false;
+
+      function runUpdatesCheckDemo() {
+        if (updatesCheckRunning) return;
+        updatesCheckRunning = true;
+        updatesAppbarBtn.classList.add('is-spinning');
+        updatesBanner.classList.add('is-open');
+        updatesProg.style.setProperty('--prog', '12%');
+        updatesStatus.textContent = '已检查 1 / 6 部作品';
+        const steps = [
+          [32, '已检查 2 / 6 部作品'],
+          [58, '已检查 4 / 6 部作品'],
+          [85, '已检查 5 / 6 部作品'],
+          [100, '上次检查：新增 2 条，失败 0 项'],
+        ];
+        steps.forEach(([pct, text], idx) => {
+          setTimeout(() => {
+            updatesProg.style.setProperty('--prog', `${pct}%`);
+            updatesStatus.textContent = text;
+            if (idx === steps.length - 1) {
+              updatesAppbarBtn.classList.remove('is-spinning');
+              updatesCheckRunning = false;
+            }
+          }, (idx + 1) * 320);
+        });
+      }
+      updatesRunBtn.addEventListener('click', runUpdatesCheckDemo);
+      updatesAppbarBtn.addEventListener('click', runUpdatesCheckDemo);
+      document.getElementById('demo-updates-dismiss').addEventListener('click', () => {
+        if (!updatesCheckRunning) updatesBanner.classList.remove('is-open');
+      });
+
+      // Reading Stats 14-Day Bar Chart Primitive
+      const statsBarsEl = document.getElementById('demo-stats-bars');
+      const STATS_DAYS = [
+        ['09', 18], ['10', 42], ['11', 0], ['12', 64], ['13', 28], ['14', 76], ['15', 52],
+        ['16', 12], ['17', 0], ['18', 88], ['19', 46], ['20', 60], ['21', 34], ['22', 94],
+      ];
+      function renderStatsBars(animateFromZero) {
+        statsBarsEl.innerHTML = STATS_DAYS.map(([day, h]) => `
+          <div class="stats-bar-col">
+            <div class="stats-bar-fill${h === 0 ? ' is-zero' : ''}" style="--bar-h:${animateFromZero ? 3 : Math.max(3, h)}px;" data-target-h="${Math.max(3, h)}"></div>
+            <span class="stats-bar-day">${day}</span>
+          </div>`).join('');
+        if (animateFromZero) {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              statsBarsEl.querySelectorAll('.stats-bar-fill').forEach((bar) => {
+                bar.style.setProperty('--bar-h', `${bar.dataset.targetH}px`);
+              });
+            });
+          });
+        }
+      }
+      renderStatsBars(true);
+      document.getElementById('demo-stats-replay').addEventListener('click', () => renderStatsBars(true));
 
       // Search field + deterministic colorful history capsules
       const CHIP_PALETTES = {
@@ -4076,10 +4796,10 @@
       let capsuleKind = 'manga';
 
       const KIND_ITEMS = [
-        { id: 'manga', label: '漫画 · Manga', path: EVILO_ICONS[6][1] },
-        { id: 'novel', label: '小说 · Novel', path: EVILO_ICONS[7][1] },
-        { id: 'anime', label: '番剧 · Anime', path: EVILO_ICONS[8][1] },
-        { id: 'film', label: '影视 · Film & TV', path: EVILO_ICONS[9][1] },
+        { id: 'manga', label: '漫画 · Manga', path: EVILO_ICONS.find((x) => x[0] === 'Book')[1] },
+        { id: 'novel', label: '小说 · Novel', path: EVILO_ICONS.find((x) => x[0] === 'Novel')[1] },
+        { id: 'anime', label: '番剧 · Anime', path: EVILO_ICONS.find((x) => x[0] === 'Anime')[1] },
+        { id: 'film', label: '影视 · Film & TV', path: EVILO_ICONS.find((x) => x[0] === 'Film')[1] },
       ];
 
       const capsuleSelectionPill = document.getElementById('capsule-selection-pill');
@@ -4108,7 +4828,9 @@
         if (which === 'more') {
           capsulePopover.innerHTML = `
             <button class="capsule-menu-row" type="button" data-cap-more="settings"><span>设置 · Settings</span></button>
-            <button class="capsule-menu-row" type="button" data-cap-more="plugins"><span>插件管理 · Plugins</span></button>`;
+            <button class="capsule-menu-row" type="button" data-cap-more="plugins"><span>插件管理 · Plugins</span></button>
+            <button class="capsule-menu-row" type="button" data-cap-more="updates"><span>插件更新 · Updates</span></button>
+            <button class="capsule-menu-row" type="button" data-cap-more="downloads"><span>离线下载 · Downloads</span></button>`;
           capsulePopover.querySelectorAll('[data-cap-more]').forEach((btn) => {
             btn.addEventListener('click', () => {
               showToast(`胶囊菜单动作：${btn.textContent}`);
@@ -4183,14 +4905,43 @@
       });
 
       const animText = document.getElementById('animated-value-text');
-      const animSamples = ['12 / 48', '13 / 48', '24 / 48', '32 MiB', '64 MiB'];
+      const animSamples = ['12 / 48', '13 / 48', '24 / 48', '32 / 48', '48 / 48'];
       let animIdx = 0;
+      let prevAnimStr = animSamples[0];
+      function renderCharDiff(nextStr) {
+        const chars = Array.from(nextStr);
+        const prevChars = Array.from(prevAnimStr);
+        animText.innerHTML = chars.map((ch, idx) => {
+          const changed = prevChars[idx] !== ch;
+          const safe = ch === ' ' ? '&nbsp;' : ch;
+          return `<span class="char-diff-cell${changed ? ' is-changing' : ''}">${safe}</span>`;
+        }).join('');
+        prevAnimStr = nextStr;
+      }
+      renderCharDiff(animSamples[0]);
       document.getElementById('animated-value-next').addEventListener('click', () => {
         animIdx = (animIdx + 1) % animSamples.length;
-        animText.classList.remove('replacing');
-        void animText.offsetWidth;
-        animText.textContent = animSamples[animIdx];
-        animText.classList.add('replacing');
+        renderCharDiff(animSamples[animIdx]);
+      });
+
+      // Page stack motion lab demo
+      const pageRoot = document.getElementById('motion-page-root');
+      const pageDetail = document.getElementById('motion-page-detail');
+      let pagePushed = false;
+      document.getElementById('demo-page-toggle').addEventListener('click', () => {
+        pagePushed = !pagePushed;
+        pageRoot.className = `motion-layer ${pagePushed ? 'is-under' : 'is-current'}`;
+        pageDetail.className = `motion-layer ${pagePushed ? 'is-current' : 'is-next'}`;
+      });
+
+      // Simulated reduced motion switch
+      const reducedSwitch = document.getElementById('reduced-motion-switch');
+      reducedSwitch.addEventListener('click', () => {
+        const next = document.documentElement.dataset.reducedMotion !== 'true';
+        document.documentElement.dataset.reducedMotion = next ? 'true' : 'false';
+        reducedSwitch.classList.toggle('is-on', next);
+        reducedSwitch.setAttribute('aria-checked', String(next));
+        showToast(next ? '已开启减弱动态效果模拟（跳过过渡动画）' : '已恢复完整 EviloMotion 过渡效果');
       });
 
       /* ======================================================================
