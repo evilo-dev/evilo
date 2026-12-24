@@ -620,6 +620,9 @@
   align-items: center;
   gap: 4px;
   padding-block: 4px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 @property --ev-cap-lead {
@@ -637,6 +640,7 @@
 .ev-capsule-pill {
   --cap-index: 0;
   --stride: 56px;
+  --ev-cap-lift: 0;
   position: absolute;
   top: 6px;
   left: 2px;
@@ -648,8 +652,37 @@
     color-mix(in srgb, var(--ev-nav-selection) 96%, transparent));
   box-shadow: inset 0 1px 0 var(--ev-nav-rim), 0 1px 3px var(--ev-nav-shadow);
   pointer-events: none;
+  will-change: transform;
   transform: translateX(calc(var(--cap-index) * var(--stride)));
   transition: transform var(--ev-dur-selection) var(--ev-ease-nav);
+}
+
+.ev-capsule-pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.25px solid transparent;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, #ffffff 72%, transparent),
+    transparent 52%,
+    color-mix(in srgb, #ffffff 28%, transparent)) border-box;
+  -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: var(--ev-cap-lift);
+  pointer-events: none;
+}
+
+html[data-tone="dark"] .ev-capsule-pill::after {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, #ffffff 34%, transparent),
+    transparent 52%,
+    color-mix(in srgb, #ffffff 14%, transparent)) border-box;
+}
+
+.ev-capsule-pill.is-liquid {
+  transition: none;
 }
 
 .ev-capsule-pill.is-elastic {

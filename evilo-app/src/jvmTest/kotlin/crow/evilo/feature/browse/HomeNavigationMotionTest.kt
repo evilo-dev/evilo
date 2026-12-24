@@ -118,6 +118,19 @@ class HomeNavigationMotionTest {
         assertTrue(capsuleOverscroll(4f, maxIndex = 3) > 0f)
     }
 
+    @Test fun nonDraggingStateIgnoresResidualOverscrollAndRtlDragSettlesCleanly() = checkMotion(direction = LayoutDirection.Rtl) { frame ->
+        val initial = frame(0, CapsuleDragState())
+        // Residual overscroll on a non-dragging state must not deform the resting pill.
+        assertEquals(initial, frame(0, CapsuleDragState(dragging = false, overscroll = 0.8f)))
+        // Dragging to slot 2 in RTL and releasing settles back to exact resting width at slot 2.
+        repeat(8) {
+            frame(0, CapsuleDragState(dragging = true, position = capsuleMagneticPosition(2f, maxIndex = 3)))
+        }
+        val release = CapsuleDragState(dragging = false, position = 2f, overscroll = 0f, releaseId = 1, releaseVelocity = 6f)
+        repeat(60) { frame(2, release) }
+        assertEquals(initial.shift(-112), frame(2, release))
+    }
+
     private fun IntRange.shift(dx: Int) = (first + dx)..(last + dx)
 
     private fun checkMotion(

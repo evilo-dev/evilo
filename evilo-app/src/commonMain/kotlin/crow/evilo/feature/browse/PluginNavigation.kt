@@ -487,6 +487,20 @@ private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestinatio
     val latestIndex by rememberUpdatedState(index)
     val latestDispatch by rememberUpdatedState(dispatch)
 
+    LaunchedEffect(enabled, tabs) {
+        if (!enabled || dragHoveredIndex?.let { it !in tabs.indices } == true) {
+            dragHoveredIndex = null
+            if (dragState.dragging) {
+                dragState = dragState.copy(
+                    dragging = false,
+                    overscroll = 0f,
+                    releaseId = dragState.releaseId + 1,
+                    releaseVelocity = 0f,
+                )
+            }
+        }
+    }
+
     LaunchedEffect(enabled, index, selectionOffset, slotPixels, scroll.viewportSize, scroll.maxValue, dragState.dragging) {
         if (!enabled || index < 0 || dragState.dragging) return@LaunchedEffect
         val viewport = scroll.viewportSize
@@ -736,7 +750,7 @@ internal fun CapsuleIndicator(
         .graphicsLayer {
             val separation = abs(lead.value - follow.value) * stridePx
             val travelStretch = (separation / size.width.coerceAtLeast(1f)).coerceAtMost(0.30f)
-            val edgeStretch = (abs(latestDrag.overscroll) * 0.28f).coerceAtMost(0.14f)
+            val edgeStretch = if (latestDrag.dragging) (abs(latestDrag.overscroll) * 0.28f).coerceAtMost(0.14f) else 0f
             val stretch = (travelStretch + edgeStretch).coerceAtMost(0.32f)
             val liftScale = 1f + lift.value * 0.12f
             val jelly = squish.value.coerceIn(-0.14f, 0.16f)
