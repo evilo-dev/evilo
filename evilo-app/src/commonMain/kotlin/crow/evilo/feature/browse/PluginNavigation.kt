@@ -3,6 +3,7 @@ package crow.evilo.feature.browse
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -17,6 +18,8 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -55,25 +58,35 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -83,10 +96,14 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -107,8 +124,14 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloNavigationBackdrop
 import crow.evilo.ui.eviloNavigationGlass
 import crow.evilo.ui.eviloNavigationSelection
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private val CapsuleSlot = 52.dp
@@ -409,16 +432,63 @@ private fun HomeCapsuleMenuItem(label: String, icon: ImageVector, onClick: () ->
     )
 }
 
+private const val CapsuleHoldLiftMillis = 140L
+
+internal data class CapsuleDragState(
+    val dragging: Boolean = false,
+    val position: Float = 0f,
+    val overscroll: Float = 0f,
+    val releaseId: Int = 0,
+    val releaseVelocity: Float = 0f,
+)
+
+/**
+ * Smoothly pulls drag positions toward tab centers while accelerating across midpoints,
+ * and applies progressive rubber-band resistance past either end of the strip.
+ */
+internal fun capsuleMagneticPosition(rawPosition: Float, maxIndex: Int): Float {
+    if (maxIndex <= 0) return 0f
+    val max = maxIndex.toFloat()
+    if (rawPosition < 0f || rawPosition > max) {
+        val clamped = rawPosition.coerceIn(0f, max)
+        val overflow = rawPosition - clamped
+        return clamped + overflow / (1f + abs(overflow) * 2.8f) * 0.42f
+    }
+    val nearest = rawPosition.roundToInt().coerceIn(0, maxIndex)
+    val delta = rawPosition - nearest
+    val magneticDelta = delta - (0.28f / (2f * PI.toFloat())) * sin(2f * PI.toFloat() * delta)
+    return nearest + magneticDelta
+}
+
+internal fun capsuleOverscroll(rawPosition: Float, maxIndex: Int): Float {
+    if (maxIndex <= 0) return 0f
+    val clamped = rawPosition.coerceIn(0f, maxIndex.toFloat())
+    val overflow = rawPosition - clamped
+    return if (overflow == 0f) 0f else overflow / (1f + abs(overflow) * 2.8f)
+}
+
 @Composable
 private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestination, tabWidth: Dp, scroll: ScrollState,
     enabled: Boolean, modifier: Modifier, dispatch: (PluginHomeIntent) -> Unit) {
     val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val haptic = LocalHapticFeedback.current
+    val rtl = layoutDirection == LayoutDirection.Rtl
     val slotPixels = with(density) { tabWidth.roundToPx() }
     val gapPixels = with(density) { CapsuleGap.roundToPx() }
+    val stridePx = (slotPixels + gapPixels).coerceAtLeast(1)
+    val contentWidth = (tabs.size * slotPixels + (tabs.size - 1).coerceAtLeast(0) * gapPixels).toFloat()
     val index = tabs.indexOf(current)
-    val selectionOffset = index.coerceAtLeast(0) * (slotPixels + gapPixels)
-    LaunchedEffect(enabled, index, selectionOffset, slotPixels, scroll.viewportSize, scroll.maxValue) {
-        if (!enabled || index < 0) return@LaunchedEffect
+    val selectionOffset = index.coerceAtLeast(0) * stridePx
+
+    var dragState by remember { mutableStateOf(CapsuleDragState()) }
+    var dragHoveredIndex by remember { mutableStateOf<Int?>(null) }
+    val latestTabs by rememberUpdatedState(tabs)
+    val latestIndex by rememberUpdatedState(index)
+    val latestDispatch by rememberUpdatedState(dispatch)
+
+    LaunchedEffect(enabled, index, selectionOffset, slotPixels, scroll.viewportSize, scroll.maxValue, dragState.dragging) {
+        if (!enabled || index < 0 || dragState.dragging) return@LaunchedEffect
         val viewport = scroll.viewportSize
         if (viewport <= 0 || scroll.maxValue == Int.MAX_VALUE) return@LaunchedEffect
         val position = scroll.value
@@ -430,22 +500,132 @@ private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestinatio
         }.coerceIn(0, scroll.maxValue)
         if (target != position) scroll.animateScrollTo(target, EviloMotion.capsuleSelectionSpec())
     }
+
+    val dragGesture = if (enabled && tabs.size > 1) {
+        Modifier.pointerInput(tabs.size, slotPixels, stridePx, rtl, scroll) {
+            fun rawTabPosition(x: Float): Float {
+                val localX = if (rtl) contentWidth - x else x
+                return (localX - slotPixels * 0.5f) / stridePx.toFloat()
+            }
+            val touchSlop = viewConfiguration.touchSlop
+            val dragStartSlop = (touchSlop * 0.45f).coerceAtLeast(4f)
+            try {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val maxIndex = latestTabs.lastIndex
+                    if (maxIndex <= 0) return@awaitEachGesture
+                    val downRaw = rawTabPosition(down.position.x)
+                    val touchedIndex = downRaw.roundToInt().coerceIn(0, maxIndex)
+                    val velocityTracker = VelocityTracker()
+                    velocityTracker.addPosition(down.uptimeMillis, down.position)
+                    var lastX = down.position.x
+                    var dragging = false
+                    var remainingHoldMs = CapsuleHoldLiftMillis
+
+                    while (!dragging) {
+                        val event = withTimeoutOrNull(remainingHoldMs) {
+                            awaitPointerEvent(PointerEventPass.Initial)
+                        }
+                        if (event == null) {
+                            // Held briefly in place: lift the glass pill into drag mode.
+                            dragging = true
+                            break
+                        }
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                        if (!change.pressed) return@awaitEachGesture
+                        velocityTracker.addPosition(change.uptimeMillis, change.position)
+                        lastX = change.position.x
+                        val dx = change.position.x - down.position.x
+                        val dy = change.position.y - down.position.y
+                        if (abs(dy) > touchSlop && abs(dy) > abs(dx)) return@awaitEachGesture
+                        val immediateDragAllowed = scroll.maxValue == 0 || touchedIndex == latestIndex
+                        if (immediateDragAllowed && abs(dx) > dragStartSlop && abs(dx) >= abs(dy)) {
+                            dragging = true
+                            change.consume()
+                            break
+                        }
+                        val elapsed = (change.uptimeMillis - down.uptimeMillis).coerceAtLeast(0L)
+                        remainingHoldMs = (CapsuleHoldLiftMillis - elapsed).coerceAtLeast(1L)
+                    }
+
+                    val initialRaw = rawTabPosition(lastX)
+                    var hovered = initialRaw.roundToInt().coerceIn(0, maxIndex)
+                    dragHoveredIndex = hovered
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    dragState = dragState.copy(
+                        dragging = true,
+                        position = capsuleMagneticPosition(initialRaw, maxIndex),
+                        overscroll = capsuleOverscroll(initialRaw, maxIndex),
+                    )
+
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            change.consume()
+                            break
+                        }
+                        change.consume()
+                        velocityTracker.addPosition(change.uptimeMillis, change.position)
+                        lastX = change.position.x
+                        val raw = rawTabPosition(lastX)
+                        val nextHovered = raw.roundToInt().coerceIn(0, maxIndex)
+                        if (nextHovered != hovered) {
+                            hovered = nextHovered
+                            dragHoveredIndex = nextHovered
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        dragState = dragState.copy(
+                            dragging = true,
+                            position = capsuleMagneticPosition(raw, maxIndex),
+                            overscroll = capsuleOverscroll(raw, maxIndex),
+                        )
+                    }
+
+                    val finalRaw = rawTabPosition(lastX)
+                    val targetIndex = finalRaw.roundToInt().coerceIn(0, maxIndex)
+                    val velocityPx = velocityTracker.calculateVelocity().x
+                    val velocityTabs = (if (rtl) -velocityPx else velocityPx) / stridePx.toFloat()
+                    dragHoveredIndex = null
+                    dragState = CapsuleDragState(
+                        dragging = false,
+                        position = targetIndex.toFloat(),
+                        overscroll = 0f,
+                        releaseId = dragState.releaseId + 1,
+                        releaseVelocity = velocityTabs,
+                    )
+                    val targetTab = latestTabs.getOrNull(targetIndex)
+                    if (targetTab != null && targetIndex != latestIndex) {
+                        latestDispatch(PluginHomeIntent.Navigate(targetTab))
+                    }
+                }
+            } finally {
+                if (dragState.dragging) {
+                    dragHoveredIndex = null
+                    dragState = dragState.copy(dragging = false, overscroll = 0f, releaseId = dragState.releaseId + 1, releaseVelocity = 0f)
+                }
+            }
+        }
+    } else Modifier
+
+    val activeIndex = dragHoveredIndex ?: index
     val viewport = if (enabled) Modifier.horizontalScroll(scroll) else Modifier.clipToBounds()
         .wrapContentWidth(Alignment.Start, unbounded = true).offset { IntOffset(-scroll.value, 0) }
-    Box(modifier.height(CapsuleSlot).then(viewport), contentAlignment = Alignment.TopStart) {
+    Box(modifier.height(CapsuleSlot).then(viewport).then(dragGesture), contentAlignment = Alignment.TopStart) {
         if (index >= 0) {
-            CapsuleIndicator(index, tabWidth, slotPixels + gapPixels)
+            CapsuleIndicator(index, tabWidth, stridePx, dragState)
         }
         Row(if (enabled) Modifier.selectableGroup() else Modifier, horizontalArrangement = Arrangement.spacedBy(CapsuleGap)) {
-            tabs.forEach { tab -> key(tab) {
+            tabs.forEachIndexed { tabIndex, tab -> key(tab) {
                 val selected = tab == current
+                val highlighted = tabIndex == activeIndex
                 val interactions = remember { MutableInteractionSource() }
                 val action = if (enabled) Modifier.clip(CircleShape).selectable(selected = selected, role = Role.Tab,
                     interactionSource = interactions, indication = capsuleIndication(),
                     onClick = { if (!selected) dispatch(PluginHomeIntent.Navigate(tab)) }) else Modifier
                 Box(Modifier.size(tabWidth, CapsuleSlot).padding(CapsuleItemInset).then(action),
                     contentAlignment = Alignment.Center) {
-                    CapsuleIcon(selected, interactions) {
+                    CapsuleIcon(highlighted, interactions) {
                         Icon(homeDestinationIcon(tab), if (enabled) homeDestinationLabel(tab) else null)
                     }
                 }
@@ -456,19 +636,134 @@ private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestinatio
 
 /** The two positions travel in tab units so density and width changes cannot create a false jump. */
 @Composable
-internal fun CapsuleIndicator(index: Int, tabWidth: Dp, stridePx: Int) {
-    val lead by animateFloatAsState(index.toFloat(), EviloMotion.CapsuleLead, label = "capsule-lead")
-    val follow by animateFloatAsState(index.toFloat(), EviloMotion.CapsuleFollow, label = "capsule-follow")
+internal fun CapsuleIndicator(
+    index: Int,
+    tabWidth: Dp,
+    stridePx: Int,
+    drag: CapsuleDragState = CapsuleDragState(),
+) {
+    val lead = remember { Animatable(index.toFloat()) }
+    val follow = remember { Animatable(index.toFloat()) }
+    val lift = remember { Animatable(0f) }
+    val squish = remember { Animatable(0f) }
+    var settledIndex by remember { mutableIntStateOf(index) }
+    var lastReleaseId by remember { mutableIntStateOf(drag.releaseId) }
+    val latestDrag by rememberUpdatedState(drag)
+
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
+    LaunchedEffect(drag.dragging) {
+        val motionScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+        val target = if (drag.dragging) 1f else 0f
+        if (motionScale == 0f) {
+            lift.snapTo(target)
+        } else {
+            lift.animateTo(target, EviloMotion.CapsuleLift)
+        }
+    }
+
+    LaunchedEffect(index, drag.dragging, drag.releaseId) {
+        val motionScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+        if (drag.dragging) {
+            if (motionScale == 0f) {
+                snapshotFlow { latestDrag.position }.collect { target ->
+                    lead.snapTo(target)
+                    follow.snapTo(target)
+                    squish.snapTo(0f)
+                }
+            } else {
+                var followVel = 0f
+                var lastNanos = 0L
+                while (true) {
+                    val (nextLead, nextFollow) = withFrameNanos { frameNanos ->
+                        val target = latestDrag.position
+                        val dt = if (lastNanos == 0L) 1f / 60f
+                        else ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0.001f, 0.032f)
+                        lastNanos = frameNanos
+                        // Lead tracks the magnetic target directly; follow trails on a spring for liquid stretch.
+                        val leadAlpha = 1f - exp(-45f * dt)
+                        val updatedLead = lead.value + (target - lead.value) * leadAlpha
+                        val acc = (updatedLead - follow.value) * 620f - followVel * 32f
+                        followVel += acc * dt
+                        updatedLead to (follow.value + followVel * dt)
+                    }
+                    lead.snapTo(nextLead)
+                    follow.snapTo(nextFollow)
+                }
+            }
+            return@LaunchedEffect
+        }
+
+        val target = index.toFloat()
+        val fromRelease = drag.releaseId != lastReleaseId
+        val fromIndexChange = index != settledIndex
+        lastReleaseId = drag.releaseId
+        settledIndex = index
+
+        if (motionScale == 0f) {
+            lead.snapTo(target)
+            follow.snapTo(target)
+            squish.snapTo(0f)
+            return@LaunchedEffect
+        }
+
+        if (!fromRelease && !fromIndexChange && abs(lead.value - target) < 0.001f && abs(follow.value - target) < 0.001f) {
+            return@LaunchedEffect
+        }
+
+        val initialVelocity = if (fromRelease) drag.releaseVelocity.coerceIn(-18f, 18f) else 0f
+        val distance = abs(target - lead.value)
+        val squishImpulse = when {
+            fromRelease -> -(1.5f + (abs(initialVelocity) * 0.14f + distance * 0.55f).coerceAtMost(1.8f))
+            fromIndexChange -> -(1.3f + (distance * 0.50f).coerceAtMost(1.6f))
+            else -> 0f
+        }
+
+        launch { lead.animateTo(target, EviloMotion.CapsuleLead, initialVelocity = initialVelocity) }
+        launch { follow.animateTo(target, EviloMotion.CapsuleFollow, initialVelocity = initialVelocity * 0.65f) }
+        if (squishImpulse != 0f) {
+            launch {
+                if (!fromRelease && distance > 0.75f) {
+                    delay(80)
+                }
+                squish.animateTo(0f, EviloMotion.CapsuleSquish, initialVelocity = squishImpulse)
+            }
+        }
+    }
+
     Box(Modifier.size(tabWidth, CapsuleSlot).padding(CapsuleItemInset)
         .graphicsLayer {
-            val separation = abs(lead - follow) * stridePx
-            val stretch = (separation / size.width.coerceAtLeast(1f)).coerceAtMost(0.30f)
-            translationX = direction * (lead + follow) * 0.5f * stridePx
-            scaleX = 1f + stretch
-            scaleY = 1f - stretch * 0.27f
+            val separation = abs(lead.value - follow.value) * stridePx
+            val travelStretch = (separation / size.width.coerceAtLeast(1f)).coerceAtMost(0.30f)
+            val edgeStretch = (abs(latestDrag.overscroll) * 0.28f).coerceAtMost(0.14f)
+            val stretch = (travelStretch + edgeStretch).coerceAtMost(0.32f)
+            val liftScale = 1f + lift.value * 0.12f
+            val jelly = squish.value.coerceIn(-0.14f, 0.16f)
+            translationX = direction * (lead.value + follow.value) * 0.5f * stridePx
+            scaleX = (1f + stretch + jelly) * liftScale
+            scaleY = (1f - stretch * 0.27f - jelly * 0.72f) * liftScale
         }
-        .eviloNavigationSelection(CircleShape))
+        .eviloNavigationSelection(CircleShape)
+        .drawWithContent {
+            drawContent()
+            val highlight = lift.value.coerceIn(0f, 1f)
+            if (highlight > 0.01f) {
+                val radius = size.minDimension * 0.5f
+                val specular = Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = (if (dark) 0.34f else 0.72f) * highlight),
+                        Color.Transparent,
+                        Color.White.copy(alpha = (if (dark) 0.14f else 0.28f) * highlight),
+                    )
+                )
+                drawRoundRect(
+                    brush = specular,
+                    cornerRadius = CornerRadius(radius, radius),
+                    style = Stroke(width = 1.25.dp.toPx()),
+                )
+            }
+        })
 }
 
 @Composable

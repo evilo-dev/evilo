@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
@@ -25,28 +26,96 @@ import kotlinx.coroutines.test.runTest
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class HomeNavigationMotionTest {
     @Test fun indicatorStretchesAndSettlesOnTheLastTapAfterReversing() = checkMotion { frame ->
-        val initial = frame(0)
-        val moving = List(9) { frame(3) }
+        val initial = frame(0, CapsuleDragState())
+        val moving = List(9) { frame(3, CapsuleDragState()) }
         assertTrue(moving.any { it.count() > initial.count() + 4 })
-        assertTrue(moving.all { it.count() <= initial.count() * 1.3f + 2 })
+        assertTrue(moving.all { it.count() <= initial.count() * 1.45f + 2 })
         assertTrue(moving.last().first > initial.first + 56)
-        repeat(22) { frame(1) }
-        assertEquals(initial.shift(56), frame(1))
+        repeat(60) { frame(1, CapsuleDragState()) }
+        assertEquals(initial.shift(56), frame(1, CapsuleDragState()))
+    }
+
+    @Test fun indicatorOvershootsAndJellySettlesOnTap() = checkMotion { frame ->
+        val initial = frame(0, CapsuleDragState())
+        val target = initial.shift(112)
+        val trajectory = List(40) { frame(2, CapsuleDragState()) }
+        // Underdamped spring overshoots past target center and jelly squish momentarily compresses width below resting.
+        assertTrue(trajectory.any { it.last > target.last }, "Expected underdamped position overshoot past $target")
+        assertTrue(trajectory.any { it.count() < initial.count() }, "Expected jelly squish compression below resting width")
+        repeat(30) { frame(2, CapsuleDragState()) }
+        assertEquals(target, frame(2, CapsuleDragState()))
+    }
+
+    @Test fun dragFollowsLiftedAndSnapsWithBounceOnRelease() = checkMotion { frame ->
+        val initial = frame(0, CapsuleDragState())
+        val dragging = List(12) { step ->
+            val raw = 1.6f * (step + 1) / 12f
+            frame(
+                0,
+                CapsuleDragState(
+                    dragging = true,
+                    position = capsuleMagneticPosition(raw, maxIndex = 3),
+                    overscroll = capsuleOverscroll(raw, maxIndex = 3),
+                ),
+            )
+        }
+        // Lifted drag pill expands and tracks the finger smoothly across tabs.
+        assertTrue(dragging.last().count() > initial.count() + 3, "dragging=${dragging.last()} initial=$initial")
+        val initialCenter = (initial.first + initial.last) / 2
+        val draggedCenter = (dragging.last().first + dragging.last().last) / 2
+        assertTrue(draggedCenter > initialCenter + 56, "draggedCenter=$draggedCenter initialCenter=$initialCenter dragging=${dragging.last()}")
+
+        val release = CapsuleDragState(
+            dragging = false,
+            position = 2f,
+            overscroll = 0f,
+            releaseId = 1,
+            releaseVelocity = 8f,
+        )
+        val settling = List(40) { frame(2, release) }
+        val target = initial.shift(112)
+        assertTrue(settling.any { it.last > target.last }, "Expected elastic overshoot on release")
+        repeat(30) { frame(2, release) }
+        assertEquals(target, frame(2, release))
     }
 
     @Test fun indicatorMovesFromTheRightInRtl() = checkMotion(direction = LayoutDirection.Rtl) { frame ->
-        val initial = frame(0)
+        val initial = frame(0, CapsuleDragState())
         assertTrue(initial.first >= 168)
-        repeat(22) { frame(2) }
-        assertEquals(initial.shift(-112), frame(2))
+        repeat(60) { frame(2, CapsuleDragState()) }
+        assertEquals(initial.shift(-112), frame(2, CapsuleDragState()))
     }
 
     @Test fun disabledAnimationsSkipIntermediateShapes() = checkMotion(durationScale = 0f) { frame ->
-        val initial = frame(0)
+        val initial = frame(0, CapsuleDragState())
         val destination = initial.shift(168)
-        val frames = List(4) { frame(3) }
+        val frames = List(4) { frame(3, CapsuleDragState()) }
         assertTrue(frames.all { it == initial || it == destination })
         assertEquals(destination, frames.last())
+    }
+
+    @Test fun magneticMappingPullsTowardCentersAndRubberBandsAtEdges() {
+        // Strictly monotonic across the strip.
+        var previous = Float.NEGATIVE_INFINITY
+        for (step in -20..80) {
+            val raw = step / 20f
+            val mapped = capsuleMagneticPosition(raw, maxIndex = 3)
+            assertTrue(mapped > previous, "Expected monotonic increase at raw=$raw")
+            previous = mapped
+        }
+        // Pulls gently toward slot center (0.2 -> < 0.2) and crosses midpoints smoothly (0.5 -> 0.5).
+        assertTrue(capsuleMagneticPosition(0.2f, maxIndex = 3) < 0.2f)
+        assertEquals(0.5f, capsuleMagneticPosition(0.5f, maxIndex = 3), 0.0001f)
+        assertTrue(capsuleMagneticPosition(0.8f, maxIndex = 3) > 0.8f)
+
+        // Progressive rubber-band resistance beyond either edge.
+        val leftPull = capsuleMagneticPosition(-1f, maxIndex = 3)
+        val rightPull = capsuleMagneticPosition(4f, maxIndex = 3)
+        assertTrue(leftPull < 0f && leftPull > -0.25f)
+        assertTrue(rightPull > 3f && rightPull < 3.25f)
+        assertTrue(capsuleOverscroll(-1f, maxIndex = 3) < 0f)
+        assertEquals(0f, capsuleOverscroll(1.5f, maxIndex = 3))
+        assertTrue(capsuleOverscroll(4f, maxIndex = 3) > 0f)
     }
 
     private fun IntRange.shift(dx: Int) = (first + dx)..(last + dx)
@@ -54,21 +123,23 @@ class HomeNavigationMotionTest {
     private fun checkMotion(
         direction: LayoutDirection = LayoutDirection.Ltr,
         durationScale: Float = 1f,
-        check: ((Int) -> IntRange) -> Unit,
+        check: ((Int, CapsuleDragState) -> IntRange) -> Unit,
     ) = runTest {
         var index by mutableIntStateOf(0)
+        var drag by mutableStateOf(CapsuleDragState())
         val scale = object : MotionDurationScale { override val scaleFactor = durationScale }
         // Four 52px slots with 4px gaps. Sample the fill through its center, excluding its shadow.
         val scene = ImageComposeScene(220, 52, coroutineContext = backgroundScope.coroutineContext + scale) {
             EviloTheme(darkTheme = false) {
                 CompositionLocalProvider(LocalLayoutDirection provides direction) {
-                    Box(Modifier.fillMaxSize()) { CapsuleIndicator(index, 52.dp, 56) }
+                    Box(Modifier.fillMaxSize()) { CapsuleIndicator(index, 52.dp, 56, drag) }
                 }
             }
         }
         try {
-            check { target ->
+            check { target, nextDrag ->
                 index = target
+                drag = nextDrag
                 testScheduler.advanceTimeBy(16)
                 testScheduler.runCurrent()
                 val bounds = scene.render(testScheduler.currentTime * 1_000_000L).use { frame ->

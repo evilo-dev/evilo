@@ -68,9 +68,11 @@ internal object EviloMotion {
     val NavigationEasing = CubicBezierEasing(0.48f, 0.19f, 0.10f, 1f)
     const val CapsuleSlideMillis = 260
     const val CapsuleSelectionMillis = 300
-    // A shared finish time prevents a second, trailing animation after a quick tab change.
-    val CapsuleLead = tween<Float>(CapsuleSelectionMillis, easing = CubicBezierEasing(0.34f, 0.20f, 0.08f, 1f))
-    val CapsuleFollow = tween<Float>(CapsuleSelectionMillis, easing = CubicBezierEasing(0.48f, 0.04f, 0.24f, 1f))
+    // Underdamped springs give the glass capsule elastic overshoot, trailing stretch, and a jelly settle.
+    val CapsuleLead = spring<Float>(dampingRatio = 0.56f, stiffness = 460f, visibilityThreshold = 0.001f)
+    val CapsuleFollow = spring<Float>(dampingRatio = 0.64f, stiffness = 290f, visibilityThreshold = 0.001f)
+    val CapsuleLift = spring<Float>(dampingRatio = 0.50f, stiffness = 520f, visibilityThreshold = 0.001f)
+    val CapsuleSquish = spring<Float>(dampingRatio = 0.36f, stiffness = 520f, visibilityThreshold = 0.001f)
     const val ComponentDurationMillis = 220
     const val ExitDurationMillis = 180
     const val SlowDurationMillis = 560
