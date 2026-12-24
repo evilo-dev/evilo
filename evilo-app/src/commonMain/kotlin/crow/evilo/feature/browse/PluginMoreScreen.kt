@@ -2,8 +2,10 @@ package crow.evilo.feature.browse
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -19,27 +21,35 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun PluginMoreScreen(state: PluginHomeState, dispatch: (PluginHomeIntent) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(EviloLayout.PagePadding),
-        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-        item { MoreEntry(onClick = { dispatch(PluginHomeIntent.ShowSettings()) }) {
-            EviloSettingContent(EviloIcons.Settings, stringResource(Res.string.settings_title), stringResource(Res.string.settings_description), descriptionMaxLines = 1) {
-                Icon(EviloIcons.ChevronRight, null)
-            }
-        } }
-        item { MoreEntry(onClick = { dispatch(PluginHomeIntent.ShowSources) }) {
-            EviloSettingContent(EviloIcons.Link, stringResource(Res.string.home_manage_sources),
-                stringResource(Res.string.settings_experience_sources_count, state.catalog.subscriptions.count { it.enabled }), descriptionMaxLines = 1) { Icon(EviloIcons.ChevronRight, null) }
-        } }
-        item { MoreEntry(onClick = { dispatch(PluginHomeIntent.ShowAbout) }) {
-            EviloSettingContent(EviloIcons.Info, stringResource(Res.string.settings_experience_about), stringResource(Res.string.settings_experience_about_summary), descriptionMaxLines = 1) {
-                Icon(EviloIcons.ChevronRight, null)
-            }
-        } }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val verticalPadding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+        val centered = (maxWidth - EviloLayout.ReaderMaxWidth) / 2
+        val horizontalPadding = if (centered > verticalPadding) centered else verticalPadding
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+        ) {
+            item { MoreEntry(onClick = { dispatch(PluginHomeIntent.ShowSettings()) }) {
+                EviloSettingContent(EviloIcons.Settings, stringResource(Res.string.settings_title), stringResource(Res.string.settings_description), descriptionMaxLines = 1) {
+                    Icon(EviloIcons.ChevronRight, null)
+                }
+            } }
+            item { MoreEntry(onClick = { dispatch(PluginHomeIntent.ShowSources) }) {
+                EviloSettingContent(EviloIcons.Link, stringResource(Res.string.home_manage_sources),
+                    stringResource(Res.string.settings_experience_sources_count, state.catalog.subscriptions.count { it.enabled }), descriptionMaxLines = 1) { Icon(EviloIcons.ChevronRight, null) }
+            } }
+            item { MoreEntry(onClick = { dispatch(PluginHomeIntent.ShowAbout) }) {
+                EviloSettingContent(EviloIcons.Info, stringResource(Res.string.settings_experience_about), stringResource(Res.string.settings_experience_about_summary), descriptionMaxLines = 1) {
+                    Icon(EviloIcons.ChevronRight, null)
+                }
+            } }
+        }
     }
 }
 
 @Composable
 private fun MoreEntry(onClick: () -> Unit, content: @Composable () -> Unit) {
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(EviloLayout.BorderWidth, MaterialTheme.colorScheme.outlineVariant), content = content)
 }
