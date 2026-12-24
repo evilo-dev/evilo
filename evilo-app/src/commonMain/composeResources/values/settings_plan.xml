@@ -2,6 +2,9 @@
     <string name="settings_plan_search_title">Search settings</string>
     <string name="settings_plan_search_submit">Search settings</string>
     <string name="settings_plan_search_close">Close settings search</string>
+    <string name="settings_plan_search_result_count">%1$d matching settings</string>
+    <string name="settings_plan_search_empty_title">No matching settings</string>
+    <string name="settings_plan_search_empty_hint">No settings match "%1$s". Try another keyword or clear the search.</string>
     <string name="settings_plan_theming_title">Theme</string>
     <string name="settings_plan_network_title">Network</string>
     <string name="settings_plan_section_path">%1$s - %2$s</string>

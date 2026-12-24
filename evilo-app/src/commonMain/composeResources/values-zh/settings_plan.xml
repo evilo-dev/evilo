@@ -2,6 +2,9 @@
     <string name="settings_plan_search_title">搜索设置</string>
     <string name="settings_plan_search_submit">搜索设置</string>
     <string name="settings_plan_search_close">关闭设置搜索</string>
+    <string name="settings_plan_search_result_count">找到 %1$d 项设置</string>
+    <string name="settings_plan_search_empty_title">没有匹配的设置</string>
+    <string name="settings_plan_search_empty_hint">未找到与「%1$s」匹配的设置项，请尝试其他关键词或清除搜索。</string>
     <string name="settings_plan_theming_title">主题</string>
     <string name="settings_plan_network_title">网络</string>
     <string name="settings_plan_section_path">%1$s - %2$s</string>
