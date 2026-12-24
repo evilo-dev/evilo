@@ -86,6 +86,7 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloInlineRetry
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
+import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.eviloTransitionInput
 import crow.evilo.ui.eviloVerticalEdgeFade
@@ -103,6 +104,8 @@ internal data class OrderedDetailChapter(
     val ordinal: Int,
 )
 
+internal const val DETAIL_CHAPTER_FILTER_THRESHOLD = 8
+
 internal fun orderDetailChapters(
     entries: List<ChapterEntry>,
     reversed: Boolean,
@@ -110,6 +113,23 @@ internal fun orderDetailChapters(
     entries.mapIndexed { index, entry -> OrderedDetailChapter(entry, index + 1) }
 } else {
     entries.indices.reversed().map { index -> OrderedDetailChapter(entries[index], index + 1) }
+}
+
+internal fun filterAndOrderDetailChapters(
+    entries: List<ChapterEntry>,
+    rawQuery: String,
+    reversed: Boolean,
+    useDisplayTitle: Boolean = false,
+): List<OrderedDetailChapter> {
+    val ordered = orderDetailChapters(entries, reversed)
+    val needle = rawQuery.trim()
+    if (needle.isEmpty()) return ordered
+    return ordered.filter { item ->
+        val title = if (useDisplayTitle) item.entry.displayTitle else item.entry.chapter.title
+        title.contains(needle, ignoreCase = true) ||
+            item.ordinal.toString().contains(needle) ||
+            item.ordinal.toString().padStart(2, '0').contains(needle)
+    }
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -181,9 +201,18 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     val chapterProjection = remember(state.chapters) { chapterGroups(state.chapters) }
     var selectedGroup by remember(item.id) { mutableStateOf<ChapterGroupId?>(null) }
     var chaptersReversed by remember(item.id) { mutableStateOf(false) }
+    var chapterQuery by remember(item.id) { mutableStateOf("") }
     val effectiveGroup = effectiveChapterGroup(chapterProjection.groups, selectedGroup)
     val chapters = remember(chapterProjection, effectiveGroup) { chapterProjection.entriesFor(effectiveGroup) }
-    val displayedChapters = remember(chapters, chaptersReversed) { orderDetailChapters(chapters, chaptersReversed) }
+    val showChapterFilter = chapters.size > DETAIL_CHAPTER_FILTER_THRESHOLD || chapterQuery.isNotEmpty()
+    val displayedChapters = remember(chapters, chapterQuery, chaptersReversed, effectiveGroup) {
+        filterAndOrderDetailChapters(
+            entries = chapters,
+            rawQuery = chapterQuery,
+            reversed = chaptersReversed,
+            useDisplayTitle = effectiveGroup != null,
+        )
+    }
     val orderChevronRotation by animateFloatAsState(
         targetValue = if (chaptersReversed) 180f else 0f,
         animationSpec = EviloMotion.componentSpec(),
@@ -425,6 +454,28 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 Text(stringResource(Res.string.downloads_select_done))
                             }
                         }
+                    }
+                }
+            }
+            if (showChapterFilter) item(key = "chapter-filter") {
+                EviloSearchField(
+                    value = chapterQuery,
+                    onValueChange = { chapterQuery = it },
+                    hint = stringResource(Res.string.reader_chapter_filter_hint),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = pagePadding),
+                    enabled = active && !state.busy,
+                    showHistory = false,
+                )
+            }
+            if (chapters.isNotEmpty() && displayedChapters.isEmpty() && chapterQuery.isNotBlank()) item(key = "chapter-filter-empty") {
+                EviloEmptyState(
+                    icon = EviloIcons.Search,
+                    title = stringResource(Res.string.reader_chapter_filter_empty),
+                    description = stringResource(Res.string.reader_chapter_filter_empty_hint, chapterQuery.trim()),
+                    modifier = Modifier.padding(horizontal = pagePadding),
+                ) {
+                    OutlinedButton(enabled = active, onClick = { chapterQuery = "" }) {
+                        Text(stringResource(Res.string.home_clear_filters))
                     }
                 }
             }

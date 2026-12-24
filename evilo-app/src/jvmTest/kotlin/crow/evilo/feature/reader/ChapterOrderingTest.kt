@@ -42,4 +42,27 @@ class ChapterOrderingTest {
         assertEquals(listOf(11, 10), reversed.map { it.entry.sourceIndex })
         assertEquals(listOf(2, 1), reversed.map { it.ordinal })
     }
+
+    @Test
+    fun filterAndOrderDetailChaptersFiltersByTitleAndOrdinalWhilePreservingTrueOrdinalsAndOrder() {
+        val chapters = listOf(
+            MediaChapter(itemId, "ch-1", "Prologue", "https://example.invalid/1"),
+            MediaChapter(itemId, "ch-2", "Forest Trial", "https://example.invalid/2"),
+            MediaChapter(itemId, "ch-3", "Final Forest", "https://example.invalid/3"),
+            MediaChapter(itemId, "ch-4", "Epilogue", "https://example.invalid/4"),
+        )
+        val entries = chapterGroups(chapters).entries
+
+        val byTitleReversed = filterAndOrderDetailChapters(entries, "  forest ", reversed = true)
+        assertEquals(listOf("ch-3", "ch-2"), byTitleReversed.map { it.entry.chapter.id })
+        assertEquals(listOf(3, 2), byTitleReversed.map { it.ordinal })
+        assertEquals(listOf(2, 1), byTitleReversed.map { it.entry.sourceIndex })
+
+        val byPaddedOrdinal = filterAndOrderDetailChapters(entries, "04", reversed = false)
+        assertEquals(listOf("ch-4"), byPaddedOrdinal.map { it.entry.chapter.id })
+        assertEquals(listOf(4), byPaddedOrdinal.map { it.ordinal })
+
+        val noMatch = filterAndOrderDetailChapters(entries, "nonexistent", reversed = false)
+        assertEquals(emptyList(), noMatch)
+    }
 }
