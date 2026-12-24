@@ -14,6 +14,11 @@
     <string name="settings_plan_libraries_empty_hint">应用内的依赖列表没有包含任何开源库。</string>
     <string name="settings_plan_license_expand">展开许可文本</string>
     <string name="settings_plan_license_collapse">收起许可文本</string>
+    <string name="settings_plan_libraries_search_hint">搜索开源库名称或协议</string>
+    <string name="settings_plan_libraries_count">共 %1$d 个开源库</string>
+    <string name="settings_plan_libraries_filtered_count">匹配 %1$d / %2$d 个开源库</string>
+    <string name="settings_plan_libraries_no_match_title">没有匹配的开源库</string>
+    <string name="settings_plan_libraries_no_match_hint">未找到与「%1$s」匹配的开源库或协议。</string>
     <string name="settings_plan_reader_images">图片布局</string>
     <string name="settings_plan_reader_spread_hint">仅在足够宽的图片视口中使用双页。窄窗口仍逐张显示原始页面。</string>
     <string name="settings_plan_reader_platform">设备控制</string>

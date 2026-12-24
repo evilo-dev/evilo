@@ -14,6 +14,11 @@
     <string name="settings_plan_libraries_empty_hint">The packaged dependency list does not contain any libraries.</string>
     <string name="settings_plan_license_expand">Show license text</string>
     <string name="settings_plan_license_collapse">Hide license text</string>
+    <string name="settings_plan_libraries_search_hint">Search libraries or licenses</string>
+    <string name="settings_plan_libraries_count">%1$d libraries</string>
+    <string name="settings_plan_libraries_filtered_count">Showing %1$d of %2$d libraries</string>
+    <string name="settings_plan_libraries_no_match_title">No matching libraries</string>
+    <string name="settings_plan_libraries_no_match_hint">No packaged libraries match "%1$s".</string>
     <string name="settings_plan_reader_images">Image layout</string>
     <string name="settings_plan_reader_spread_hint">Pairs are used only in sufficiently wide image viewports. Narrow windows keep one source page at a time.</string>
     <string name="settings_plan_reader_platform">Device controls</string>
