@@ -367,7 +367,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                             },
                         )
                     }
-                    if (canBatchDownload && work != null && downloadSession != null && downloadManager != null) {
+                    if (canBatchDownload) {
                         if (!selectingDownloads) {
                             OutlinedButton(
                                 enabled = active && !state.busy,

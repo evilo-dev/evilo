@@ -140,7 +140,7 @@ internal fun SettingsScreen(state: PluginHomeState, section: SettingsSection, ho
                 SettingsSection.DATA -> {
                     item(key = "data") { DataSettingsSection(pageDispatch) }
                 }
-                else -> Unit
+                SettingsSection.ROOT, SettingsSection.SECURITY, SettingsSection.ABOUT, SettingsSection.FONTS -> Unit
             }
         }
     }

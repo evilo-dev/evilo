@@ -459,8 +459,8 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
             host.publish(chromeKey, barOwner, if (useShellBar) barSpec else null)
         } else host?.remove(barOwner)
     }
-    val shellBarPublished = hosted && chromeKey != null &&
-        host?.entry(chromeKey)?.let { it.owner === barOwner && it.spec != null } == true
+    val shellBarPublished = hosted &&
+        host.entry(chromeKey)?.let { it.owner === barOwner && it.spec != null } == true
     // A single focus target survives AnimatedContent's incoming/outgoing copies.
     Box(modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent(escape)) {
     // Recreate the transition observer with the new session's SeekableTransitionState.

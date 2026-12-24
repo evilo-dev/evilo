@@ -197,7 +197,6 @@ internal fun <T> rememberEviloBackAction(state: EviloBackTransitionState<T>, cur
                         }
                     })
             }
-            Unit
         }
     }
 }

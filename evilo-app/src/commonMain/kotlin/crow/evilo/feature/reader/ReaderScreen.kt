@@ -333,7 +333,7 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             val targetKey = ReaderTtsKey(chapter.id, novelPosition.pageIndex, settings.ttsSpeechRatePercent)
             if (ttsSpokenKey == targetKey) return@LaunchedEffect
             ttsSpokenKey = targetKey
-            val fullText = chapterContent?.text.orEmpty()
+            val fullText = chapterContent.text.orEmpty()
             val slice = if (novelPosition.pageEnd > novelPosition.pageStart && novelPosition.pageEnd <= fullText.length) {
                 fullText.substring(novelPosition.pageStart, novelPosition.pageEnd)
             } else {

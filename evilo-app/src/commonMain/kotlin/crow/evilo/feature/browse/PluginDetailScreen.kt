@@ -90,7 +90,7 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
     val canBrowse = installed != null && entry.openBlock == null
     val source = state.catalog.subscriptions.firstOrNull { it.id == entry.sourceId }
     val blocked = pluginBlockLabel(choice?.block) ?: choice?.blocked
-    val canInstall = release != null && choice?.blocked == null && choice?.block == null && !sameRelease && state.canMutate
+    val canInstall = release != null && choice.blocked == null && choice.block == null && !sameRelease && state.canMutate
     var checkRequest by remember(entry.sourceId) { mutableStateOf(0) }
     var refreshRequested by remember(entry.sourceId) { mutableStateOf(false) }
     val check = state.catalog.sourceChecks[entry.sourceId]
