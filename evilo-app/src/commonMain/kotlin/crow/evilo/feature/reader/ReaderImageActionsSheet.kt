@@ -1,6 +1,14 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -22,7 +30,7 @@ import org.jetbrains.compose.resources.stringResource
 /** Menu entry never fetches. The first Save/Share tap prepares verified original bytes;
  * the second explicit tap invokes the platform operation with browser user activation intact.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ReaderImageActionsSheet(images: SessionImages, request: ImageRequest?, pageNumber: Int,
     chapterTitle: String, onDismiss: () -> Unit, onReload: () -> Unit) {
@@ -69,29 +77,77 @@ internal fun ReaderImageActionsSheet(images: SessionImages, request: ImageReques
             finally { exporting = false }
         }
     }
+    val busy = preparing || exporting
+    var lastFailure by remember(images, request) { mutableStateOf<ImageFailure?>(null) }
+    if (failure != null) lastFailure = failure
+    var lastResult by remember(images, request) { mutableStateOf<ImageExportResult?>(null) }
+    if (result != null) lastResult = result
     MaterialTheme(motionScheme = EviloMotion.SheetScheme) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetMaxWidth = EviloLayout.SheetMaxWidth,
+    ModalBottomSheet(
+        onDismissRequest = { if (!busy) onDismiss() },
+        sheetMaxWidth = EviloLayout.SheetMaxWidth,
+        sheetGesturesEnabled = !busy,
         containerColor = crow.evilo.ui.EviloSheetAppearance.containerColor,
         contentColor = crow.evilo.ui.EviloSheetAppearance.contentColor,
         scrimColor = crow.evilo.ui.EviloSheetAppearance.scrimColor,
         dragHandle = { crow.evilo.ui.EviloSheetAppearance.DragHandle() },
         tonalElevation = 0.dp,
-        properties = eviloSheetProperties(LocalEviloDarkTheme.current)) {
-        Column(Modifier.fillMaxWidth().padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+        properties = eviloSheetProperties(LocalEviloDarkTheme.current, dismissOnBack = !busy, dismissOnOutside = !busy),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .animateContentSize(EviloMotion.componentSpec())
+                .padding(EviloSpacing.Large),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+        ) {
             Text(stringResource(Res.string.image_info_page, pageNumber), style = MaterialTheme.typography.titleLarge)
-            if (preparing) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(stringResource(Res.string.image_actions_preparing)) }
-            if (prepared != null) Text(stringResource(Res.string.image_actions_prepared), style = MaterialTheme.typography.bodyMedium)
-            failure?.let { Text(imageFailureLabel(it), color = MaterialTheme.colorScheme.error) }
-            result?.let { Text(stringResource(when (it) {
-                ImageExportResult.COMPLETED -> Res.string.image_export_completed
-                ImageExportResult.PRESENTED -> Res.string.image_export_presented
-                ImageExportResult.CANCELLED -> Res.string.image_export_cancelled
-                ImageExportResult.NEEDS_ACTIVATION -> Res.string.image_export_activation
-                ImageExportResult.UNSUPPORTED -> Res.string.image_export_unsupported
-                ImageExportResult.FAILED -> Res.string.image_export_failed
-            }), color = if (it == ImageExportResult.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) }
-            val enabled = connected && request != null && !preparing && !exporting
-            Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            AnimatedVisibility(
+                visible = preparing,
+                enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text(stringResource(Res.string.image_actions_preparing))
+                }
+            }
+            AnimatedVisibility(
+                visible = prepared != null,
+                enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+            ) {
+                Text(stringResource(Res.string.image_actions_prepared), style = MaterialTheme.typography.bodyMedium)
+            }
+            AnimatedVisibility(
+                visible = failure != null,
+                enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+            ) {
+                lastFailure?.let { Text(imageFailureLabel(it), color = MaterialTheme.colorScheme.error) }
+            }
+            AnimatedVisibility(
+                visible = result != null,
+                enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+            ) {
+                lastResult?.let {
+                    Text(stringResource(when (it) {
+                        ImageExportResult.COMPLETED -> Res.string.image_export_completed
+                        ImageExportResult.PRESENTED -> Res.string.image_export_presented
+                        ImageExportResult.CANCELLED -> Res.string.image_export_cancelled
+                        ImageExportResult.NEEDS_ACTIVATION -> Res.string.image_export_activation
+                        ImageExportResult.UNSUPPORTED -> Res.string.image_export_unsupported
+                        ImageExportResult.FAILED -> Res.string.image_export_failed
+                    }), color = if (it == ImageExportResult.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                }
+            }
+            val enabled = connected && request != null && !busy
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+            ) {
                 if (service.capabilities.save) OutlinedButton(onClick = { export(ImageExportAction.SAVE) }, enabled = enabled) {
                     Icon(EviloIcons.Save, null)
                     Spacer(Modifier.width(EviloSpacing.Small))
@@ -104,13 +160,16 @@ internal fun ReaderImageActionsSheet(images: SessionImages, request: ImageReques
                 }
             }
             if (!service.capabilities.share) Text(stringResource(Res.string.image_actions_share_unavailable), style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                TextButton(onClick = { prepared = null; onReload(); onDismiss() }, enabled = connected && !preparing && !exporting) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+            ) {
+                TextButton(onClick = { prepared = null; onReload(); onDismiss() }, enabled = connected && !busy) {
                     Icon(EviloIcons.Refresh, null)
                     Spacer(Modifier.width(EviloSpacing.Small))
                     Text(stringResource(Res.string.image_actions_reload))
                 }
-                TextButton(onClick = { info = true }) {
+                TextButton(onClick = { info = true }, enabled = !busy) {
                     Icon(EviloIcons.Info, null)
                     Spacer(Modifier.width(EviloSpacing.Small))
                     Text(stringResource(Res.string.image_info_title))
