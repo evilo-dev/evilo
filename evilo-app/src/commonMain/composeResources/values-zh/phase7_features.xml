@@ -14,6 +14,13 @@
     <string name="category_save_failed">分类保存失败。</string>
     <string name="category_save">保存</string>
     <string name="category_duplicate_or_invalid">请输入不重复的分类名称（1–64 个字符）。</string>
+    <string name="category_empty_title">「%1$s」分类暂无作品</string>
+    <string name="category_empty_description">可在收藏作品菜单中将其加入此分类，或切换回全部查看。</string>
+    <string name="category_show_all">查看全部</string>
+    <string name="library_filter_hint">按标题或作者筛选</string>
+    <string name="library_filter_empty_title">没有匹配的作品</string>
+    <string name="library_filter_empty_description">当前已加载记录中没有匹配「%1$s」的作品。</string>
+    <string name="library_filter_count">匹配 %1$d / %2$d 项</string>
 
     <!-- Data settings: Backup & restore + Statistics -->
     <string name="settings_data">数据</string>

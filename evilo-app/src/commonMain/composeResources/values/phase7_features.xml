@@ -14,6 +14,13 @@
     <string name="category_save_failed">Could not save category changes.</string>
     <string name="category_save">Save</string>
     <string name="category_duplicate_or_invalid">Enter a unique name (1–64 characters).</string>
+    <string name="category_empty_title">No titles in "%1$s"</string>
+    <string name="category_empty_description">Assign favorites to this category from a work\'s menu, or switch back to All.</string>
+    <string name="category_show_all">Show all</string>
+    <string name="library_filter_hint">Filter by title or author</string>
+    <string name="library_filter_empty_title">No matching titles</string>
+    <string name="library_filter_empty_description">No loaded items match "%1$s".</string>
+    <string name="library_filter_count">Matching %1$d of %2$d</string>
 
     <!-- Data settings: Backup & restore + Statistics -->
     <string name="settings_data">Data</string>
