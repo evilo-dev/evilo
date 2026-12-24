@@ -1,0 +1,45 @@
+package crow.evilo.feature.reader
+
+import crow.evilo.model.MediaChapter
+import crow.evilo.model.MediaId
+import crow.evilo.model.MediaKind
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class ChapterOrderingTest {
+    private val itemId = MediaId("demo.plugin", MediaKind.MANGA, "manga-1")
+
+    @Test
+    fun orderDetailChaptersPreservesTrueOrdinalAndSourceIndexWhenReversed() {
+        val chapters = listOf(
+            MediaChapter(itemId, "ch-1", "Chapter 1", "https://example.invalid/1"),
+            MediaChapter(itemId, "ch-2", "Chapter 2", "https://example.invalid/2"),
+            MediaChapter(itemId, "ch-3", "Chapter 3", "https://example.invalid/3"),
+            MediaChapter(itemId, "ch-4", "Chapter 4", "https://example.invalid/4"),
+        )
+        val entries = chapterGroups(chapters).entries
+
+        val ascending = orderDetailChapters(entries, reversed = false)
+        assertEquals(listOf(0, 1, 2, 3), ascending.map { it.entry.sourceIndex })
+        assertEquals(listOf(1, 2, 3, 4), ascending.map { it.ordinal })
+
+        val descending = orderDetailChapters(entries, reversed = true)
+        assertEquals(listOf(3, 2, 1, 0), descending.map { it.entry.sourceIndex })
+        assertEquals(listOf(4, 3, 2, 1), descending.map { it.ordinal })
+        assertEquals("ch-4", descending.first().entry.chapter.id)
+        assertEquals("ch-1", descending.last().entry.chapter.id)
+    }
+
+    @Test
+    fun orderDetailChaptersHandlesGroupedSubsetAndEmptyList() {
+        assertEquals(emptyList(), orderDetailChapters(emptyList(), reversed = true))
+
+        val subset = listOf(
+            ChapterEntry(sourceIndex = 10, chapter = MediaChapter(itemId, "sp-1", "Extra 1", "https://example.invalid/10"), groupId = null, displayTitle = "Extra 1"),
+            ChapterEntry(sourceIndex = 11, chapter = MediaChapter(itemId, "sp-2", "Extra 2", "https://example.invalid/11"), groupId = null, displayTitle = "Extra 2"),
+        )
+        val reversed = orderDetailChapters(subset, reversed = true)
+        assertEquals(listOf(11, 10), reversed.map { it.entry.sourceIndex })
+        assertEquals(listOf(2, 1), reversed.map { it.ordinal })
+    }
+}

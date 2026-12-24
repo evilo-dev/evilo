@@ -3,6 +3,7 @@ package crow.evilo.feature.reader
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -30,11 +31,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -58,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.layout
@@ -94,6 +97,20 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+
+internal data class OrderedDetailChapter(
+    val entry: ChapterEntry,
+    val ordinal: Int,
+)
+
+internal fun orderDetailChapters(
+    entries: List<ChapterEntry>,
+    reversed: Boolean,
+): List<OrderedDetailChapter> = if (!reversed) {
+    entries.mapIndexed { index, entry -> OrderedDetailChapter(entry, index + 1) }
+} else {
+    entries.indices.reversed().map { index -> OrderedDetailChapter(entries[index], index + 1) }
+}
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -163,8 +180,15 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     val listState = rememberLazyListState()
     val chapterProjection = remember(state.chapters) { chapterGroups(state.chapters) }
     var selectedGroup by remember(item.id) { mutableStateOf<ChapterGroupId?>(null) }
+    var chaptersReversed by remember(item.id) { mutableStateOf(false) }
     val effectiveGroup = effectiveChapterGroup(chapterProjection.groups, selectedGroup)
     val chapters = remember(chapterProjection, effectiveGroup) { chapterProjection.entriesFor(effectiveGroup) }
+    val displayedChapters = remember(chapters, chaptersReversed) { orderDetailChapters(chapters, chaptersReversed) }
+    val orderChevronRotation by animateFloatAsState(
+        targetValue = if (chaptersReversed) 180f else 0f,
+        animationSpec = EviloMotion.componentSpec(),
+        label = "detail-chapter-order-chevron",
+    )
     val headerKey = Triple(item.id, state.listOrigin, LocalMediaCoverTransitionContext.current?.sourceKey)
     // Compact controls live in the fixed AppBar; the cover and its controls stay here.
     val effectiveHeaderMode = if (item.coverUrl.isNullOrBlank()) DetailHeaderMode.COMPACT else headerMode
@@ -313,69 +337,93 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                         fadeOutSpec = EviloMotion.exitSpec()),
                     enabled = active && !state.busy, horizontalPadding = pagePadding)
             }
-            if (!video && work != null && downloadSession != null && downloadManager != null &&
-                chapters.isNotEmpty() && !needsAccess) item(key = "offline-downloads-bar") {
+            val canBatchDownload = !video && work != null && downloadSession != null && downloadManager != null && !needsAccess
+            if (chapters.isNotEmpty() && (chapters.size > 1 || canBatchDownload)) item(key = "chapter-actions-bar") {
                 val enqueuedToast = stringResource(Res.string.downloads_enqueued_toast, 0)
                 androidx.compose.foundation.layout.FlowRow(
                     Modifier.padding(horizontal = pagePadding),
                     horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                 ) {
-                    if (!selectingDownloads) {
-                        OutlinedButton(
+                    if (chapters.size > 1) {
+                        FilterChip(
+                            selected = chaptersReversed,
                             enabled = active && !state.busy,
-                            onClick = {
-                                val missing = chapters
-                                    .filter { it.chapter.id !in downloadedIds }
-                                    .map { it.sourceIndex to it.chapter }
-                                val count = downloadManager.enqueue(
-                                    work.key, sourceName, item, missing, downloadSession,
-                                    retainSession = retainDownloadSession,
+                            onClick = { chaptersReversed = !chaptersReversed },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        if (chaptersReversed) Res.string.reader_chapter_order_desc
+                                        else Res.string.reader_chapter_order_asc,
+                                    ),
                                 )
-                                if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
                             },
-                        ) {
-                            Icon(EviloIcons.Download, null)
-                            Spacer(Modifier.width(EviloSpacing.Small))
-                            Text(stringResource(Res.string.downloads_download_all))
-                        }
-                        TextButton(
-                            enabled = active && !state.busy,
-                            onClick = {
-                                selectingDownloads = true
-                                selectedDownloadIds = emptySet()
-                            },
-                        ) {
-                            Text(stringResource(Res.string.downloads_select_mode))
-                        }
-                    } else {
-                        OutlinedButton(
-                            enabled = active && !state.busy && selectedDownloadIds.isNotEmpty(),
-                            onClick = {
-                                val chosen = chapters
-                                    .filter { it.chapter.id in selectedDownloadIds }
-                                    .map { it.sourceIndex to it.chapter }
-                                val count = downloadManager.enqueue(
-                                    work.key, sourceName, item, chosen, downloadSession,
-                                    retainSession = retainDownloadSession,
+                            leadingIcon = {
+                                Icon(
+                                    EviloIcons.Down,
+                                    null,
+                                    Modifier.size(EviloLayout.InlineIconSize).graphicsLayer { rotationZ = orderChevronRotation },
                                 )
-                                if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
-                                selectingDownloads = false
-                                selectedDownloadIds = emptySet()
                             },
-                        ) {
-                            Icon(EviloIcons.Download, null)
-                            Spacer(Modifier.width(EviloSpacing.Small))
-                            Text(stringResource(Res.string.downloads_download_selected, selectedDownloadIds.size))
-                        }
-                        TextButton(
-                            enabled = active,
-                            onClick = {
-                                selectingDownloads = false
-                                selectedDownloadIds = emptySet()
-                            },
-                        ) {
-                            Text(stringResource(Res.string.downloads_select_done))
+                        )
+                    }
+                    if (canBatchDownload && work != null && downloadSession != null && downloadManager != null) {
+                        if (!selectingDownloads) {
+                            OutlinedButton(
+                                enabled = active && !state.busy,
+                                onClick = {
+                                    val missing = chapters
+                                        .filter { it.chapter.id !in downloadedIds }
+                                        .map { it.sourceIndex to it.chapter }
+                                    val count = downloadManager.enqueue(
+                                        work.key, sourceName, item, missing, downloadSession,
+                                        retainSession = retainDownloadSession,
+                                    )
+                                    if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
+                                },
+                            ) {
+                                Icon(EviloIcons.Download, null)
+                                Spacer(Modifier.width(EviloSpacing.Small))
+                                Text(stringResource(Res.string.downloads_download_all))
+                            }
+                            TextButton(
+                                enabled = active && !state.busy,
+                                onClick = {
+                                    selectingDownloads = true
+                                    selectedDownloadIds = emptySet()
+                                },
+                            ) {
+                                Text(stringResource(Res.string.downloads_select_mode))
+                            }
+                        } else {
+                            OutlinedButton(
+                                enabled = active && !state.busy && selectedDownloadIds.isNotEmpty(),
+                                onClick = {
+                                    val chosen = chapters
+                                        .filter { it.chapter.id in selectedDownloadIds }
+                                        .map { it.sourceIndex to it.chapter }
+                                    val count = downloadManager.enqueue(
+                                        work.key, sourceName, item, chosen, downloadSession,
+                                        retainSession = retainDownloadSession,
+                                    )
+                                    if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
+                                    selectingDownloads = false
+                                    selectedDownloadIds = emptySet()
+                                },
+                            ) {
+                                Icon(EviloIcons.Download, null)
+                                Spacer(Modifier.width(EviloSpacing.Small))
+                                Text(stringResource(Res.string.downloads_download_selected, selectedDownloadIds.size))
+                            }
+                            TextButton(
+                                enabled = active,
+                                onClick = {
+                                    selectingDownloads = false
+                                    selectedDownloadIds = emptySet()
+                                },
+                            ) {
+                                Text(stringResource(Res.string.downloads_select_done))
+                            }
                         }
                     }
                 }
@@ -395,7 +443,8 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     }
                 }
             }
-            itemsIndexed(chapters, contentType = { _, _ -> "chapter" }, key = { _, entry -> "${entry.sourceIndex}:${entry.chapter.id}" }) { index, entry ->
+            items(displayedChapters, contentType = { "chapter" }, key = { "${it.entry.sourceIndex}:${it.entry.chapter.id}" }) { ordered ->
+                val entry = ordered.entry
                 val chapter = entry.chapter
                 val bookmark = work?.let { chapter.libraryBookmarkFor(it.key) }
                 val rowEnabled = active && !state.busy
@@ -428,7 +477,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                             .heightIn(min = EviloLayout.MinimumTouchTarget).padding(EviloSpacing.Large),
                             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalAlignment = Alignment.CenterVertically) {
                             Surface(shape = MaterialTheme.shapes.small, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
-                                Text((index + 1).toString().padStart(2, '0'),
+                                Text(ordered.ordinal.toString().padStart(2, '0'),
                                     Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall), style = MaterialTheme.typography.labelMedium)
                             }
                             EviloEllipsisText(if (effectiveGroup == null) chapter.title else entry.displayTitle,
