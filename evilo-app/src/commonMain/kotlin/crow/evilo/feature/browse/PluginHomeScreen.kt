@@ -5,11 +5,13 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -50,6 +52,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.RadioButton
@@ -830,8 +833,11 @@ private fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, disp
                                 onClear = { history.clear(crow.evilo.search.SearchHistoryScope.Browse) }, enabled = enabled)
                         }
                     }
-                    sourceId?.let { Text(sourceName(state, it), style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    BrowseSelectedSourceChip(
+                        sourceName = sourceId?.let { sourceName(state, it) },
+                        enabled = enabled,
+                        onClear = { dispatch(PluginHomeIntent.SelectBrowseSource(null)) },
+                    )
                     if (state.browse.hiddenNsfw > 0) {
                         Text(stringResource(Res.string.home_hidden_nsfw, state.browse.hiddenNsfw), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -862,6 +868,41 @@ private fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, disp
             }
             if (state.browse.count == 0) item(span = { GridItemSpan(maxLineSpan) }) { BrowseEmptyState(state, dispatch, enabled, displayedKind) }
         }
+    }
+}
+
+@Composable
+internal fun BrowseSelectedSourceChip(
+    sourceName: String?,
+    enabled: Boolean,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var displayedName by remember { mutableStateOf(sourceName) }
+    if (sourceName != null) displayedName = sourceName
+    AnimatedVisibility(
+        visible = sourceName != null,
+        modifier = modifier,
+        enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+        exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+    ) {
+        val label = displayedName ?: return@AnimatedVisibility
+        val clearDescription = stringResource(Res.string.browse_all_sources)
+        InputChip(
+            selected = true,
+            onClick = onClear,
+            enabled = enabled,
+            label = {
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
+            trailingIcon = {
+                Icon(
+                    EviloIcons.Close,
+                    contentDescription = clearDescription,
+                    modifier = Modifier.size(16.dp),
+                )
+            },
+        )
     }
 }
 
