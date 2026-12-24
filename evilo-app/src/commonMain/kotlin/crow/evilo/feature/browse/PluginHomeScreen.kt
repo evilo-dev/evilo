@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +43,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -92,6 +95,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -1064,24 +1068,71 @@ internal fun PluginAvatar(name: String, url: String, allowHttp: Boolean, images:
 
 @Composable
 private fun BrowseSourcesDialog(state: PluginHomeState, dispatch: (PluginHomeIntent) -> Unit) {
-    AlertDialog(onDismissRequest = { dispatch(PluginHomeIntent.DismissOverlay) }, title = { Text(stringResource(Res.string.browse_filter_source)) },
+    AlertDialog(
+        onDismissRequest = { dispatch(PluginHomeIntent.DismissOverlay) },
+        title = { Text(stringResource(Res.string.browse_filter_source)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Surface(onClick = { dispatch(PluginHomeIntent.SelectBrowseSource(null)) }, color = Color.Transparent) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(state.browseSourceId == null, onClick = null)
-                        Text(stringResource(Res.string.browse_all_sources))
-                    }
-                }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+            ) {
+                BrowseSourceOptionRow(
+                    label = stringResource(Res.string.browse_all_sources),
+                    selected = state.browseSourceId == null,
+                    onClick = { dispatch(PluginHomeIntent.SelectBrowseSource(null)) },
+                )
                 state.catalog.subscriptions.filter { it.enabled }.forEach { source ->
-                    Surface(onClick = { dispatch(PluginHomeIntent.SelectBrowseSource(source.id)) }, color = Color.Transparent) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(state.browseSourceId == source.id, onClick = null)
-                            Text(sourceName(state, source.id), style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
+                    BrowseSourceOptionRow(
+                        label = sourceName(state, source.id),
+                        selected = state.browseSourceId == source.id,
+                        onClick = { dispatch(PluginHomeIntent.SelectBrowseSource(source.id)) },
+                    )
                 }
             }
-        }, confirmButton = {}, dismissButton = { TextButton(onClick = { dispatch(PluginHomeIntent.DismissOverlay) }) { Text(stringResource(Res.string.home_cancel)) } })
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = { dispatch(PluginHomeIntent.DismissOverlay) }) {
+                Text(stringResource(Res.string.home_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun BrowseSourceOptionRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f) else Color.Transparent,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = EviloLayout.MinimumTouchTarget)
+                .padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+        ) {
+            RadioButton(selected = selected, onClick = null)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
 }
 
