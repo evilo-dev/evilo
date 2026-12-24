@@ -50,6 +50,12 @@
     <string name="stats_duration_minutes">%1$d 分钟</string>
     <string name="stats_duration_seconds">%1$d 秒</string>
     <string name="stats_kind_detail">%1$s · %2$d 章/集 · %3$d 次会话</string>
+    <string name="stats_today">今天</string>
+    <string name="stats_tap_bar_hint">点击柱条查看当日详情</string>
+    <string name="stats_day_detail">%1$s · %2$s · %3$d 章/集</string>
+    <string name="stats_day_empty">%1$s · 无记录</string>
+    <string name="stats_cleared">阅读统计已清空。</string>
+    <string name="stats_clear_failed">清空阅读统计失败。</string>
 
     <!-- Multi-plugin aggregated search -->
     <string name="global_search_title">多插件聚合搜索</string>

@@ -1,24 +1,30 @@
 package crow.evilo.feature.library
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -37,10 +43,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.mediaKindLabel
@@ -50,6 +61,7 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
+import crow.evilo.ui.LocalEviloToastState
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -60,13 +72,18 @@ internal fun ReadingStatsScreen(
     library: MediaLibraryStore,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    todayProvider: () -> String = { Clock.System.now().toEpochMilliseconds().libraryDay() },
 ) {
     val stats by remember(library) { library.readingStats(90) }.collectAsState(emptyList())
-    val today = remember { Clock.System.now().toEpochMilliseconds().libraryDay() }
+    val today = remember(stats) { todayProvider() }
     val summary = remember(stats, today) { summarizeReadingStats(stats, today, recentDayCount = 14) }
     val scope = rememberCoroutineScope()
+    val toasts = LocalEviloToastState.current
+    val clearedMessage = stringResource(Res.string.stats_cleared)
+    val clearFailedMessage = stringResource(Res.string.stats_clear_failed)
     var confirmClear by remember { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
+    var selectedDayKey by rememberSaveable { mutableStateOf<String?>(null) }
     val colors = MaterialTheme.colorScheme
 
     AnimatedContent(
@@ -172,6 +189,24 @@ internal fun ReadingStatsScreen(
                             val maxDuration = summary.recentDays.maxOfOrNull { it.durationMillis }.let { if (it == null || it <= 0L) 1L else it }
                             var barsRevealed by remember { mutableStateOf(false) }
                             LaunchedEffect(Unit) { barsRevealed = true }
+                            val selectedDay = summary.recentDays.firstOrNull { it.day == selectedDayKey }
+                            val todayLabel = stringResource(Res.string.stats_today)
+                            val detailText = when {
+                                selectedDay == null -> stringResource(Res.string.stats_tap_bar_hint)
+                                selectedDay.durationMillis > 0L || selectedDay.chaptersCompleted > 0 -> {
+                                    val dayLabel = if (selectedDay.day == today) "${selectedDay.day} ($todayLabel)" else selectedDay.day
+                                    stringResource(
+                                        Res.string.stats_day_detail,
+                                        dayLabel,
+                                        formatStatDuration(selectedDay.durationMillis),
+                                        selectedDay.chaptersCompleted,
+                                    )
+                                }
+                                else -> {
+                                    val dayLabel = if (selectedDay.day == today) "${selectedDay.day} ($todayLabel)" else selectedDay.day
+                                    stringResource(Res.string.stats_day_empty, dayLabel)
+                                }
+                            }
                             Surface(
                                 shape = MaterialTheme.shapes.large,
                                 color = colors.surface,
@@ -179,13 +214,24 @@ internal fun ReadingStatsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Column(Modifier.fillMaxWidth().padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-                                    Text(stringResource(Res.string.stats_recent_14_days), style = MaterialTheme.typography.titleMedium)
+                                    Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                                        Text(stringResource(Res.string.stats_recent_14_days), style = MaterialTheme.typography.titleMedium)
+                                        EviloAnimatedText(
+                                            text = detailText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (selectedDay != null) colors.primary else colors.onSurfaceVariant,
+                                            label = "stats-selected-day",
+                                        )
+                                    }
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().height(128.dp),
+                                        modifier = Modifier.fillMaxWidth().height(136.dp),
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         verticalAlignment = Alignment.Bottom,
                                     ) {
                                         summary.recentDays.forEach { day ->
+                                            val isSelected = selectedDay?.day == day.day
+                                            val isToday = day.day == today
+                                            val hasActivity = day.durationMillis > 0L || day.chaptersCompleted > 0
                                             val fraction = (day.durationMillis.toFloat() / maxDuration.toFloat()).coerceIn(0f, 1f)
                                             val targetHeight = if (barsRevealed && day.durationMillis > 0L) (fraction * 96f).coerceAtLeast(6f).dp else 2.dp
                                             val animatedHeight by animateDpAsState(
@@ -193,22 +239,68 @@ internal fun ReadingStatsScreen(
                                                 animationSpec = EviloMotion.spatialSpec(),
                                                 label = "stats-bar-${day.day}",
                                             )
+                                            val targetBarColor = when {
+                                                isSelected && hasActivity -> colors.primary
+                                                isSelected -> colors.secondary
+                                                selectedDay != null && hasActivity -> colors.primary.copy(alpha = 0.42f)
+                                                hasActivity -> colors.primary
+                                                else -> colors.outlineVariant
+                                            }
+                                            val barColor by animateColorAsState(
+                                                targetValue = targetBarColor,
+                                                animationSpec = EviloMotion.componentSpec(),
+                                                label = "stats-bar-color-${day.day}",
+                                            )
+                                            val barDescription = if (hasActivity) {
+                                                stringResource(
+                                                    Res.string.stats_day_detail,
+                                                    if (isToday) "${day.day} ($todayLabel)" else day.day,
+                                                    formatStatDuration(day.durationMillis),
+                                                    day.chaptersCompleted,
+                                                )
+                                            } else {
+                                                stringResource(
+                                                    Res.string.stats_day_empty,
+                                                    if (isToday) "${day.day} ($todayLabel)" else day.day,
+                                                )
+                                            }
                                             Column(
-                                                modifier = Modifier.weight(1f),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
+                                                    .clip(MaterialTheme.shapes.small)
+                                                    .clickable(enabled = enabled, role = Role.Button) {
+                                                        selectedDayKey = if (isSelected) null else day.day
+                                                    }
+                                                    .semantics {
+                                                        contentDescription = barDescription
+                                                        selected = isSelected
+                                                    },
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.Bottom,
                                             ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .fillMaxWidth(0.7f)
+                                                        .fillMaxWidth(0.72f)
                                                         .height(animatedHeight)
                                                         .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                                                        .background(if (day.durationMillis > 0L) colors.primary else colors.outlineVariant),
+                                                        .background(barColor),
                                                 )
+                                                Spacer(Modifier.height(4.dp))
                                                 Text(
                                                     text = day.day.takeLast(2),
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = colors.onSurfaceVariant,
+                                                    color = if (isSelected || isToday) colors.primary else colors.onSurfaceVariant,
+                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .padding(top = 2.dp)
+                                                        .size(4.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            if (isToday) colors.primary
+                                                            else androidx.compose.ui.graphics.Color.Transparent,
+                                                        ),
                                                 )
                                             }
                                         }
@@ -246,11 +338,14 @@ internal fun ReadingStatsScreen(
                         scope.launch {
                             try {
                                 library.clearReadingStats()
+                                selectedDayKey = null
                                 confirmClear = false
+                                toasts.show(clearedMessage)
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (_: Exception) {
                                 confirmClear = false
+                                toasts.show(clearFailedMessage, error = true)
                             } finally {
                                 clearing = false
                             }

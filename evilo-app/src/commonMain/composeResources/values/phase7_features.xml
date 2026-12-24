@@ -50,6 +50,12 @@
     <string name="stats_duration_minutes">%1$dm</string>
     <string name="stats_duration_seconds">%1$ds</string>
     <string name="stats_kind_detail">%1$s · %2$d chapters · %3$d sessions</string>
+    <string name="stats_today">Today</string>
+    <string name="stats_tap_bar_hint">Tap a bar to view daily details</string>
+    <string name="stats_day_detail">%1$s · %2$s · %3$d chapters</string>
+    <string name="stats_day_empty">%1$s · No activity</string>
+    <string name="stats_cleared">Reading statistics cleared.</string>
+    <string name="stats_clear_failed">Could not clear reading statistics.</string>
 
     <!-- Multi-plugin aggregated search -->
     <string name="global_search_title">Search all plugins</string>
