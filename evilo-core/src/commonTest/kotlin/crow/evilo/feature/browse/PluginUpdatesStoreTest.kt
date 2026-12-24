@@ -135,6 +135,10 @@ class PluginUpdatesStoreTest {
                 assertEquals(2L, installedVersions["official.plugin"])
                 assertEquals(2L, installedVersions["third.plugin"])
                 assertEquals(1L, installedVersions["rotated.plugin"])
+
+                // Dismissing completed progress clears the summary banner cleanly.
+                updatesStore.dismissProgress()
+                assertEquals(PluginBatchUpdateProgress(), updatesStore.state.value.progress)
             } finally {
                 updatesStore.close()
                 controller.close()
