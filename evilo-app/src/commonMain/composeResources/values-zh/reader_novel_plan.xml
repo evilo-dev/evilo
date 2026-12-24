@@ -59,4 +59,9 @@
     <string name="reader_current_chapter">当前章节</string>
     <string name="reader_last_page">本章末页</string>
     <string name="reader_resume_action">继续阅读</string>
+    <string name="reader_chapter_filter_hint">搜索章节标题或序号</string>
+    <string name="reader_chapter_order_asc">正序</string>
+    <string name="reader_chapter_order_desc">倒序</string>
+    <string name="reader_chapter_filter_empty">没有匹配的章节</string>
+    <string name="reader_chapter_filter_empty_hint">没有匹配「%1$s」的章节。</string>
 </resources>

@@ -59,4 +59,9 @@
     <string name="reader_current_chapter">Current chapter</string>
     <string name="reader_last_page">Last page of chapter</string>
     <string name="reader_resume_action">Resume reading</string>
+    <string name="reader_chapter_filter_hint">Search chapters or number</string>
+    <string name="reader_chapter_order_asc">Oldest first</string>
+    <string name="reader_chapter_order_desc">Newest first</string>
+    <string name="reader_chapter_filter_empty">No matching chapters</string>
+    <string name="reader_chapter_filter_empty_hint">No chapters match "%1$s".</string>
 </resources>
