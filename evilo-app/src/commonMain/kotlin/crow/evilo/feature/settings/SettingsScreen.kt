@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.selection.toggleable
@@ -27,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.PluginHomeIntent
 import crow.evilo.feature.browse.PluginHomeState
@@ -80,9 +83,7 @@ internal fun SettingsScreen(state: PluginHomeState, section: SettingsSection, ho
         SettingsSection.SECURITY -> AppSafetyScreen()
         SettingsSection.ABOUT -> AppAboutScreen(host, pageDispatch)
         SettingsSection.FONTS -> FontSettingsScreen()
-        else -> LazyColumn(Modifier.fillMaxSize(), state = rememberSettingsListState(settingsLazyKeys(section)),
-            contentPadding = PaddingValues(EviloLayout.PagePadding),
-            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
+        else -> SettingsDetailList(state = rememberSettingsListState(settingsLazyKeys(section))) {
             when (section) {
                 SettingsSection.BROWSE -> {
                     // A heading above a single row, or one repeating the toolbar title, is redundant.
@@ -150,13 +151,42 @@ internal fun SettingsScreen(state: PluginHomeState, section: SettingsSection, ho
 internal val settingsHomeSections = listOf(SettingsSection.APPEARANCE, SettingsSection.BROWSE,
     SettingsSection.PLUGINS, SettingsSection.IMAGES, SettingsSection.DATA, SettingsSection.SECURITY)
 
+internal fun settingsHorizontalPadding(
+    viewportWidth: Dp,
+    maxContentWidth: Dp = EviloLayout.ReaderMaxWidth,
+): Dp {
+    val base = if (viewportWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+    val centered = (viewportWidth - maxContentWidth) / 2
+    return if (centered > base) centered else base
+}
+
+@Composable
+internal fun SettingsDetailList(
+    state: LazyListState,
+    content: LazyListScope.() -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val verticalPadding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+        val horizontalPadding = settingsHorizontalPadding(maxWidth, EviloLayout.ReaderMaxWidth)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = state,
+            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+            content = content,
+        )
+    }
+}
+
 @Composable
 private fun SettingsHome(dispatch: (PluginHomeIntent) -> Unit) {
     val active = LocalEviloPageActive.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
-        val columns = if (maxWidth - padding * 2 >= EviloLayout.SettingsCardMinWidth * 2 + EviloSpacing.Large) 2 else 1
-        LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize(), contentPadding = PaddingValues(padding),
+        val verticalPadding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+        val horizontalPadding = settingsHorizontalPadding(maxWidth, EviloLayout.ContentMaxWidth)
+        val columns = if (maxWidth - horizontalPadding * 2 >= EviloLayout.SettingsCardMinWidth * 2 + EviloSpacing.Large) 2 else 1
+        LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
             settingsHomeSections.forEach { section -> item(key = section.name) {
                 Surface(onClick = { if (active) dispatch(PluginHomeIntent.ShowSettings(section)) },
@@ -206,8 +236,7 @@ internal fun SettingsDetailGroup(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 internal fun AppSafetyScreen() {
-    LazyColumn(Modifier.fillMaxSize(), state = rememberSettingsListState(settingsLazyKeys(SettingsSection.SECURITY)),
-        contentPadding = PaddingValues(EviloLayout.PagePadding), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
+    SettingsDetailList(state = rememberSettingsListState(settingsLazyKeys(SettingsSection.SECURITY))) {
         item(key = "security") { SettingsDetailGroup {
             SettingsSearchAnchor("security.signatures") { EviloSettingContent(EviloIcons.Shield,
                 stringResource(Res.string.settings_experience_signature_title), stringResource(Res.string.settings_experience_signature_summary)) }
@@ -227,8 +256,7 @@ internal fun AppAboutScreen(host: HostDescriptor, dispatch: (PluginHomeIntent) -
         try { uri.openUri(url) }
         catch (failure: Exception) { toasts.show((failure.message ?: failure.toString()).take(500), title = errorTitle, error = true) }
     }
-    LazyColumn(Modifier.fillMaxSize(), state = rememberSettingsListState(settingsLazyKeys(SettingsSection.ABOUT)),
-        contentPadding = PaddingValues(EviloLayout.PagePadding), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
+    SettingsDetailList(state = rememberSettingsListState(settingsLazyKeys(SettingsSection.ABOUT))) {
         item(key = "about") { SettingsDetailGroup {
             SettingsSearchAnchor("about.version") { EviloSettingContent(EviloIcons.Info, stringResource(Res.string.app_name),
                 stringResource(Res.string.settings_experience_app_version, host.appVersion)) }
