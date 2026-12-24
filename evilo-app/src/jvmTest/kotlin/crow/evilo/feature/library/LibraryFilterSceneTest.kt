@@ -49,6 +49,19 @@ class LibraryFilterSceneTest {
     }
 
     @Test
+    fun matchesUpdateFilterMatchesTitleAuthorsAndChapter() {
+        val key = MediaLibraryWorkKey("src", MediaId("demo", MediaKind.MANGA, "w1"), "a".repeat(64))
+        val work = MediaLibraryWorkSnapshot(key, "Starlight Odyssey", listOf("Hana Sato"))
+        val update = MediaLibraryUpdate(work, MediaLibraryChapter("ep-99", "Final Horizon"), discoveredAtEpochMillis = 2000L)
+        assertTrue(matchesUpdateFilter(update, ""))
+        assertTrue(matchesUpdateFilter(update, "starlight"))
+        assertTrue(matchesUpdateFilter(update, "hana"))
+        assertTrue(matchesUpdateFilter(update, "horizon"))
+        assertTrue(matchesUpdateFilter(update, "ep-99"))
+        assertFalse(matchesUpdateFilter(update, "unmatched"))
+    }
+
+    @Test
     fun bookmarksTabRendersFilterFieldWhenPopulated() = runTest {
         val emptyStore = MemoryMediaLibraryStore()
         val populatedStore = MemoryMediaLibraryStore()

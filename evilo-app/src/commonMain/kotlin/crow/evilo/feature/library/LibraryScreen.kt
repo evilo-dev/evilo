@@ -164,6 +164,14 @@ internal fun matchesBookmarkFilter(entry: MediaLibraryBookmark, rawQuery: String
         entry.chapter.id.contains(needle, ignoreCase = true)
 }
 
+internal fun matchesUpdateFilter(entry: MediaLibraryUpdate, rawQuery: String): Boolean {
+    val needle = rawQuery.trim()
+    if (needle.isEmpty()) return true
+    return matchesLibraryFilter(entry.work, needle) ||
+        entry.chapter.title.contains(needle, ignoreCase = true) ||
+        entry.chapter.id.contains(needle, ignoreCase = true)
+}
+
 @Composable
 private fun MyHistory(
     kind: MediaKind,
@@ -529,9 +537,13 @@ private fun MyUpdates(
     val query = rememberWindowQuery(library, kind, paging) { limit ->
         library.updatesWindow(kind, limit)
     }
+    var filterQuery by rememberSaveable(kind) { mutableStateOf("") }
     val rows = query.page?.rows.orEmpty()
+    val filteredRows = remember(rows, filterQuery) {
+        if (filterQuery.isBlank()) rows else rows.filter { matchesUpdateFilter(it, filterQuery) }
+    }
     val zone = TimeZone.currentSystemDefault()
-    val groups = remember(rows, zone) { rows.groupBy { it.discoveredAtEpochMillis.libraryDay(zone) } }
+    val groups = remember(filteredRows, zone) { filteredRows.groupBy { it.discoveredAtEpochMillis.libraryDay(zone) } }
     var showFailures by rememberSaveable { mutableStateOf(false) }
     val hasStatusBanner = refresh.running || refresh.otherCheckRunning ||
         refresh.newChapterCount != null || refresh.failureCount != null ||
@@ -553,7 +565,21 @@ private fun MyUpdates(
                     )
                 }
             }
-            myCount("updates", query.page)
+            if (rows.isNotEmpty() || filterQuery.isNotEmpty()) item("updates-filter") {
+                EviloSearchField(
+                    value = filterQuery,
+                    onValueChange = { filterQuery = it },
+                    hint = stringResource(Res.string.library_filter_hint),
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = enabled,
+                    showHistory = false,
+                )
+            }
+            if (filterQuery.isNotBlank() && rows.isNotEmpty()) item("updates-filter-count") {
+                MyCaption(stringResource(Res.string.library_filter_count, filteredRows.size, rows.size))
+            } else {
+                myCount("updates", query.page)
+            }
             if (rows.isEmpty() && !query.loading && !query.failed && !refresh.running) item("updates-empty") {
                 EviloEmptyState(
                     icon = EviloIcons.Updates,
@@ -571,6 +597,16 @@ private fun MyUpdates(
                         }
                     },
                 )
+            } else if (rows.isNotEmpty() && filteredRows.isEmpty()) item("updates-filter-empty") {
+                EviloEmptyState(
+                    icon = EviloIcons.Search,
+                    title = stringResource(Res.string.library_filter_empty_title),
+                    description = stringResource(Res.string.library_filter_empty_description, filterQuery.trim()),
+                ) {
+                    OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
+                        Text(stringResource(Res.string.home_clear_filters))
+                    }
+                }
             }
             groups.forEach { (day, entries) ->
                 item("updates-day:$day") {
