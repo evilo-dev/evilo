@@ -53,6 +53,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.backhandler.PredictiveBackHandler
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -85,6 +88,34 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 private enum class AnimeInfoTab { EPISODES, COMMENTS }
+
+internal enum class AnimePlayerKeyAction {
+    EXIT_FULLSCREEN,
+    TOGGLE_PLAY_PAUSE,
+    SEEK_BACKWARD,
+    SEEK_FORWARD,
+    TOGGLE_MUTE,
+    TOGGLE_FULLSCREEN,
+}
+
+internal fun resolveAnimePlayerKeyAction(
+    key: Key,
+    active: Boolean,
+    overlayOpen: Boolean,
+    fullscreen: Boolean,
+    hasModifier: Boolean = false,
+): AnimePlayerKeyAction? {
+    if (!active || overlayOpen || hasModifier) return null
+    return when (key) {
+        Key.Escape -> if (fullscreen) AnimePlayerKeyAction.EXIT_FULLSCREEN else null
+        Key.Spacebar, Key.K -> AnimePlayerKeyAction.TOGGLE_PLAY_PAUSE
+        Key.DirectionLeft, Key.J -> AnimePlayerKeyAction.SEEK_BACKWARD
+        Key.DirectionRight, Key.L -> AnimePlayerKeyAction.SEEK_FORWARD
+        Key.M -> AnimePlayerKeyAction.TOGGLE_MUTE
+        Key.F -> AnimePlayerKeyAction.TOGGLE_FULLSCREEN
+        else -> null
+    }
+}
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
@@ -305,14 +336,38 @@ internal fun AnimePlayerScreen(
         modifier = modifier
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
-                if (!active || event.type != KeyEventType.KeyDown) false
-                else when (event.key) {
-                    Key.Escape -> if (fullscreen) { fullscreen = false; true } else false
-                    Key.Spacebar -> { controller.togglePlayPause(); controlsVisible = true; true }
-                    Key.DirectionLeft -> { triggerSeekFeedback(-10); true }
-                    Key.DirectionRight -> { triggerSeekFeedback(10); true }
-                    else -> false
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val action = resolveAnimePlayerKeyAction(
+                    key = event.key,
+                    active = active,
+                    overlayOpen = settingsSheetOpen || episodesSheetOpen,
+                    fullscreen = fullscreen,
+                    hasModifier = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed,
+                ) ?: return@onPreviewKeyEvent false
+                when (action) {
+                    AnimePlayerKeyAction.EXIT_FULLSCREEN -> fullscreen = false
+                    AnimePlayerKeyAction.TOGGLE_PLAY_PAUSE -> {
+                        controller.togglePlayPause()
+                        controlsVisible = true
+                    }
+                    AnimePlayerKeyAction.SEEK_BACKWARD -> {
+                        triggerSeekFeedback(-10)
+                        controlsVisible = true
+                    }
+                    AnimePlayerKeyAction.SEEK_FORWARD -> {
+                        triggerSeekFeedback(10)
+                        controlsVisible = true
+                    }
+                    AnimePlayerKeyAction.TOGGLE_MUTE -> {
+                        controller.setMuted(!controller.muted)
+                        controlsVisible = true
+                    }
+                    AnimePlayerKeyAction.TOGGLE_FULLSCREEN -> {
+                        fullscreen = !fullscreen
+                        controlsVisible = true
+                    }
                 }
+                true
             },
         color = if (fullscreen) Color.Black else colors.background,
         contentColor = if (fullscreen) Color.White else colors.onBackground,
