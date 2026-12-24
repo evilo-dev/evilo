@@ -941,47 +941,74 @@ private fun BrowseEmptyState(state: PluginHomeState, dispatch: (PluginHomeIntent
 @Composable
 private fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages, dispatch: (PluginHomeIntent) -> Unit) {
     val projection = remember(state.entries, state.catalog, state.installedQuery) { projectInstalledManagement(state) }
-    LazyVerticalGrid(GridCells.Adaptive(EviloLayout.PluginCardMinWidth), Modifier.fillMaxSize(), contentPadding = PaddingValues(EviloLayout.PagePadding),
-        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            EviloSearchField(state.installedQuery, { dispatch(PluginHomeIntent.SearchInstalled(it)) }, stringResource(Res.string.browse_search_installed), Modifier.fillMaxWidth(),
-                historyScope = crow.evilo.search.SearchHistoryScope.InstalledPlugins)
-        }
-        val availableUpdates = state.entries.values.count { entry ->
-            val installed = entry.installation
-            val recommended = entry.recommended
-            installed != null && recommended != null && recommended.versionCode > installed.release.versionCode
-        }
-        if (availableUpdates > 0) item(key = "installed-updates-banner", span = { GridItemSpan(maxLineSpan) }) {
-            androidx.compose.material3.OutlinedButton(onClick = { dispatch(PluginHomeIntent.ShowPluginUpdates) }) {
-                Icon(EviloIcons.Refresh, null)
-                Text(stringResource(Res.string.plugin_updates_entry_count, availableUpdates),
-                    Modifier.padding(start = EviloSpacing.Small))
+    val totalMatched = remember(projection) { projection.groups.sumOf { it.entries.size } }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+        LazyVerticalGrid(GridCells.Adaptive(EviloLayout.PluginCardMinWidth), Modifier.fillMaxSize(), contentPadding = PaddingValues(padding),
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                EviloSearchField(state.installedQuery, { dispatch(PluginHomeIntent.SearchInstalled(it)) }, stringResource(Res.string.browse_search_installed), Modifier.fillMaxWidth(),
+                    historyScope = crow.evilo.search.SearchHistoryScope.InstalledPlugins)
             }
-        }
-        if (projection.hiddenNsfw > 0) item(span = { GridItemSpan(maxLineSpan) }) {
-            TextButton(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }) {
-                Text(stringResource(Res.string.home_hidden_nsfw, projection.hiddenNsfw))
+            if (state.installedQuery.isNotBlank() && totalMatched > 0) item(key = "installed-filter-count", span = { GridItemSpan(maxLineSpan) }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        stringResource(Res.string.home_result_count, totalMatched),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = { dispatch(PluginHomeIntent.SearchInstalled("")) }) {
+                        Text(stringResource(Res.string.home_clear_search))
+                    }
+                }
             }
-        }
-        projection.groups.forEach { group ->
-            item(key = "installed:${group.sourceId}", span = { GridItemSpan(maxLineSpan) }) {
-                Text(stringResource(Res.string.browse_source_group, sourceName(state, group.sourceId), group.entries.size), style = MaterialTheme.typography.titleMedium)
+            val availableUpdates = state.entries.values.count { entry ->
+                val installed = entry.installation
+                val recommended = entry.recommended
+                installed != null && recommended != null && recommended.versionCode > installed.release.versionCode
             }
-            items(group.entries, key = { it.key }) { entry -> PluginRow(entry, images, !state.changing, compact = false,
-                nsfw = entry.plugin.nsfw || state.catalog.isPluginNsfw(entry.plugin.id),
-                modifier = Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
-                    placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
-                onOpen = { dispatch(PluginHomeIntent.ManagePlugin(entry.key)) }, onSettings = { dispatch(PluginHomeIntent.ManagePlugin(entry.key)) }) }
-        }
-        if (projection.groups.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            val onlyHidden = state.catalog.installed.isNotEmpty() && projection.hiddenNsfw == state.catalog.installed.size
-            EviloEmptyState(EviloIcons.Book, stringResource(if (onlyHidden) Res.string.home_hidden_title else Res.string.more_no_installed),
-                stringResource(if (onlyHidden) Res.string.more_nsfw_description else if (state.catalog.installed.isEmpty()) Res.string.more_install_hint else Res.string.home_no_matches_description),
-                Modifier.fillMaxWidth()) {
-                if (onlyHidden) Button(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }) { Text(stringResource(Res.string.settings_browse)) }
-                else if (state.installedQuery.isNotBlank()) TextButton(onClick = { dispatch(PluginHomeIntent.SearchInstalled("")) }) { Text(stringResource(Res.string.home_clear_search)) }
-                else Button(onClick = { dispatch(PluginHomeIntent.ShowSources) }) { Text(stringResource(Res.string.home_manage_sources)) }
+            if (availableUpdates > 0) item(key = "installed-updates-banner", span = { GridItemSpan(maxLineSpan) }) {
+                androidx.compose.material3.OutlinedButton(onClick = { dispatch(PluginHomeIntent.ShowPluginUpdates) }) {
+                    Icon(EviloIcons.Refresh, null)
+                    Text(stringResource(Res.string.plugin_updates_entry_count, availableUpdates),
+                        Modifier.padding(start = EviloSpacing.Small))
+                }
+            }
+            if (projection.hiddenNsfw > 0) item(span = { GridItemSpan(maxLineSpan) }) {
+                TextButton(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }) {
+                    Text(stringResource(Res.string.home_hidden_nsfw, projection.hiddenNsfw))
+                }
+            }
+            projection.groups.forEach { group ->
+                item(key = "installed:${group.sourceId}", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(stringResource(Res.string.browse_source_group, sourceName(state, group.sourceId), group.entries.size), style = MaterialTheme.typography.titleMedium)
+                }
+                items(group.entries, key = { it.key }) { entry -> PluginRow(entry, images, !state.changing, compact = false,
+                    nsfw = entry.plugin.nsfw || state.catalog.isPluginNsfw(entry.plugin.id),
+                    modifier = Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
+                    onOpen = { dispatch(PluginHomeIntent.ManagePlugin(entry.key)) }, onSettings = { dispatch(PluginHomeIntent.ManagePlugin(entry.key)) }) }
+            }
+            if (projection.groups.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                val onlyHidden = state.catalog.installed.isNotEmpty() && projection.hiddenNsfw == state.catalog.installed.size
+                val noSearchMatches = !onlyHidden && state.installedQuery.isNotBlank() && state.catalog.installed.isNotEmpty()
+                EviloEmptyState(
+                    if (noSearchMatches) EviloIcons.Search else EviloIcons.Book,
+                    stringResource(when {
+                        onlyHidden -> Res.string.home_hidden_title
+                        noSearchMatches -> Res.string.home_no_matches
+                        else -> Res.string.more_no_installed
+                    }),
+                    stringResource(if (onlyHidden) Res.string.more_nsfw_description else if (state.catalog.installed.isEmpty()) Res.string.more_install_hint else Res.string.home_no_matches_description),
+                    Modifier.fillMaxWidth()) {
+                    if (onlyHidden) Button(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }) { Text(stringResource(Res.string.settings_browse)) }
+                    else if (state.installedQuery.isNotBlank()) TextButton(onClick = { dispatch(PluginHomeIntent.SearchInstalled("")) }) { Text(stringResource(Res.string.home_clear_search)) }
+                    else Button(onClick = { dispatch(PluginHomeIntent.ShowSources) }) { Text(stringResource(Res.string.home_manage_sources)) }
+                }
             }
         }
     }

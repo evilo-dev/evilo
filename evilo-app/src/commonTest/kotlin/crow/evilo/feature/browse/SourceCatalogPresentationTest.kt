@@ -6,7 +6,9 @@ import crow.evilo.plugin.catalog.PluginCatalog
 import crow.evilo.plugin.catalog.SourceCheckState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SourceCatalogPresentationTest {
     @Test
@@ -64,6 +66,16 @@ class SourceCatalogPresentationTest {
     fun requestFailureWinsOverTheBriefErrorBeforeBusyClearsState() {
         val check = SourceCheckState(running = true, error = "Timed out")
         assertEquals(SourceCatalogPresentation.FAILURE, sourceCatalogPresentation(false, check, null, refreshing = true))
+    }
+
+    @Test
+    fun activeCatalogFilterDetectsQueryOrNonDefaultFilter() {
+        assertFalse(hasActiveCatalogFilter(null, null))
+        assertFalse(hasActiveCatalogFilter("", CatalogFilter.ALL))
+        assertFalse(hasActiveCatalogFilter("   ", CatalogFilter.ALL))
+        assertTrue(hasActiveCatalogFilter("manga", CatalogFilter.ALL))
+        assertTrue(hasActiveCatalogFilter("", CatalogFilter.INSTALLED))
+        assertTrue(hasActiveCatalogFilter("reader", CatalogFilter.INSTALLED))
     }
 
     private fun snapshot(error: String? = null, fromCache: Boolean = false) = CatalogSnapshot(
