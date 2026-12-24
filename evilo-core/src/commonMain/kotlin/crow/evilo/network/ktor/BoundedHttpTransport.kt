@@ -30,6 +30,13 @@ expect val supportsLocalPluginManifests: Boolean
 /** Browser Wasmline loads are single-threaded; native hosts retain internal runtime locks. */
 expect val supportsConcurrentPluginRuntime: Boolean
 
+/**
+ * Classifies non-cancellation transport failures that may be normalized into [HttpNetworkException].
+ * On JS/Wasm targets Ktor's browser fetch engine rejects with raw JavaScript `Error` / `TypeError`
+ * instances, which are [Throwable] but not Kotlin [Exception].
+ */
+internal expect fun isPlatformNetworkThrowable(failure: Throwable): Boolean
+
 internal fun HttpClientConfig<*>.configureEviloHttp() {
     expectSuccess = false
     followRedirects = false
@@ -226,7 +233,8 @@ class BoundedHttpTransport(
         } catch (failure: HttpTransportException) {
             trace?.failure(failure, started.elapsedNow().inWholeMilliseconds)
             throw failure
-        } catch (failure: Exception) {
+        } catch (failure: Throwable) {
+            if (!isPlatformNetworkThrowable(failure)) throw failure
             // Ktor may wrap a failure raised inside the response handler, so compare by
             // identity through the cause chain before renaming it a network failure.
             for (candidate in generateSequence<Throwable>(failure) { it.cause }) {

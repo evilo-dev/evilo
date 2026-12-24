@@ -268,4 +268,21 @@ class BoundedHttpTransportTest {
             })
         } finally { transport.close() }
     }
+
+    @Test
+    fun assertionErrorsPropagateWhileRecoverableEngineFailuresBecomeHttpNetworkException() = runTest {
+        val assertionTransport = BoundedHttpTransport(HttpClient(MockEngine {
+            throw AssertionError("Programmer invariant broken")
+        }) { followRedirects = false }, requestTimeoutMillis = 0)
+        val networkTransport = BoundedHttpTransport(HttpClient(MockEngine {
+            throw IllegalStateException("Failed to fetch")
+        }) { followRedirects = false }, requestTimeoutMillis = 0)
+        try {
+            assertFailsWith<AssertionError> { assertionTransport.fetch("https://example.com/", emptyMap(), 1024) }
+            assertFailsWith<HttpNetworkException> { networkTransport.fetch("https://example.com/", emptyMap(), 1024) }
+        } finally {
+            assertionTransport.close()
+            networkTransport.close()
+        }
+    }
 }
