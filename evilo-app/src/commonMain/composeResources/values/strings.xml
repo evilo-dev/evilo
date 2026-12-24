@@ -344,6 +344,9 @@
     <string name="font_progress">Downloading: %1$d%</string>
     <string name="font_download_size">Download size: %1$d KiB</string>
     <string name="font_downloaded_size">Downloaded: %1$d KiB</string>
+    <string name="font_preview_label">Preview text</string>
+    <string name="font_preview_placeholder">Type text to compare fonts</string>
+    <string name="font_preview_reset">Reset preview text</string>
     <string name="font_source">Font release and source</string>
     <string name="font_network_note">Downloads use the published Gitee release and its approved HTTPS attachment CDN. The catalog supplies each file\'s size and SHA-256; evilo verifies both before decoding. Browsers still require CORS access, and storage quotas and eviction apply. The catalog itself is not signed by evilo\'s plugin keys; checksums detect transfer or local changes, not a compromised publisher.</string>
 </resources>

@@ -344,6 +344,9 @@
     <string name="font_progress">正在下载：%1$d%</string>
     <string name="font_download_size">下载大小：%1$d KiB</string>
     <string name="font_downloaded_size">已下载：%1$d KiB</string>
+    <string name="font_preview_label">自定义预览文本</string>
+    <string name="font_preview_placeholder">输入任意文本以对比字体效果</string>
+    <string name="font_preview_reset">恢复默认预览</string>
     <string name="font_source">字体发布页面与来源</string>
     <string name="font_network_note">从 Gitee 发布附件和已批准的 HTTPS 附件 CDN 下载。清单提供每个文件的字节数与 SHA-256，解码前会同时校验。浏览器仍需 CORS 授权，并受存储配额和数据清理影响。清单本身不使用 evilo 的插件密钥签名；校验和只能发现传输损坏或本地改动，不能证明发布者未被入侵。</string>
 </resources>
