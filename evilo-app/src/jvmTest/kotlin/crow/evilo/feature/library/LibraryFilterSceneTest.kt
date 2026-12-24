@@ -36,6 +36,47 @@ class LibraryFilterSceneTest {
     }
 
     @Test
+    fun matchesBookmarkFilterMatchesTitleAuthorsAndChapter() {
+        val key = MediaLibraryWorkKey("src", MediaId("demo", MediaKind.MANGA, "w1"), "a".repeat(64))
+        val work = MediaLibraryWorkSnapshot(key, "Starlight Odyssey", listOf("Hana Sato"))
+        val bookmark = MediaLibraryBookmark(work, MediaLibraryChapter("ch-042", "Eclipse Finale"), addedAtEpochMillis = 1000L)
+        assertTrue(matchesBookmarkFilter(bookmark, ""))
+        assertTrue(matchesBookmarkFilter(bookmark, "starlight"))
+        assertTrue(matchesBookmarkFilter(bookmark, "sato"))
+        assertTrue(matchesBookmarkFilter(bookmark, "eclipse"))
+        assertTrue(matchesBookmarkFilter(bookmark, "ch-042"))
+        assertFalse(matchesBookmarkFilter(bookmark, "prologue"))
+    }
+
+    @Test
+    fun bookmarksTabRendersFilterFieldWhenPopulated() = runTest {
+        val emptyStore = MemoryMediaLibraryStore()
+        val populatedStore = MemoryMediaLibraryStore()
+        val key = MediaLibraryWorkKey("src", MediaId("demo", MediaKind.MANGA, "w1"), "a".repeat(64))
+        val work = MediaLibraryWorkSnapshot(key, "Starlight Odyssey", listOf("Hana Sato"))
+        populatedStore.setBookmark(work, MediaLibraryChapter("ch-1", "Prologue"), true)
+
+        val emptyScene = ImageComposeScene(480, 800, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                MyChapterBookmarks(MediaKind.MANGA, emptyStore, onOpen = { _, _ -> }, enabled = true, modifier = androidx.compose.ui.Modifier)
+            }
+        }
+        val populatedScene = ImageComposeScene(480, 800, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                MyChapterBookmarks(MediaKind.MANGA, populatedStore, onOpen = { _, _ -> }, enabled = true, modifier = androidx.compose.ui.Modifier)
+            }
+        }
+        try {
+            val emptySig = renderSignature(emptyScene)
+            val populatedSig = renderSignature(populatedScene)
+            assertNotEquals(emptySig, populatedSig)
+        } finally {
+            emptyScene.close()
+            populatedScene.close()
+        }
+    }
+
+    @Test
     fun favoritesCategoryEmptyStateDiffersFromPopulatedShelfAndRendersFilter() = runTest {
         val store = MemoryMediaLibraryStore()
         val key = MediaLibraryWorkKey("src", MediaId("demo", MediaKind.MANGA, "w1"), "a".repeat(64))

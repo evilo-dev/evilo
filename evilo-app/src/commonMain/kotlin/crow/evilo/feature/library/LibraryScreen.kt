@@ -156,6 +156,14 @@ internal fun matchesLibraryFilter(work: MediaLibraryWorkSnapshot, rawQuery: Stri
         work.authors.any { it.contains(needle, ignoreCase = true) }
 }
 
+internal fun matchesBookmarkFilter(entry: MediaLibraryBookmark, rawQuery: String): Boolean {
+    val needle = rawQuery.trim()
+    if (needle.isEmpty()) return true
+    return matchesLibraryFilter(entry.work, needle) ||
+        entry.chapter.title.contains(needle, ignoreCase = true) ||
+        entry.chapter.id.contains(needle, ignoreCase = true)
+}
+
 @Composable
 private fun MyHistory(
     kind: MediaKind,
@@ -445,7 +453,7 @@ private fun MyCategoryChips(
 }
 
 @Composable
-private fun MyChapterBookmarks(
+internal fun MyChapterBookmarks(
     kind: MediaKind,
     library: MediaLibraryStore,
     onOpen: (MediaLibraryWorkSnapshot, MediaLibraryOpenTarget) -> Unit,
@@ -456,15 +464,43 @@ private fun MyChapterBookmarks(
     val query = rememberWindowQuery(library, kind, paging) { limit ->
         library.bookmarksWindow(kind, limit)
     }
+    var filterQuery by rememberSaveable(kind) { mutableStateOf("") }
     val rows = query.page?.rows.orEmpty()
+    val filteredRows = remember(rows, filterQuery) {
+        if (filterQuery.isBlank()) rows else rows.filter { matchesBookmarkFilter(it, filterQuery) }
+    }
     val removal = remember(library) { MyRemovalState() }
     MyLibraryList(modifier, paging.list, query.initialLoad, enabled, removal) {
-        myCount("bookmarks", query.page)
+        if (rows.isNotEmpty() || filterQuery.isNotEmpty()) item("bookmarks-filter") {
+            EviloSearchField(
+                value = filterQuery,
+                onValueChange = { filterQuery = it },
+                hint = stringResource(Res.string.library_filter_hint),
+                modifier = Modifier.fillMaxWidth(),
+                enabled = enabled,
+                showHistory = false,
+            )
+        }
+        if (filterQuery.isNotBlank() && rows.isNotEmpty()) item("bookmarks-filter-count") {
+            MyCaption(stringResource(Res.string.library_filter_count, filteredRows.size, rows.size))
+        } else {
+            myCount("bookmarks", query.page)
+        }
         if (rows.isEmpty() && !query.loading && !query.failed) item("bookmarks-empty") {
             EviloEmptyState(EviloIcons.Bookmark, stringResource(Res.string.my_chapter_bookmarks_empty),
                 stringResource(Res.string.my_chapter_bookmarks_hint))
+        } else if (rows.isNotEmpty() && filteredRows.isEmpty()) item("bookmarks-filter-empty") {
+            EviloEmptyState(
+                icon = EviloIcons.Search,
+                title = stringResource(Res.string.library_filter_empty_title),
+                description = stringResource(Res.string.library_filter_empty_description, filterQuery.trim()),
+            ) {
+                OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
+                    Text(stringResource(Res.string.home_clear_filters))
+                }
+            }
         }
-        items(rows, key = { "bookmark:${it.work.key.savedKey()}:${it.chapter.id}" }) { entry ->
+        items(filteredRows, key = { "bookmark:${it.work.key.savedKey()}:${it.chapter.id}" }) { entry ->
             val chapterTitle = entry.displayChapterTitle()
             MyWorkCard(entry.work, onClick = { onOpen(entry.work, MediaLibraryOpenTarget.Chapter(entry.chapter.id)) },
                 actionLabel = stringResource(Res.string.my_chapter_bookmark_open), enabled = enabled,
