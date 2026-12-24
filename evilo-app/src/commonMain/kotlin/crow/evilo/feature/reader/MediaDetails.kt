@@ -105,6 +105,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     sourceName: String = "", onBack: () -> Unit = {}, onSettings: () -> Unit = {},
     onCover: (MediaCoverPreviewTarget) -> Unit = {},
     downloadSession: MediaSourceSession? = null,
+    retainDownloadSession: (() -> MediaSourceSession)? = null,
     downloadManager: crow.evilo.feature.downloads.OfflineDownloadManager? = null) {
     val item = state.selectedItem ?: return
     val active = LocalEviloPageActive.current
@@ -325,7 +326,10 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 val missing = chapters
                                     .filter { it.chapter.id !in downloadedIds }
                                     .map { it.sourceIndex to it.chapter }
-                                val count = downloadManager.enqueue(work.key, sourceName, item, missing, downloadSession)
+                                val count = downloadManager.enqueue(
+                                    work.key, sourceName, item, missing, downloadSession,
+                                    retainSession = retainDownloadSession,
+                                )
                                 if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
                             },
                         ) {
@@ -349,7 +353,10 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 val chosen = chapters
                                     .filter { it.chapter.id in selectedDownloadIds }
                                     .map { it.sourceIndex to it.chapter }
-                                val count = downloadManager.enqueue(work.key, sourceName, item, chosen, downloadSession)
+                                val count = downloadManager.enqueue(
+                                    work.key, sourceName, item, chosen, downloadSession,
+                                    retainSession = retainDownloadSession,
+                                )
                                 if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
                                 selectingDownloads = false
                                 selectedDownloadIds = emptySet()
@@ -456,6 +463,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                         onClick = {
                                             val added = downloadManager.enqueue(
                                                 work.key, sourceName, item, listOf(entry.sourceIndex to chapter), downloadSession,
+                                                retainSession = retainDownloadSession,
                                             )
                                             if (added > 0) toasts.show(enqueuedOne)
                                         },

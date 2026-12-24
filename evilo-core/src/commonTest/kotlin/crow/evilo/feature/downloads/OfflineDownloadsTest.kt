@@ -4,6 +4,7 @@ package crow.evilo.feature.downloads
 
 import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.feature.reader.MediaSourceSession
+import crow.evilo.feature.reader.PluginSessionClosedException
 import crow.evilo.model.MediaChapter
 import crow.evilo.model.MediaContent
 import crow.evilo.model.MediaId
@@ -146,6 +147,163 @@ class OfflineDownloadsTest {
             testScheduler.advanceUntilIdle()
             assertEquals(listOf<String?>("ch:1", "ch:2"), requestedChapters)
             assertEquals(0, manager.queueState.value.activeCount)
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
+    fun retainedSessionLeaseSurvivesBrowserSessionCloseAndFetchesCoverOnce() = runTest {
+        val store = MemoryOfflineDownloadStore()
+        val manager = OfflineDownloadManager(store, this)
+        val publisher = "b".repeat(64)
+        val mediaId = MediaId("demo.plugin", MediaKind.MANGA, "work:lease")
+        val workKey = MediaLibraryWorkKey("src", mediaId, publisher)
+        val item = MediaItem(mediaId, "Lease Manga", "https://provider.example/work/lease", coverUrl = "https://cdn.example/cover.png")
+        val ch1 = MediaChapter(mediaId, "ch1", "Chapter 1", "https://provider.example/ch1", number = 1.0)
+        val ch2 = MediaChapter(mediaId, "ch2", "Chapter 2", "https://provider.example/ch2", number = 2.0)
+        val ch3 = MediaChapter(mediaId, "ch3", "Chapter 3", "https://provider.example/ch3", number = 3.0)
+        val coverBytes = byteArrayOf(1, 2, 3, 4)
+
+        var coverFetchCount = 0
+        var browserClosed = false
+        var retainCount = 0
+        var retainedLeaseCloseCount = 0
+
+        fun fakeSession(isClosed: () -> Boolean, onClose: () -> Unit): MediaSourceSession = object : MediaSourceSession {
+            override val verifiedPublisherId: String = publisher
+            override val source: MediaSource = object : MediaSource {
+                override val descriptor = PluginDescriptor("demo.plugin", "Demo", "1.0", 1L, setOf(MediaKind.MANGA), listOf("en"))
+                override suspend fun execute(operation: PluginOperation): PluginResult {
+                    if (isClosed()) throw PluginSessionClosedException()
+                    kotlinx.coroutines.delay(50)
+                    if (isClosed()) throw PluginSessionClosedException()
+                    val cid = operation.chapter?.id ?: error("Missing chapter")
+                    return PluginResult(content = MediaContent(images = listOf(Page(0, "https://cdn.example/$cid/0.png"))))
+                }
+                override suspend fun close() = onClose()
+            }
+            override fun approveImageRequest(url: String, headers: Map<String, String>): SourceRequest {
+                if (isClosed()) throw PluginSessionClosedException()
+                return SourceRequest(url = url, headers = headers)
+            }
+            override suspend fun imageBytes(url: String, headers: Map<String, String>): ByteArray {
+                if (isClosed()) throw PluginSessionClosedException()
+                return if (url == "https://cdn.example/cover.png") {
+                    coverFetchCount++
+                    coverBytes
+                } else {
+                    byteArrayOf(42)
+                }
+            }
+            override fun externalStreamUrl(stream: MediaStream): String = stream.url
+            override suspend fun close() = onClose()
+        }
+
+        val browserSession = fakeSession(isClosed = { browserClosed }, onClose = { browserClosed = true })
+
+        try {
+            // 1. Retained lease outlives browserSession.close() and closes once after all chapters complete.
+            val added = manager.enqueue(
+                workKey = workKey,
+                pluginName = "Demo",
+                item = item,
+                chapters = listOf(0 to ch1, 1 to ch2),
+                session = browserSession,
+                retainSession = {
+                    retainCount++
+                    var leaseClosed = false
+                    fakeSession(
+                        isClosed = { leaseClosed },
+                        onClose = {
+                            if (!leaseClosed) {
+                                leaseClosed = true
+                                retainedLeaseCloseCount++
+                            }
+                        },
+                    )
+                },
+            )
+            assertEquals(2, added)
+            assertEquals(1, retainCount)
+
+            // Simulate user navigating away from MediaDetails immediately after enqueuing.
+            browserSession.close()
+            assertTrue(browserClosed)
+
+            testScheduler.advanceUntilIdle()
+            assertEquals(setOf("ch1", "ch2"), store.downloadedChapterIds(workKey).first())
+            assertEquals(1, retainedLeaseCloseCount, "Retained batch lease must close exactly once after finishing")
+            assertEquals(1, coverFetchCount, "Cover must be downloaded only once for a multi-chapter work")
+            assertTrue(coverBytes.contentEquals(assertNotNull(store.work(workKey)).coverBytes))
+
+            // 2. Enqueueing when retainSession throws leaves queue untouched and returns 0.
+            assertEquals(
+                0,
+                manager.enqueue(
+                    workKey = workKey,
+                    pluginName = "Demo",
+                    item = item,
+                    chapters = listOf(2 to ch3),
+                    session = browserSession,
+                    retainSession = { throw PluginSessionClosedException() },
+                ),
+            )
+            assertEquals(0, manager.queueState.value.activeCount)
+
+            // 3. Cancelling a queued batch before execution still releases its retained lease.
+            val cancelledCount = manager.enqueue(
+                workKey = workKey,
+                pluginName = "Demo",
+                item = item,
+                chapters = listOf(2 to ch3),
+                session = browserSession,
+                retainSession = {
+                    retainCount++
+                    var leaseClosed = false
+                    fakeSession(
+                        isClosed = { leaseClosed },
+                        onClose = {
+                            if (!leaseClosed) {
+                                leaseClosed = true
+                                retainedLeaseCloseCount++
+                            }
+                        },
+                    )
+                },
+            )
+            assertEquals(1, cancelledCount)
+            assertEquals(2, retainCount)
+            manager.cancel(workKey, ch3.id)
+            testScheduler.advanceUntilIdle()
+            assertEquals(2, retainedLeaseCloseCount, "Cancelled queued task must release its retained lease")
+
+            // 4. Closing manager while a chapter is actively downloading releases the retained lease.
+            val activeAdded = manager.enqueue(
+                workKey = workKey,
+                pluginName = "Demo",
+                item = item,
+                chapters = listOf(2 to ch3),
+                session = browserSession,
+                retainSession = {
+                    retainCount++
+                    var leaseClosed = false
+                    fakeSession(
+                        isClosed = { leaseClosed },
+                        onClose = {
+                            if (!leaseClosed) {
+                                leaseClosed = true
+                                retainedLeaseCloseCount++
+                            }
+                        },
+                    )
+                },
+            )
+            assertEquals(1, activeAdded)
+            assertEquals(3, retainCount)
+            testScheduler.runCurrent()
+            manager.close()
+            assertEquals(3, retainedLeaseCloseCount, "Closing manager must release active retained leases")
         } finally {
             manager.close()
         }
