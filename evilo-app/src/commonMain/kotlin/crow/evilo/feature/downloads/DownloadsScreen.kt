@@ -73,6 +73,7 @@ internal fun DownloadsScreen(
     val toasts = LocalEviloToastState.current
     val colors = MaterialTheme.colorScheme
     val deleteFailedMessage = stringResource(Res.string.downloads_delete_failed)
+    val retrySessionClosedMessage = stringResource(Res.string.downloads_retry_session_closed)
     var confirmClearAll by remember { mutableStateOf(false) }
     var pendingDeleteWork by remember { mutableStateOf<OfflineDownloadedWork?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -108,13 +109,27 @@ internal fun DownloadsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(stringResource(Res.string.downloads_queue_title), style = MaterialTheme.typography.titleMedium)
-                                AnimatedVisibility(
-                                    visible = queue.tasks.any { !it.isActive },
-                                    enter = fadeIn(EviloMotion.componentSpec()),
-                                    exit = fadeOut(EviloMotion.exitSpec()),
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
                                 ) {
-                                    TextButton(onClick = { manager.clearFinished() }) {
-                                        Text(stringResource(Res.string.downloads_clear_finished))
+                                    AnimatedVisibility(
+                                        visible = queue.activeCount > 1,
+                                        enter = fadeIn(EviloMotion.componentSpec()),
+                                        exit = fadeOut(EviloMotion.exitSpec()),
+                                    ) {
+                                        TextButton(enabled = enabled, onClick = { manager.cancelAll() }) {
+                                            Text(stringResource(Res.string.downloads_cancel_all))
+                                        }
+                                    }
+                                    AnimatedVisibility(
+                                        visible = queue.tasks.any { !it.isActive },
+                                        enter = fadeIn(EviloMotion.componentSpec()),
+                                        exit = fadeOut(EviloMotion.exitSpec()),
+                                    ) {
+                                        TextButton(enabled = enabled, onClick = { manager.clearFinished() }) {
+                                            Text(stringResource(Res.string.downloads_clear_finished))
+                                        }
                                     }
                                 }
                             }
@@ -122,8 +137,14 @@ internal fun DownloadsScreen(
                         items(queue.tasks, key = { "task:${it.taskId}" }) { task ->
                             DownloadTaskCard(
                                 task = task,
+                                enabled = enabled,
                                 modifier = Modifier.animateItem(),
                                 onCancel = { manager.cancel(task.workKey, task.chapterId) },
+                                onRetry = {
+                                    if (!manager.retry(task.workKey, task.chapterId)) {
+                                        toasts.show(retrySessionClosedMessage, error = true)
+                                    }
+                                },
                             )
                         }
                     }
@@ -239,11 +260,15 @@ internal fun DownloadsScreen(
 @Composable
 private fun DownloadTaskCard(
     task: OfflineDownloadTask,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
     onCancel: () -> Unit,
+    onRetry: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val active = task.status == OfflineDownloadStatus.QUEUED || task.status == OfflineDownloadStatus.DOWNLOADING
+    val active = task.isActive
+    val retryable = !active && task.canRetry &&
+        (task.status == OfflineDownloadStatus.FAILED || task.status == OfflineDownloadStatus.CANCELLED)
     Surface(
         modifier = modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
         shape = MaterialTheme.shapes.medium,
@@ -268,8 +293,17 @@ private fun DownloadTaskCard(
                     enter = fadeIn(EviloMotion.componentSpec()),
                     exit = fadeOut(EviloMotion.exitSpec()),
                 ) {
-                    TextButton(onClick = onCancel) {
+                    TextButton(enabled = enabled, onClick = onCancel) {
                         Text(stringResource(Res.string.downloads_cancel))
+                    }
+                }
+                AnimatedVisibility(
+                    visible = retryable,
+                    enter = fadeIn(EviloMotion.componentSpec()),
+                    exit = fadeOut(EviloMotion.exitSpec()),
+                ) {
+                    TextButton(enabled = enabled, onClick = onRetry) {
+                        Text(stringResource(Res.string.source_retry))
                     }
                 }
             }

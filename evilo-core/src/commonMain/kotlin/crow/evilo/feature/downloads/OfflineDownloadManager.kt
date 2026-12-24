@@ -37,6 +37,7 @@ data class OfflineDownloadTask(
     val completedPages: Int = 0,
     val totalPages: Int = 0,
     val error: String? = null,
+    val canRetry: Boolean = false,
 ) {
     val isActive: Boolean get() = status == OfflineDownloadStatus.QUEUED || status == OfflineDownloadStatus.DOWNLOADING
     val taskId: String = downloadTaskId(workKey, chapterId)
@@ -75,10 +76,21 @@ class OfflineDownloadManager(
         val lease: SessionLeaseHolder,
     )
 
+    private data class RetrySpec(
+        val workKey: MediaLibraryWorkKey,
+        val pluginName: String,
+        val item: MediaItem,
+        val chapter: MediaChapter,
+        val chapterIndex: Int,
+        val session: MediaSourceSession,
+        val retainSession: (() -> MediaSourceSession)?,
+    )
+
     private val lifetime = SupervisorJob(parentScope.coroutineContext[Job])
     private val scope = CoroutineScope(parentScope.coroutineContext + lifetime)
     private val queueLock = StoreLock()
     private val pending = linkedMapOf<String, QueuedJob>()
+    private val retryable = linkedMapOf<String, RetrySpec>()
     private var activeTaskId: String? = null
     private var activeJob: Job? = null
     private var workerRunning = false
@@ -111,6 +123,7 @@ class OfflineDownloadManager(
                     chapterTitle = chapter.title,
                     chapterIndex = index,
                     status = OfflineDownloadStatus.QUEUED,
+                    canRetry = false,
                 )
                 fresh += Triple(task, index, chapter)
             }
@@ -130,10 +143,13 @@ class OfflineDownloadManager(
                 references = fresh.size,
             )
             val added = mutableListOf<OfflineDownloadTask>()
-            for ((task, _, chapter) in fresh) {
+            for ((task, index, chapter) in fresh) {
                 pending[task.taskId] = QueuedJob(task, pluginName, item, chapter, lease)
+                retryable.remove(task.taskId)
+                retryable[task.taskId] = RetrySpec(workKey, pluginName, item, chapter, index, session, retainSession)
                 added += task
             }
+            pruneRetryableLocked()
             val ids = added.mapTo(mutableSetOf()) { it.taskId }
             mutableState.update { current ->
                 val previous = current.tasks.filterNot { it.taskId in ids }
@@ -158,8 +174,9 @@ class OfflineDownloadManager(
                     activeTaskId = null
                     activeJob?.cancel()
                 }
+                val canRetry = id in retryable
                 updateTask(id) {
-                    if (it.isActive) it.copy(status = OfflineDownloadStatus.CANCELLED) else it
+                    if (it.isActive) it.copy(status = OfflineDownloadStatus.CANCELLED, canRetry = canRetry) else it
                 }
                 removed?.let { releaseLeaseLocked(it.lease) }
             } else {
@@ -167,21 +184,79 @@ class OfflineDownloadManager(
             }
         }
         if (leaseToClose != null) {
-            scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                withContext(NonCancellable) {
-                    runCatching { leaseToClose.close() }
-                }
-            }
+            closeLeasesAsync(listOf(leaseToClose))
         }
     }
 
+    fun cancelAll(): Int {
+        var cancelledCount = 0
+        val leasesToClose = queueLock.withLock {
+            val removed = pending.values.toList()
+            pending.clear()
+            val hadActive = activeTaskId != null
+            if (hadActive) {
+                activeTaskId = null
+                activeJob?.cancel()
+            }
+            cancelledCount = removed.size + if (hadActive) 1 else 0
+            if (cancelledCount > 0) {
+                mutableState.update { current ->
+                    var finished = 0
+                    val tasks = current.tasks.mapNotNull { task ->
+                        val updated = if (task.isActive) {
+                            task.copy(status = OfflineDownloadStatus.CANCELLED, canRetry = task.taskId in retryable)
+                        } else {
+                            task
+                        }
+                        updated.takeIf { it.isActive || ++finished <= MAX_FINISHED_TASKS }
+                    }
+                    current.copy(tasks = tasks)
+                }
+            }
+            removed.mapNotNull { releaseLeaseLocked(it.lease) }
+        }
+        if (leasesToClose.isNotEmpty()) {
+            closeLeasesAsync(leasesToClose)
+        }
+        return cancelledCount
+    }
+
+    fun retry(workKey: MediaLibraryWorkKey, chapterId: String): Boolean {
+        val id = downloadTaskId(workKey, chapterId)
+        val spec = queueLock.withLock {
+            if (closed || !lifetime.isActive) return@withLock null
+            if (id == activeTaskId || id in pending) return@withLock null
+            retryable[id]
+        } ?: return false
+        val added = enqueue(
+            workKey = spec.workKey,
+            pluginName = spec.pluginName,
+            item = spec.item,
+            chapters = listOf(spec.chapterIndex to spec.chapter),
+            session = spec.session,
+            retainSession = spec.retainSession,
+        )
+        if (added > 0) return true
+        queueLock.withLock {
+            if (id != activeTaskId && id !in pending) {
+                retryable.remove(id)
+                updateTask(id) { if (!it.isActive) it.copy(canRetry = false) else it }
+            }
+        }
+        return false
+    }
+
     fun clearFinished() {
-        mutableState.update { current ->
-            current.copy(
-                tasks = current.tasks.filter {
-                    it.isActive
-                },
-            )
+        queueLock.withLock {
+            val activeIds = mutableState.value.tasks.asSequence().filter { it.isActive }.map { it.taskId }.toSet()
+            retryable.keys.retainAll(activeIds)
+            mutableState.update { current ->
+                current.copy(
+                    tasks = current.tasks.filter {
+                        it.isActive
+                    },
+                )
+            }
         }
     }
 
@@ -190,6 +265,7 @@ class OfflineDownloadManager(
             closed = true
             val removed = pending.values.toList()
             pending.clear()
+            retryable.clear()
             activeJob?.cancel()
             removed.mapNotNull { releaseLeaseLocked(it.lease) }
         }
@@ -197,6 +273,25 @@ class OfflineDownloadManager(
             { lifetime.cancelAndJoin() },
             *leasesToClose.map { lease -> suspend { lease.close() } }.toTypedArray(),
         )
+    }
+
+    private fun closeLeasesAsync(leases: List<MediaSourceSession>) {
+        if (leases.isEmpty()) return
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) {
+                runCatching {
+                    closeResources(*leases.map { lease -> suspend { lease.close() } }.toTypedArray())
+                }
+            }
+        }
+    }
+
+    private fun pruneRetryableLocked() {
+        val limit = MAX_FINISHED_TASKS + pending.size + 1
+        while (retryable.size > limit) {
+            val oldestKey = retryable.keys.firstOrNull { it != activeTaskId && it !in pending } ?: break
+            retryable.remove(oldestKey)
+        }
     }
 
     private fun launchWorker() {
@@ -307,22 +402,26 @@ class OfflineDownloadManager(
                 pages = pages,
                 coverBytes = coverBytes,
             )
-            updateActive(taskId, finished = true) {
+            updateActive(taskId, finished = true, removeRetryable = true) {
                 it.copy(
                     status = OfflineDownloadStatus.COMPLETED,
                     completedPages = pages.size,
                     totalPages = imagePages.size,
                     error = null,
+                    canRetry = false,
                 )
             }
         } catch (cancelled: CancellationException) {
-            updateActive(taskId, finished = true) { it.copy(status = OfflineDownloadStatus.CANCELLED) }
+            updateActive(taskId, finished = true) {
+                it.copy(status = OfflineDownloadStatus.CANCELLED, canRetry = taskId in retryable)
+            }
             throw cancelled
         } catch (failure: Exception) {
             updateActive(taskId, finished = true) {
                 it.copy(
                     status = OfflineDownloadStatus.FAILED,
                     error = (failure.message ?: failure.toString()).take(400),
+                    canRetry = taskId in retryable,
                 )
             }
         }
@@ -331,12 +430,14 @@ class OfflineDownloadManager(
     private fun updateActive(
         taskId: String,
         finished: Boolean = false,
+        removeRetryable: Boolean = false,
         edit: (OfflineDownloadTask) -> OfflineDownloadTask,
     ) {
         queueLock.withLock {
             // The single worker joins this job before starting another, even after cancellation.
             if (activeTaskId != taskId) return@withLock
             if (finished) activeTaskId = null
+            if (removeRetryable) retryable.remove(taskId)
             updateTask(taskId, edit)
         }
     }

@@ -103,8 +103,10 @@
     <string name="downloads_download_selected">下载所选 (%1$d)</string>
     <string name="downloads_download_all">全部下载</string>
     <string name="downloads_cancel">取消</string>
+    <string name="downloads_cancel_all">全部取消</string>
     <string name="downloads_cancelled">已取消</string>
     <string name="downloads_clear_finished">清除已完成</string>
+    <string name="downloads_retry_session_closed">插件会话已关闭，请重新打开作品后再下载。</string>
     <string name="downloads_delete_work">删除整部离线缓存</string>
     <string name="downloads_delete_work_confirm">确定删除「%1$s」的所有离线章节吗？</string>
     <string name="downloads_delete_chapter">删除章节</string>

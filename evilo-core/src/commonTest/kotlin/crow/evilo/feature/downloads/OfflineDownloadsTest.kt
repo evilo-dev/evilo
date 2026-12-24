@@ -308,4 +308,90 @@ class OfflineDownloadsTest {
             manager.close()
         }
     }
+
+    @Test
+    fun cancelAllReleasesAllLeasesAndRetryRequeuesFailedOrCancelledChapters() = runTest {
+        val store = MemoryOfflineDownloadStore()
+        val manager = OfflineDownloadManager(store, this)
+        val publisher = "c".repeat(64)
+        val mediaId = MediaId("demo.plugin", MediaKind.MANGA, "work:retry")
+        val workKey = MediaLibraryWorkKey("src", mediaId, publisher)
+        val item = MediaItem(mediaId, "Retry Manga", "https://provider.example/work/retry")
+        val ch1 = MediaChapter(mediaId, "ch1", "Chapter 1", "https://provider.example/ch1", number = 1.0)
+        val ch2 = MediaChapter(mediaId, "ch2", "Chapter 2", "https://provider.example/ch2", number = 2.0)
+
+        var failCh1Once = true
+        var sessionAvailable = true
+        var leaseClosedCount = 0
+
+        fun buildSession(): MediaSourceSession {
+            var closed = false
+            return object : MediaSourceSession {
+                override val verifiedPublisherId: String = publisher
+                override val source: MediaSource = object : MediaSource {
+                    override val descriptor = PluginDescriptor("demo.plugin", "Demo", "1.0", 1L, setOf(MediaKind.MANGA), listOf("en"))
+                    override suspend fun execute(operation: PluginOperation): PluginResult {
+                        kotlinx.coroutines.delay(50)
+                        val cid = operation.chapter?.id ?: error("Missing chapter")
+                        if (cid == "ch1" && failCh1Once) {
+                            failCh1Once = false
+                            error("Transient network drop")
+                        }
+                        return PluginResult(content = MediaContent(images = listOf(Page(0, "https://cdn.example/$cid/0.png"))))
+                    }
+                    override suspend fun close() {
+                        if (!closed) {
+                            closed = true
+                            leaseClosedCount++
+                        }
+                    }
+                }
+                override fun approveImageRequest(url: String, headers: Map<String, String>) = SourceRequest(url = url, headers = headers)
+                override suspend fun imageBytes(url: String, headers: Map<String, String>) = byteArrayOf(1, 2, 3)
+                override fun externalStreamUrl(stream: MediaStream) = stream.url
+                override suspend fun close() = source.close()
+            }
+        }
+
+        val fallbackSession = buildSession()
+        val retain: () -> MediaSourceSession = {
+            if (!sessionAvailable) throw PluginSessionClosedException()
+            buildSession()
+        }
+
+        try {
+            // 1. Enqueue 2 chapters, start ch1, then cancelAll -> cancels both & releases retained lease.
+            assertEquals(2, manager.enqueue(workKey, "Demo", item, listOf(0 to ch1, 1 to ch2), fallbackSession, retain))
+            testScheduler.runCurrent()
+            assertEquals(2, manager.cancelAll())
+            assertEquals(0, manager.queueState.value.activeCount)
+            assertTrue(manager.queueState.value.tasks.all { it.status == OfflineDownloadStatus.CANCELLED && it.canRetry })
+            testScheduler.advanceUntilIdle()
+            assertEquals(1, leaseClosedCount, "cancelAll must release the retained batch lease once active job finishes.")
+
+            // 2. Retry ch1 -> fails first time (canRetry stays true), retry again -> completes (canRetry becomes false).
+            assertTrue(manager.retry(workKey, ch1.id))
+            testScheduler.advanceUntilIdle()
+            val failedTask = manager.queueState.value.tasks.single { it.chapterId == ch1.id }
+            assertEquals(OfflineDownloadStatus.FAILED, failedTask.status)
+            assertTrue(failedTask.canRetry)
+            assertEquals(2, leaseClosedCount)
+
+            assertTrue(manager.retry(workKey, ch1.id))
+            testScheduler.advanceUntilIdle()
+            val completedTask = manager.queueState.value.tasks.single { it.chapterId == ch1.id }
+            assertEquals(OfflineDownloadStatus.COMPLETED, completedTask.status)
+            assertEquals(false, completedTask.canRetry)
+            assertEquals(setOf("ch1"), store.downloadedChapterIds(workKey).first())
+            assertEquals(3, leaseClosedCount)
+
+            // 3. When underlying session is gone, retrying ch2 returns false and clears canRetry.
+            sessionAvailable = false
+            assertEquals(false, manager.retry(workKey, ch2.id))
+            val staleTask = manager.queueState.value.tasks.single { it.chapterId == ch2.id }
+            assertEquals(false, staleTask.canRetry)
+        } finally {
+            manager.close()
+        }
+    }
 }

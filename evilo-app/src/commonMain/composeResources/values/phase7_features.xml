@@ -103,8 +103,10 @@
     <string name="downloads_download_selected">Download (%1$d)</string>
     <string name="downloads_download_all">Download all</string>
     <string name="downloads_cancel">Cancel</string>
+    <string name="downloads_cancel_all">Cancel all</string>
     <string name="downloads_cancelled">Cancelled</string>
     <string name="downloads_clear_finished">Clear finished</string>
+    <string name="downloads_retry_session_closed">Plugin session closed. Reopen the title to download again.</string>
     <string name="downloads_delete_work">Delete downloads</string>
     <string name="downloads_delete_work_confirm">Delete all downloaded chapters for "%1$s"?</string>
     <string name="downloads_delete_chapter">Delete chapter</string>

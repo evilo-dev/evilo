@@ -130,12 +130,23 @@ class DownloadsScreenSceneTest {
                 textContent = "Hello offline novel",
                 pages = emptyList(),
             )
-            // Enqueue and cancel a chapter so the queue shows both Cancelled status and Clear finished action.
-            manager.enqueue(mangaKey, "Shared", mangaItem, listOf(1 to MediaChapter(mangaId, "ch-2", "Chapter 2", "https://example.invalid/m/2")), dummySession)
-            manager.cancel(mangaKey, "ch-2")
+            // Enqueue multiple chapters to show Cancel all, then cancelAll to show Retry and Clear finished.
+            manager.enqueue(
+                mangaKey,
+                "Shared",
+                mangaItem,
+                listOf(
+                    1 to MediaChapter(mangaId, "ch-2", "Chapter 2", "https://example.invalid/m/2"),
+                    2 to MediaChapter(mangaId, "ch-3", "Chapter 3", "https://example.invalid/m/3"),
+                ),
+                dummySession,
+            )
+            val activeQueueSignature = renderSignature(scene)
+            assertNotEquals(emptySignature, activeQueueSignature, "Active multi-task download queue should render Cancel all.")
 
+            manager.cancelAll()
             val populatedSignature = renderSignature(scene)
-            assertNotEquals(emptySignature, populatedSignature, "Populated downloads screen with same-ID works and cancelled queue should render cleanly.")
+            assertNotEquals(activeQueueSignature, populatedSignature, "Cancelled retryable tasks should swap to Retry and Clear finished actions.")
 
             // Clicking the Delete IconButton on the first work card must open a confirmation dialog, not delete immediately.
             assertEquals(2, store.works().first().size)
