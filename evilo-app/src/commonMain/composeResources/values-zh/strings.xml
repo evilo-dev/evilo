@@ -207,6 +207,8 @@
     <string name="source_clear_url">清空地址</string>
     <string name="source_copy_url">复制来源地址</string>
     <string name="source_url_copied">已复制来源地址。</string>
+    <string name="plugin_copy_id">复制包名</string>
+    <string name="plugin_id_copied">已复制插件包名。</string>
     <string name="source_disabled_catalog">此源已停用。可查看缓存信息，但不能安装、更新或打开。</string>
     <string name="source_catalog_empty">此源没有符合当前筛选的插件</string>
     <string name="source_catalog_empty_hint">切换类型、清除搜索，或检查此来源的更新。</string>

@@ -207,6 +207,8 @@
     <string name="source_clear_url">Clear URL</string>
     <string name="source_copy_url">Copy source URL</string>
     <string name="source_url_copied">Source URL copied.</string>
+    <string name="plugin_copy_id">Copy ID</string>
+    <string name="plugin_id_copied">Plugin ID copied.</string>
     <string name="source_disabled_catalog">This source is disabled. Cached metadata can be viewed, but installation, updating and opening are blocked.</string>
     <string name="source_catalog_empty">No plugins in this source for the current filters</string>
     <string name="source_catalog_empty_hint">Try another type, clear the search, or check this source for updates.</string>
