@@ -96,6 +96,33 @@ class ReaderSettingsTest {
     }
 
     @Test
+    fun resetDefaultsRestoresInitialReaderSettingsAndPersists() = runTest {
+        val initial = ReaderSettings(
+            layout = ReaderLayout.PAGED,
+            direction = ReaderDirection.RIGHT_TO_LEFT,
+            background = ReaderBackground.DARK,
+            textSizeSp = 26,
+            brightnessPercent = 40,
+            ttsSpeechRatePercent = 150,
+        )
+        val repository = object : ReaderSettingsRepository {
+            override val readerSettings = MutableStateFlow(initial)
+            override suspend fun setReaderSettings(settings: ReaderSettings) { readerSettings.value = settings }
+        }
+        val store = ReaderSettingsStore(repository, this)
+        try {
+            store.initialize()
+            assertEquals(initial, store.state.value.settings)
+            store.dispatch(ReaderSettingsIntent.ResetDefaults)
+            runCurrent()
+            assertEquals(ReaderSettings(), store.state.value.settings)
+            assertEquals(ReaderSettings(), repository.readerSettings.value)
+            assertFalse(store.state.value.storageError)
+            assertFalse(store.state.value.saving)
+        } finally { store.close() }
+    }
+
+    @Test
     fun failedRestoreDoesNotWriteDefaultsAndCloseClearsUnstartedSaving() = runTest {
         var writes = 0
         val repository = object : ReaderSettingsRepository {

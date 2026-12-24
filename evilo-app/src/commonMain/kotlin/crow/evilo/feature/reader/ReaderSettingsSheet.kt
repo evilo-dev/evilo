@@ -1,5 +1,10 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +63,7 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloDarkTheme
+import crow.evilo.ui.LocalEviloToastState
 import crow.evilo.ui.eviloSheetProperties
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -94,7 +100,25 @@ internal fun ReaderSettingsSheet(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(EviloSpacing.Large),
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
             ) {
-                Text(stringResource(Res.string.reader_settings), style = MaterialTheme.typography.titleLarge)
+                val toasts = LocalEviloToastState.current
+                val resetDone = stringResource(Res.string.settings_plan_reader_reset_done)
+                val canReset = state.initialized && !state.storageError && !state.saving && state.settings != ReaderSettings()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(Res.string.reader_settings), style = MaterialTheme.typography.titleLarge)
+                    TextButton(
+                        onClick = {
+                            onIntent(ReaderSettingsIntent.ResetDefaults)
+                            toasts.show(resetDone)
+                        },
+                        enabled = canReset && active,
+                    ) {
+                        Text(stringResource(Res.string.settings_plan_reader_reset_defaults))
+                    }
+                }
                 if (state.storageError) {
                     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
                         Column(Modifier.fillMaxWidth().padding(EviloSpacing.Large),
@@ -238,10 +262,27 @@ internal fun ReaderSettingsSheet(
                                 onIntent(ReaderSettingsIntent.Brightness(if (it) 50 else null))
                             }
                             val brightness = settings.brightnessPercent
-                            if (brightness != null) ReaderSettingSlider(Res.string.reader_brightness,
-                                brightness, 1f..100f, Res.string.reader_experience_value_percent, enabled) {
-                                onIntent(ReaderSettingsIntent.Brightness(it))
-                            } else ReaderSettingHint(stringResource(Res.string.reader_brightness_system))
+                            var lastBrightness by remember { mutableStateOf(brightness ?: 50) }
+                            if (brightness != null) lastBrightness = brightness
+                            AnimatedVisibility(
+                                visible = brightness != null,
+                                enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                                exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+                            ) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                                    ReaderSettingSlider(Res.string.reader_brightness,
+                                        brightness ?: lastBrightness, 1f..100f, Res.string.reader_experience_value_percent, enabled) {
+                                        onIntent(ReaderSettingsIntent.Brightness(it))
+                                    }
+                                }
+                            }
+                            AnimatedVisibility(
+                                visible = brightness == null,
+                                enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                                exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+                            ) {
+                                ReaderSettingHint(stringResource(Res.string.reader_brightness_system))
+                            }
                         }
                         ReaderSettingHint(stringResource(Res.string.reader_platform_scope))
                     }
@@ -263,17 +304,23 @@ private fun ReaderWorkSettingsGroup(state: ReaderSettingsState, work: ReaderWork
             if (useOverride) onWorkSettings(applied) else onClearWorkSettings()
         }
         ReaderSettingHint(stringResource(Res.string.settings_plan_reader_work_scope))
-        if (hasOverride) {
-            ReaderSegmentedChoices(Res.string.reader_experience_mode, applied.layout, enabled,
-                listOf(ReaderLayout.CONTINUOUS to Res.string.reader_continuous, ReaderLayout.PAGED to Res.string.reader_paged)) {
-                onWorkSettings(applied.copy(layout = it))
+        AnimatedVisibility(
+            visible = hasOverride,
+            enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+            exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+        ) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                ReaderSegmentedChoices(Res.string.reader_experience_mode, applied.layout, enabled,
+                    listOf(ReaderLayout.CONTINUOUS to Res.string.reader_continuous, ReaderLayout.PAGED to Res.string.reader_paged)) {
+                    onWorkSettings(applied.copy(layout = it))
+                }
+                ReaderDirectionMenu(applied.direction, enabled) { onWorkSettings(applied.copy(direction = it)) }
+                if (hasImages) ReaderSegmentedChoices(Res.string.reader_fit, applied.fit, enabled,
+                    listOf(ReaderFit.PAGE to Res.string.reader_fit_page, ReaderFit.WIDTH to Res.string.reader_fit_width)) {
+                    onWorkSettings(applied.copy(fit = it))
+                }
+                TextButton(onClick = onClearWorkSettings, enabled = enabled) { Text(stringResource(Res.string.reader_work_override_clear)) }
             }
-            ReaderDirectionMenu(applied.direction, enabled) { onWorkSettings(applied.copy(direction = it)) }
-            if (hasImages) ReaderSegmentedChoices(Res.string.reader_fit, applied.fit, enabled,
-                listOf(ReaderFit.PAGE to Res.string.reader_fit_page, ReaderFit.WIDTH to Res.string.reader_fit_width)) {
-                onWorkSettings(applied.copy(fit = it))
-            }
-            TextButton(onClick = onClearWorkSettings, enabled = enabled) { Text(stringResource(Res.string.reader_work_override_clear)) }
         }
     }
 }

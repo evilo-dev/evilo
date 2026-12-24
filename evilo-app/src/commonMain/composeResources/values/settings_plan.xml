@@ -28,4 +28,6 @@
     <string name="settings_plan_reader_custom_brightness">Override brightness while reading</string>
     <string name="settings_plan_reader_work">This work</string>
     <string name="settings_plan_reader_work_scope">Only reading mode, direction and image fit are saved for this work. Other settings above remain global.</string>
+    <string name="settings_plan_reader_reset_defaults">Reset defaults</string>
+    <string name="settings_plan_reader_reset_done">Reader settings restored to defaults.</string>
 </resources>
