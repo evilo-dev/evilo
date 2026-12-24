@@ -103,7 +103,7 @@ internal fun ReaderThumbnailLabel(label: String, current: Boolean = false, modif
             .background(if (current) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f)
                 else Color.Black.copy(alpha = 0.18f))
             .padding(horizontal = EviloSpacing.ExtraSmall, vertical = 1.dp),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
             color = if (current) MaterialTheme.colorScheme.onPrimaryContainer else Color.White,
             maxLines = 1)
     }
