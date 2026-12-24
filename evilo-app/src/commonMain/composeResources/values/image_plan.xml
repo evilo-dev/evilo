@@ -13,6 +13,7 @@
     <string name="images_cache_budget">Cache size</string>
     <string name="images_cache_usage">Used: %1$s</string>
     <string name="images_clear_cache">Clear cache</string>
+    <string name="images_cache_cleared">Image memory cache cleared.</string>
     <string name="images_security_limits">JPEG, PNG and WebP only. Compressed images are limited to 16 MiB, each dimension to 16,384 pixels and decoded images to 32 million pixels. Disk caching is disabled. Clearing this cache does not change sources, fonts, accounts or reading positions.</string>
     <string name="images_settings_failed">Image settings could not be saved or restored. Retry before changing them.</string>
     <string name="image_info_title">Image information</string>

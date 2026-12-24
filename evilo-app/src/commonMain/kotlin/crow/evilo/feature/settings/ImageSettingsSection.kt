@@ -1,10 +1,12 @@
 package crow.evilo.feature.settings
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSettingSwitch
 import crow.evilo.app.EviloImages
 import crow.evilo.app.resources.*
@@ -13,6 +15,7 @@ import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.EviloSettingsGroup
 import crow.evilo.ui.EviloAnimatedText
 import crow.evilo.ui.LocalEviloPageActive
+import crow.evilo.ui.LocalEviloToastState
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -25,6 +28,13 @@ internal fun ImageSettingsSection() {
     val readerState by reader.state.collectAsState()
     val usage by images.cacheUsage.collectAsState()
     val active = LocalEviloPageActive.current
+    val toasts = LocalEviloToastState.current
+    val cacheClearedMessage = stringResource(Res.string.images_cache_cleared)
+    val animatedCacheFraction by animateFloatAsState(
+        targetValue = imageCacheUsageFraction(usage, state.settings.memoryCacheMiB),
+        animationSpec = EviloMotion.componentSpec(),
+        label = "image-cache-fraction",
+    )
     // Neither a short save nor an outgoing page repaints controls as disabled: the stores
     // drop intents while saving and the page transition blocks an inactive page's input.
     val enabled = state.initialized && !state.storageError
@@ -81,20 +91,48 @@ internal fun ImageSettingsSection() {
             }
             SettingsDivider()
             SettingsSearchAnchor("images.clearCache") {
-                Row(Modifier.fillMaxWidth().padding(EviloSpacing.Large),
-                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                        Text(stringResource(Res.string.images_cache_group), style = MaterialTheme.typography.titleSmall)
-                        EviloAnimatedText(stringResource(Res.string.images_cache_usage, imageCacheSizeLabel(usage)),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(
+                    Modifier.fillMaxWidth().padding(EviloSpacing.Large),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                            Text(stringResource(Res.string.images_cache_group), style = MaterialTheme.typography.titleSmall)
+                            EviloAnimatedText(
+                                "${stringResource(Res.string.images_cache_usage, imageCacheSizeLabel(usage))} / ${state.settings.memoryCacheMiB} MiB",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                images.clearMemoryCache()
+                                toasts.show(cacheClearedMessage)
+                            },
+                            enabled = active && usage > 0L,
+                            shape = MaterialTheme.shapes.medium,
+                        ) {
+                            Text(stringResource(Res.string.images_clear_cache))
+                        }
                     }
-                    OutlinedButton(onClick = images::clearMemoryCache, shape = MaterialTheme.shapes.medium) {
-                        Text(stringResource(Res.string.images_clear_cache))
-                    }
+                    LinearProgressIndicator(
+                        progress = { animatedCacheFraction },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
     }
+}
+
+internal fun imageCacheUsageFraction(bytes: Long, budgetMiB: Int): Float {
+    if (bytes <= 0L || budgetMiB <= 0) return 0f
+    val budgetBytes = budgetMiB.toLong() * 1_048_576L
+    return (bytes.toDouble() / budgetBytes.toDouble()).toFloat().coerceIn(0f, 1f)
 }
 
 /** Cache preferences and their displayed usage use the same binary units. */

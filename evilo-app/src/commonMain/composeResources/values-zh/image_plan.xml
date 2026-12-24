@@ -13,6 +13,7 @@
     <string name="images_cache_budget">缓存大小</string>
     <string name="images_cache_usage">已使用：%1$s</string>
     <string name="images_clear_cache">清除缓存</string>
+    <string name="images_cache_cleared">图片内存缓存已清除。</string>
     <string name="images_security_limits">仅支持 JPEG、PNG 和 WebP。压缩图片上限为 16 MiB，单边上限为 16,384 像素，解码图片上限为 3200 万像素。磁盘缓存未启用。清除图片缓存不影响来源、字体、账户或阅读位置。</string>
     <string name="images_settings_failed">无法保存或恢复图片设置。请重试后再修改。</string>
     <string name="image_info_title">图片信息</string>
