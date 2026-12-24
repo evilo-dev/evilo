@@ -203,7 +203,10 @@
     <string name="source_catalog_updated_at">Publisher catalog date: %1$s</string>
     <string name="source_remove_count_description">Remove %1$s and its %2$d installation records? Catalog cache and source-specific version limits are removed. Private plugin data is retained.</string>
     <string name="source_add_title">Add plugin source</string>
+    <string name="source_empty_title">No plugin sources</string>
+    <string name="source_clear_url">Clear URL</string>
     <string name="source_copy_url">Copy source URL</string>
+    <string name="source_url_copied">Source URL copied.</string>
     <string name="source_disabled_catalog">This source is disabled. Cached metadata can be viewed, but installation, updating and opening are blocked.</string>
     <string name="source_catalog_empty">No plugins in this source for the current filters</string>
     <string name="source_catalog_empty_hint">Try another type, clear the search, or check this source for updates.</string>
