@@ -14,23 +14,13 @@ internal expect fun browserSpeechCancel()
 internal actual fun rememberReaderSpeechEngine(): ReaderSpeechEngine {
     val engine = remember {
         if (!browserSupportsSpeechSynthesis()) UnsupportedReaderSpeechEngine
-        else object : ReaderSpeechEngine {
-            override val supported: Boolean = true
-            override fun speak(text: String, ratePercent: Int, onDone: () -> Unit, onError: () -> Unit) {
-                val cleaned = text.trim()
-                if (cleaned.isEmpty()) {
-                    onDone()
-                    return
-                }
-                val rate = (ratePercent.coerceIn(50, 200) / 100.0)
-                browserSpeechSpeak(cleaned, rate, onDone, onError)
-            }
-
-            override fun pause() = browserSpeechPause()
-            override fun resume() = browserSpeechResume()
-            override fun stop() = browserSpeechCancel()
-            override fun close() = browserSpeechCancel()
-        }
+        else ChunkedReaderSpeechEngine(
+            maxChunkLength = 220,
+            speakChunk = ::browserSpeechSpeak,
+            pausePlayback = ::browserSpeechPause,
+            resumePlayback = ::browserSpeechResume,
+            cancelPlayback = ::browserSpeechCancel,
+        )
     }
     DisposableEffect(engine) { onDispose { engine.close() } }
     return engine
