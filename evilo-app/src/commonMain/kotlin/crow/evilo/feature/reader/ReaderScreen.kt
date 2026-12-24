@@ -58,6 +58,10 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -122,6 +126,26 @@ private class ReaderImageLoad(unavailable: Boolean) {
         visibleContent -> ReaderImageReadiness.DECODED
         unavailable -> ReaderImageReadiness.UNAVAILABLE
         else -> null
+    }
+}
+
+internal fun resolveReaderPageKeyDelta(
+    key: Key,
+    direction: ReaderDirection,
+    active: Boolean,
+    overlayOpen: Boolean,
+    unitCount: Int,
+    shiftPressed: Boolean = false,
+    hasModifier: Boolean = false,
+): Int {
+    if (!active || overlayOpen || unitCount <= 0 || hasModifier) return 0
+    return when (key) {
+        Key.DirectionDown, Key.PageDown -> 1
+        Key.DirectionUp, Key.PageUp -> -1
+        Key.Spacebar -> if (shiftPressed) -1 else 1
+        Key.DirectionRight -> if (direction == ReaderDirection.RIGHT_TO_LEFT) -1 else 1
+        Key.DirectionLeft -> if (direction == ReaderDirection.RIGHT_TO_LEFT) 1 else -1
+        else -> 0
     }
 }
 
@@ -476,19 +500,20 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 androidx.compose.ui.semantics.CustomAccessibilityAction(nextPageLabel) {
                     if (active && position.intValue + 1 < unitCount) { turnPage(1); true } else false
                 }) }
-            .readerVolumeKeys(active && settings.volumeKeyNavigation) { delta -> turnPage(delta) }.onPreviewKeyEvent { event ->
-            if (!active || event.type != KeyEventType.KeyDown || unitCount == 0) false
-            else {
-                val delta = when (event.key) {
-                    Key.DirectionDown, Key.PageDown -> 1
-                    Key.DirectionUp, Key.PageUp -> -1
-                    Key.DirectionRight -> if (settings.direction == ReaderDirection.RIGHT_TO_LEFT) -1 else 1
-                    Key.DirectionLeft -> if (settings.direction == ReaderDirection.RIGHT_TO_LEFT) 1 else -1
-                    else -> 0
-                }
+            .readerVolumeKeys(active && !chapterPicker && guideEnabled && settings.volumeKeyNavigation) { delta -> turnPage(delta) }
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val delta = resolveReaderPageKeyDelta(
+                    key = event.key,
+                    direction = settings.direction,
+                    active = active,
+                    overlayOpen = chapterPicker || !guideEnabled || imeVisible,
+                    unitCount = unitCount,
+                    shiftPressed = event.isShiftPressed,
+                    hasModifier = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed,
+                )
                 if (delta == 0) false else { turnPage(delta); true }
-            }
-        }, contentAlignment = Alignment.Center) {
+            }, contentAlignment = Alignment.Center) {
             val landscape = maxWidth > maxHeight
             val readerWidth = minOf(maxWidth, EviloLayout.ReaderMaxWidth)
             val tap: () -> Unit = { if (active) chrome = !chrome }
