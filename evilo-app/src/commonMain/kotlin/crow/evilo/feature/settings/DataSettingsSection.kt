@@ -1,16 +1,23 @@
 package crow.evilo.feature.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,12 +29,16 @@ import crow.evilo.app.DataFileSaveResult
 import crow.evilo.app.rememberDataFileService
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.PluginHomeIntent
+import crow.evilo.feature.downloads.OfflineDownloadManager
+import crow.evilo.feature.downloads.OfflineDownloadedWork
+import crow.evilo.feature.downloads.formatDownloadBytes
 import crow.evilo.feature.library.BackupRestoreMode
 import crow.evilo.feature.library.MediaLibraryBackupService
 import crow.evilo.feature.library.MediaLibraryImportResult
 import crow.evilo.feature.library.PreparedLibraryBackup
 import crow.evilo.feature.library.libraryDay
 import crow.evilo.ui.EviloIcons
+import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloToastState
 import kotlin.time.Clock
@@ -36,6 +47,21 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+
+internal data class OfflineStorageOverview(
+    val workCount: Int,
+    val totalBytes: Long,
+    val activeDownloads: Int,
+)
+
+internal fun summarizeOfflineStorage(
+    works: List<OfflineDownloadedWork>,
+    activeDownloads: Int,
+): OfflineStorageOverview = OfflineStorageOverview(
+    workCount = works.size,
+    totalBytes = works.sumOf { it.totalBytes.coerceAtLeast(0L) },
+    activeDownloads = activeDownloads.coerceAtLeast(0),
+)
 
 internal suspend fun MediaLibraryImportResult.importDoneMessage(): String = getString(
     Res.string.backup_import_done,
@@ -48,8 +74,15 @@ internal suspend fun MediaLibraryImportResult.importDoneMessage(): String = getS
 @Composable
 internal fun DataSettingsSection(dispatch: (PluginHomeIntent) -> Unit) {
     val backupService = koinInject<MediaLibraryBackupService>()
+    val downloadManager = koinInject<OfflineDownloadManager>()
     val fileService = rememberDataFileService()
     DisposableEffect(fileService) { onDispose { fileService.close() } }
+
+    val downloadedWorks by remember(downloadManager) { downloadManager.store.works() }.collectAsState(emptyList())
+    val downloadQueue by downloadManager.queueState.collectAsState()
+    val offlineOverview = remember(downloadedWorks, downloadQueue.activeCount) {
+        summarizeOfflineStorage(downloadedWorks, downloadQueue.activeCount)
+    }
 
     val scope = rememberCoroutineScope()
     val toasts = LocalEviloToastState.current
@@ -102,6 +135,13 @@ internal fun DataSettingsSection(dispatch: (PluginHomeIntent) -> Unit) {
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
         SettingsDetailGroup {
+            AnimatedVisibility(
+                visible = busy,
+                enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+            ) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
             SettingsSearchAnchor("data.export") {
                 SettingLink(
                     icon = EviloIcons.Save,
@@ -173,10 +213,19 @@ internal fun DataSettingsSection(dispatch: (PluginHomeIntent) -> Unit) {
             }
             SettingsDivider()
             SettingsSearchAnchor("data.downloads") {
+                val downloadsDescription = when {
+                    offlineOverview.workCount > 0 && offlineOverview.activeDownloads > 0 ->
+                        "${stringResource(Res.string.downloads_storage_summary, offlineOverview.workCount, formatDownloadBytes(offlineOverview.totalBytes))} · ${stringResource(Res.string.downloads_active_count, offlineOverview.activeDownloads)}"
+                    offlineOverview.activeDownloads > 0 ->
+                        stringResource(Res.string.downloads_active_count, offlineOverview.activeDownloads)
+                    offlineOverview.workCount > 0 ->
+                        stringResource(Res.string.downloads_storage_summary, offlineOverview.workCount, formatDownloadBytes(offlineOverview.totalBytes))
+                    else -> stringResource(Res.string.downloads_summary)
+                }
                 SettingLink(
                     icon = EviloIcons.Download,
                     title = stringResource(Res.string.downloads_title),
-                    description = stringResource(Res.string.downloads_summary),
+                    description = downloadsDescription,
                     enabled = !busy,
                     descriptionMaxLines = 2,
                 ) {
