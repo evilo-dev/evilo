@@ -41,7 +41,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,11 +82,17 @@ internal fun GlobalSearchScreen(
     val imageLoader = koinInject<EviloImages>()
     val historyStore = LocalEviloSearchHistory.current
     val state by store.state.collectAsState()
+    var onlyWithResults by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(initialKind) {
         if (state.submittedQuery.isEmpty() && state.query.isEmpty()) {
             store.setKind(initialKind)
         }
+    }
+
+    val displayedGroups = remember(state.groups, onlyWithResults) {
+        if (!onlyWithResults) state.groups
+        else state.groups.filter { it.items.isNotEmpty() || it.status == AggregatedPluginSearchStatus.LOADING }
     }
 
     SharedTransitionLayout(modifier = modifier.fillMaxSize()) {
@@ -153,12 +162,61 @@ internal fun GlobalSearchScreen(
                                     )
                                 }
                             } else if (showSummary) {
-                                EviloAnimatedText(
-                                    text = stringResource(Res.string.global_search_summary, state.totalPlugins, state.totalItems),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    label = "global-search-summary",
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    EviloAnimatedText(
+                                        text = stringResource(Res.string.global_search_summary, state.totalPlugins, state.totalItems),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        label = "global-search-summary",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(
+                                        enabled = enabled,
+                                        onClick = {
+                                            onlyWithResults = false
+                                            store.clear(state.kind)
+                                        },
+                                    ) {
+                                        Text(stringResource(Res.string.global_search_clear))
+                                    }
+                                }
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = state.submittedQuery.isNotEmpty() && state.groups.isNotEmpty(),
+                            enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                            exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                FilterChip(
+                                    selected = onlyWithResults,
+                                    enabled = enabled,
+                                    onClick = { onlyWithResults = !onlyWithResults },
+                                    label = { Text(stringResource(Res.string.global_search_only_with_results)) },
+                                    leadingIcon = if (onlyWithResults) {
+                                        { Icon(EviloIcons.Check, null, Modifier.size(EviloLayout.InlineIconSize)) }
+                                    } else null,
                                 )
+                                if (showProgress) {
+                                    TextButton(
+                                        enabled = enabled,
+                                        onClick = {
+                                            onlyWithResults = false
+                                            store.clear(state.kind)
+                                        },
+                                    ) {
+                                        Text(stringResource(Res.string.global_search_clear))
+                                    }
+                                }
                             }
                         }
                     }
@@ -180,8 +238,21 @@ internal fun GlobalSearchScreen(
                             description = stringResource(Res.string.global_search_no_plugins, mediaKindLabel(state.kind)),
                         )
                     }
+                } else if (onlyWithResults && !state.searching && displayedGroups.isEmpty()) {
+                    item(key = "global-search-filtered-empty") {
+                        EviloEmptyState(
+                            icon = EviloIcons.Search,
+                            title = stringResource(Res.string.global_search_no_matches),
+                            description = stringResource(Res.string.global_search_filtered_empty, state.submittedQuery),
+                            action = {
+                                OutlinedButton(enabled = enabled, onClick = { onlyWithResults = false }) {
+                                    Text(stringResource(Res.string.global_search_show_all_plugins))
+                                }
+                            },
+                        )
+                    }
                 } else {
-                    items(state.groups, key = { it.installationKey }) { group ->
+                    items(displayedGroups, key = { it.installationKey }) { group ->
                         AggregatedPluginGroupCard(
                             group = group,
                             imageLoader = imageLoader,
@@ -356,16 +427,37 @@ private fun AggregatedPluginGroupCard(
                         }
 
                         if (group.hasNextPage) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (group.loadingMore) {
-                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                } else {
-                                    TextButton(enabled = enabled, onClick = onLoadMore) {
-                                        Text(stringResource(Res.string.global_search_load_more))
+                            val pageError = group.error?.takeIf { it.isNotBlank() }
+                            if (pageError != null && !group.loadingMore) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                                ) {
+                                    Text(
+                                        text = pageError,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.error,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    OutlinedButton(enabled = enabled, onClick = onLoadMore) {
+                                        Text(stringResource(Res.string.source_retry))
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (group.loadingMore) {
+                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        TextButton(enabled = enabled, onClick = onLoadMore) {
+                                            Text(stringResource(Res.string.global_search_load_more))
+                                        }
                                     }
                                 }
                             }
