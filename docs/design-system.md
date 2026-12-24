@@ -43,7 +43,7 @@ Implementation owners:
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloImageError.kt` | Localized, redacted image diagnostics and copy/retry actions |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/feature/browse/PluginNavigation.kt` | Floating home capsule, its menus and selected indicator, root scroll visibility |
 | `evilo-web/src/webMain/resources/styles.css` | The HTML loading screen before shared Compose content is ready |
-| `design-h5/index.html` | Zero-dependency standalone H5 visual reference for themes, palettes, tokens, icons, surfaces, components, and motion |
+| `design-h5/` | Modular zero-dependency H5 visual reference (`index.html`, `styles/*.css`, `scripts/*.js`, `server.mjs`) for themes, palettes, tokens, icons, surfaces, components, and motion |
 
 ## Colors
 

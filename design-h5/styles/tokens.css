@@ -1,0 +1,264 @@
+/* ==========================================================================
+   evilo Design System — Core Tokens (MD3 Roles, Typography, Geometry, Motion)
+   Matches EviloPalette.kt, EviloTheme.kt, EviloLayout.kt, EviloMotion.kt,
+   EviloGlassSurface.kt, EviloNavigationGlass.kt, and EviloSheetAppearance.kt.
+   ========================================================================== */
+
+:root {
+  /* Active MD3 Color Roles (populated dynamically by scripts/palettes.js) */
+  --ev-primary: #505050;
+  --ev-on-primary: #ffffff;
+  --ev-primary-container: #dcdcdc;
+  --ev-on-primary-container: #000000;
+  --ev-secondary: #5e5e5e;
+  --ev-on-secondary: #ffffff;
+  --ev-secondary-container: #dfdfdf;
+  --ev-on-secondary-container: #000000;
+  --ev-tertiary: #666666;
+  --ev-on-tertiary: #ffffff;
+  --ev-tertiary-container: #e0e0e0;
+  --ev-on-tertiary-container: #000000;
+  --ev-background: #fafafa;
+  --ev-on-background: #1f1f1f;
+  --ev-surface: #ffffff;
+  --ev-on-surface: #1f1f1f;
+  --ev-surface-variant: #e6e6e6;
+  --ev-on-surface-variant: #575757;
+  --ev-surface-container-lowest: #ffffff;
+  --ev-surface-container-low: #f5f5f5;
+  --ev-surface-container: #ededed;
+  --ev-surface-container-high: #e6e6e6;
+  --ev-surface-container-highest: #dedede;
+  --ev-outline: #757575;
+  --ev-outline-variant: #d4d4d4;
+  --ev-inverse-surface: #2e2e2e;
+  --ev-inverse-on-surface: #f5f5f5;
+  --ev-inverse-primary: #b8b8b8;
+  --ev-error: #ba1a1a;
+  --ev-on-error: #ffffff;
+  --ev-error-container: #ffdad6;
+  --ev-on-error-container: #410002;
+  --ev-scrim: #000000;
+
+  /* AppBar & Semantic Status Roles (EviloStatusColors) */
+  --ev-appbar: color-mix(in srgb, var(--ev-surface) 92%, var(--ev-primary));
+  --ev-installed-bg: #d8f3de;
+  --ev-installed-fg: #164b29;
+
+  /* Spacing Scale (EviloSpacing: 4 / 8 / 12 / 16 / 24 / 32 dp) */
+  --ev-sp-xs: 4px;
+  --ev-sp-sm: 8px;
+  --ev-sp-md: 12px;
+  --ev-sp-lg: 16px;
+  --ev-sp-xl: 24px;
+  --ev-sp-2xl: 32px;
+
+  /* Radius Scale (EviloRadius: 8 / 12 / 16 / 24 / 28 / Pill) */
+  --ev-r-xs: 8px;
+  --ev-r-sm: 12px;
+  --ev-r-md: 16px;
+  --ev-r-lg: 24px;
+  --ev-r-xl: 28px;
+  --ev-r-pill: 999px;
+
+  /* Layout Geometry (EviloLayout) */
+  --ev-content-max: 1200px;
+  --ev-reader-max: 900px;
+  --ev-sheet-max: 640px;
+  --ev-state-max: 480px;
+  --ev-touch-min: 48px;
+  --ev-sidebar-w: 248px;
+  --ev-sidebar-collapsed-w: 72px;
+
+  /* Typography — SYSTEM DEFAULT, single weight, zero synthesis, zero tracking */
+  --ev-font-system: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+  --ev-font-rounded: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  --ev-font-serif: ui-serif, Georgia, "Songti SC", "Noto Serif SC", serif;
+  --ev-font-active: var(--ev-font-system);
+  --ev-font-weight: 400;
+  --ev-font-scale: 1;
+
+  /* Motion Tokens (EviloMotion.kt) */
+  --ev-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ev-ease-nav: cubic-bezier(0.48, 0.19, 0.10, 1);
+  --ev-ease-page: cubic-bezier(0.48, 0.19, 0.05, 1.03);
+  --ev-ease-page-fade: cubic-bezier(0.4, 0.4, 0.17, 0.9);
+  --ev-ease-page-scale: cubic-bezier(0.55, 0.55, 0, 1);
+  --ev-ease-settle: cubic-bezier(0.16, 0, 0.12, 1);
+  --ev-ease-vt: cubic-bezier(0.455, 0.03, 0.515, 0.955);
+
+  --ev-dur-exit: 180ms;
+  --ev-dur-component: 220ms;
+  --ev-dur-capsule: 260ms;
+  --ev-dur-selection: 300ms;
+  --ev-dur-replacement: 320ms;
+  --ev-dur-nav: 380ms;
+  --ev-dur-sheet: 400ms;
+  --ev-dur-page-slide: 400ms;
+  --ev-dur-page-fade: 300ms;
+  --ev-dur-page-scale: 500ms;
+  --ev-dur-vt: 450ms;
+  --ev-dur-spatial: 460ms;
+  --ev-dur-slow: 560ms;
+  --ev-dur-disc: 640ms;
+
+  /* Glass, Edge Highlight & Elevation Tokens */
+  --ev-glass-top: color-mix(in srgb, var(--ev-surface) 78%, transparent);
+  --ev-glass-mid: color-mix(in srgb, var(--ev-surface) 64%, transparent);
+  --ev-glass-bottom: color-mix(in srgb, var(--ev-surface-container-high) 76%, transparent);
+  --ev-glass-panel-top: color-mix(in srgb, var(--ev-surface) 88%, transparent);
+  --ev-glass-panel-bottom: color-mix(in srgb, var(--ev-surface-container-high) 94%, transparent);
+  --ev-glass-edge: rgba(255, 255, 255, 0.88);
+  --ev-nav-selection: var(--ev-primary-container);
+  --ev-nav-rim: rgba(255, 255, 255, 0.82);
+  --ev-nav-shadow: rgba(0, 0, 0, 0.13);
+  --ev-shadow-appbar: 0 3px 10px rgba(0, 0, 0, 0.08);
+  --ev-shadow-capsule: 0 5px 20px rgba(0, 0, 0, 0.18);
+  --ev-shadow-panel: 0 12px 28px rgba(0, 0, 0, 0.20), 0 3px 8px rgba(0, 0, 0, 0.10);
+}
+
+:root[data-tone="light"] {
+  color-scheme: light;
+}
+
+:root[data-tone="dark"] {
+  color-scheme: dark;
+  --ev-installed-bg: #163d24;
+  --ev-installed-fg: #b9ebc4;
+  --ev-glass-top: color-mix(in srgb, var(--ev-surface-container-high) 82%, rgba(255, 255, 255, 0.08));
+  --ev-glass-mid: color-mix(in srgb, var(--ev-surface) 72%, transparent);
+  --ev-glass-bottom: color-mix(in srgb, var(--ev-surface-container-low) 82%, transparent);
+  --ev-glass-panel-top: color-mix(in srgb, var(--ev-surface-container-high) 90%, rgba(255, 255, 255, 0.06));
+  --ev-glass-panel-bottom: color-mix(in srgb, var(--ev-surface-container-low) 95%, transparent);
+  --ev-glass-edge: rgba(255, 255, 255, 0.28);
+  --ev-nav-selection: color-mix(in srgb, var(--ev-primary-container) 78%, #ffffff);
+  --ev-nav-rim: rgba(255, 255, 255, 0.26);
+  --ev-nav-shadow: rgba(0, 0, 0, 0.34);
+  --ev-shadow-appbar: 0 3px 12px rgba(0, 0, 0, 0.34);
+  --ev-shadow-capsule: 0 5px 24px rgba(0, 0, 0, 0.46);
+  --ev-shadow-panel: 0 16px 38px rgba(0, 0, 0, 0.52), 0 4px 12px rgba(0, 0, 0, 0.30);
+}
+
+/* ==========================================================================
+   Soft-Edge Circular Theme Reveal (450ms View Transition + 40% radial feather)
+   ========================================================================== */
+
+@property --ev-vt-r {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@keyframes ev-vt-expand {
+  from { --ev-vt-r: 0px; }
+  to { --ev-vt-r: var(--ev-vt-cover, 1600px); }
+}
+
+@keyframes ev-vt-contract {
+  from { --ev-vt-r: var(--ev-vt-cover, 1600px); }
+  to { --ev-vt-r: 0px; }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root[data-vt="expand"]::view-transition-old(root) { z-index: 1; }
+:root[data-vt="expand"]::view-transition-new(root) {
+  z-index: 999;
+  animation: ev-vt-expand var(--ev-dur-vt) var(--ev-ease-vt) both;
+  -webkit-mask-image: radial-gradient(circle at var(--ev-vt-x, 90%) var(--ev-vt-y, 32px), #000 calc(var(--ev-vt-r) * 0.6), transparent var(--ev-vt-r));
+  mask-image: radial-gradient(circle at var(--ev-vt-x, 90%) var(--ev-vt-y, 32px), #000 calc(var(--ev-vt-r) * 0.6), transparent var(--ev-vt-r));
+}
+
+:root[data-vt="contract"]::view-transition-new(root) { z-index: 1; }
+:root[data-vt="contract"]::view-transition-old(root) {
+  z-index: 999;
+  animation: ev-vt-contract var(--ev-dur-vt) var(--ev-ease-vt) both;
+  -webkit-mask-image: radial-gradient(circle at var(--ev-vt-x, 90%) var(--ev-vt-y, 32px), #000 calc(var(--ev-vt-r) * 0.6), transparent var(--ev-vt-r));
+  mask-image: radial-gradient(circle at var(--ev-vt-x, 90%) var(--ev-vt-y, 32px), #000 calc(var(--ev-vt-r) * 0.6), transparent var(--ev-vt-r));
+}
+
+@keyframes ev-disc-ripple {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 0.42; }
+  68% { opacity: 0.22; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+
+.ev-theme-disc {
+  position: fixed;
+  left: var(--disc-x, 50%);
+  top: var(--disc-y, 32px);
+  width: calc(var(--disc-r, 900px) * 2.2);
+  height: calc(var(--disc-r, 900px) * 2.2);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--ev-primary-container) 0%, var(--ev-surface-container) 58%, transparent 72%);
+  pointer-events: none;
+  z-index: 9999;
+  animation: ev-disc-ripple var(--ev-dur-disc) var(--ev-ease-vt) forwards;
+}
+
+/* ==========================================================================
+   Base Reset & Reduced Motion
+   ========================================================================== */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  font-synthesis: none;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: calc(16px * var(--ev-font-scale));
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--ev-font-active);
+  font-weight: var(--ev-font-weight);
+  letter-spacing: 0;
+  color: var(--ev-on-background);
+  background: linear-gradient(180deg, var(--ev-surface-container-low) 0%, var(--ev-background) 34%, var(--ev-background) 100%);
+  background-attachment: fixed;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select {
+  font-family: inherit;
+  font-weight: inherit;
+  letter-spacing: 0;
+  color: inherit;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86em;
+  padding: 2px 6px;
+  border-radius: var(--ev-r-xs);
+  background: var(--ev-surface-container-high);
+  color: var(--ev-on-surface);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ev-primary);
+  outline-offset: 2px;
+}
+
+:root[data-reduced-motion="true"] *,
+:root[data-reduced-motion="true"] *::before,
+:root[data-reduced-motion="true"] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

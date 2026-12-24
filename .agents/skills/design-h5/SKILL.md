@@ -1,24 +1,44 @@
 ---
 name: design-h5
-description: Maintain and enforce evilo's standalone zero-dependency `design-h5/` visual, layout, icon, component, and motion standard across Android, iOS, Windows, Linux, macOS, and Web (`evilo-app`). Use whenever editing `design-h5/`, designing or refactoring UI screens, adding icons, or aligning transitions and responsive layout across platforms.
+description: Maintain and apply evilo's modular, zero-dependency `design-h5/` design-system reference for KMP App (Android / iOS), Desktop (Windows / Linux / macOS), and Web (`evilo-app`). Covers themes, color palettes, typography, surfaces/glass, rounded outline icons, shared UI components, and motion/transitions — strictly as a reusable design reference without implementing application business pages.
 ---
 
 # evilo design-h5
 
-`design-h5/` is the unified cross-platform visual, component, layout, icon, and motion standard for `evilo-app` across **Android, iOS, Windows, Linux, macOS, and Web**. Keep `design-h5/index.html` a self-contained, zero-dependency single HTML file directly openable in any browser or served via `node design-h5/server.mjs` (default port `8081`).
+`design-h5/` is the unified **design-system and shared component reference** for `evilo-app` across **KMP App (Android / iOS), Desktop (Windows / Linux / macOS), and Web**.
 
-## Core Rules
+## Purpose & Strict Boundary
 
-1. **Single Source of Visual Parity**: Whenever shared color roles, typography, radii, glass tiers, icons (`EviloIcons.kt`), reusable components, or `EviloMotion` transitions change in `evilo-app`, update `design-h5/index.html` and `docs/design-system.md` in the same change.
-2. **Zero External Dependencies or References**: Keep `design-h5/` free of npm build chains, Vue/Vite wrappers, external CDN/font links, or references/paths to external projects.
-3. **Zero Frame Jumps**: Every interactive transition in both `evilo-app` and `design-h5/index.html`—tab switches, TopAppBar contextual actions, progress/status banners, empty/content swaps, sliders, dialogs, modal sheets, glass popovers, tooltips, and layout toggles—must animate smoothly on enter, update, drag, and exit. Never toggle `hidden` or swap conditional branches abruptly mid-transition.
-4. **No Full Business Routing in `design-h5/`**: Showcase reusable tokens, layouts, icons, components, and canonical UI patterns (such as the Updates feed pattern or Stats primitives) rather than mocking full application navigation stacks.
+- **What `design-h5/` IS**: A modular, zero-dependency HTML/CSS/ESM interactive showcase (`node design-h5/server.mjs` on port `8081`) defining Evilo's authoritative baseline for:
+  - Themes & color palettes (`scripts/palettes.js` ↔ `EviloPalette.kt`)
+  - Typography, spacing, radii & glass/surface tiers (`styles/tokens.css` ↔ `EviloTheme.kt`, `EviloLayout.kt`, `EviloGlassSurface.kt`, `EviloNavigationGlass.kt`, `EviloSheetAppearance.kt`)
+  - Rounded outline icons (`scripts/icons.js` ↔ `EviloIcons.kt`)
+  - Shared UI component primitives (`styles/components.css`, `scripts/components.js`)
+  - Motion curves, theme circular reveal, and zero-jump transitions (`scripts/motion.js` ↔ `EviloMotion.kt`, `EviloThemeReveal.kt`)
+- **What `design-h5/` IS NOT**: It must **never** implement application business pages, feature screens, domain workflows, or full app routing (e.g., no mock Browse/Library/Plugin Store/Reader business pages). Keep it strictly focused on reusable tokens, styles, components, and interaction/motion primitives.
+- **No build chain or external dependencies**: Use plain CSS + native ES Modules + `design-h5/server.mjs`. Do not add Vite/Vue/React/npm packages, external CDN/font links, or references to external projects.
 
-## Reference Guides
+## Directory Map
 
-Read the relevant reference file before changing `design-h5/` or shared `evilo-app` UI:
+| File | Responsibility |
+| --- | --- |
+| `design-h5/index.html` | Collapsible glass reference shell + 6 pure reference views (`foundations`, `motion`, `actions-inputs`, `navigation-surfaces`, `media-reader`, `feedback-icons`) |
+| `design-h5/styles/tokens.css` | `--ev-*` MD3 color roles, spacing, radii, layout bounds, typography, motion tokens, and View Transition radial reveal |
+| `design-h5/styles/components.css` | Shared reusable UI component primitives |
+| `design-h5/styles/shell.css` | Reference shell layout, responsive breakpoints, motion stages, and icon gallery |
+| `design-h5/scripts/palettes.js` | 1:1 port of `EviloPalette.kt` (13 presets + Custom RGB + WCAG 4.5:1 solver) |
+| `design-h5/scripts/icons.js` | 1:1 synchronized `EviloIcons.kt` vector path registry |
+| `design-h5/scripts/motion.js` | `EviloMotion` specs, 450ms soft-edge reveal, character-diff counter, sliding indicators |
+| `design-h5/scripts/components.js` | Reference view metadata, surface/radius specs, breakpoint specs, chip palettes |
+| `design-h5/scripts/app.js` | Shell & interactive component controller (`evilo_ref_*` storage keys) |
+| `design-h5/server.mjs` | Zero-dependency Node HTTP server (`127.0.0.1:8081`, auto-increment on conflict) |
 
-- **[Tokens, Surfaces & Rounded Icons](references/tokens-and-geometry.md)**: 13 presets + Custom RGB, M3 roles, `SYSTEM DEFAULT` single-weight typography, `EviloSpacing`/`EviloRadius`, glass/surface tiers, and `EviloIcons` construction rules (including `Updates` bell, tangent-aligned `Refresh`, and `2.8` hollow six-tooth `Settings` gear).
-- **[Shared Components & Patterns](references/components.md)**: TopAppBar contextual actions, Floating Navigation Capsule & glass popovers, redesigned Updates feed + `UpdatesStatusBanner`, MD3 Expressive sliders, dialogs & sheets, search & colorful history capsules, settings groups, cover vs. coverless work rows, downloads & reading stats primitives, reader/player chrome, and empty/retry/toast states.
-- **[Motion, Drag & Zero-Jump Transitions](references/motion-and-interactions.md)**: `EviloMotion` curves, `450ms` soft-edge circular theme reveal, spinning refresh actions, `EviloChangingText` character-diff counters, `animateItem()`, `animateFloatAsState` progress bars, exit retention, shadow-safe layer clipping, and reduced-motion rules.
-- **[Cross-Platform Standards](references/cross-platform-standards.md)**: Breakpoints (`Compact` / `Medium` / `Expanded`), `ContentMaxWidth` (`960dp`) & `ReaderMaxWidth` (`720dp`), safe areas, backdrop blur fallbacks, pointer vs. touch vs. keyboard focus/Escape semantics across Android, iOS, Windows, Linux, macOS, and Web.
+## Maintenance & Alignment Rules
+
+1. **Sync in the same change**: Whenever shared color roles, typography, radii, glass tiers, `EviloIcons.kt` glyphs, shared components, or `EviloMotion.kt` curves change in `evilo-app`, update the corresponding module in `design-h5/` and `docs/design-system.md` in the same change.
+2. **Zero frame jumps**: Every interactive primitive in both `evilo-app` and `design-h5/` must animate enter, drag, state change, and exit cleanly (retained exits, `0fr↔1fr` reveals, layered crossfade swaps, elastic indicators) and respect reduced-motion settings.
+3. **Read the targeted reference before editing**:
+   - **[Tokens, Surfaces & Rounded Icons](references/tokens-and-geometry.md)**
+   - **[Shared Components & Primitives](references/components.md)**
+   - **[Motion, Drag & Zero-Jump Transitions](references/motion-and-interactions.md)**
+   - **[Cross-Platform Standards (KMP / Desktop / Web)](references/cross-platform-standards.md)**

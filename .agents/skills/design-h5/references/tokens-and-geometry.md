@@ -1,16 +1,15 @@
 # evilo Design Tokens, Surfaces & Rounded Icons
 
-## 1. Color System & Palettes (`EviloPalette.kt`, `EviloTheme.kt`)
+## 1. Color System & Palettes (`EviloPalette.kt` ↔ `design-h5/scripts/palettes.js`)
 
-- **13 portable presets**: `Default` (Monochrome, fresh-install default), `Teal` (curated M3 baseline), `Green Apple`, `Lavender`, `Midnight Dusk`, `Ocean`, `Rose`, `Sunset`, `Forest`, `Amber`, `Arctic`, `Plum`, `Sand`, plus **Custom RGB** (Primary / Secondary / Tertiary accents).
-- **Independent Light & Dark tones**: Every preset computes separate Light and Dark schemes. Neutral surfaces carry a subtle `3.5%` accent tint (`0%` achromatic for `Default`), while primary/secondary/tertiary accents are contrast-checked to **WCAG 4.5:1** against both foreground ink and all surface containers.
-- **Role discipline**: Never hardcode literal hex colors in UI code; always use `MaterialTheme.colorScheme` roles, `eviloAppBarColor(colors)` (`surface` mixed 8% toward `primary`), and `EviloStatusColors` (green installed badge).
-- **Surface hierarchy**: `surfaceContainerLowest` -> `surfaceContainerLow` -> `surfaceContainer` -> `surfaceContainerHigh` -> `surfaceContainerHighest` separate layers without stacking shadows.
+- **13 portable presets**: `Default` (Monochrome, fresh-install default), `Teal` (curated M3 baseline), `Green Apple`, `Lavender`, `Midnight Dusk`, `Ocean`, `Rose`, `Sunset`, `Forest`, `Amber`, `Arctic`, `Plum`, `Sand`, plus **Custom RGB** (3 accent seeds: Primary / Secondary / Tertiary).
+- **Independent Light & Dark tones**: Neutral surfaces carry a `3.5%` primary tint (`0%` achromatic for `Default`), and every accent runs a 20-step contrast solver to guarantee **WCAG ≥ 4.5:1** against foreground ink and all surface containers.
+- **Role discipline**: Never hardcode literal hex colors in UI components; always consume `MaterialTheme.colorScheme` (or `--ev-*` in `design-h5`), `eviloAppBarColor(colors)` (`surface` mixed 8% toward `primary`), and `EviloStatusColors`.
 
-## 2. Typography (`EviloTheme.kt`)
+## 2. Typography (`EviloTheme.kt` ↔ `design-h5/styles/tokens.css`)
 
 - **Default family**: `SYSTEM DEFAULT` (`FontFamily.Default`).
-- **Single weight, zero synthesis**: Use weight `400` or `500` uniformly across standard and emphasized roles with `FontSynthesis.None` / `font-synthesis: none` and `letterSpacing = 0.sp`. Never apply ad-hoc `FontWeight.SemiBold`/`Bold`, fake italic, or local monospace overrides in feature screens.
+- **Single weight, zero synthesis**: Uniform weight (`400` or `500`), `FontSynthesis.None` / `font-synthesis: none`, `letterSpacing = 0.sp`. Never apply ad-hoc `FontWeight.SemiBold` / `Bold` overrides in screens or KPI cards.
 - **Scale (`size / lineHeight` in sp)**:
   - Display: `40/48`, `34/42`, `30/38`
   - Headline: `28/36`, `24/32`, `22/30`
@@ -18,38 +17,28 @@
   - Body: `16/26`, `14/22`, `12/18`
   - Label: `14/20`, `12/16`, `11/16`
 
-## 3. Spacing, Shapes & Layout Constants (`EviloLayout.kt`)
+## 3. Spacing, Radii & Layout Constants (`EviloLayout.kt`)
 
-- **Spacing (`EviloSpacing`)**: `4 / 8 / 12 / 16 / 24 / 32 dp` (`ExtraSmall` through `Section`).
-- **Layout widths & padding (`EviloLayout`)**:
-  - `PagePadding = 16dp`, `WidePagePadding = 24dp`, `ExpandedBreakpoint = 840dp`
-  - `ContentMaxWidth = 960dp`, `ReaderMaxWidth = 720dp`, `PageStateMaxWidth = 480dp`
+- **Spacing (`EviloSpacing`)**: `4 / 8 / 12 / 16 / 24 / 32 dp` (`ExtraSmall` → `Section`).
+- **Layout widths & breakpoints (`EviloLayout`)**:
+  - `RailBreakpoint = 600dp`, `ExpandedBreakpoint = 840dp`
+  - `PagePadding = 16dp`, `WidePagePadding = 24dp`
+  - `ContentMaxWidth = 1200dp`, `ReaderMaxWidth = 900dp`
+  - `SheetMaxWidth = 640dp`, `ToastMaxWidth = 480dp`, `PageStateMaxWidth = 480dp`
   - `MinimumTouchTarget = 48dp`, `BorderWidth = 1dp`
-- **Radii (`EviloRadius`)**:
-  - `8dp` (`ExtraSmall`): compact tags, inline code pills
-  - `12dp` (`Small`): icon buttons, compact metadata chips, work avatars, toast close buttons
-  - `16dp` (`Medium`): media covers, work/chapter/episode rows, settings cards
-  - `24dp` (`Large`): plugin cards, `EviloSettingsGroup`, status banners, KPI/chart cards, empty states
-  - `28dp` (`ExtraLarge`): `AlertDialog` and `ModalBottomSheet` top corners
-  - `CircleShape` / `999px` (`Pill`): floating navigation capsule and selection, search fields, standard Material buttons, filter/history capsules, MD3 slider tracks and thumbs
-- **Elevation**: `0dp` flat cards with `1dp` `outlineVariant` border; `3dp` ordinary AppBar; `6dp` floating controls & toasts.
+- **Radii (`EviloRadius`)**: `8dp` (`ExtraSmall`), `12dp` (`Small`), `16dp` (`Medium`), `24dp` (`Large`), `28dp` (`ExtraLarge`), `CircleShape` / `999px` (`Pill`).
+- **Elevation**: `0dp` flat cards with `1dp` `outlineVariant`; `3dp` AppBar; `6dp` floating controls & toasts.
 
 ## 4. Glass & Surface Tiers
 
-1. **Flat Opaque**: `surfaceContainerLow` or `surface` + `1dp` `outlineVariant`, `0dp` shadow.
-2. **`EviloGlassSurface`**: Single-layer translucent `surfaceContainer` (`92%` alpha) with an interior vertical highlight gradient painted inside the clipped Surface (`0dp` shadow, no nested clipping box).
-3. **`EviloNavigationGlass`**: Floating navigation capsule and anchored popovers — `16dp` backdrop `BlurEffect` (with dense opaque gradient fallback where unsupported), bright top edge highlight, vertical tint gradient, and outer `dropShadow` isolated from the clipped `graphicsLayer` interior so enter/exit transitions never clip shadows into rectangles.
-4. **`EviloSheetAppearance`**: Modal bottom sheets — `94%` `surfaceContainerLow` container, `24%` `scrim`, `24%` nested group surface, `18%` top drag-handle interior highlight, `28dp` top corners.
+1. **Flat Opaque**: `surface` / `surfaceContainerLow` + `1dp` `outlineVariant`, `0dp` shadow.
+2. **`EviloGlassSurface`**: Single-layer `92%` `surfaceContainer` with interior top vertical highlight (`0dp` shadow).
+3. **`EviloNavigationGlass`**: `16dp` backdrop `BlurEffect` (dense gradient fallback where unsupported), bright top rim highlight, and `dropShadow` isolated outside the clipped `graphicsLayer`.
+4. **`EviloSheetAppearance`**: `94%` `surfaceContainerLow` container, `24%` scrim, `24%` nested group fill, `18%` top handle highlight, `28dp` top corners.
 
-## 5. Rounded Path & Icon Construction (`EviloIcons.kt`)
+## 5. Rounded Outline Icons (`EviloIcons.kt` ↔ `design-h5/scripts/icons.js`)
 
-- **Viewport**: Uniform `24 × 24` coordinate space (`24dp` standard, `18dp` inline, `32dp` state emblem).
-- **Balanced stroke weight**: `2.2` unit stroke for all standard icons — full and legible at `18dp` without feeling thin or heavy.
-- **Rounded geometry**:
-  - Always set `StrokeCap.Round` and `StrokeJoin.Round` (`stroke-linecap="round"`, `stroke-linejoin="round"`).
-  - Soften sharp corners with short quadratic curves (`Q` / `q`).
-- **Key Navigation & Action Icons**:
-  - `EviloIcons.Browse` (compass), `EviloIcons.History` (clock), `EviloIcons.Updates` (rounded outline notification bell with top crown and bottom clapper arc), `EviloIcons.Favorite` (rounded heart).
-  - `EviloIcons.Refresh`: open circular arc (`r = 7.5`, centered at `12,12`) with its arrowhead aligned smoothly to the upper-right arc endpoint (`M18.5,15.75a7.5,7.5 0,1 1,0 -7.5 M18.5,4.5v3.75h-3.75`). Never reuse `Refresh` as the bottom-capsule Updates destination icon.
-  - `EviloIcons.Settings`: one shared hollow six-tooth outline gear at `2.8` stroke width with rounded teeth and an open circular center.
-- **Sync invariant**: Every path in `EviloIcons.kt` used in navigation or shared components must match `EVILO_ICONS` in `design-h5/index.html` verbatim.
+- Uniform `24 × 24` viewport (`18dp` inline, `24dp` standard, `32dp` state emblem).
+- `2.2` rounded stroke (`StrokeCap.Round`, `StrokeJoin.Round`, quadratic `Q/q` corner softening).
+- `EviloIcons.Updates` is a dedicated rounded outline bell (`HomeDestination.UPDATES`); `EviloIcons.Refresh` is a tangent-aligned circular refresh arrow; `EviloIcons.Settings` is a single shared hollow six-tooth `2.8` stroke gear.
+- All glyphs in `design-h5/scripts/icons.js` stay 1:1 synchronized with `EviloIcons.kt`.

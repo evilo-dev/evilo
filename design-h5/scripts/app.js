@@ -1,0 +1,981 @@
+/* ==========================================================================
+   evilo Design System Reference — Interactive Shell & Primitives Controller
+   ========================================================================== */
+
+import {
+  PALETTE_PRESETS,
+  DEFAULT_CUSTOM_SEEDS,
+  TYPE_SCALE,
+  SCHEME_TO_CSS_VAR,
+  computeEviloScheme,
+  applySchemeToRoot,
+  hexToRgb,
+  themeForeground,
+} from './palettes.js';
+import { EVILO_ICONS, iconSvg } from './icons.js';
+import {
+  MOTION_SPECS,
+  originFromEvent,
+  runThemeReveal,
+  renderCharDiff,
+  syncSlidingIndicator,
+} from './motion.js';
+import {
+  NAV_VIEWS,
+  SURFACE_TIERS,
+  RADIUS_SCALE,
+  BREAKPOINT_SPECS,
+  HISTORY_CHIP_PALETTES,
+  historyChipRole,
+} from './components.js';
+
+const STORAGE = {
+  palette: 'evilo_ref_palette',
+  tone: 'evilo_ref_tone',
+  locale: 'evilo_ref_locale',
+  view: 'evilo_ref_view',
+  collapsed: 'evilo_ref_sidebar_collapsed',
+};
+
+const state = {
+  palette: 'monochrome',
+  tone: 'light',
+  locale: 'zh',
+  view: 'foundations',
+  customSeeds: [...DEFAULT_CUSTOM_SEEDS],
+  iconPx: 24,
+  iconGrid: false,
+  historyTerms: ['星海漂流', 'CopyManga', '科幻', '已完结'],
+  capsuleKind: 'manga',
+  capsuleMenu: null,
+};
+
+const $ = (id) => document.getElementById(id);
+
+/* ==========================================================================
+   Toast (EviloToast — 5s auto-dismiss with smooth countdown bar)
+   ========================================================================== */
+let toastTimer = 0;
+let toastRaf = 0;
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  cancelAnimationFrame(toastRaf);
+  $('ev-toast').classList.remove('is-open');
+}
+
+function showToast(message) {
+  const toast = $('ev-toast');
+  const bar = $('ev-toast-bar');
+  $('ev-toast-text').textContent = message;
+  toast.classList.add('is-open');
+  clearTimeout(toastTimer);
+  cancelAnimationFrame(toastRaf);
+  const start = performance.now();
+  const duration = 5000;
+  const tick = (now) => {
+    const remain = Math.max(0, 1 - (now - start) / duration);
+    bar.style.transform = `scaleX(${remain})`;
+    if (remain > 0 && toast.classList.contains('is-open')) {
+      toastRaf = requestAnimationFrame(tick);
+    }
+  };
+  toastRaf = requestAnimationFrame(tick);
+  toastTimer = setTimeout(hideToast, duration);
+}
+
+async function copyText(value) {
+  try {
+    await navigator.clipboard.writeText(value);
+  } catch (_) {
+    const ta = document.createElement('textarea');
+    ta.value = value;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  showToast(state.locale === 'zh' ? `已复制：${value}` : `Copied: ${value}`);
+}
+
+/* ==========================================================================
+   Inline SVG Icon Hydration
+   ========================================================================== */
+function hydrateStaticIcons(root = document) {
+  root.querySelectorAll('[data-ev-icon]').forEach((slot) => {
+    const name = slot.dataset.evIcon;
+    const size = Number(slot.dataset.evSize || 20);
+    slot.innerHTML = iconSvg(name, size);
+  });
+}
+
+/* ==========================================================================
+   Bilingual (zh / en) Synchronizer
+   ========================================================================== */
+function applyLocale() {
+  document.documentElement.lang = state.locale === 'zh' ? 'zh-CN' : 'en';
+  document.querySelectorAll('[data-zh][data-en]').forEach((el) => {
+    el.textContent = state.locale === 'zh' ? el.dataset.zh : el.dataset.en;
+  });
+  $('topbar-locale-label').textContent = state.locale === 'zh' ? '中' : 'EN';
+  updateBreadcrumb();
+  renderTypeScale();
+  renderSurfacesAndRadii();
+  renderMotionTable();
+  updateBreakpointMeta();
+  syncAppearanceUI();
+  try { localStorage.setItem(STORAGE.locale, state.locale); } catch (_) {}
+}
+
+/* ==========================================================================
+   Navigation Shell (Collapsible Glass Sidebar + Sliding Indicator + Views)
+   ========================================================================== */
+function updateBreadcrumb() {
+  const meta = NAV_VIEWS.find((v) => v.id === state.view) || NAV_VIEWS[0];
+  $('bc-icon').innerHTML = iconSvg(meta.icon, 16);
+  $('bc-group').textContent = state.locale === 'zh' ? meta.groupZh : meta.groupEn;
+  $('bc-current').textContent = state.locale === 'zh' ? meta.zh : meta.en;
+}
+
+function setActiveView(viewId, updateHash = true) {
+  const valid = NAV_VIEWS.some((v) => v.id === viewId) ? viewId : 'foundations';
+  state.view = valid;
+  document.querySelectorAll('[data-view]').forEach((pane) => {
+    pane.classList.toggle('is-active', pane.dataset.view === valid);
+  });
+  document.querySelectorAll('[data-nav-view]').forEach((link) => {
+    const active = link.dataset.navView === valid;
+    link.classList.toggle('is-active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  updateBreadcrumb();
+  requestAnimationFrame(() => syncSlidingIndicator($('sidebar-nav'), $('sidebar-indicator'), '.ev-nav-item.is-active'));
+  closeMobileDrawer();
+  if (updateHash && location.hash !== `#${valid}`) {
+    history.replaceState(null, '', `#${valid}`);
+  }
+  try { localStorage.setItem(STORAGE.view, valid); } catch (_) {}
+}
+
+function openMobileDrawer() {
+  $('ev-sidebar').classList.add('is-drawer-open');
+  $('ev-sidebar-backdrop').classList.add('is-open');
+  $('mobile-menu-btn').setAttribute('aria-expanded', 'true');
+}
+
+function closeMobileDrawer() {
+  $('ev-sidebar').classList.remove('is-drawer-open');
+  $('ev-sidebar-backdrop').classList.remove('is-open');
+  $('mobile-menu-btn').setAttribute('aria-expanded', 'false');
+}
+
+/* ==========================================================================
+   Theme, Palettes & Live MD3 Token Sync
+   ========================================================================== */
+function paletteLabel(id) {
+  if (id === 'custom') return state.locale === 'zh' ? '自定义 RGB' : 'Custom RGB';
+  const p = PALETTE_PRESETS.find((x) => x.id === id) || PALETTE_PRESETS[0];
+  return state.locale === 'zh' ? p.zh : p.en;
+}
+
+function syncAppearanceUI() {
+  const dark = state.tone === 'dark';
+  const scheme = computeEviloScheme(state.palette, dark, state.customSeeds);
+  const lightScheme = computeEviloScheme(state.palette, false, state.customSeeds);
+  const darkScheme = computeEviloScheme(state.palette, true, state.customSeeds);
+
+  document.documentElement.dataset.palette = state.palette;
+  document.documentElement.dataset.tone = state.tone;
+  applySchemeToRoot(scheme);
+
+  $('topbar-palette-label').textContent = paletteLabel(state.palette);
+  const dots = $('topbar-palette-dots').querySelectorAll('span');
+  [lightScheme.primary, lightScheme.tertiary, darkScheme.primary].forEach((c, idx) => {
+    if (dots[idx]) dots[idx].style.background = c;
+  });
+
+  document.querySelectorAll('[data-tone-pick]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.tonePick === state.tone);
+  });
+
+  renderPaletteGrid();
+  renderPalettePopover();
+  renderSwatches(scheme, dark);
+  renderTokenTable(scheme);
+  renderHistoryChips();
+
+  try {
+    localStorage.setItem(STORAGE.palette, state.palette);
+    localStorage.setItem(STORAGE.tone, state.tone);
+  } catch (_) {}
+}
+
+function setAppearance(nextPalette, nextTone, origin, announce = true) {
+  const resolvedTone = nextTone === 'dark' ? 'dark' : 'light';
+  if (nextPalette === state.palette && resolvedTone === state.tone) return;
+  const paletteChanged = nextPalette !== state.palette;
+  const direction = paletteChanged ? 'expand' : (resolvedTone === 'dark' ? 'expand' : 'contract');
+  runThemeReveal(() => {
+    state.palette = nextPalette;
+    state.tone = resolvedTone;
+    syncAppearanceUI();
+  }, origin, direction);
+  if (announce) {
+    const toneName = state.locale === 'zh'
+      ? (resolvedTone === 'dark' ? '夜间' : '日间')
+      : (resolvedTone === 'dark' ? 'Dark' : 'Light');
+    showToast(state.locale === 'zh'
+      ? `已切换主题：${paletteLabel(nextPalette)} · ${toneName}`
+      : `Theme applied: ${paletteLabel(nextPalette)} · ${toneName}`);
+  }
+}
+
+function renderPaletteGrid() {
+  const grid = $('palette-grid');
+  grid.innerHTML = PALETTE_PRESETS.map((preset) => {
+    const light = computeEviloScheme(preset.id, false, state.customSeeds);
+    const dark = computeEviloScheme(preset.id, true, state.customSeeds);
+    const active = state.palette === preset.id;
+    return `
+      <button class="ev-palette-card${active ? ' is-active' : ''}" type="button" data-palette-pick="${preset.id}" aria-pressed="${active}">
+        <div class="ev-palette-halves">
+          <div class="ev-palette-half" style="background:${light.background};color:${light.onSurface};border:1px solid ${light.outlineVariant}">
+            <span>Light</span>
+            <div class="ev-palette-half-dots">
+              <span style="background:${light.primary}"></span>
+              <span style="background:${light.secondary}"></span>
+              <span style="background:${light.tertiary}"></span>
+            </div>
+          </div>
+          <div class="ev-palette-half" style="background:${dark.background};color:${dark.onSurface};border:1px solid ${dark.outlineVariant}">
+            <span>Dark</span>
+            <div class="ev-palette-half-dots">
+              <span style="background:${dark.primary}"></span>
+              <span style="background:${dark.secondary}"></span>
+              <span style="background:${dark.tertiary}"></span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <span class="ev-row-title">${preset.zh} · ${preset.en}</span>
+          ${active ? iconSvg('Check', 16) : ''}
+        </div>
+        <div class="ev-row-sub">${light.primary} / ${dark.primary}</div>
+      </button>`;
+  }).join('');
+  grid.querySelectorAll('[data-palette-pick]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      setAppearance(btn.dataset.palettePick, state.tone, originFromEvent(e, btn), true);
+    });
+  });
+}
+
+function renderPalettePopover() {
+  const pop = $('topbar-palette-popover');
+  const items = [...PALETTE_PRESETS, { id: 'custom', zh: '自定义 RGB', en: 'Custom RGB' }];
+  pop.innerHTML = `
+    <div class="ev-popover-header">${state.locale === 'zh' ? '主题配色 · Theme Palette' : 'Theme Palette'}</div>
+    ${items.map((item) => {
+      const active = item.id === state.palette;
+      const preview = computeEviloScheme(item.id, state.tone === 'dark', state.customSeeds);
+      return `
+        <button class="ev-palette-option${active ? ' is-active' : ''}" type="button" role="menuitemradio" aria-checked="${active}" data-pop-palette="${item.id}">
+          <span style="display:inline-flex;align-items:center;gap:8px;">
+            <span class="ev-palette-swatch-dot" style="background:${preview.primary}"></span>
+            <span>${item.zh} · ${item.en}</span>
+          </span>
+          ${active ? iconSvg('Check', 15) : ''}
+        </button>`;
+    }).join('')}`;
+  pop.querySelectorAll('[data-pop-palette]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      const origin = originFromEvent(e, btn);
+      closePalettePopover();
+      setAppearance(btn.dataset.popPalette, state.tone, origin, true);
+    });
+  });
+}
+
+function renderSwatches(scheme, dark) {
+  const entries = [
+    ['primary', scheme.primary, scheme.onPrimary],
+    ['primaryContainer', scheme.primaryContainer, scheme.onPrimaryContainer],
+    ['secondary', scheme.secondary, scheme.onSecondary],
+    ['secondaryContainer', scheme.secondaryContainer, scheme.onSecondaryContainer],
+    ['tertiary', scheme.tertiary, scheme.onTertiary],
+    ['tertiaryContainer', scheme.tertiaryContainer, scheme.onTertiaryContainer],
+    ['background', scheme.background, scheme.onBackground],
+    ['surface', scheme.surface, scheme.onSurface],
+    ['surfaceContainerLow', scheme.surfaceContainerLow, scheme.onSurface],
+    ['surfaceContainer', scheme.surfaceContainer, scheme.onSurface],
+    ['surfaceContainerHigh', scheme.surfaceContainerHigh, scheme.onSurface],
+    ['surfaceContainerHighest', scheme.surfaceContainerHighest, scheme.onSurface],
+    ['outline', scheme.outline, themeForeground(hexToRgb(scheme.outline))],
+    ['outlineVariant', scheme.outlineVariant, scheme.onSurface],
+    ['installedContainer', dark ? '#163D24' : '#D8F3DE', dark ? '#B9EBC4' : '#164B29'],
+    ['errorContainer', scheme.errorContainer, scheme.onErrorContainer],
+  ];
+  const grid = $('color-swatch-grid');
+  grid.innerHTML = entries.map(([name, hex, ink]) => `
+    <button class="ev-swatch-card" type="button" data-copy-val="${hex}">
+      <div class="ev-swatch-chip" style="background:${hex};color:${ink}">
+        <span>Aa</span>
+        <span style="font-size:11px;opacity:0.8">${state.locale === 'zh' ? '复制' : 'Copy'}</span>
+      </div>
+      <div class="ev-swatch-meta">
+        <span class="ev-swatch-name">${name}</span>
+        <span class="ev-swatch-hex">${hex}</span>
+      </div>
+    </button>`).join('');
+  grid.querySelectorAll('[data-copy-val]').forEach((card) => {
+    card.addEventListener('click', () => copyText(card.dataset.copyVal));
+  });
+}
+
+function renderTokenTable(scheme) {
+  const tbody = $('token-tbody');
+  tbody.innerHTML = Object.entries(SCHEME_TO_CSS_VAR).map(([key, cssVar]) => `
+    <tr>
+      <td><code>${cssVar}</code></td>
+      <td><code>MaterialTheme.colorScheme.${key}</code></td>
+      <td><span style="display:inline-flex;align-items:center;gap:8px;"><span class="ev-palette-swatch-dot" style="background:${scheme[key]}"></span><code>${scheme[key]}</code></span></td>
+    </tr>`).join('');
+}
+
+/* ==========================================================================
+   Foundations: Type Scale, Surface Tiers & Radius Scale
+   ========================================================================== */
+function renderTypeScale() {
+  $('type-scale-list').innerHTML = TYPE_SCALE.map((row) => `
+    <div class="ev-type-row">
+      <span class="ev-type-role">${row.role}</span>
+      <span class="ev-type-spec">${row.size}sp / ${row.lh}sp</span>
+      <span style="font-size:${row.size}px;line-height:${row.lh}px">${state.locale === 'zh' ? row.zh : row.en}</span>
+    </div>`).join('');
+}
+
+function renderSurfacesAndRadii() {
+  $('surface-tier-grid').innerHTML = SURFACE_TIERS.map((tier) => `
+    <div class="${tier.cls}" style="padding:16px;display:flex;flex-direction:column;gap:6px;">
+      <div class="ev-row-title">${tier.name}</div>
+      <div><code>${tier.compose}</code></div>
+      <div class="ev-row-sub">${state.locale === 'zh' ? tier.zh : tier.en}</div>
+    </div>`).join('');
+
+  $('radius-scale-grid').innerHTML = RADIUS_SCALE.map((item) => `
+    <div class="ev-sim-tile" style="border-radius:var(${item.css});align-items:flex-start;">
+      <span class="ev-badge ev-badge-primary">${item.px}</span>
+      <div class="ev-row-title">${item.token}</div>
+      <div class="ev-row-sub">${state.locale === 'zh' ? item.zh : item.en}</div>
+    </div>`).join('');
+}
+
+/* ==========================================================================
+   Motion Table & Interactive Labs
+   ========================================================================== */
+function renderMotionTable() {
+  $('motion-table-body').innerHTML = MOTION_SPECS.map((spec) => `
+    <tr>
+      <td>${spec.role}</td>
+      <td><code>${spec.duration}</code></td>
+      <td><code>${spec.curve}</code></td>
+      <td class="ev-row-sub">${spec.detail}</td>
+    </tr>`).join('');
+}
+
+/* ==========================================================================
+   Icon Gallery (1:1 EviloIcons.kt)
+   ========================================================================== */
+function renderIconGallery() {
+  const grid = $('icon-gallery-grid');
+  grid.innerHTML = EVILO_ICONS.map((entry) => `
+    <button class="ev-icon-cell${state.iconGrid ? ' show-grid' : ''}" type="button" data-icon-copy="${entry.name}" title="Copy EviloIcons.${entry.name}">
+      ${iconSvg(entry.name, state.iconPx)}
+      <span>${entry.gear ? `${entry.name} (2.8)` : entry.name}</span>
+    </button>`).join('');
+  grid.querySelectorAll('[data-icon-copy]').forEach((btn) => {
+    btn.addEventListener('click', () => copyText(`EviloIcons.${btn.dataset.iconCopy}`));
+  });
+}
+
+/* ==========================================================================
+   MD3 Expressive Sliders (pointer capture, smooth thumb morph)
+   ========================================================================== */
+function bindMd3Slider(el, formatValue, onUpdate) {
+  if (!el) return;
+  const block = el.closest('.ev-slider-block');
+  const bubble = el.querySelector('.ev-md3-slider-bubble');
+  const min = Number(el.dataset.min || 0);
+  const max = Number(el.dataset.max || 100);
+  const step = Number(el.dataset.step || 1);
+  let val = Number(el.dataset.value || min);
+
+  function render(next) {
+    val = Math.min(max, Math.max(min, Math.round((next - min) / step) * step + min));
+    const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+    el.style.setProperty('--pct', `${pct}%`);
+    el.setAttribute('aria-valuenow', String(val));
+    const label = formatValue(val);
+    if (bubble) bubble.textContent = label;
+    if (onUpdate) onUpdate(val, label);
+  }
+
+  function fromX(clientX) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    render(min + ratio * (max - min));
+  }
+
+  el.addEventListener('pointerdown', (e) => {
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('is-dragging');
+    if (block) block.classList.add('is-dragging');
+    fromX(e.clientX);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (el.classList.contains('is-dragging')) fromX(e.clientX);
+  });
+  const end = () => {
+    el.classList.remove('is-dragging');
+    if (block) block.classList.remove('is-dragging');
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); render(val + step); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); render(val - step); }
+  });
+  render(val);
+}
+
+/* ==========================================================================
+   Search Field & Colorful History Capsules
+   ========================================================================== */
+function renderHistoryChips() {
+  const host = $('demo-history-chips');
+  const palette = HISTORY_CHIP_PALETTES[state.tone] || HISTORY_CHIP_PALETTES.light;
+  host.innerHTML = state.historyTerms.map((term) => {
+    const [bg, fg] = palette[historyChipRole(term)];
+    return `
+      <span class="ev-history-chip" style="--chip-bg:${bg};--chip-fg:${fg}">
+        <button class="ev-history-chip-pick" type="button" data-pick-term="${term}">${term}</button>
+        <button class="ev-history-chip-remove" type="button" data-rm-term="${term}" aria-label="Remove ${term}">${iconSvg('Close', 13)}</button>
+      </span>`;
+  }).join('');
+
+  host.querySelectorAll('[data-pick-term]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const input = $('demo-search-input');
+      input.value = btn.dataset.pickTerm;
+      $('demo-search-clear').classList.add('is-visible');
+      showToast(`${state.locale === 'zh' ? '已填入搜索词' : 'Selected query'}: ${btn.dataset.pickTerm}`);
+    });
+  });
+
+  host.querySelectorAll('[data-rm-term]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const chip = btn.closest('.ev-history-chip');
+      const term = btn.dataset.rmTerm;
+      chip.classList.add('is-leaving');
+      setTimeout(() => {
+        state.historyTerms = state.historyTerms.filter((t) => t !== term);
+        renderHistoryChips();
+      }, 170);
+    });
+  });
+}
+
+/* ==========================================================================
+   Breakpoint & AppBar Simulator
+   ========================================================================== */
+let currentSimMode = 'expanded';
+
+function updateBreakpointMeta() {
+  const cfg = BREAKPOINT_SPECS[currentSimMode] || BREAKPOINT_SPECS.expanded;
+  $('sim-meta').textContent = state.locale === 'zh' ? cfg.zh : cfg.en;
+}
+
+/* ==========================================================================
+   Popover & Modal Helpers
+   ========================================================================== */
+function openPalettePopover() {
+  $('topbar-palette-popover').classList.add('is-open');
+  $('topbar-palette-popover').setAttribute('aria-hidden', 'false');
+  $('topbar-palette-trigger').setAttribute('aria-expanded', 'true');
+}
+
+function closePalettePopover() {
+  $('topbar-palette-popover').classList.remove('is-open');
+  $('topbar-palette-popover').setAttribute('aria-hidden', 'true');
+  $('topbar-palette-trigger').setAttribute('aria-expanded', 'false');
+}
+
+function setBackdropOpen(el, open) {
+  el.classList.toggle('is-open', open);
+  el.setAttribute('aria-hidden', String(!open));
+}
+
+/* ==========================================================================
+   Bootstrap
+   ========================================================================== */
+function init() {
+  try {
+    const p = localStorage.getItem(STORAGE.palette);
+    const t = localStorage.getItem(STORAGE.tone);
+    const l = localStorage.getItem(STORAGE.locale);
+    const v = localStorage.getItem(STORAGE.view);
+    const c = localStorage.getItem(STORAGE.collapsed);
+    if (p && (p === 'custom' || PALETTE_PRESETS.some((x) => x.id === p))) state.palette = p;
+    if (t === 'dark' || t === 'light') state.tone = t;
+    if (l === 'zh' || l === 'en') state.locale = l;
+    if (v && NAV_VIEWS.some((x) => x.id === v)) state.view = v;
+    if (c === 'true') $('ev-shell').classList.add('is-collapsed');
+  } catch (_) {}
+
+  const hashView = location.hash.replace(/^#/, '');
+  if (NAV_VIEWS.some((v) => v.id === hashView)) state.view = hashView;
+
+  hydrateStaticIcons();
+
+  // Navigation items
+  document.querySelectorAll('[data-nav-view]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      setActiveView(link.dataset.navView);
+    });
+  });
+
+  // Sidebar collapse & mobile drawer
+  $('sidebar-toggle').addEventListener('click', () => {
+    const collapsed = $('ev-shell').classList.toggle('is-collapsed');
+    $('sidebar-toggle').setAttribute('aria-expanded', String(!collapsed));
+    try { localStorage.setItem(STORAGE.collapsed, String(collapsed)); } catch (_) {}
+  });
+  $('mobile-menu-btn').addEventListener('click', openMobileDrawer);
+  $('mobile-drawer-close').addEventListener('click', closeMobileDrawer);
+  $('ev-sidebar-backdrop').addEventListener('click', closeMobileDrawer);
+
+  // Topbar controls
+  $('topbar-locale-btn').addEventListener('click', () => {
+    state.locale = state.locale === 'zh' ? 'en' : 'zh';
+    applyLocale();
+  });
+  $('topbar-palette-trigger').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if ($('topbar-palette-popover').classList.contains('is-open')) closePalettePopover();
+    else openPalettePopover();
+  });
+  $('topbar-tone-btn').addEventListener('click', (e) => {
+    setAppearance(state.palette, state.tone === 'dark' ? 'light' : 'dark', originFromEvent(e, e.currentTarget), true);
+  });
+
+  document.querySelectorAll('[data-tone-pick]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      setAppearance(state.palette, btn.dataset.tonePick, originFromEvent(e, btn), true);
+    });
+  });
+
+  // Custom 3-seed RGB
+  const seedInputs = [0, 1, 2].map((i) => $(`custom-seed-${i}`));
+  const seedLabels = [0, 1, 2].map((i) => $(`custom-seed-hex-${i}`));
+  seedInputs.forEach((input, idx) => {
+    input.addEventListener('input', () => {
+      seedLabels[idx].textContent = input.value.toUpperCase();
+      state.customSeeds[idx] = parseInt(input.value.slice(1), 16);
+      if (state.palette === 'custom') syncAppearanceUI();
+    });
+  });
+  $('custom-apply-btn').addEventListener('click', (e) => {
+    state.customSeeds = seedInputs.map((inp) => parseInt(inp.value.slice(1), 16));
+    const origin = originFromEvent(e, e.currentTarget);
+    if (state.palette === 'custom') {
+      runThemeReveal(() => syncAppearanceUI(), origin, 'expand');
+      showToast(state.locale === 'zh' ? '已更新自定义 RGB 配色' : 'Custom RGB updated');
+    } else {
+      setAppearance('custom', state.tone, origin, true);
+    }
+  });
+  $('custom-reset-btn').addEventListener('click', () => {
+    const defs = ['#006A6B', '#4B6462', '#795A30'];
+    defs.forEach((hex, idx) => {
+      seedInputs[idx].value = hex;
+      seedLabels[idx].textContent = hex;
+    });
+    state.customSeeds = [...DEFAULT_CUSTOM_SEEDS];
+    if (state.palette === 'custom') syncAppearanceUI();
+  });
+
+  // Typography controls
+  document.querySelectorAll('[data-font-stack]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const stack = btn.dataset.fontStack;
+      const map = { system: 'var(--ev-font-system)', rounded: 'var(--ev-font-rounded)', serif: 'var(--ev-font-serif)' };
+      document.documentElement.style.setProperty('--ev-font-active', map[stack] || map.system);
+      document.querySelectorAll('[data-font-stack]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+  });
+  document.querySelectorAll('[data-font-weight]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.documentElement.style.setProperty('--ev-font-weight', btn.dataset.fontWeight);
+      document.querySelectorAll('[data-font-weight]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+  });
+
+  // Live token disclosure (0fr <-> 1fr)
+  $('token-table-toggle').addEventListener('click', () => {
+    const open = $('token-table-reveal').classList.toggle('is-open');
+    $('token-table-toggle').setAttribute('aria-expanded', String(open));
+  });
+
+  // Motion Lab demos
+  $('motion-theme-btn').addEventListener('click', (e) => {
+    setAppearance(state.palette, state.tone === 'dark' ? 'light' : 'dark', originFromEvent(e, e.currentTarget), true);
+  });
+  let pagePushed = false;
+  $('motion-page-toggle').addEventListener('click', () => {
+    pagePushed = !pagePushed;
+    $('motion-layer-root').className = `ev-motion-layer ${pagePushed ? 'is-under' : 'is-current'}`;
+    $('motion-layer-detail').className = `ev-motion-layer ${pagePushed ? 'is-current' : 'is-next'}`;
+  });
+  const counterSamples = ['12 / 48', '13 / 48', '24 / 48', '36 / 48', '48 / 48'];
+  let counterIdx = 0;
+  let prevCounter = counterSamples[0];
+  renderCharDiff($('motion-counter-text'), '', prevCounter);
+  $('motion-counter-next').addEventListener('click', () => {
+    counterIdx = (counterIdx + 1) % counterSamples.length;
+    renderCharDiff($('motion-counter-text'), prevCounter, counterSamples[counterIdx]);
+    prevCounter = counterSamples[counterIdx];
+  });
+  $('motion-reduced-switch').addEventListener('click', () => {
+    const next = document.documentElement.dataset.reducedMotion !== 'true';
+    document.documentElement.dataset.reducedMotion = next ? 'true' : 'false';
+    $('motion-reduced-switch').classList.toggle('is-on', next);
+    $('motion-reduced-switch').setAttribute('aria-checked', String(next));
+    showToast(next
+      ? (state.locale === 'zh' ? '已开启减弱动态效果模拟' : 'Reduced motion enabled')
+      : (state.locale === 'zh' ? '已恢复完整 EviloMotion 过渡' : 'Full EviloMotion restored'));
+  });
+
+  // Actions & Inputs: Switches, Filter chips, Segmented demos, Sliders, Search
+  document.querySelectorAll('[data-ev-switch]').forEach((sw) => {
+    sw.addEventListener('click', () => {
+      const next = !sw.classList.contains('is-on');
+      sw.classList.toggle('is-on', next);
+      sw.setAttribute('aria-checked', String(next));
+    });
+  });
+  document.querySelectorAll('[data-ev-chip]').forEach((chip) => {
+    chip.addEventListener('click', () => chip.classList.toggle('is-active'));
+  });
+  document.querySelectorAll('[data-ev-seg] .ev-seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      btn.parentElement.querySelectorAll('.ev-seg-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+  });
+  document.querySelectorAll('[data-toast-demo]').forEach((btn) => {
+    btn.addEventListener('click', () => showToast(btn.dataset.toastDemo));
+  });
+
+  const cacheLabels = ['16 MiB', '32 MiB', '64 MiB'];
+  bindMd3Slider($('demo-cache-slider'), (v) => cacheLabels[v] || '32 MiB', (_, label) => {
+    $('demo-cache-val').textContent = label;
+  });
+  bindMd3Slider($('demo-hue-slider'), (v) => `${Math.round(v)}°`, (_, label) => {
+    $('demo-hue-val').textContent = label;
+  });
+  bindMd3Slider($('demo-reader-slider'), (v) => `${Math.round(v)} / 48`, (_, label) => {
+    $('demo-reader-val').textContent = label;
+  });
+
+  const searchInput = $('demo-search-input');
+  const searchClear = $('demo-search-clear');
+  searchInput.addEventListener('input', () => {
+    searchClear.classList.toggle('is-visible', searchInput.value.length > 0);
+  });
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && searchInput.value.trim()) {
+      const term = searchInput.value.trim();
+      state.historyTerms = [term, ...state.historyTerms.filter((t) => t !== term)].slice(0, 8);
+      renderHistoryChips();
+      showToast(`${state.locale === 'zh' ? '已记录搜索胶囊' : 'Recorded search chip'}: ${term}`);
+    }
+  });
+  searchClear.addEventListener('click', () => {
+    searchInput.value = '';
+    searchClear.classList.remove('is-visible');
+    searchInput.focus();
+  });
+
+  // Navigation & Surfaces: Breakpoint simulator, AppBar simulator, Floating Capsule, Expandable Banner
+  document.querySelectorAll('[data-sim-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentSimMode = btn.dataset.simMode;
+      const cfg = BREAKPOINT_SPECS[currentSimMode] || BREAKPOINT_SPECS.expanded;
+      $('sim-frame').style.setProperty('--sim-max-w', cfg.maxW);
+      $('sim-frame').style.setProperty('--sim-pad', cfg.pad);
+      $('sim-frame').style.setProperty('--sim-cols', String(cfg.cols));
+      updateBreakpointMeta();
+      document.querySelectorAll('[data-sim-mode]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+  });
+
+  let simSubpage = false;
+  const setSimSubpage = (next) => {
+    simSubpage = next;
+    $('sim-back-btn').classList.toggle('is-hidden', !simSubpage);
+    $('sim-subtitle').classList.toggle('is-hidden', !simSubpage);
+    $('sim-title').textContent = simSubpage
+      ? (state.locale === 'zh' ? '外观与主题' : 'Appearance')
+      : (state.locale === 'zh' ? '作品更新' : 'Updates');
+  };
+  $('sim-subpage-btn').addEventListener('click', () => setSimSubpage(!simSubpage));
+  $('sim-back-btn').addEventListener('click', () => setSimSubpage(false));
+
+  let simBannerRunning = false;
+  const runBannerDemo = () => {
+    if (simBannerRunning) return;
+    simBannerRunning = true;
+    $('sim-refresh-btn').classList.add('is-spinning');
+    $('sim-status-reveal').classList.add('is-open');
+    const steps = [
+      [20, '1 / 6'],
+      [45, '3 / 6'],
+      [75, '5 / 6'],
+      [100, '6 / 6 · Done'],
+    ];
+    steps.forEach(([pct, label], i) => {
+      setTimeout(() => {
+        $('sim-progress-fill').style.setProperty('--prog', `${pct}%`);
+        $('sim-progress-label').textContent = label;
+        if (i === steps.length - 1) {
+          $('sim-refresh-btn').classList.remove('is-spinning');
+          simBannerRunning = false;
+        }
+      }, (i + 1) * 280);
+    });
+  };
+  $('sim-refresh-btn').addEventListener('click', runBannerDemo);
+  $('sim-banner-dismiss').addEventListener('click', () => {
+    if (!simBannerRunning) $('sim-status-reveal').classList.remove('is-open');
+  });
+
+  // Floating Navigation Capsule + Anchored Glass Popover
+  const capPill = $('capsule-pill');
+  if ('registerProperty' in CSS) capPill.classList.add('is-elastic');
+
+  const closeCapsulePop = () => {
+    state.capsuleMenu = null;
+    $('capsule-popover').classList.remove('is-open');
+    $('cap-more-btn').classList.remove('is-edge-open');
+    $('cap-kind-btn').classList.remove('is-edge-open');
+  };
+
+  const KIND_LIST = [
+    { id: 'manga', icon: 'Book', label: '漫画 · Manga', count: 4 },
+    { id: 'novel', icon: 'Novel', label: '小说 · Novel', count: 2 },
+    { id: 'anime', icon: 'Anime', label: '番剧 · Anime', count: 1 },
+    { id: 'film', icon: 'Film', label: '影视 · Film', count: 1 },
+  ];
+
+  const openCapsulePop = (which) => {
+    if (state.capsuleMenu === which) { closeCapsulePop(); return; }
+    state.capsuleMenu = which;
+    $('cap-more-btn').classList.toggle('is-edge-open', which === 'more');
+    $('cap-kind-btn').classList.toggle('is-edge-open', which === 'kind');
+    const pop = $('capsule-popover');
+    if (which === 'more') {
+      pop.innerHTML = [
+        ['Settings', '设置 · Settings'],
+        ['Link', '插件管理 · Plugins'],
+        ['Refresh', '插件更新 · Updates'],
+        ['Download', '离线下载 · Downloads'],
+      ].map(([ic, label]) => `
+        <button class="ev-capsule-menu-row" type="button" data-cap-act="${label}">
+          <span class="ev-capsule-menu-lead">${iconSvg(ic, 18)}<span>${label}</span></span>
+        </button>`).join('');
+      pop.querySelectorAll('[data-cap-act]').forEach((b) => {
+        b.addEventListener('click', () => { showToast(b.dataset.capAct); closeCapsulePop(); });
+      });
+    } else {
+      pop.innerHTML = KIND_LIST.map((k) => {
+        const sel = k.id === state.capsuleKind;
+        return `
+          <button class="ev-capsule-menu-row${sel ? ' is-selected' : ''}" type="button" data-cap-kind="${k.id}">
+            <span class="ev-capsule-menu-lead">${iconSvg(k.icon, 18)}<span>${k.label}</span></span>
+            <span>${sel ? iconSvg('Check', 16) : k.count}</span>
+          </button>`;
+      }).join('');
+      pop.querySelectorAll('[data-cap-kind]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.capsuleKind = b.dataset.capKind;
+          const matched = KIND_LIST.find((x) => x.id === state.capsuleKind);
+          if (matched) $('cap-kind-btn').innerHTML = iconSvg(matched.icon, 24);
+          showToast(matched.label);
+          closeCapsulePop();
+        });
+      });
+    }
+    pop.classList.add('is-open');
+  };
+
+  document.querySelectorAll('[data-cap-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-cap-idx]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      capPill.style.setProperty('--cap-index', btn.dataset.capIdx);
+      closeCapsulePop();
+    });
+  });
+  $('cap-more-btn').addEventListener('click', () => openCapsulePop('more'));
+  $('cap-kind-btn').addEventListener('click', () => openCapsulePop('kind'));
+  $('cap-scroll-toggle').addEventListener('click', () => {
+    closeCapsulePop();
+    $('demo-capsule').classList.toggle('is-hidden');
+  });
+
+  // Media & Reader Primitives: Work mode swap, Player tabs, Stats bars
+  document.querySelectorAll('[data-work-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-work-mode]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      const coverless = btn.dataset.workMode === 'coverless';
+      $('pane-coverless').classList.toggle('is-active', coverless);
+      $('pane-cover').classList.toggle('is-active', !coverless);
+    });
+  });
+  let playing = false;
+  $('demo-play-btn').addEventListener('click', () => {
+    playing = !playing;
+    $('demo-play-btn').innerHTML = iconSvg(playing ? 'Pause' : 'Play', 22);
+  });
+  document.querySelectorAll('[data-player-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-player-tab]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      const eps = btn.dataset.playerTab === 'episodes';
+      $('pane-episodes').classList.toggle('is-active', eps);
+      $('pane-comments').classList.toggle('is-active', !eps);
+    });
+  });
+  document.querySelectorAll('[data-ep-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-ep-pick]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      showToast(btn.textContent);
+    });
+  });
+
+  const STATS_VALUES = [18, 42, 0, 64, 28, 76, 52, 14, 0, 88, 46, 62, 34, 92];
+  const renderStatsBars = () => {
+    const host = $('demo-stats-bars');
+    host.innerHTML = STATS_VALUES.map((h, idx) => `
+      <div class="ev-stats-col">
+        <div class="ev-stats-fill${h === 0 ? ' is-zero' : ''}" style="--bar-h:3px" data-target="${Math.max(3, h)}"></div>
+        <span class="ev-stats-day">${String(idx + 9).padStart(2, '0')}</span>
+      </div>`).join('');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      host.querySelectorAll('.ev-stats-fill').forEach((bar) => {
+        bar.style.setProperty('--bar-h', `${bar.dataset.target}px`);
+      });
+    }));
+  };
+  renderStatsBars();
+  $('demo-stats-replay').addEventListener('click', renderStatsBars);
+
+  // Feedback & Icons: Dialog, Modal Sheet, Pull-to-Refresh + Progress Ring, Long-Press Tooltip, Icon Gallery
+  $('open-dialog-btn').addEventListener('click', () => setBackdropOpen($('demo-dialog'), true));
+  $('dialog-cancel-btn').addEventListener('click', () => setBackdropOpen($('demo-dialog'), false));
+  $('dialog-confirm-btn').addEventListener('click', () => {
+    setBackdropOpen($('demo-dialog'), false);
+    showToast(state.locale === 'zh' ? '已确认弹框操作' : 'Dialog confirmed');
+  });
+  $('demo-dialog').addEventListener('click', (e) => { if (e.target === $('demo-dialog')) setBackdropOpen($('demo-dialog'), false); });
+
+  $('open-sheet-btn').addEventListener('click', () => setBackdropOpen($('demo-sheet'), true));
+  $('sheet-close-btn').addEventListener('click', () => setBackdropOpen($('demo-sheet'), false));
+  $('sheet-ok-btn').addEventListener('click', () => {
+    setBackdropOpen($('demo-sheet'), false);
+    showToast(state.locale === 'zh' ? '已保存底部表单设置' : 'Sheet settings applied');
+  });
+  $('demo-sheet').addEventListener('click', (e) => { if (e.target === $('demo-sheet')) setBackdropOpen($('demo-sheet'), false); });
+
+  $('open-toast-btn').addEventListener('click', () => {
+    showToast(state.locale === 'zh' ? 'EviloToast：5 秒倒计时自动收起，支持手动关闭' : 'EviloToast: auto-dismisses after 5s with progress bar');
+  });
+  $('ev-toast-close').addEventListener('click', hideToast);
+
+  let ringBusy = false;
+  $('demo-ring-btn').addEventListener('click', () => {
+    if (ringBusy) return;
+    ringBusy = true;
+    $('demo-pull-reveal').classList.add('is-open');
+    [22, 48, 76, 100].forEach((pct, i) => {
+      setTimeout(() => {
+        $('demo-ring-label').textContent = `${pct}%`;
+        $('demo-ring-arc').style.strokeDashoffset = String(106.8 * (1 - pct / 100));
+      }, i * 220);
+    });
+    setTimeout(() => {
+      $('demo-pull-reveal').classList.remove('is-open');
+      ringBusy = false;
+    }, 1050);
+  });
+
+  // Long-press glass tooltip
+  const trigger = $('demo-ellipsis-trigger');
+  const tip = $('demo-fulltext-tooltip');
+  let holdTimer = 0;
+  let held = false;
+  const hideTip = () => { clearTimeout(holdTimer); held = false; tip.classList.remove('is-visible'); };
+  trigger.addEventListener('pointerdown', (e) => {
+    trigger.setPointerCapture(e.pointerId);
+    holdTimer = setTimeout(() => { held = true; tip.classList.add('is-visible'); }, 260);
+  });
+  trigger.addEventListener('pointerup', () => {
+    if (held) hideTip();
+    else { clearTimeout(holdTimer); tip.classList.toggle('is-visible'); }
+  });
+  trigger.addEventListener('pointercancel', hideTip);
+
+  // Icon gallery controls
+  renderIconGallery();
+  document.querySelectorAll('[data-icon-size]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.iconPx = Number(btn.dataset.iconSize);
+      $('icon-gallery-grid').querySelectorAll('svg.ev-icon').forEach((svg) => {
+        svg.style.width = `${state.iconPx}px`;
+        svg.style.height = `${state.iconPx}px`;
+      });
+      document.querySelectorAll('[data-icon-size]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+  });
+  $('icon-grid-toggle').addEventListener('click', () => {
+    state.iconGrid = !state.iconGrid;
+    $('icon-grid-toggle').classList.toggle('is-active', state.iconGrid);
+    $('icon-gallery-grid').querySelectorAll('.ev-icon-cell').forEach((c) => c.classList.toggle('show-grid', state.iconGrid));
+  });
+
+  // Global outside click & Escape key handling
+  document.addEventListener('pointerdown', (e) => {
+    if (!$('palette-wrap').contains(e.target)) closePalettePopover();
+    if (!held && tip.classList.contains('is-visible') && !trigger.contains(e.target) && !tip.contains(e.target)) hideTip();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closePalettePopover();
+      closeCapsulePop();
+      closeMobileDrawer();
+      setBackdropOpen($('demo-dialog'), false);
+      setBackdropOpen($('demo-sheet'), false);
+      hideTip();
+    }
+  });
+  window.addEventListener('resize', () => {
+    syncSlidingIndicator($('sidebar-nav'), $('sidebar-indicator'), '.ev-nav-item.is-active');
+  });
+
+  applyLocale();
+  setActiveView(state.view, false);
+}
+
+init();

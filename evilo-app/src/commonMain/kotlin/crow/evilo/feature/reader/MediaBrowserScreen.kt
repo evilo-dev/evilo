@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -404,14 +406,44 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     val stableOnBack: () -> Unit = remember { { latestOnBack() } }
     val latestEscape by rememberUpdatedState(escape)
     val stableEscape: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = remember { { latestEscape(it) } }
-    val latestBarActions by rememberUpdatedState<@Composable androidx.compose.foundation.layout.RowScope.() -> Unit>({
-        MediaBrowserBarActions(state, saved, enabled = readyForBarActions, connected = connected,
-            configuration = configuration, onSettings = { releaseSearchFocus(); catalogSettingsOpen = true },
-            onInteraction = { entry, location -> openInteraction(entry, location, null) },
-            onAccess = if (legacyAccessAvailable) ({ releaseSearchFocus(); accessOpen = true }) else null,
-            onDiagnostics = if (loadTimings.isNotEmpty()) ({ showLoadDiagnostics = true }) else null)
-    })
-    val stableBarActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = remember { { latestBarActions() } }
+    val latestOnSettings by rememberUpdatedState<() -> Unit>({ releaseSearchFocus(); catalogSettingsOpen = true })
+    val latestOnInteraction by rememberUpdatedState<(String, PluginInteractionLocation) -> Unit>({ entry, location -> openInteraction(entry, location, null) })
+    val latestOnAccess by rememberUpdatedState<(() -> Unit)?>(if (legacyAccessAvailable) ({ releaseSearchFocus(); accessOpen = true }) else null)
+    val latestOnDiagnostics by rememberUpdatedState<(() -> Unit)?>(if (loadTimings.isNotEmpty()) ({ showLoadDiagnostics = true }) else null)
+    // Hold plain structural state rather than a @Composable lambda in rememberUpdatedState:
+    // Compose reuses the same ComposableLambdaImpl instance across recompositions, so a
+    // lambda-backed MutableState never notifies the hosted TopAppBar when connected flips true.
+    val barActionsState by rememberUpdatedState(
+        MediaBrowserBarActionsState(
+            page = state.page,
+            busy = state.busy,
+            savedReferenceUnavailable = state.savedReferenceUnavailable,
+            hasSaved = saved != null,
+            enabled = readyForBarActions,
+            connected = connected,
+            configuration = configuration,
+            hasAccess = legacyAccessAvailable,
+            hasDiagnostics = loadTimings.isNotEmpty(),
+        ),
+    )
+    val stableBarActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = remember {
+        {
+            val current = barActionsState
+            MediaBrowserBarActions(
+                page = current.page,
+                busy = current.busy,
+                savedReferenceUnavailable = current.savedReferenceUnavailable,
+                hasSaved = current.hasSaved,
+                enabled = current.enabled,
+                connected = current.connected,
+                configuration = current.configuration,
+                onSettings = { latestOnSettings() },
+                onInteraction = { entry, location -> latestOnInteraction(entry, location) },
+                onAccess = if (current.hasAccess) ({ latestOnAccess?.invoke() }) else null,
+                onDiagnostics = if (current.hasDiagnostics) ({ latestOnDiagnostics?.invoke() }) else null,
+            )
+        }
+    }
     val barSpec = MediaBrowserBarSpec(
         title = mediaBrowserBarTitle(state, saved, resolvedPluginName),
         subtitle = mediaBrowserBarSubtitle(state, saved, resolvedPluginVersion),
@@ -623,22 +655,48 @@ private fun mediaBrowserBarSubtitle(state: MediaBrowserState, saved: MediaLibrar
     if (state.page != MediaBrowserPage.DETAILS && state.page != MediaBrowserPage.SEARCH &&
         saved == null && version.isNotBlank()) stringResource(Res.string.source_plugin_version, version) else null
 
+internal data class MediaBrowserBarActionsState(
+    val page: MediaBrowserPage,
+    val busy: Boolean,
+    val savedReferenceUnavailable: Boolean,
+    val hasSaved: Boolean,
+    val enabled: Boolean,
+    val connected: Boolean,
+    val configuration: PluginConfiguration,
+    val hasAccess: Boolean,
+    val hasDiagnostics: Boolean,
+)
+
 @Composable
-private fun MediaBrowserBarActions(state: MediaBrowserState, saved: MediaLibraryLaunch?, enabled: Boolean,
-    connected: Boolean, configuration: PluginConfiguration, onSettings: () -> Unit,
-    onInteraction: (String, PluginInteractionLocation) -> Unit, onAccess: (() -> Unit)?,
-    onDiagnostics: (() -> Unit)?) {
-    val details = state.page == MediaBrowserPage.DETAILS
-    val location = when (state.page) {
-        MediaBrowserPage.CATALOG -> PluginInteractionLocation.CATALOG.takeIf { saved == null }
+internal fun MediaBrowserBarActions(
+    page: MediaBrowserPage,
+    busy: Boolean,
+    savedReferenceUnavailable: Boolean,
+    hasSaved: Boolean,
+    enabled: Boolean,
+    connected: Boolean,
+    configuration: PluginConfiguration,
+    onSettings: () -> Unit,
+    onInteraction: (String, PluginInteractionLocation) -> Unit,
+    onAccess: (() -> Unit)?,
+    onDiagnostics: (() -> Unit)?,
+) {
+    val details = page == MediaBrowserPage.DETAILS
+    val location = when (page) {
+        MediaBrowserPage.CATALOG -> PluginInteractionLocation.CATALOG.takeIf { !hasSaved }
         MediaBrowserPage.SEARCH -> PluginInteractionLocation.SEARCH
         else -> null
     }
     if (location != null && connected) {
-        PluginInteractionMenu(configuration.entries.filter { location in it.locations }, enabled = enabled && !state.busy,
+        PluginInteractionMenu(configuration.entries.filter { location in it.locations }, enabled = enabled && !busy,
             onOpen = { onInteraction(it, location) }, onLegacyAccess = onAccess)
     }
-    if (connected && !state.savedReferenceUnavailable && (details || state.page == MediaBrowserPage.CATALOG && saved == null)) {
+    val showSettings = connected && !savedReferenceUnavailable && (details || page == MediaBrowserPage.CATALOG && !hasSaved)
+    AnimatedVisibility(
+        visible = showSettings,
+        enter = fadeIn(EviloMotion.componentSpec()) + scaleIn(EviloMotion.componentSpec(), initialScale = 0.86f),
+        exit = fadeOut(EviloMotion.exitSpec()) + scaleOut(EviloMotion.exitSpec(), targetScale = 0.86f),
+    ) {
         IconButton(onClick = onSettings, enabled = enabled) {
             Icon(EviloIcons.Settings, stringResource(if (details) Res.string.detail_settings_title else Res.string.catalog_display_title))
         }
@@ -667,8 +725,19 @@ private fun MediaBrowserBar(state: MediaBrowserState, saved: MediaLibraryLaunch?
             IconButton(onClick = onBack, enabled = enabled) { Icon(EviloIcons.Back, stringResource(Res.string.source_back)) }
         },
         actions = {
-            MediaBrowserBarActions(state, saved, enabled, connected, configuration, onSettings,
-                onInteraction, onAccess, onDiagnostics)
+            MediaBrowserBarActions(
+                page = state.page,
+                busy = state.busy,
+                savedReferenceUnavailable = state.savedReferenceUnavailable,
+                hasSaved = saved != null,
+                enabled = enabled,
+                connected = connected,
+                configuration = configuration,
+                onSettings = onSettings,
+                onInteraction = onInteraction,
+                onAccess = onAccess,
+                onDiagnostics = onDiagnostics,
+            )
         },
         expandedHeight = crow.evilo.ui.eviloOrdinaryAppBarHeight(),
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),

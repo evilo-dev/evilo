@@ -1,6 +1,6 @@
-# evilo Shared UI Components & Canonical Patterns
+# evilo Shared UI Components & Primitives
 
-`design-h5/index.html` is the live visual reference for all reusable components and canonical screen patterns in `evilo-app`.
+`design-h5/` (`index.html`, `styles/components.css`, `scripts/components.js`, `scripts/app.js`) is the live interactive reference for reusable components and visual primitives in `evilo-app` across KMP App, Desktop, and Web — without implementing application business pages or routes.
 
 ## 1. TopAppBar (`HomeShellAppBar`, `EviloAppBarTitle`)
 - Persistent tinted AppBar (`surface` mixed 8% toward `primary`, `3dp` shadow).
