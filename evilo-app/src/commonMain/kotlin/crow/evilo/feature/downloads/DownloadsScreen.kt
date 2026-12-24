@@ -47,12 +47,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.PluginHomeIntent
 import crow.evilo.feature.browse.mediaKindLabel
+import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.ui.EviloChangingText
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
+import crow.evilo.ui.LocalEviloToastState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -63,13 +65,16 @@ internal fun DownloadsScreen(
     dispatch: (PluginHomeIntent) -> Unit,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    manager: OfflineDownloadManager = koinInject(),
 ) {
-    val manager = koinInject<OfflineDownloadManager>()
     val queue by manager.queueState.collectAsState()
     val works by remember(manager) { manager.store.works() }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
+    val toasts = LocalEviloToastState.current
     val colors = MaterialTheme.colorScheme
+    val deleteFailedMessage = stringResource(Res.string.downloads_delete_failed)
     var confirmClearAll by remember { mutableStateOf(false) }
+    var pendingDeleteWork by remember { mutableStateOf<OfflineDownloadedWork?>(null) }
     var busy by remember { mutableStateOf(false) }
     val isEmpty = queue.tasks.isEmpty() && works.isEmpty()
 
@@ -104,12 +109,12 @@ internal fun DownloadsScreen(
                             ) {
                                 Text(stringResource(Res.string.downloads_queue_title), style = MaterialTheme.typography.titleMedium)
                                 AnimatedVisibility(
-                                    visible = queue.tasks.any { it.status != OfflineDownloadStatus.QUEUED && it.status != OfflineDownloadStatus.DOWNLOADING },
+                                    visible = queue.tasks.any { !it.isActive },
                                     enter = fadeIn(EviloMotion.componentSpec()),
                                     exit = fadeOut(EviloMotion.exitSpec()),
                                 ) {
                                     TextButton(onClick = { manager.clearFinished() }) {
-                                        Text(stringResource(Res.string.downloads_select_done))
+                                        Text(stringResource(Res.string.downloads_clear_finished))
                                     }
                                 }
                             }
@@ -136,7 +141,7 @@ internal fun DownloadsScreen(
                                 }
                             }
                         }
-                        items(works, key = { "work:${it.workKey.sourceId}:${it.workKey.mediaId.pluginId}:${it.workKey.mediaId.value}" }) { work ->
+                        items(works, key = { downloadedWorkItemKey(it.workKey) }) { work ->
                             DownloadedWorkCard(
                                 work = work,
                                 enabled = enabled && !busy,
@@ -145,16 +150,7 @@ internal fun DownloadsScreen(
                                     dispatch(PluginHomeIntent.OpenOfflineWork(work.workKey))
                                 },
                                 onDelete = {
-                                    busy = true
-                                    scope.launch {
-                                        try {
-                                            manager.store.deleteWork(work.workKey)
-                                        } catch (cancelled: CancellationException) {
-                                            throw cancelled
-                                        } finally {
-                                            busy = false
-                                        }
-                                    }
+                                    pendingDeleteWork = work
                                 },
                             )
                         }
@@ -162,6 +158,45 @@ internal fun DownloadsScreen(
                 }
             }
         }
+    }
+
+    val workToDelete = pendingDeleteWork
+    if (workToDelete != null) {
+        val deletedToast = stringResource(Res.string.downloads_work_deleted, workToDelete.title)
+        AlertDialog(
+            onDismissRequest = { if (!busy) pendingDeleteWork = null },
+            title = { Text(stringResource(Res.string.downloads_delete_work)) },
+            text = { Text(stringResource(Res.string.downloads_delete_work_confirm, workToDelete.title)) },
+            confirmButton = {
+                Button(
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError),
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                manager.store.deleteWork(workToDelete.workKey)
+                                pendingDeleteWork = null
+                                toasts.show(deletedToast)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                toasts.show(deleteFailedMessage, error = true)
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                ) {
+                    Text(stringResource(Res.string.downloads_delete_work))
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { pendingDeleteWork = null }) {
+                    Text(stringResource(Res.string.my_cancel))
+                }
+            },
+        )
     }
 
     if (confirmClearAll) {
@@ -181,6 +216,8 @@ internal fun DownloadsScreen(
                                 confirmClearAll = false
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
+                            } catch (_: Exception) {
+                                toasts.show(deleteFailedMessage, error = true)
                             } finally {
                                 busy = false
                             }
@@ -245,7 +282,7 @@ private fun DownloadTaskCard(
                 }
                 OfflineDownloadStatus.COMPLETED -> stringResource(Res.string.downloads_downloaded_chapter)
                 OfflineDownloadStatus.FAILED -> task.error ?: stringResource(Res.string.downloads_failed)
-                OfflineDownloadStatus.CANCELLED -> stringResource(Res.string.downloads_cancel)
+                OfflineDownloadStatus.CANCELLED -> stringResource(Res.string.downloads_cancelled)
             }
             if (task.status == OfflineDownloadStatus.DOWNLOADING) {
                 EviloChangingText(
@@ -335,10 +372,28 @@ private fun DownloadedWorkCard(
     }
 }
 
+internal fun downloadedWorkItemKey(workKey: MediaLibraryWorkKey): String =
+    "work:" + listOf(
+        workKey.sourceId,
+        workKey.publisherId,
+        workKey.mediaId.pluginId,
+        workKey.mediaId.kind.name,
+        workKey.mediaId.value,
+    ).joinToString("") { "${it.length}:$it" }
+
 internal fun formatDownloadBytes(bytes: Long): String {
     val safe = bytes.coerceAtLeast(0L)
+    val gib = 1024L * 1024L * 1024L
+    val mib = 1024L * 1024L
     return when {
-        safe >= 1024L * 1024L -> "${(safe * 10L / (1024L * 1024L)) / 10.0} MB"
+        safe >= gib -> {
+            val tenths = ((safe.toDouble() / gib) * 10.0).toLong()
+            "${tenths / 10}.${tenths % 10} GB"
+        }
+        safe >= mib -> {
+            val tenths = ((safe.toDouble() / mib) * 10.0).toLong()
+            "${tenths / 10}.${tenths % 10} MB"
+        }
         safe >= 1024L -> "${safe / 1024L} KB"
         else -> "$safe B"
     }

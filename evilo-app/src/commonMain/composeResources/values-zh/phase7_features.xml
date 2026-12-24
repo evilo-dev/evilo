@@ -93,8 +93,15 @@
     <string name="downloads_download_selected">下载所选 (%1$d)</string>
     <string name="downloads_download_all">全部下载</string>
     <string name="downloads_cancel">取消</string>
+    <string name="downloads_cancelled">已取消</string>
+    <string name="downloads_clear_finished">清除已完成</string>
     <string name="downloads_delete_work">删除整部离线缓存</string>
+    <string name="downloads_delete_work_confirm">确定删除「%1$s」的所有离线章节吗？</string>
     <string name="downloads_delete_chapter">删除章节</string>
+    <string name="downloads_delete_chapter_confirm">确定删除离线章节「%1$s」吗？</string>
+    <string name="downloads_delete_failed">删除离线缓存失败。</string>
+    <string name="downloads_work_deleted">已删除「%1$s」的离线缓存。</string>
+    <string name="downloads_chapter_deleted">已删除离线章节。</string>
     <string name="downloads_clear_all">清空全部下载</string>
     <string name="downloads_clear_confirm">确定删除所有离线章节和缓存页面吗？</string>
     <string name="downloads_queued">排队中</string>

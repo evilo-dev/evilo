@@ -93,8 +93,15 @@
     <string name="downloads_download_selected">Download (%1$d)</string>
     <string name="downloads_download_all">Download all</string>
     <string name="downloads_cancel">Cancel</string>
+    <string name="downloads_cancelled">Cancelled</string>
+    <string name="downloads_clear_finished">Clear finished</string>
     <string name="downloads_delete_work">Delete downloads</string>
+    <string name="downloads_delete_work_confirm">Delete all downloaded chapters for "%1$s"?</string>
     <string name="downloads_delete_chapter">Delete chapter</string>
+    <string name="downloads_delete_chapter_confirm">Delete downloaded chapter "%1$s"?</string>
+    <string name="downloads_delete_failed">Could not delete offline downloads.</string>
+    <string name="downloads_work_deleted">Deleted offline downloads for "%1$s".</string>
+    <string name="downloads_chapter_deleted">Deleted downloaded chapter.</string>
     <string name="downloads_clear_all">Clear all downloads</string>
     <string name="downloads_clear_confirm">Delete all downloaded chapters and cached offline pages?</string>
     <string name="downloads_queued">Queued</string>
