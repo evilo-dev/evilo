@@ -1,5 +1,6 @@
 package crow.evilo.feature.settings
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.layout.Arrangement
@@ -22,10 +23,10 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +51,7 @@ import androidx.compose.ui.zIndex
 import crow.evilo.app.resources.*
 import crow.evilo.appearance.AppearanceSettings
 import crow.evilo.appearance.ThemePreset
+import crow.evilo.ui.EviloChangingText
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
@@ -147,21 +149,29 @@ internal fun AppearanceThemeCarousel(
             )
         }
         val position = stringResource(Res.string.appearance_theme_position, pager.currentPage + 1, presets.size)
-        Text(position,
-            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        EviloChangingText(
+            text = position,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
 @Composable
 private fun AppearanceCarouselArrow(onClick: () -> Unit, enabled: Boolean, description: String, rotation: Float) {
     val colors = MaterialTheme.colorScheme
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.38f,
+        animationSpec = EviloMotion.componentSpec(),
+        label = "carousel-arrow-alpha",
+    )
     Box(Modifier.size(EviloLayout.MinimumTouchTarget), contentAlignment = Alignment.Center) {
         // Click/ripple belongs to the painted circle. Compose expands its minimum
         // hit area without expanding the ripple to the 48dp layout wrapper.
         Surface(Modifier.size(EviloLayout.RowIndicatorSize).clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
             shape = CircleShape, color = colors.surfaceContainerHigh,
-            contentColor = colors.onSurface.copy(alpha = if (enabled) 1f else 0.38f)) {
+            contentColor = colors.onSurface.copy(alpha = contentAlpha)) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(if (rotation == 180f) EviloIcons.ChevronLeft else EviloIcons.ChevronRight,
                     description, Modifier.size(18.dp))

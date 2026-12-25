@@ -12,7 +12,7 @@ export const MOTION_SPECS = [
   { role: 'Modal Sheet (SheetScheme)', duration: '400ms', curve: 'cubic-bezier(0.4, 0, 0.2, 1)', detail: 'Dedicated show/drag/scrim/hide scheme' },
   { role: 'Content Swap', duration: '380ms', curve: 'cubic-bezier(0.48, 0.19, 0.10, 1)', detail: '56dp incoming / 28dp outgoing asymmetric local slide' },
   { role: 'Text / Icon Replace', duration: '320ms', curve: 'cubic-bezier(0.4, 0, 0.2, 1)', detail: '4dp text / 6dp icon vertical settle + fade' },
-  { role: 'Capsule Selection', duration: '300ms', curve: 'Lead (0.34, 0.20, 0.08, 1) + Follow (0.48, 0.04, 0.24, 1)', detail: 'Up to 30% elastic horizontal stretch with shared finish time' },
+  { role: 'Capsule Selection & Drag', duration: 'Underdamped springs', curve: 'Lead (0.56/460) + Follow (0.64/290) + Lift (0.50/520) + Squish (0.36/520)', detail: '140ms hold-lift, magnetic pull, edge rubber-band, up to 32% liquid stretch & jelly settle' },
   { role: 'Capsule Press / Release', duration: '80ms + spring', curve: 'damping 0.5, stiffness 550', detail: 'Press to 88%, spring to 108% selected / 100% resting, 1dp lift' },
   { role: 'Component Enter / Exit', duration: '220 / 180ms', curve: 'cubic-bezier(0.4, 0, 0.2, 1)', detail: 'Contextual actions, popovers, dialogs, tooltips' },
   { role: 'Spinning Refresh Action', duration: '900ms', curve: 'linear infinite', detail: 'TopAppBar refresh icon rotates while checking' },
@@ -97,6 +97,26 @@ export function renderCharDiff(container, prevStr, nextStr) {
     const safe = ch === ' ' ? '&nbsp;' : ch.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     return `<span class="ev-char-cell${changed ? ' is-changing' : ''}">${safe}</span>`;
   }).join('');
+}
+
+export function capsuleMagneticPosition(rawPosition, maxIndex) {
+  if (maxIndex <= 0) return 0;
+  if (rawPosition < 0 || rawPosition > maxIndex) {
+    const clamped = Math.max(0, Math.min(maxIndex, rawPosition));
+    const overflow = rawPosition - clamped;
+    return clamped + (overflow / (1 + Math.abs(overflow) * 2.8)) * 0.42;
+  }
+  const nearest = Math.max(0, Math.min(maxIndex, Math.round(rawPosition)));
+  const delta = rawPosition - nearest;
+  const magneticDelta = delta - (0.28 / (2 * Math.PI)) * Math.sin(2 * Math.PI * delta);
+  return nearest + magneticDelta;
+}
+
+export function capsuleOverscroll(rawPosition, maxIndex) {
+  if (maxIndex <= 0) return 0;
+  const clamped = Math.max(0, Math.min(maxIndex, rawPosition));
+  const overflow = rawPosition - clamped;
+  return overflow === 0 ? 0 : overflow / (1 + Math.abs(overflow) * 2.8);
 }
 
 export function syncSlidingIndicator(container, indicator, activeSelector = '.is-active') {

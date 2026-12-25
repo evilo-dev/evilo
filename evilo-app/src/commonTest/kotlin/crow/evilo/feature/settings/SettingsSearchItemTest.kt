@@ -1,11 +1,13 @@
 package crow.evilo.feature.settings
 
+import androidx.compose.ui.unit.dp
 import crow.evilo.feature.browse.HomePage
 import crow.evilo.feature.browse.SettingsSection
 import crow.evilo.font.EviloFont
 import crow.evilo.font.EviloFontFile
 import crow.evilo.font.FontCatalog
 import crow.evilo.font.FontSettingsState
+import crow.evilo.ui.EviloLayout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -68,5 +70,13 @@ class SettingsSearchItemTest {
         assertFalse(SettingsSection.THEMING in settingsHomeSections)
         assertFalse(SettingsSection.FONTS in settingsHomeSections)
         assertEquals(listOf("appearance.theming", "appearance.fonts"), settingsLazyKeys(SettingsSection.APPEARANCE))
+    }
+
+    @Test
+    fun settingsHorizontalPaddingCentersContentOnWideViewportsOnly() {
+        assertEquals(EviloLayout.PagePadding, settingsHorizontalPadding(400.dp, EviloLayout.ReaderMaxWidth))
+        assertEquals(EviloLayout.WidePagePadding, settingsHorizontalPadding(860.dp, EviloLayout.ReaderMaxWidth))
+        assertEquals(190.dp, settingsHorizontalPadding(1280.dp, EviloLayout.ReaderMaxWidth))
+        assertEquals(120.dp, settingsHorizontalPadding(1440.dp, EviloLayout.ContentMaxWidth))
     }
 }

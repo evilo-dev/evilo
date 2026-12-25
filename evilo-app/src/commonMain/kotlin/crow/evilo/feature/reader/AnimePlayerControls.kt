@@ -1,9 +1,13 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -33,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,10 +51,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
@@ -183,20 +190,36 @@ internal fun AnimePlayerOverlay(
                     modifier = Modifier.size(56.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        if (controller.isBuffering) {
-                            CircularProgressIndicator(
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.5.dp,
-                                modifier = Modifier.size(26.dp),
-                            )
-                        } else {
-                            Icon(
-                                imageVector = if (controller.isPlaying) EviloIcons.Pause else EviloIcons.Play,
-                                contentDescription = stringResource(
-                                    if (controller.isPlaying) Res.string.anime_pause else Res.string.anime_play,
-                                ),
-                                modifier = Modifier.size(28.dp),
-                            )
+                        val centerState = when {
+                            controller.isBuffering -> 0
+                            controller.isPlaying -> 1
+                            else -> 2
+                        }
+                        AnimatedContent(
+                            targetState = centerState,
+                            transitionSpec = {
+                                (fadeIn(EviloMotion.componentSpec()) + scaleIn(EviloMotion.componentSpec(), initialScale = 0.8f)) togetherWith
+                                    (fadeOut(EviloMotion.exitSpec()) + scaleOut(EviloMotion.exitSpec(), targetScale = 0.8f))
+                            },
+                            label = "anime-center-play-state",
+                        ) { stateCode ->
+                            when (stateCode) {
+                                0 -> CircularProgressIndicator(
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    strokeWidth = 2.5.dp,
+                                    modifier = Modifier.size(26.dp),
+                                )
+                                1 -> Icon(
+                                    imageVector = EviloIcons.Pause,
+                                    contentDescription = stringResource(Res.string.anime_pause),
+                                    modifier = Modifier.size(28.dp),
+                                )
+                                else -> Icon(
+                                    imageVector = EviloIcons.Play,
+                                    contentDescription = stringResource(Res.string.anime_play),
+                                    modifier = Modifier.size(28.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -334,8 +357,12 @@ private fun AnimeVideoScrubber(
     val bufferedColor = Color.White.copy(alpha = 0.45f)
     val inactiveColor = Color.White.copy(alpha = 0.22f)
     val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
     val latestOnSeekTo by rememberUpdatedState(onSeekTo)
     val latestDuration by rememberUpdatedState(durationMs)
+    LaunchedEffect(durationMs <= 0L) {
+        if (durationMs <= 0L) dragging = false
+    }
 
     Box(
         modifier = modifier
@@ -346,6 +373,7 @@ private fun AnimeVideoScrubber(
                     val dur = latestDuration
                     if (dur > 0L) {
                         val frac = (offset.x / trackWidthPx.toFloat()).coerceIn(0f, 1f)
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         latestOnSeekTo((frac * dur).roundToLong())
                     }
                 }
@@ -353,14 +381,18 @@ private fun AnimeVideoScrubber(
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
+                        if (latestDuration <= 0L) return@detectHorizontalDragGestures
                         dragging = true
                         dragFraction = (offset.x / trackWidthPx.toFloat()).coerceIn(0f, 1f)
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     },
                     onHorizontalDrag = { change, _ ->
+                        if (!dragging || latestDuration <= 0L) return@detectHorizontalDragGestures
                         change.consume()
                         dragFraction = (change.position.x / trackWidthPx.toFloat()).coerceIn(0f, 1f)
                     },
                     onDragEnd = {
+                        if (!dragging) return@detectHorizontalDragGestures
                         val dur = latestDuration
                         val target = (dragFraction * dur).roundToLong()
                         dragging = false
@@ -374,21 +406,25 @@ private fun AnimeVideoScrubber(
         contentAlignment = Alignment.CenterStart,
     ) {
         // Floating time tooltip while dragging
-        if (dragging && durationMs > 0L) {
-            val previewMs = (dragFraction * durationMs).roundToLong()
-            val tooltipX = (dragFraction * trackWidthPx).roundToInt()
+        val previewMs = (dragFraction * durationMs.coerceAtLeast(0L)).roundToLong()
+        val tooltipX = (dragFraction * trackWidthPx).roundToInt()
+        AnimatedVisibility(
+            visible = dragging && durationMs > 0L,
+            enter = fadeIn(EviloMotion.componentSpec()),
+            exit = fadeOut(EviloMotion.exitSpec()),
+            modifier = Modifier
+                .offset {
+                    val approxHalfWidth = with(density) { 28.dp.roundToPx() }
+                    IntOffset(
+                        x = (tooltipX - approxHalfWidth).coerceIn(0, (trackWidthPx - approxHalfWidth * 2).coerceAtLeast(0)),
+                        y = with(density) { (-34).dp.roundToPx() },
+                    )
+                },
+        ) {
             Surface(
                 shape = CircleShape,
                 color = Color.Black.copy(alpha = 0.85f),
                 contentColor = Color.White,
-                modifier = Modifier
-                    .offset {
-                        val approxHalfWidth = with(density) { 28.dp.roundToPx() }
-                        IntOffset(
-                            x = (tooltipX - approxHalfWidth).coerceIn(0, (trackWidthPx - approxHalfWidth * 2).coerceAtLeast(0)),
-                            y = with(density) { (-34).dp.roundToPx() },
-                        )
-                    },
             ) {
                 Text(
                     text = formatVideoTime(previewMs),

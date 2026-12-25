@@ -459,8 +459,8 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
             host.publish(chromeKey, barOwner, if (useShellBar) barSpec else null)
         } else host?.remove(barOwner)
     }
-    val shellBarPublished = hosted && chromeKey != null &&
-        host?.entry(chromeKey)?.let { it.owner === barOwner && it.spec != null } == true
+    val shellBarPublished = hosted &&
+        host.entry(chromeKey)?.let { it.owner === barOwner && it.spec != null } == true
     // A single focus target survives AnimatedContent's incoming/outgoing copies.
     Box(modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent(escape)) {
     // Recreate the transition observer with the new session's SeekableTransitionState.
@@ -572,20 +572,26 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                                     }, pagePadding = pagePadding,
                                     onPluginDetails = onPluginDetails, onRetry = retry,
                                     coverTransitions = coverTransitions, shareCovers = true)
-                                MediaBrowserPage.DETAILS -> MediaDetails(displayed, images,
-                                    { if (displayedActive) controller.dispatch(MediaBrowserIntent.OpenChapter(it)) }, pagePadding, onPluginDetails, retry,
-                                    onResume = { if (displayedActive) controller.dispatch(MediaBrowserIntent.ResumeWork(it)) },
-                                    coverTransitions = coverTransitions, shareCovers = true,
-                                    configuration = configuration, onAccess = openAccess, onAccessInteraction = openAccessInteraction,
-                                    onInteraction = { entry -> if (displayedActive) openInteraction(entry, PluginInteractionLocation.WORK_DETAILS, null) },
-                                    library = library, work = work.takeIf { displayed.detailsLoaded },
-                                    headerMode = headerMode, sourceName = pluginName.ifBlank { session.source.descriptor.name },
-                                    onBack = back, onSettings = { if (displayedActive) catalogSettingsOpen = true },
-                                    onCover = { target -> if (displayedActive && !backTransition.ordinaryTransitionRunning && !coverTransitions.isTransitionActive) {
-                                        previewTarget = target; previewOpen = true
-                                    } },
-                                    downloadSession = if (unmanagedSession) null else browserSession,
-                                    downloadManager = offlineDownloadManager)
+                                MediaBrowserPage.DETAILS -> {
+                                    val retainDownloadSession = remember(session, sessionOwner, unmanagedSession) {
+                                        if (unmanagedSession) null else ({ sessionOwner.retainSession(session) })
+                                    }
+                                    MediaDetails(displayed, images,
+                                        { if (displayedActive) controller.dispatch(MediaBrowserIntent.OpenChapter(it)) }, pagePadding, onPluginDetails, retry,
+                                        onResume = { if (displayedActive) controller.dispatch(MediaBrowserIntent.ResumeWork(it)) },
+                                        coverTransitions = coverTransitions, shareCovers = true,
+                                        configuration = configuration, onAccess = openAccess, onAccessInteraction = openAccessInteraction,
+                                        onInteraction = { entry -> if (displayedActive) openInteraction(entry, PluginInteractionLocation.WORK_DETAILS, null) },
+                                        library = library, work = work.takeIf { displayed.detailsLoaded },
+                                        headerMode = headerMode, sourceName = pluginName.ifBlank { session.source.descriptor.name },
+                                        onBack = back, onSettings = { if (displayedActive) catalogSettingsOpen = true },
+                                        onCover = { target -> if (displayedActive && !backTransition.ordinaryTransitionRunning && !coverTransitions.isTransitionActive) {
+                                            previewTarget = target; previewOpen = true
+                                        } },
+                                        downloadSession = if (unmanagedSession) null else browserSession,
+                                        retainDownloadSession = retainDownloadSession,
+                                        downloadManager = offlineDownloadManager)
+                                }
                                 MediaBrowserPage.READER -> {
                                     val downloadedFlow = remember(offlineDownloadManager, work?.key) {
                                         work?.key?.let { offlineDownloadManager.store.downloadedChapterIds(it) }

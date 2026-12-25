@@ -14,6 +14,13 @@
     <string name="category_save_failed">Could not save category changes.</string>
     <string name="category_save">Save</string>
     <string name="category_duplicate_or_invalid">Enter a unique name (1–64 characters).</string>
+    <string name="category_empty_title">No titles in "%1$s"</string>
+    <string name="category_empty_description">Assign favorites to this category from a work\'s menu, or switch back to All.</string>
+    <string name="category_show_all">Show all</string>
+    <string name="library_filter_hint">Filter by title or author</string>
+    <string name="library_filter_empty_title">No matching titles</string>
+    <string name="library_filter_empty_description">No loaded items match "%1$s".</string>
+    <string name="library_filter_count">Matching %1$d of %2$d</string>
 
     <!-- Data settings: Backup & restore + Statistics -->
     <string name="settings_data">Data</string>
@@ -43,6 +50,8 @@
     <string name="stats_sessions">Sessions</string>
     <string name="stats_by_kind">By media type</string>
     <string name="stats_recent_14_days">Last 14 days</string>
+    <string name="stats_recent_days">Last %1$d days</string>
+    <string name="stats_range_days">%1$dd</string>
     <string name="stats_empty">No reading or watching activity recorded yet.</string>
     <string name="stats_clear">Clear statistics</string>
     <string name="stats_clear_confirm">Delete all recorded reading and watching statistics?</string>
@@ -50,6 +59,12 @@
     <string name="stats_duration_minutes">%1$dm</string>
     <string name="stats_duration_seconds">%1$ds</string>
     <string name="stats_kind_detail">%1$s · %2$d chapters · %3$d sessions</string>
+    <string name="stats_today">Today</string>
+    <string name="stats_tap_bar_hint">Tap a bar to view daily details</string>
+    <string name="stats_day_detail">%1$s · %2$s · %3$d chapters</string>
+    <string name="stats_day_empty">%1$s · No activity</string>
+    <string name="stats_cleared">Reading statistics cleared.</string>
+    <string name="stats_clear_failed">Could not clear reading statistics.</string>
 
     <!-- Multi-plugin aggregated search -->
     <string name="global_search_title">Search all plugins</string>
@@ -62,6 +77,10 @@
     <string name="global_search_open_plugin">Open plugin</string>
     <string name="global_search_load_more">Load more</string>
     <string name="global_search_no_matches">No matches</string>
+    <string name="global_search_only_with_results">Matches only</string>
+    <string name="global_search_clear">Clear</string>
+    <string name="global_search_filtered_empty">No plugins returned matching items for "%1$s".</string>
+    <string name="global_search_show_all_plugins">Show all plugins</string>
 
     <!-- Plugin updates experience -->
     <string name="plugin_updates_title">Plugin updates</string>
@@ -82,6 +101,8 @@
     <!-- Offline reading / downloads -->
     <string name="downloads_title">Downloads</string>
     <string name="downloads_summary">Manage downloaded manga and novel chapters for offline reading</string>
+    <string name="downloads_storage_summary">%1$d works · %2$s</string>
+    <string name="downloads_active_count">%1$d downloading</string>
     <string name="downloads_empty">No downloaded chapters yet. Open a manga or novel detail page to download chapters.</string>
     <string name="downloads_queue_title">Download queue</string>
     <string name="downloads_saved_title">Downloaded works</string>
@@ -93,10 +114,23 @@
     <string name="downloads_download_selected">Download (%1$d)</string>
     <string name="downloads_download_all">Download all</string>
     <string name="downloads_cancel">Cancel</string>
+    <string name="downloads_cancel_all">Cancel all</string>
+    <string name="downloads_cancelled">Cancelled</string>
+    <string name="downloads_clear_finished">Clear finished</string>
+    <string name="downloads_retry_session_closed">Plugin session closed. Reopen the title to download again.</string>
     <string name="downloads_delete_work">Delete downloads</string>
+    <string name="downloads_delete_work_confirm">Delete all downloaded chapters for "%1$s"?</string>
     <string name="downloads_delete_chapter">Delete chapter</string>
+    <string name="downloads_delete_chapter_confirm">Delete downloaded chapter "%1$s"?</string>
+    <string name="downloads_delete_failed">Could not delete offline downloads.</string>
+    <string name="downloads_work_deleted">Deleted offline downloads for "%1$s".</string>
+    <string name="downloads_chapter_deleted">Deleted downloaded chapter.</string>
     <string name="downloads_clear_all">Clear all downloads</string>
     <string name="downloads_clear_confirm">Delete all downloaded chapters and cached offline pages?</string>
+    <string name="downloads_cleared_toast">Cleared all offline downloads.</string>
+    <string name="downloads_search_hint">Filter downloaded works</string>
+    <string name="downloads_no_matches_title">No matching downloads</string>
+    <string name="downloads_no_matches_description">No downloaded works match "%1$s".</string>
     <string name="downloads_queued">Queued</string>
     <string name="downloads_downloading_pages">Downloading %1$d / %2$d</string>
     <string name="downloads_downloading_text">Downloading…</string>

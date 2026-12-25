@@ -310,8 +310,13 @@ semantics.
   inset. The 0.5 × 24dp hairline divider is decorative and does not accept focus
   or taps. The selection and controls share a 2dp inset. The first group can
   narrow to 48dp per control before it scrolls. The divider, More and Type stay in place.
-  Two easing curves move the fill over 300ms. It widens by at most 30% in transit
-  and settles on the latest destination, even when the user reverses direction.
+  Underdamped spring physics (`CapsuleLead`, `CapsuleFollow`, `CapsuleLift`, `CapsuleSquish`)
+  drive the selection pill with elastic overshoot, trailing liquid stretch (up to 32%), and a
+  subtle jelly settle; rapid reversals settle on the latest destination. Holding for 140ms or
+  dragging horizontally lifts the pill (`1.12×` with a specular rim highlight), applies smooth
+  magnetic pull toward tab centers with progressive rubber-band resistance at either edge, and
+  snaps to the nearest tab with velocity-scaled overshoot on release. Zero motion scale skips
+  spring overshoot and intermediate jelly deformation.
   Touch presses shrink the icon to 88% over 80ms. On release the selected icon
   springs to 26dp and rises 1dp. The hit area stays fixed. Keyboard navigation
   keeps the platform focus indication. More and Type fade and scale their fills

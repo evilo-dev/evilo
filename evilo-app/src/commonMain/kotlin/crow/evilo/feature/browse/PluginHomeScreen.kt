@@ -5,11 +5,13 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,6 +43,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -50,6 +55,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.RadioButton
@@ -89,6 +95,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -830,8 +837,11 @@ private fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, disp
                                 onClear = { history.clear(crow.evilo.search.SearchHistoryScope.Browse) }, enabled = enabled)
                         }
                     }
-                    sourceId?.let { Text(sourceName(state, it), style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    BrowseSelectedSourceChip(
+                        sourceName = sourceId?.let { sourceName(state, it) },
+                        enabled = enabled,
+                        onClear = { dispatch(PluginHomeIntent.SelectBrowseSource(null)) },
+                    )
                     if (state.browse.hiddenNsfw > 0) {
                         Text(stringResource(Res.string.home_hidden_nsfw, state.browse.hiddenNsfw), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -862,6 +872,41 @@ private fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, disp
             }
             if (state.browse.count == 0) item(span = { GridItemSpan(maxLineSpan) }) { BrowseEmptyState(state, dispatch, enabled, displayedKind) }
         }
+    }
+}
+
+@Composable
+internal fun BrowseSelectedSourceChip(
+    sourceName: String?,
+    enabled: Boolean,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var displayedName by remember { mutableStateOf(sourceName) }
+    if (sourceName != null) displayedName = sourceName
+    AnimatedVisibility(
+        visible = sourceName != null,
+        modifier = modifier,
+        enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+        exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+    ) {
+        val label = displayedName ?: return@AnimatedVisibility
+        val clearDescription = stringResource(Res.string.browse_all_sources)
+        InputChip(
+            selected = true,
+            onClick = onClear,
+            enabled = enabled,
+            label = {
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
+            trailingIcon = {
+                Icon(
+                    EviloIcons.Close,
+                    contentDescription = clearDescription,
+                    modifier = Modifier.size(16.dp),
+                )
+            },
+        )
     }
 }
 
@@ -900,47 +945,74 @@ private fun BrowseEmptyState(state: PluginHomeState, dispatch: (PluginHomeIntent
 @Composable
 private fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages, dispatch: (PluginHomeIntent) -> Unit) {
     val projection = remember(state.entries, state.catalog, state.installedQuery) { projectInstalledManagement(state) }
-    LazyVerticalGrid(GridCells.Adaptive(EviloLayout.PluginCardMinWidth), Modifier.fillMaxSize(), contentPadding = PaddingValues(EviloLayout.PagePadding),
-        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            EviloSearchField(state.installedQuery, { dispatch(PluginHomeIntent.SearchInstalled(it)) }, stringResource(Res.string.browse_search_installed), Modifier.fillMaxWidth(),
-                historyScope = crow.evilo.search.SearchHistoryScope.InstalledPlugins)
-        }
-        val availableUpdates = state.entries.values.count { entry ->
-            val installed = entry.installation
-            val recommended = entry.recommended
-            installed != null && recommended != null && recommended.versionCode > installed.release.versionCode
-        }
-        if (availableUpdates > 0) item(key = "installed-updates-banner", span = { GridItemSpan(maxLineSpan) }) {
-            androidx.compose.material3.OutlinedButton(onClick = { dispatch(PluginHomeIntent.ShowPluginUpdates) }) {
-                Icon(EviloIcons.Refresh, null)
-                Text(stringResource(Res.string.plugin_updates_entry_count, availableUpdates),
-                    Modifier.padding(start = EviloSpacing.Small))
+    val totalMatched = remember(projection) { projection.groups.sumOf { it.entries.size } }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+        LazyVerticalGrid(GridCells.Adaptive(EviloLayout.PluginCardMinWidth), Modifier.fillMaxSize(), contentPadding = PaddingValues(padding),
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                EviloSearchField(state.installedQuery, { dispatch(PluginHomeIntent.SearchInstalled(it)) }, stringResource(Res.string.browse_search_installed), Modifier.fillMaxWidth(),
+                    historyScope = crow.evilo.search.SearchHistoryScope.InstalledPlugins)
             }
-        }
-        if (projection.hiddenNsfw > 0) item(span = { GridItemSpan(maxLineSpan) }) {
-            TextButton(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }) {
-                Text(stringResource(Res.string.home_hidden_nsfw, projection.hiddenNsfw))
+            if (state.installedQuery.isNotBlank() && totalMatched > 0) item(key = "installed-filter-count", span = { GridItemSpan(maxLineSpan) }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        stringResource(Res.string.home_result_count, totalMatched),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = { dispatch(PluginHomeIntent.SearchInstalled("")) }) {
+                        Text(stringResource(Res.string.home_clear_search))
+                    }
+                }
             }
-        }
-        projection.groups.forEach { group ->
-            item(key = "installed:${group.sourceId}", span = { GridItemSpan(maxLineSpan) }) {
-                Text(stringResource(Res.string.browse_source_group, sourceName(state, group.sourceId), group.entries.size), style = MaterialTheme.typography.titleMedium)
+            val availableUpdates = state.entries.values.count { entry ->
+                val installed = entry.installation
+                val recommended = entry.recommended
+                installed != null && recommended != null && recommended.versionCode > installed.release.versionCode
             }
-            items(group.entries, key = { it.key }) { entry -> PluginRow(entry, images, !state.changing, compact = false,
-                nsfw = entry.plugin.nsfw || state.catalog.isPluginNsfw(entry.plugin.id),
-                modifier = Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
-                    placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
-                onOpen = { dispatch(PluginHomeIntent.ManagePlugin(entry.key)) }, onSettings = { dispatch(PluginHomeIntent.ManagePlugin(entry.key)) }) }
-        }
-        if (projection.groups.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            val onlyHidden = state.catalog.installed.isNotEmpty() && projection.hiddenNsfw == state.catalog.installed.size
-            EviloEmptyState(EviloIcons.Book, stringResource(if (onlyHidden) Res.string.home_hidden_title else Res.string.more_no_installed),
-                stringResource(if (onlyHidden) Res.string.more_nsfw_description else if (state.catalog.installed.isEmpty()) Res.string.more_install_hint else Res.string.home_no_matches_description),
-                Modifier.fillMaxWidth()) {
-                if (onlyHidden) Button(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }) { Text(stringResource(Res.string.settings_browse)) }
-                else if (state.installedQuery.isNotBlank()) TextButton(onClick = { dispatch(PluginHomeIntent.SearchInstalled("")) }) { Text(stringResource(Res.string.home_clear_search)) }
-                else Button(onClick = { dispatch(PluginHomeIntent.ShowSources) }) { Text(stringResource(Res.string.home_manage_sources)) }
+            if (availableUpdates > 0) item(key = "installed-updates-banner", span = { GridItemSpan(maxLineSpan) }) {
+                androidx.compose.material3.OutlinedButton(onClick = { dispatch(PluginHomeIntent.ShowPluginUpdates) }) {
+                    Icon(EviloIcons.Refresh, null)
+                    Text(stringResource(Res.string.plugin_updates_entry_count, availableUpdates),
+                        Modifier.padding(start = EviloSpacing.Small))
+                }
+            }
+            if (projection.hiddenNsfw > 0) item(span = { GridItemSpan(maxLineSpan) }) {
+                TextButton(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }) {
+                    Text(stringResource(Res.string.home_hidden_nsfw, projection.hiddenNsfw))
+                }
+            }
+            projection.groups.forEach { group ->
+                item(key = "installed:${group.sourceId}", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(stringResource(Res.string.browse_source_group, sourceName(state, group.sourceId), group.entries.size), style = MaterialTheme.typography.titleMedium)
+                }
+                items(group.entries, key = { it.key }) { entry -> PluginRow(entry, images, !state.changing, compact = false,
+                    nsfw = entry.plugin.nsfw || state.catalog.isPluginNsfw(entry.plugin.id),
+                    modifier = Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
+                    onOpen = { dispatch(PluginHomeIntent.ManagePlugin(entry.key)) }, onSettings = { dispatch(PluginHomeIntent.ManagePlugin(entry.key)) }) }
+            }
+            if (projection.groups.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                val onlyHidden = state.catalog.installed.isNotEmpty() && projection.hiddenNsfw == state.catalog.installed.size
+                val noSearchMatches = !onlyHidden && state.installedQuery.isNotBlank() && state.catalog.installed.isNotEmpty()
+                EviloEmptyState(
+                    if (noSearchMatches) EviloIcons.Search else EviloIcons.Book,
+                    stringResource(when {
+                        onlyHidden -> Res.string.home_hidden_title
+                        noSearchMatches -> Res.string.home_no_matches
+                        else -> Res.string.more_no_installed
+                    }),
+                    stringResource(if (onlyHidden) Res.string.more_nsfw_description else if (state.catalog.installed.isEmpty()) Res.string.more_install_hint else Res.string.home_no_matches_description),
+                    Modifier.fillMaxWidth()) {
+                    if (onlyHidden) Button(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }) { Text(stringResource(Res.string.settings_browse)) }
+                    else if (state.installedQuery.isNotBlank()) TextButton(onClick = { dispatch(PluginHomeIntent.SearchInstalled("")) }) { Text(stringResource(Res.string.home_clear_search)) }
+                    else Button(onClick = { dispatch(PluginHomeIntent.ShowSources) }) { Text(stringResource(Res.string.home_manage_sources)) }
+                }
             }
         }
     }
@@ -996,24 +1068,71 @@ internal fun PluginAvatar(name: String, url: String, allowHttp: Boolean, images:
 
 @Composable
 private fun BrowseSourcesDialog(state: PluginHomeState, dispatch: (PluginHomeIntent) -> Unit) {
-    AlertDialog(onDismissRequest = { dispatch(PluginHomeIntent.DismissOverlay) }, title = { Text(stringResource(Res.string.browse_filter_source)) },
+    AlertDialog(
+        onDismissRequest = { dispatch(PluginHomeIntent.DismissOverlay) },
+        title = { Text(stringResource(Res.string.browse_filter_source)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Surface(onClick = { dispatch(PluginHomeIntent.SelectBrowseSource(null)) }, color = Color.Transparent) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(state.browseSourceId == null, onClick = null)
-                        Text(stringResource(Res.string.browse_all_sources))
-                    }
-                }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+            ) {
+                BrowseSourceOptionRow(
+                    label = stringResource(Res.string.browse_all_sources),
+                    selected = state.browseSourceId == null,
+                    onClick = { dispatch(PluginHomeIntent.SelectBrowseSource(null)) },
+                )
                 state.catalog.subscriptions.filter { it.enabled }.forEach { source ->
-                    Surface(onClick = { dispatch(PluginHomeIntent.SelectBrowseSource(source.id)) }, color = Color.Transparent) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(state.browseSourceId == source.id, onClick = null)
-                            Text(sourceName(state, source.id), style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
+                    BrowseSourceOptionRow(
+                        label = sourceName(state, source.id),
+                        selected = state.browseSourceId == source.id,
+                        onClick = { dispatch(PluginHomeIntent.SelectBrowseSource(source.id)) },
+                    )
                 }
             }
-        }, confirmButton = {}, dismissButton = { TextButton(onClick = { dispatch(PluginHomeIntent.DismissOverlay) }) { Text(stringResource(Res.string.home_cancel)) } })
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = { dispatch(PluginHomeIntent.DismissOverlay) }) {
+                Text(stringResource(Res.string.home_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun BrowseSourceOptionRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f) else Color.Transparent,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = EviloLayout.MinimumTouchTarget)
+                .padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+        ) {
+            RadioButton(selected = selected, onClick = null)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
 }
 

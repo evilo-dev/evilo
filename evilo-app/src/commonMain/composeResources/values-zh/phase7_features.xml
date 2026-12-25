@@ -14,6 +14,13 @@
     <string name="category_save_failed">分类保存失败。</string>
     <string name="category_save">保存</string>
     <string name="category_duplicate_or_invalid">请输入不重复的分类名称（1–64 个字符）。</string>
+    <string name="category_empty_title">「%1$s」分类暂无作品</string>
+    <string name="category_empty_description">可在收藏作品菜单中将其加入此分类，或切换回全部查看。</string>
+    <string name="category_show_all">查看全部</string>
+    <string name="library_filter_hint">按标题或作者筛选</string>
+    <string name="library_filter_empty_title">没有匹配的作品</string>
+    <string name="library_filter_empty_description">当前已加载记录中没有匹配「%1$s」的作品。</string>
+    <string name="library_filter_count">匹配 %1$d / %2$d 项</string>
 
     <!-- Data settings: Backup & restore + Statistics -->
     <string name="settings_data">数据</string>
@@ -43,6 +50,8 @@
     <string name="stats_sessions">阅读会话</string>
     <string name="stats_by_kind">按内容类型</string>
     <string name="stats_recent_14_days">近 14 天</string>
+    <string name="stats_recent_days">近 %1$d 天</string>
+    <string name="stats_range_days">%1$d 天</string>
     <string name="stats_empty">暂无阅读或观看统计记录。</string>
     <string name="stats_clear">清空统计</string>
     <string name="stats_clear_confirm">确定清空全部阅读与观看统计记录吗？</string>
@@ -50,6 +59,12 @@
     <string name="stats_duration_minutes">%1$d 分钟</string>
     <string name="stats_duration_seconds">%1$d 秒</string>
     <string name="stats_kind_detail">%1$s · %2$d 章/集 · %3$d 次会话</string>
+    <string name="stats_today">今天</string>
+    <string name="stats_tap_bar_hint">点击柱条查看当日详情</string>
+    <string name="stats_day_detail">%1$s · %2$s · %3$d 章/集</string>
+    <string name="stats_day_empty">%1$s · 无记录</string>
+    <string name="stats_cleared">阅读统计已清空。</string>
+    <string name="stats_clear_failed">清空阅读统计失败。</string>
 
     <!-- Multi-plugin aggregated search -->
     <string name="global_search_title">多插件聚合搜索</string>
@@ -62,6 +77,10 @@
     <string name="global_search_open_plugin">打开插件</string>
     <string name="global_search_load_more">加载更多</string>
     <string name="global_search_no_matches">无匹配结果</string>
+    <string name="global_search_only_with_results">仅看有结果</string>
+    <string name="global_search_clear">清空结果</string>
+    <string name="global_search_filtered_empty">没有插件返回「%1$s」的匹配结果。</string>
+    <string name="global_search_show_all_plugins">显示全部插件</string>
 
     <!-- Plugin updates experience -->
     <string name="plugin_updates_title">插件更新</string>
@@ -82,6 +101,8 @@
     <!-- Offline reading / downloads -->
     <string name="downloads_title">离线下载</string>
     <string name="downloads_summary">管理已下载的漫画和小说章节，支持离线阅读</string>
+    <string name="downloads_storage_summary">%1$d 部作品 · %2$s</string>
+    <string name="downloads_active_count">%1$d 个任务下载中</string>
     <string name="downloads_empty">暂无离线下载章节，可在漫画或小说详情页下载章节。</string>
     <string name="downloads_queue_title">下载队列</string>
     <string name="downloads_saved_title">已下载作品</string>
@@ -93,10 +114,23 @@
     <string name="downloads_download_selected">下载所选 (%1$d)</string>
     <string name="downloads_download_all">全部下载</string>
     <string name="downloads_cancel">取消</string>
+    <string name="downloads_cancel_all">全部取消</string>
+    <string name="downloads_cancelled">已取消</string>
+    <string name="downloads_clear_finished">清除已完成</string>
+    <string name="downloads_retry_session_closed">插件会话已关闭，请重新打开作品后再下载。</string>
     <string name="downloads_delete_work">删除整部离线缓存</string>
+    <string name="downloads_delete_work_confirm">确定删除「%1$s」的所有离线章节吗？</string>
     <string name="downloads_delete_chapter">删除章节</string>
+    <string name="downloads_delete_chapter_confirm">确定删除离线章节「%1$s」吗？</string>
+    <string name="downloads_delete_failed">删除离线缓存失败。</string>
+    <string name="downloads_work_deleted">已删除「%1$s」的离线缓存。</string>
+    <string name="downloads_chapter_deleted">已删除离线章节。</string>
     <string name="downloads_clear_all">清空全部下载</string>
     <string name="downloads_clear_confirm">确定删除所有离线章节和缓存页面吗？</string>
+    <string name="downloads_cleared_toast">已清空全部离线缓存。</string>
+    <string name="downloads_search_hint">筛选已下载作品</string>
+    <string name="downloads_no_matches_title">没有匹配的离线作品</string>
+    <string name="downloads_no_matches_description">没有已下载作品匹配「%1$s」。</string>
     <string name="downloads_queued">排队中</string>
     <string name="downloads_downloading_pages">下载中 %1$d / %2$d</string>
     <string name="downloads_downloading_text">下载中…</string>

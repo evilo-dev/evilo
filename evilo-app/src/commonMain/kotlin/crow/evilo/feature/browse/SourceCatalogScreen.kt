@@ -91,6 +91,7 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
         }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+            val activeFilter = hasActiveCatalogFilter(state.sourceQueries[id], state.sourceFilters[id])
             LazyVerticalGrid(columns = GridCells.Adaptive(EviloLayout.PluginCardMinWidth), modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(padding), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
@@ -104,6 +105,25 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                                 FilterChip(selected = (state.sourceFilters[id] ?: CatalogFilter.ALL) == filter,
                                     onClick = { dispatch(PluginHomeIntent.FilterSource(id, filter)) },
                                     label = { Text(stringResource(if (filter == CatalogFilter.ALL) Res.string.home_filter_all else Res.string.home_filter_installed)) })
+                            }
+                        }
+                        if (activeFilter && projection.entries.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    stringResource(Res.string.home_result_count, projection.entries.size),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                TextButton(onClick = {
+                                    dispatch(PluginHomeIntent.SearchSource(id, ""))
+                                    dispatch(PluginHomeIntent.FilterSource(id, CatalogFilter.ALL))
+                                }) {
+                                    Text(stringResource(Res.string.home_clear_filters))
+                                }
                             }
                         }
                         SourceCheckIndicator(checking && !showPullProgress && (projection.entries.isNotEmpty() || error != null))
@@ -143,10 +163,17 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                     SourceCatalogPresentation.EMPTY -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                         EviloEmptyState(EviloIcons.Link, stringResource(Res.string.source_catalog_empty), stringResource(Res.string.source_catalog_empty_hint),
                             Modifier.fillMaxWidth()) {
-                            TextButton(onClick = {
-                                dispatch(PluginHomeIntent.SearchSource(id, ""))
-                                dispatch(PluginHomeIntent.FilterSource(id, CatalogFilter.ALL))
-                            }) { Text(stringResource(Res.string.home_clear_filters)) }
+                            if (activeFilter) {
+                                TextButton(onClick = {
+                                    dispatch(PluginHomeIntent.SearchSource(id, ""))
+                                    dispatch(PluginHomeIntent.FilterSource(id, CatalogFilter.ALL))
+                                }) { Text(stringResource(Res.string.home_clear_filters)) }
+                            } else if (source.enabled) {
+                                TextButton(
+                                    onClick = { dispatch(PluginHomeIntent.RefreshSource(id)) },
+                                    enabled = !state.catalog.refreshing,
+                                ) { Text(stringResource(Res.string.home_refresh)) }
+                            }
                         }
                     }
                     SourceCatalogPresentation.CONTENT -> Unit
@@ -163,6 +190,9 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
         }
     }
 }
+
+internal fun hasActiveCatalogFilter(query: String?, filter: CatalogFilter?): Boolean =
+    !query.isNullOrBlank() || (filter != null && filter != CatalogFilter.ALL)
 
 internal fun sourceCheckError(check: SourceCheckState?, snapshot: CatalogSnapshot?): String? = check?.error ?: snapshot?.error
 

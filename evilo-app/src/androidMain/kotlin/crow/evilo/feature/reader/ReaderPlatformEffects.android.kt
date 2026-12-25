@@ -178,7 +178,8 @@ private class AndroidReaderPlatformEffects(private val activity: Activity) : Rea
         var failure: Exception? = null
         fun restore(action: () -> Unit) {
             try { action() } catch (error: Exception) {
-                if (failure == null) failure = error else failure!!.addSuppressed(error)
+                val existing = failure
+                if (existing == null) failure = error else existing.addSuppressed(error)
             }
         }
         restore {
@@ -191,7 +192,7 @@ private class AndroidReaderPlatformEffects(private val activity: Activity) : Rea
             if (activity.requestedOrientation != orientation) activity.requestedOrientation = orientation
         }
         restore { window.attributes = window.attributes.apply { screenBrightness = originalBrightness!! } }
-        if (failure != null) throw failure!! // Retain snapshots for a later disposal retry.
+        failure?.let { throw it } // Retain snapshots for a later disposal retry.
         originalKeepScreenOn = null
         originalOrientation = null
         originalBrightness = null

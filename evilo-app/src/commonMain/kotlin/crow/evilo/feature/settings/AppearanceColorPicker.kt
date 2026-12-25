@@ -2,11 +2,14 @@ package crow.evilo.feature.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -91,7 +94,7 @@ internal fun AppearanceCustomColorsEditor(
     val values = listOf(colors.primary, colors.secondary, colors.tertiary)
     val labels = listOf(stringResource(Res.string.appearance_primary), stringResource(Res.string.appearance_secondary),
         stringResource(Res.string.appearance_tertiary))
-    Column(Modifier.fillMaxWidth().padding(EviloSpacing.Large),
+    Column(Modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()).padding(EviloSpacing.Large),
         verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
         Text(stringResource(Res.string.appearance_custom_hint), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -103,13 +106,24 @@ internal fun AppearanceCustomColorsEditor(
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
             values.forEachIndexed { index, color ->
                 val selected = slot == index
+                val containerColor by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                    EviloMotion.componentSpec(), label = "custom-slot-container-$index",
+                )
+                val borderColor by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    EviloMotion.componentSpec(), label = "custom-slot-border-$index",
+                )
+                val labelColor by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                    EviloMotion.componentSpec(), label = "custom-slot-label-$index",
+                )
                 Surface(
                     modifier = Modifier.weight(1f).selectable(selected, enabled = enabled, role = Role.RadioButton,
                         onClick = { slot = index; editing = true }),
                     shape = MaterialTheme.shapes.medium,
-                    color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(EviloLayout.BorderWidth,
-                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                    color = containerColor,
+                    border = BorderStroke(EviloLayout.BorderWidth, borderColor),
                 ) {
                     Column(Modifier.padding(EviloSpacing.Small), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
@@ -117,21 +131,39 @@ internal fun AppearanceCustomColorsEditor(
                         Surface(shape = CircleShape, color = swatch,
                             border = BorderStroke(EviloLayout.BorderWidth, MaterialTheme.colorScheme.outline)) {
                             Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                                if (selected) Icon(EviloIcons.Check, null, Modifier.size(18.dp), tint = themeForeground(swatch))
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = selected,
+                                    enter = fadeIn(EviloMotion.componentSpec()) + scaleIn(EviloMotion.componentSpec(), initialScale = 0.72f),
+                                    exit = fadeOut(EviloMotion.exitSpec()) + scaleOut(EviloMotion.exitSpec(), targetScale = 0.72f),
+                                ) {
+                                    Icon(EviloIcons.Check, null, Modifier.size(18.dp), tint = themeForeground(swatch))
+                                }
                             }
                         }
                         Text(labels[index], style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
-                            minLines = 2, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-                                else MaterialTheme.colorScheme.onSurface)
+                            minLines = 2, color = labelColor)
                     }
                 }
             }
         }
-        if (editing) {
-            EviloAnimatedText(stringResource(Res.string.appearance_editing_color, labels[slot]), style = MaterialTheme.typography.titleSmall)
-            key(slot) { AppearanceHsvPicker(values[slot], enabled) { onColorChange(slot, it) } }
-        } else TextButton(onClick = { editing = true }, enabled = enabled) {
-            Text(stringResource(Res.string.appearance_edit_colors))
+        AnimatedVisibility(
+            visible = editing,
+            enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+            exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+        ) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                EviloAnimatedText(stringResource(Res.string.appearance_editing_color, labels[slot]), style = MaterialTheme.typography.titleSmall)
+                key(slot) { AppearanceHsvPicker(values[slot], enabled) { onColorChange(slot, it) } }
+            }
+        }
+        AnimatedVisibility(
+            visible = !editing,
+            enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+            exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+        ) {
+            TextButton(onClick = { editing = true }, enabled = enabled) {
+                Text(stringResource(Res.string.appearance_edit_colors))
+            }
         }
         Button(
             modifier = Modifier.fillMaxWidth().onGloballyPositioned { origin = it.boundsInRoot().center },
@@ -140,10 +172,16 @@ internal fun AppearanceCustomColorsEditor(
         ) {
             Text(stringResource(Res.string.appearance_apply_custom))
         }
-        if (editing || colors != savedColors) TextButton(
-            onClick = { onReset(); editing = false }, enabled = enabled,
+        AnimatedVisibility(
+            visible = editing || colors != savedColors,
+            enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+            exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
         ) {
-            Text(stringResource(Res.string.home_cancel))
+            TextButton(
+                onClick = { onReset(); editing = false }, enabled = enabled,
+            ) {
+                Text(stringResource(Res.string.home_cancel))
+            }
         }
     }
 }

@@ -2,6 +2,9 @@
     <string name="settings_plan_search_title">搜索设置</string>
     <string name="settings_plan_search_submit">搜索设置</string>
     <string name="settings_plan_search_close">关闭设置搜索</string>
+    <string name="settings_plan_search_result_count">找到 %1$d 项设置</string>
+    <string name="settings_plan_search_empty_title">没有匹配的设置</string>
+    <string name="settings_plan_search_empty_hint">未找到与「%1$s」匹配的设置项，请尝试其他关键词或清除搜索。</string>
     <string name="settings_plan_theming_title">主题</string>
     <string name="settings_plan_network_title">网络</string>
     <string name="settings_plan_section_path">%1$s - %2$s</string>
@@ -14,10 +17,17 @@
     <string name="settings_plan_libraries_empty_hint">应用内的依赖列表没有包含任何开源库。</string>
     <string name="settings_plan_license_expand">展开许可文本</string>
     <string name="settings_plan_license_collapse">收起许可文本</string>
+    <string name="settings_plan_libraries_search_hint">搜索开源库名称或协议</string>
+    <string name="settings_plan_libraries_count">共 %1$d 个开源库</string>
+    <string name="settings_plan_libraries_filtered_count">匹配 %1$d / %2$d 个开源库</string>
+    <string name="settings_plan_libraries_no_match_title">没有匹配的开源库</string>
+    <string name="settings_plan_libraries_no_match_hint">未找到与「%1$s」匹配的开源库或协议。</string>
     <string name="settings_plan_reader_images">图片布局</string>
     <string name="settings_plan_reader_spread_hint">仅在足够宽的图片视口中使用双页。窄窗口仍逐张显示原始页面。</string>
     <string name="settings_plan_reader_platform">设备控制</string>
     <string name="settings_plan_reader_custom_brightness">阅读时使用指定亮度</string>
     <string name="settings_plan_reader_work">当前作品</string>
     <string name="settings_plan_reader_work_scope">仅为当前作品保存阅读模式、方向和图片适配方式。上方其他设置仍适用于全部作品。</string>
+    <string name="settings_plan_reader_reset_defaults">恢复默认</string>
+    <string name="settings_plan_reader_reset_done">已恢复默认阅读设置。</string>
 </resources>

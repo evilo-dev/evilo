@@ -1,21 +1,27 @@
 package crow.evilo.feature.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -27,6 +33,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +49,7 @@ import crow.evilo.font.FontSettingsState
 import crow.evilo.font.FontSettingsStore
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.EviloSettingsGroup
 import crow.evilo.ui.LocalEviloPageActive
@@ -72,8 +80,7 @@ internal fun FontSettingsScreen() {
                 PullToRefreshDefaults.LoadingIndicator(pullState, showPullProgress, Modifier.align(Alignment.TopCenter))
             }
         }) {
-        LazyColumn(Modifier.fillMaxSize(), state = rememberSettingsListState(listOf("fonts")),
-            contentPadding = PaddingValues(EviloLayout.PagePadding)) {
+        SettingsDetailList(state = rememberSettingsListState(listOf("fonts"))) {
             item(key = "fonts") { FontSettingsSection() }
         }
     }
@@ -96,6 +103,8 @@ internal fun fontRowAction(state: FontSettingsState, id: String): FontRowAction 
     else -> FontRowAction.NONE
 }
 
+private const val DefaultFontPreviewSample = "永和九年，岁在癸丑。ABC 0123"
+
 /** Downloads remain environment-owned; neither a refresh nor a download applies a font. */
 @Composable
 internal fun FontSettingsSection() {
@@ -104,6 +113,13 @@ internal fun FontSettingsSection() {
     val state by store.state.collectAsState()
     val languageTags = currentFontLanguageTags()
     val active = LocalEviloPageActive.current
+    var customPreview by rememberSaveable { mutableStateOf("") }
+    val previewSample = customPreview.takeIf { it.isNotBlank() } ?: DefaultFontPreviewSample
+    val animatedDownloadProgress by animateFloatAsState(
+        targetValue = state.progress.coerceIn(0f, 1f),
+        animationSpec = EviloMotion.componentSpec(),
+        label = "font-download-progress",
+    )
     LaunchedEffect(store, active) { if (active) store.dispatch(FontSettingsIntent.Refresh) }
     Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
         state.catalogError?.let { error ->
@@ -127,6 +143,26 @@ internal fun FontSettingsSection() {
                     }
                 }
             }
+        }
+        SettingsDetailGroup {
+            OutlinedTextField(
+                value = customPreview,
+                onValueChange = { customPreview = it.take(120) },
+                modifier = Modifier.fillMaxWidth().padding(EviloSpacing.Large),
+                enabled = active,
+                singleLine = true,
+                label = { Text(stringResource(Res.string.font_preview_label)) },
+                placeholder = { Text(stringResource(Res.string.font_preview_placeholder)) },
+                leadingIcon = { Icon(EviloIcons.Font, null) },
+                trailingIcon = if (customPreview.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { customPreview = "" }) {
+                            Icon(EviloIcons.Close, stringResource(Res.string.font_preview_reset))
+                        }
+                    }
+                } else null,
+                shape = MaterialTheme.shapes.medium,
+            )
         }
         SettingsSearchAnchor("fonts.application") {
         EviloSettingsGroup(stringResource(Res.string.goal_settings_font_title)) {
@@ -157,21 +193,34 @@ internal fun FontSettingsSection() {
                         }
                         if (text.author.isNotEmpty()) Text(text.author, style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("永和九年，岁在癸丑。ABC 0123", style = MaterialTheme.typography.bodyLarge.copy(
+                        Text(previewSample, style = MaterialTheme.typography.bodyLarge.copy(
                             fontFamily = if (ready || state.selectedId == font.id) loader.family(preview) else FontFamily.Default,
                             fontWeight = FontWeight(preview.weight), fontSynthesis = FontSynthesis.None))
                         if (font.id in state.unavailableIds) Text(stringResource(Res.string.fonts_update_removed),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (action == FontRowAction.CANCEL) {
-                            LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-                            // Only the digits that changed transition; the label never does.
-                            crow.evilo.ui.EviloChangingText(
-                                stringResource(Res.string.font_progress, (state.progress * 100).toInt().coerceIn(0, 100)),
-                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
+                        AnimatedVisibility(
+                            visible = action == FontRowAction.CANCEL,
+                            enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                            exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                                LinearProgressIndicator(progress = { animatedDownloadProgress }, modifier = Modifier.fillMaxWidth())
+                                // Only the digits that changed transition; the label never does.
+                                crow.evilo.ui.EviloChangingText(
+                                    stringResource(Res.string.font_progress, (state.progress * 100).toInt().coerceIn(0, 100)),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"))
+                            }
                         }
-                        state.errors[font.id]?.let { error ->
-                            Text(state.downloadFailures[font.id]?.let { fontDownloadDiagnostic(it) } ?: error,
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        val rowError = state.errors[font.id]
+                        AnimatedVisibility(
+                            visible = rowError != null,
+                            enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                            exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+                        ) {
+                            rowError?.let { error ->
+                                Text(state.downloadFailures[font.id]?.let { fontDownloadDiagnostic(it) } ?: error,
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            }
                         }
                         // Keep the verified saved revision usable while offering a separate update download.
                         if (updating && ready && action != FontRowAction.APPLIED && action != FontRowAction.APPLYING) {

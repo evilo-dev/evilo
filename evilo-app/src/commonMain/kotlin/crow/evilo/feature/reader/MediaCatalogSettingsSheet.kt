@@ -1,5 +1,11 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -8,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -21,7 +28,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
@@ -29,10 +42,8 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSettingContent
 import crow.evilo.ui.EviloSettingsGroup
 import crow.evilo.ui.EviloSheetAppearance
-import androidx.compose.ui.unit.dp
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloDarkTheme
-import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.eviloSheetProperties
 import org.jetbrains.compose.resources.stringResource
 
@@ -54,8 +65,14 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
             scrimColor = EviloSheetAppearance.scrimColor,
             dragHandle = { EviloSheetAppearance.DragHandle() }, tonalElevation = 0.dp,
             properties = eviloSheetProperties(LocalEviloDarkTheme.current)) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(EviloSpacing.Large),
-                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .animateContentSize(EviloMotion.componentSpec())
+                    .padding(EviloSpacing.Large),
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+            ) {
                 Text(stringResource(if (detailsOnly) Res.string.detail_settings_title else Res.string.catalog_display_title),
                     style = MaterialTheme.typography.titleLarge)
                 if (coverless) {
@@ -67,12 +84,18 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                     }
                 } else {
                     EviloSettingsGroup(stringResource(Res.string.detail_settings_scope), color = EviloSheetAppearance.groupColor) {
-                        Surface(color = EviloSheetAppearance.groupColor) {
+                        Surface(
+                            modifier = Modifier.toggleable(
+                                value = global,
+                                enabled = enabled,
+                                role = Role.Switch,
+                                onValueChange = { onIntent(CatalogDisplaySettingsIntent.UseGlobal(installationKey, it)) },
+                            ),
+                            color = EviloSheetAppearance.groupColor,
+                        ) {
                             EviloSettingContent(EviloIcons.Tune, stringResource(Res.string.catalog_display_global),
                                 stringResource(if (global) Res.string.catalog_display_global_hint else Res.string.catalog_display_plugin_hint)) {
-                                Switch(global, onCheckedChange = {
-                                    onIntent(CatalogDisplaySettingsIntent.UseGlobal(installationKey, it))
-                                }, enabled = enabled)
+                                Switch(global, onCheckedChange = null, enabled = enabled)
                             }
                         }
                     }
@@ -86,14 +109,22 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                                     }
                                 }
                             }
-                            HorizontalDivider(Modifier.padding(horizontal = EviloSpacing.Large), color = MaterialTheme.colorScheme.outlineVariant)
-                            CatalogSettingsChoices {
-                                Text(stringResource(Res.string.catalog_display_columns), style = MaterialTheme.typography.titleSmall)
-                                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                    listOf(2, 3).forEach { count ->
-                                        FilterChip(settings.columns == count, { update(settings.copy(columns = count)) },
-                                            enabled = enabled && settings.layout == CatalogLayout.GRID,
-                                            label = { Text(stringResource(Res.string.catalog_display_column_count, count)) })
+                            AnimatedVisibility(
+                                visible = settings.layout == CatalogLayout.GRID,
+                                enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                                exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    HorizontalDivider(Modifier.padding(horizontal = EviloSpacing.Large), color = MaterialTheme.colorScheme.outlineVariant)
+                                    CatalogSettingsChoices {
+                                        Text(stringResource(Res.string.catalog_display_columns), style = MaterialTheme.typography.titleSmall)
+                                        FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                                            listOf(2, 3).forEach { count ->
+                                                FilterChip(settings.columns == count, { update(settings.copy(columns = count)) },
+                                                    enabled = enabled && settings.layout == CatalogLayout.GRID,
+                                                    label = { Text(stringResource(Res.string.catalog_display_column_count, count)) })
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -126,12 +157,20 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                         }
                     }
                 }
-                state.error?.let { error ->
-                    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
-                        Column(Modifier.padding(EviloSpacing.Medium)) {
-                            Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
-                            TextButton(onClick = { onIntent(CatalogDisplaySettingsIntent.Reload) }, enabled = !state.saving) {
-                                Text(stringResource(Res.string.source_retry))
+                var lastError by remember { mutableStateOf(state.error) }
+                if (state.error != null) lastError = state.error
+                AnimatedVisibility(
+                    visible = state.error != null,
+                    enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                    exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+                ) {
+                    lastError?.let { error ->
+                        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
+                            Column(Modifier.fillMaxWidth().padding(EviloSpacing.Medium)) {
+                                Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                                TextButton(onClick = { onIntent(CatalogDisplaySettingsIntent.Reload) }, enabled = !state.saving) {
+                                    Text(stringResource(Res.string.source_retry))
+                                }
                             }
                         }
                     }

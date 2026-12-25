@@ -196,6 +196,11 @@ class PluginUpdatesStore(
         }
     }
 
+    fun dismissProgress() {
+        if (closed || state.value.progress.running) return
+        mutableState.update { it.copy(progress = PluginBatchUpdateProgress()) }
+    }
+
     suspend fun awaitIdle() = operations.awaitIdle()
 
     suspend fun close() = withContext(NonCancellable) {

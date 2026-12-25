@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
@@ -17,25 +18,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaStream
@@ -74,6 +78,13 @@ internal fun parseAnimeComments(raw: String?): List<AnimeCommentItem> {
     }.getOrDefault(emptyList())
 }
 
+internal fun animeEpisodeGridColumns(maxWidth: Dp): Int = when {
+    maxWidth >= 840.dp -> 6
+    maxWidth >= 600.dp -> 5
+    maxWidth >= 420.dp -> 4
+    else -> 3
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AnimeEpisodesPanel(
@@ -90,118 +101,122 @@ internal fun AnimeEpisodesPanel(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
-    ) {
-        if (streams.size > 1) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = EviloSpacing.Large)
-                    .padding(top = EviloSpacing.Medium),
-                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-            ) {
-                Text(
-                    text = stringResource(Res.string.anime_stream_line),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.onSurfaceVariant,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                ) {
-                    streams.forEachIndexed { idx, stream ->
-                        val selected = idx == activeStreamIndex
-                        FilterChip(
-                            selected = selected,
-                            onClick = { onSelectStream(idx) },
-                            label = { Text(stream.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            leadingIcon = if (selected) {
-                                { Icon(EviloIcons.Check, null, Modifier.size(16.dp)) }
-                            } else null,
-                        )
-                    }
-                }
+    val gridState = rememberLazyGridState()
+    val hasStreams = streams.size > 1
+    val hasGroups = projection.groups.size > 1
+    val headerCount = (if (hasStreams) 1 else 0) + (if (hasGroups) 1 else 0)
+
+    LaunchedEffect(currentChapterIndex, effectiveGroup, entries.size) {
+        val pos = entries.indexOfFirst { it.sourceIndex == currentChapterIndex }
+        if (pos >= 0) {
+            val targetIndex = headerCount + pos
+            if (gridState.layoutInfo.visibleItemsInfo.none { it.index == targetIndex }) {
+                gridState.animateScrollToItem(targetIndex)
             }
         }
+    }
 
-        if (projection.groups.size > 1) {
-            ChapterGroupSelector(
-                groups = projection.groups,
-                selectedGroup = effectiveGroup,
-                onSelect = onSelectGroup,
-                enabled = !busy,
-                modifier = Modifier.padding(top = if (streams.size > 1) 0.dp else EviloSpacing.Medium),
-            )
-        }
-
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = EviloSpacing.Large)
-                .padding(
-                    top = if (projection.groups.size > 1 || streams.size > 1) 0.dp else EviloSpacing.Medium,
-                    bottom = EviloSpacing.ExtraLarge,
-                ),
+    BoxWithConstraints(modifier = modifier) {
+        val columns = animeEpisodeGridColumns(maxWidth - EviloSpacing.Large * 2)
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            state = gridState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = EviloSpacing.Large,
+                end = EviloSpacing.Large,
+                top = EviloSpacing.Medium,
+                bottom = EviloSpacing.ExtraLarge,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
         ) {
-            val columns = when {
-                maxWidth >= 840.dp -> 6
-                maxWidth >= 600.dp -> 5
-                maxWidth >= 420.dp -> 4
-                else -> 3
-            }
-            val spacing = EviloSpacing.Small
-            val rows = remember(entries, columns) { entries.chunked(columns) }
-            Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-                rows.forEach { rowEntries ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(spacing),
+            if (hasStreams) {
+                item(key = "anime-streams", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = EviloSpacing.Small),
+                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                     ) {
-                        rowEntries.forEach { entry ->
-                            val selected = entry.sourceIndex == currentChapterIndex
-                            val bg by animateColorAsState(
-                                targetValue = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
-                                animationSpec = EviloMotion.componentSpec(),
-                                label = "episode-bg",
-                            )
-                            val fg by animateColorAsState(
-                                targetValue = if (selected) colors.onPrimaryContainer else colors.onSurface,
-                                animationSpec = EviloMotion.componentSpec(),
-                                label = "episode-fg",
-                            )
-                            val borderColor by animateColorAsState(
-                                targetValue = if (selected) colors.primary else colors.outlineVariant.copy(alpha = 0.6f),
-                                animationSpec = EviloMotion.componentSpec(),
-                                label = "episode-border",
-                            )
-                            val label = if (effectiveGroup == null) entry.chapter.title else entry.displayTitle
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(bg)
-                                    .border(EviloLayout.BorderWidth, borderColor, RoundedCornerShape(12.dp))
-                                    .clickable(enabled = !busy && !selected) { onSelectEpisode(entry.sourceIndex) }
-                                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = fg,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
+                        Text(
+                            text = stringResource(Res.string.anime_stream_line),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.onSurfaceVariant,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                        ) {
+                            streams.forEachIndexed { idx, stream ->
+                                val selected = idx == activeStreamIndex
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onSelectStream(idx) },
+                                    label = { Text(stream.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    leadingIcon = if (selected) {
+                                        { Icon(EviloIcons.Check, null, Modifier.size(16.dp)) }
+                                    } else null,
                                 )
                             }
                         }
-                        repeat(columns - rowEntries.size) {
-                            Spacer(Modifier.weight(1f))
-                        }
                     }
+                }
+            }
+
+            if (hasGroups) {
+                item(key = "anime-groups", span = { GridItemSpan(maxLineSpan) }) {
+                    ChapterGroupSelector(
+                        groups = projection.groups,
+                        selectedGroup = effectiveGroup,
+                        onSelect = onSelectGroup,
+                        enabled = !busy,
+                        horizontalPadding = 0.dp,
+                        modifier = Modifier.padding(bottom = EviloSpacing.Small),
+                    )
+                }
+            }
+
+            items(entries, key = { "ep:${it.sourceIndex}:${it.chapter.id}" }) { entry ->
+                val selected = entry.sourceIndex == currentChapterIndex
+                val bg by animateColorAsState(
+                    targetValue = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+                    animationSpec = EviloMotion.componentSpec(),
+                    label = "episode-bg",
+                )
+                val fg by animateColorAsState(
+                    targetValue = if (selected) colors.onPrimaryContainer else colors.onSurface,
+                    animationSpec = EviloMotion.componentSpec(),
+                    label = "episode-fg",
+                )
+                val borderColor by animateColorAsState(
+                    targetValue = if (selected) colors.primary else colors.outlineVariant.copy(alpha = 0.6f),
+                    animationSpec = EviloMotion.componentSpec(),
+                    label = "episode-border",
+                )
+                val label = if (effectiveGroup == null) entry.chapter.title else entry.displayTitle
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .animateItem(
+                            fadeInSpec = EviloMotion.componentSpec(),
+                            placementSpec = EviloMotion.spatialSpec(),
+                            fadeOutSpec = EviloMotion.exitSpec(),
+                        )
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(bg)
+                        .border(EviloLayout.BorderWidth, borderColor, RoundedCornerShape(12.dp))
+                        .clickable(enabled = !busy && !selected) { onSelectEpisode(entry.sourceIndex) }
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = fg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }

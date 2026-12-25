@@ -1,5 +1,6 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -9,9 +10,13 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -22,9 +27,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
+import crow.evilo.ui.EviloMotion
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 internal data class ReaderZoomState(val scale: Float = 1f, val offset: Offset = Offset.Zero) {
     fun transformed(zoom: Float, pan: Offset, focal: Offset, size: IntSize): ReaderZoomState {
@@ -40,6 +45,25 @@ internal data class ReaderZoomState(val scale: Float = 1f, val offset: Offset = 
         val maxY = size.height * (next - 1f) / 2f
         return ReaderZoomState(next, Offset(candidate.x.coerceIn(-maxX, maxX), candidate.y.coerceIn(-maxY, maxY)))
     }
+}
+
+internal fun lerpReaderZoomState(
+    start: ReaderZoomState,
+    end: ReaderZoomState,
+    fraction: Float,
+): ReaderZoomState {
+    val t = fraction.coerceIn(0f, 1f)
+    if (t == 0f) return start
+    if (t == 1f) return end
+    val scale = start.scale + (end.scale - start.scale) * t
+    if (scale <= 1f) return ReaderZoomState()
+    return ReaderZoomState(
+        scale = scale,
+        offset = Offset(
+            x = start.offset.x + (end.offset.x - start.offset.x) * t,
+            y = start.offset.y + (end.offset.y - start.offset.y) * t,
+        ),
+    )
 }
 
 /** Pinch/pan are consumed before the parent pager, while unzoomed drags remain scroll gestures. */
@@ -64,14 +88,28 @@ internal fun ReaderImageGestures(identity: Any, enabled: Boolean, modifier: Modi
     val zoomState = remember(identity) { mutableStateOf(ReaderZoomState()) }
     var state by zoomState
     var size by remember { mutableStateOf(IntSize.Zero) }
+    val scope = rememberCoroutineScope()
+    var zoomAnimation by remember(identity) { mutableStateOf<Job?>(null) }
     val latestTap by rememberUpdatedState(onTap)
     val latestLongPress by rememberUpdatedState(onLongPress)
     val latestZoomed by rememberUpdatedState(onZoomed)
+    fun cancelZoomAnimation() {
+        zoomAnimation?.cancel()
+        zoomAnimation = null
+    }
     LaunchedEffect(identity, enabled) {
-        if (!enabled && resetWhenDisabled) state = ReaderZoomState()
+        if (!enabled && resetWhenDisabled) {
+            cancelZoomAnimation()
+            state = ReaderZoomState()
+        }
         latestZoomed(state.scale > 1f)
     }
-    DisposableEffect(identity) { onDispose { latestZoomed(false) } }
+    DisposableEffect(identity) {
+        onDispose {
+            cancelZoomAnimation()
+            latestZoomed(false)
+        }
+    }
     Box(modifier.clipToBounds().onSizeChanged { size = it }
         .pointerInput(identity, enabled) {
             if (!enabled) return@pointerInput
@@ -84,6 +122,7 @@ internal fun ReaderImageGestures(identity: Any, enabled: Boolean, modifier: Modi
                     val pan = event.calculatePan()
                     val zoom = event.calculateZoom()
                     if (multiple || state.scale > 1f && (pan != Offset.Zero || transforming)) {
+                        cancelZoomAnimation()
                         transforming = true
                         if (event.changes.any { it.pressed && it.previousPressed }) {
                             state = state.transformed(zoom, pan, event.calculateCentroid(useCurrent = false), size)
@@ -97,9 +136,19 @@ internal fun ReaderImageGestures(identity: Any, enabled: Boolean, modifier: Modi
         .pointerInput(identity, enabled) {
             if (enabled) detectTapGestures(onTap = { latestTap() }, onLongPress = { latestLongPress() },
                 onDoubleTap = { focal ->
-                    val zoom = if (state.scale > 1f) 1f / state.scale else 2.5f
-                    state = state.transformed(zoom, Offset.Zero, focal, size)
-                    latestZoomed(state.scale > 1f)
+                    cancelZoomAnimation()
+                    val start = state
+                    val zoom = if (start.scale > 1f) 1f / start.scale else 2.5f
+                    val target = start.transformed(zoom, Offset.Zero, focal, size)
+                    latestZoomed(target.scale > 1f)
+                    zoomAnimation = scope.launch {
+                        val progress = Animatable(0f)
+                        progress.animateTo(1f, EviloMotion.componentSpec()) {
+                            state = lerpReaderZoomState(start, target, value)
+                        }
+                        state = target
+                        latestZoomed(target.scale > 1f)
+                    }
                 })
         }) {
         content(zoomState)

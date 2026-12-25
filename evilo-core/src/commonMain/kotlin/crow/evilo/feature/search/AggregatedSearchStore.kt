@@ -173,19 +173,27 @@ class AggregatedSearchStore(
                 } ?: error("Search request timed out.")
                 currentCoroutineContext().ensureActive()
                 if (result.access.any { it.status != PluginAccessStatus.READY }) {
+                    releaseSession(installationKey, session)
                     updateGroup(installationKey) {
-                        it.copy(loadingMore = false, status = AggregatedPluginSearchStatus.NEEDS_ACCESS, hasNextPage = false)
+                        it.copy(
+                            loadingMore = false,
+                            status = AggregatedPluginSearchStatus.NEEDS_ACCESS,
+                            hasNextPage = false,
+                            error = null,
+                            session = null,
+                        )
                     }
                     return@launch
                 }
-                val merged = (group.items + result.items).distinctBy { it.id }
-                val progressed = merged.size > group.items.size
-                updateGroup(installationKey) {
-                    it.copy(
+                updateGroup(installationKey) { latest ->
+                    val merged = (latest.items + result.items).distinctBy { it.id }
+                    val progressed = merged.size > latest.items.size
+                    latest.copy(
                         items = merged,
                         page = nextPage,
                         hasNextPage = result.hasNextPage && progressed,
                         loadingMore = false,
+                        error = null,
                     )
                 }
             } catch (cancelled: CancellationException) {
@@ -306,6 +314,15 @@ class AggregatedSearchStore(
         }
         if (previous != null && previous !== session) {
             withContext(NonCancellable) { runCatching { previous.close() } }
+        }
+    }
+
+    private suspend fun releaseSession(key: String, session: MediaSourceSession) {
+        val removed = sessionMutex.withLock {
+            if (activeSessions[key] === session) activeSessions.remove(key) else null
+        }
+        if (removed != null) {
+            withContext(NonCancellable) { runCatching { removed.close() } }
         }
     }
 

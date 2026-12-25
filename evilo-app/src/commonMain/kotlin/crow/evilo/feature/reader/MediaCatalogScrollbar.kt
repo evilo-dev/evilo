@@ -1,17 +1,31 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -20,11 +34,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import crow.evilo.ui.EviloElevation
 import crow.evilo.ui.EviloMotion
+import crow.evilo.ui.EviloSpacing
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlin.math.roundToInt
@@ -41,9 +67,38 @@ internal fun mediaCatalogItemPosition(grid: LazyGridState, itemCount: Int): Int 
     return ((first ?: grid.firstVisibleItemIndex).coerceIn(0, itemCount - 1) + 1)
 }
 
+internal fun catalogScrollbarThumbOffsetX(
+    canvasWidth: Float,
+    thumbWidth: Float,
+    edgeMargin: Float,
+    rtl: Boolean,
+): Float = if (rtl) edgeMargin.coerceAtMost((canvasWidth - thumbWidth).coerceAtLeast(0f))
+else (canvasWidth - edgeMargin - thumbWidth).coerceAtLeast(0f)
+
+internal fun catalogScrollbarBubblePosition(
+    anchorBounds: IntRect,
+    popupSize: IntSize,
+    windowSize: IntSize,
+    thumbCenterY: Int,
+    gapPx: Int,
+    rtl: Boolean,
+): IntOffset {
+    val maxX = (windowSize.width - popupSize.width).coerceAtLeast(0)
+    val rawX = if (rtl) anchorBounds.right + gapPx else anchorBounds.left - popupSize.width - gapPx
+    val minTrackY = anchorBounds.top
+    val maxTrackY = (anchorBounds.bottom - popupSize.height).coerceAtLeast(minTrackY)
+    val rawY = (anchorBounds.top + thumbCenterY - popupSize.height / 2).coerceIn(minTrackY, maxTrackY)
+    val maxWindowY = (windowSize.height - popupSize.height).coerceAtLeast(0)
+    return IntOffset(
+        x = rawX.coerceIn(0, maxX),
+        y = rawY.coerceIn(0, maxWindowY),
+    )
+}
+
 /**
  * Interactive edge scrollbar without tick marks. Supports tapping and dragging the thumb
- * to scrub directly through the works list across all media kinds.
+ * to scrub directly through the works list across all media kinds, showing a floating
+ * index pill while dragging.
  */
 @Composable
 internal fun MediaCatalogScrollbar(
@@ -55,12 +110,20 @@ internal fun MediaCatalogScrollbar(
 ) {
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val fallbackFooterPx = with(density) { 48.dp.toPx() }
+    val bubbleGapPx = with(density) { EviloSpacing.Small.roundToPx() }
     val estimate = remember(grid, columns, contentIdentity) { MediaCatalogScrollEstimate() }
     var dragging by remember(grid, contentIdentity) { mutableStateOf(false) }
     var dragFraction by remember(grid, contentIdentity) { mutableStateOf<Float?>(null) }
     var lastThumbTop by remember(grid, contentIdentity) { mutableFloatStateOf(0f) }
     var lastThumbHeight by remember(grid, contentIdentity) { mutableFloatStateOf(0f) }
+    val currentPosition by remember(grid, itemCount) { derivedStateOf { mediaCatalogItemPosition(grid, itemCount) } }
+    var retainedPosition by remember(grid, contentIdentity) { mutableIntStateOf(1) }
+    if (dragging && currentPosition > 0) retainedPosition = currentPosition
+    val bubbleVisibility = remember(grid, contentIdentity) { MutableTransitionState(false) }
+    bubbleVisibility.targetState = dragging && itemCount > 0
 
     val active = dragging || grid.isScrollInProgress
     val thumbWidth by animateDpAsState(
@@ -109,6 +172,7 @@ internal fun MediaCatalogScrollbar(
             fun fractionFor(y: Float): Float = ((y - grabOffset) / travel).coerceIn(0f, 1f)
 
             down.consume()
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             dragging = true
             dragFraction = fractionFor(down.position.y)
             try {
@@ -131,43 +195,89 @@ internal fun MediaCatalogScrollbar(
         }
     }
 
-    Canvas(modifier.then(dragModifier)) {
-        if (itemCount == 0 || (!grid.canScrollBackward && !grid.canScrollForward)) return@Canvas
-        val metrics = estimate.update(grid, itemCount, columns, fallbackFooterPx) ?: return@Canvas
-        val trackHeight = size.height
-        if (trackHeight <= 0f) return@Canvas
-        val minimumThumb = 32.dp.toPx().coerceAtMost(trackHeight)
-        val maximumThumb = 96.dp.toPx().coerceAtMost(trackHeight)
-        val thumbHeight = (trackHeight * metrics.visibleFraction).coerceIn(minimumThumb, maximumThumb)
-        val effectiveFraction = (dragFraction ?: metrics.scrollFraction).coerceIn(0f, 1f)
-        val thumbTop = (trackHeight - thumbHeight) * effectiveFraction
-        lastThumbTop = thumbTop
-        lastThumbHeight = thumbHeight
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize().then(dragModifier)) {
+            if (itemCount == 0 || (!grid.canScrollBackward && !grid.canScrollForward)) return@Canvas
+            val metrics = estimate.update(grid, itemCount, columns, fallbackFooterPx) ?: return@Canvas
+            val trackHeight = size.height
+            if (trackHeight <= 0f) return@Canvas
+            val minimumThumb = 32.dp.toPx().coerceAtMost(trackHeight)
+            val maximumThumb = 96.dp.toPx().coerceAtMost(trackHeight)
+            val thumbHeight = (trackHeight * metrics.visibleFraction).coerceIn(minimumThumb, maximumThumb)
+            val effectiveFraction = (dragFraction ?: metrics.scrollFraction).coerceIn(0f, 1f)
+            val thumbTop = (trackHeight - thumbHeight) * effectiveFraction
+            lastThumbTop = thumbTop
+            lastThumbHeight = thumbHeight
 
-        val widthPx = thumbWidth.toPx()
-        val rightMargin = 4.dp.toPx()
-        val thumbLeft = (size.width - rightMargin - widthPx).coerceAtLeast(0f)
+            val widthPx = thumbWidth.toPx()
+            val edgeMargin = 4.dp.toPx()
+            val thumbLeft = catalogScrollbarThumbOffsetX(size.width, widthPx, edgeMargin, rtl)
 
-        if (trackAlpha > 0.01f) {
+            if (trackAlpha > 0.01f) {
+                drawRoundRect(
+                    color = colors.surfaceContainerHighest.copy(alpha = trackAlpha),
+                    topLeft = Offset(thumbLeft, 0f),
+                    size = Size(widthPx, trackHeight),
+                    cornerRadius = CornerRadius(widthPx / 2f, widthPx / 2f),
+                )
+            }
             drawRoundRect(
-                color = colors.surfaceContainerHighest.copy(alpha = trackAlpha),
-                topLeft = Offset(thumbLeft, 0f),
-                size = Size(widthPx, trackHeight),
+                color = colors.surface.copy(alpha = 0.85f),
+                topLeft = Offset(thumbLeft - 1.dp.toPx(), thumbTop - 1.dp.toPx()),
+                size = Size(widthPx + 2.dp.toPx(), thumbHeight + 2.dp.toPx()),
+                cornerRadius = CornerRadius((widthPx + 2.dp.toPx()) / 2f),
+            )
+            drawRoundRect(
+                color = thumbColor,
+                topLeft = Offset(thumbLeft, thumbTop),
+                size = Size(widthPx, thumbHeight),
                 cornerRadius = CornerRadius(widthPx / 2f, widthPx / 2f),
             )
         }
-        drawRoundRect(
-            color = colors.surface.copy(alpha = 0.85f),
-            topLeft = Offset(thumbLeft - 1.dp.toPx(), thumbTop - 1.dp.toPx()),
-            size = Size(widthPx + 2.dp.toPx(), thumbHeight + 2.dp.toPx()),
-            cornerRadius = CornerRadius((widthPx + 2.dp.toPx()) / 2f),
-        )
-        drawRoundRect(
-            color = thumbColor,
-            topLeft = Offset(thumbLeft, thumbTop),
-            size = Size(widthPx, thumbHeight),
-            cornerRadius = CornerRadius(widthPx / 2f, widthPx / 2f),
-        )
+
+        if (bubbleVisibility.currentState || bubbleVisibility.targetState) {
+            val thumbCenterY = (lastThumbTop + lastThumbHeight * 0.5f).roundToInt()
+            val positionProvider = remember(thumbCenterY, bubbleGapPx, rtl) {
+                object : PopupPositionProvider {
+                    override fun calculatePosition(
+                        anchorBounds: IntRect,
+                        windowSize: IntSize,
+                        layoutDirection: LayoutDirection,
+                        popupContentSize: IntSize,
+                    ): IntOffset = catalogScrollbarBubblePosition(
+                        anchorBounds = anchorBounds,
+                        popupSize = popupContentSize,
+                        windowSize = windowSize,
+                        thumbCenterY = thumbCenterY,
+                        gapPx = bubbleGapPx,
+                        rtl = rtl,
+                    )
+                }
+            }
+            Popup(
+                popupPositionProvider = positionProvider,
+                properties = PopupProperties(focusable = false),
+            ) {
+                AnimatedVisibility(
+                    visibleState = bubbleVisibility,
+                    enter = fadeIn(EviloMotion.componentSpec()) + scaleIn(EviloMotion.componentSpec(), initialScale = 0.88f),
+                    exit = fadeOut(EviloMotion.exitSpec()) + scaleOut(EviloMotion.exitSpec(), targetScale = 0.88f),
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.inverseSurface,
+                        contentColor = colors.inverseOnSurface,
+                        shadowElevation = EviloElevation.Floating,
+                    ) {
+                        Text(
+                            text = "#$retainedPosition",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

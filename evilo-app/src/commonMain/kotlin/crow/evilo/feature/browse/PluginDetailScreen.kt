@@ -54,8 +54,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import crow.evilo.app.EviloImages
 import crow.evilo.app.LocalAppDiagnostics
 import crow.evilo.app.resources.*
@@ -65,13 +67,19 @@ import crow.evilo.ui.EviloImageErrorDetails
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.LocalEviloPageActive
+import crow.evilo.ui.LocalEviloToastState
 import crow.evilo.ui.EviloSettingsGroup
 import crow.evilo.ui.EviloSpacing
 import org.jetbrains.compose.resources.stringResource
 
+@Suppress("DEPRECATION")
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, images: EviloImages, dispatch: (PluginHomeIntent) -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    val toasts = LocalEviloToastState.current
+    val idCopied = stringResource(Res.string.plugin_id_copied)
+    val urlCopied = stringResource(Res.string.source_url_copied)
     val plugin = entry.plugin
     val installed = entry.installation
     val copies = remember(state.entries, plugin.id) { state.entries.values.filter { it.plugin.id == plugin.id } }
@@ -90,7 +98,7 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
     val canBrowse = installed != null && entry.openBlock == null
     val source = state.catalog.subscriptions.firstOrNull { it.id == entry.sourceId }
     val blocked = pluginBlockLabel(choice?.block) ?: choice?.blocked
-    val canInstall = release != null && choice?.blocked == null && choice?.block == null && !sameRelease && state.canMutate
+    val canInstall = release != null && choice.blocked == null && choice.block == null && !sameRelease && state.canMutate
     var checkRequest by remember(entry.sourceId) { mutableStateOf(0) }
     var refreshRequested by remember(entry.sourceId) { mutableStateOf(false) }
     val check = state.catalog.sourceChecks[entry.sourceId]
@@ -144,12 +152,30 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
             }
             item(key = "description") {
                 EviloSettingsGroup(stringResource(Res.string.plugin_description_heading), Modifier.padding(bottom = EviloSpacing.Large)) {
-                    SelectionContainer {
-                        Column(Modifier.padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                    Column(Modifier.padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                        SelectionContainer {
                             Text(plugin.description, style = MaterialTheme.typography.bodyMedium)
-                            PluginMetadata(stringResource(Res.string.plugin_package, plugin.id), EviloIcons.Book)
-                            PluginMetadata(stringResource(Res.string.plugin_created, plugin.createdAt.substringBefore('T')), EviloIcons.Info)
-                            PluginMetadata(stringResource(Res.string.plugin_updated, plugin.updatedAt.substringBefore('T')), EviloIcons.Refresh)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                        ) {
+                            SelectionContainer(Modifier.weight(1f)) {
+                                PluginMetadata(stringResource(Res.string.plugin_package, plugin.id), EviloIcons.Book)
+                            }
+                            TextButton(onClick = {
+                                clipboard.setText(AnnotatedString(plugin.id))
+                                toasts.show(idCopied)
+                            }) {
+                                Text(stringResource(Res.string.plugin_copy_id))
+                            }
+                        }
+                        SelectionContainer {
+                            Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                                PluginMetadata(stringResource(Res.string.plugin_created, plugin.createdAt.substringBefore('T')), EviloIcons.Info)
+                                PluginMetadata(stringResource(Res.string.plugin_updated, plugin.updatedAt.substringBefore('T')), EviloIcons.Refresh)
+                            }
                         }
                     }
                 }
@@ -167,13 +193,25 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
                                 }
                             }
                         }
+                        val sourceUrl = (source?.url ?: installed?.sourceUrl).orEmpty()
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
                             SourceAvatar(sourceName(state, entry.sourceId))
                             SelectionContainer(Modifier.weight(1f)) {
                                 Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                                     Text(sourceName(state, entry.sourceId), style = MaterialTheme.typography.titleSmall)
-                                    PluginMetadata(source?.url ?: installed?.sourceUrl.orEmpty())
+                                    PluginMetadata(sourceUrl)
                                 }
+                            }
+                        }
+                        if (sourceUrl.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(sourceUrl))
+                                    toasts.show(urlCopied)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(Res.string.source_copy_url))
                             }
                         }
                         pluginBlockLabel(entry.openBlock)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
@@ -365,19 +403,26 @@ private fun PluginSourceCopy(state: PluginHomeState, entry: PluginEntry, dispatc
 internal fun ChoosePluginSourceScreen(state: PluginHomeState, id: String, images: EviloImages, dispatch: (PluginHomeIntent) -> Unit) {
     val copies = state.entries.values.filter { it.installation?.plugin?.id == id }
         .sortedBy { copy -> state.catalog.subscriptions.indexOfFirst { it.id == copy.sourceId }.takeIf { it >= 0 } ?: Int.MAX_VALUE }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(EviloLayout.PagePadding), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
-        item { Text(stringResource(Res.string.plugin_choose_source_description), style = MaterialTheme.typography.bodyMedium) }
-        items(copies, key = { it.key }) { copy ->
-            EviloSettingsGroup(sourceName(state, copy.sourceId)) {
-                Column(Modifier.padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
-                        PluginAvatar(copy.plugin.name, copy.plugin.iconUrl, copy.allowHttp, images)
-                        Text(copy.plugin.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+        LazyColumn(
+            Modifier.widthIn(max = EviloLayout.ReaderMaxWidth).fillMaxSize(),
+            contentPadding = PaddingValues(padding),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+        ) {
+            item { Text(stringResource(Res.string.plugin_choose_source_description), style = MaterialTheme.typography.bodyMedium) }
+            items(copies, key = { it.key }) { copy ->
+                EviloSettingsGroup(sourceName(state, copy.sourceId)) {
+                    Column(Modifier.padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
+                            PluginAvatar(copy.plugin.name, copy.plugin.iconUrl, copy.allowHttp, images)
+                            Text(copy.plugin.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        }
+                        PluginMetadata(stringResource(Res.string.plugin_installed_version, checkNotNull(copy.installation).release.version))
+                        PluginSourceCopy(state, copy, dispatch)
+                        if (preferredInstallationKey(state.catalog, id) == copy.key) Button(onClick = { dispatch(PluginHomeIntent.SelectPreferredInstallation(copy.key)) },
+                            modifier = Modifier.fillMaxWidth(), enabled = state.canMutate && copyCanOpen(state, copy)) { Text(stringResource(Res.string.plugin_use_source)) }
                     }
-                    PluginMetadata(stringResource(Res.string.plugin_installed_version, checkNotNull(copy.installation).release.version))
-                    PluginSourceCopy(state, copy, dispatch)
-                    if (preferredInstallationKey(state.catalog, id) == copy.key) Button(onClick = { dispatch(PluginHomeIntent.SelectPreferredInstallation(copy.key)) },
-                        modifier = Modifier.fillMaxWidth(), enabled = state.canMutate && copyCanOpen(state, copy)) { Text(stringResource(Res.string.plugin_use_source)) }
                 }
             }
         }

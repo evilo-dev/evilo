@@ -1,5 +1,6 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.ui.input.key.Key
 import crow.evilo.feature.library.MediaLibraryPosition
 import crow.evilo.model.MediaChapter
 import crow.evilo.model.MediaId
@@ -109,5 +110,25 @@ class VideoPlaybackSessionTest {
         assertEquals("1:01:01", formatVideoTime(3_661_000L))
         assertEquals("100:00:00", formatVideoTime(360_000_000L))
         assertEquals("2562047788015:12:55", formatVideoTime(Long.MAX_VALUE))
+    }
+
+    @Test
+    fun keyboardShortcutResolverMapsMediaKeysAndBlocksOverlaysOrModifiers() {
+        assertEquals(AnimePlayerKeyAction.TOGGLE_PLAY_PAUSE, resolveAnimePlayerKeyAction(Key.Spacebar, active = true, overlayOpen = false, fullscreen = false))
+        assertEquals(AnimePlayerKeyAction.TOGGLE_PLAY_PAUSE, resolveAnimePlayerKeyAction(Key.K, active = true, overlayOpen = false, fullscreen = false))
+        assertEquals(AnimePlayerKeyAction.SEEK_BACKWARD, resolveAnimePlayerKeyAction(Key.DirectionLeft, active = true, overlayOpen = false, fullscreen = false))
+        assertEquals(AnimePlayerKeyAction.SEEK_BACKWARD, resolveAnimePlayerKeyAction(Key.J, active = true, overlayOpen = false, fullscreen = false))
+        assertEquals(AnimePlayerKeyAction.SEEK_FORWARD, resolveAnimePlayerKeyAction(Key.DirectionRight, active = true, overlayOpen = false, fullscreen = false))
+        assertEquals(AnimePlayerKeyAction.SEEK_FORWARD, resolveAnimePlayerKeyAction(Key.L, active = true, overlayOpen = false, fullscreen = false))
+        assertEquals(AnimePlayerKeyAction.TOGGLE_MUTE, resolveAnimePlayerKeyAction(Key.M, active = true, overlayOpen = false, fullscreen = false))
+        assertEquals(AnimePlayerKeyAction.TOGGLE_FULLSCREEN, resolveAnimePlayerKeyAction(Key.F, active = true, overlayOpen = false, fullscreen = false))
+        assertEquals(AnimePlayerKeyAction.EXIT_FULLSCREEN, resolveAnimePlayerKeyAction(Key.Escape, active = true, overlayOpen = false, fullscreen = true))
+        assertNull(resolveAnimePlayerKeyAction(Key.Escape, active = true, overlayOpen = false, fullscreen = false))
+
+        // Overlays, inactive pages, and modified shortcuts (e.g. Alt+Left browser back) must not be hijacked.
+        assertNull(resolveAnimePlayerKeyAction(Key.Spacebar, active = false, overlayOpen = false, fullscreen = false))
+        assertNull(resolveAnimePlayerKeyAction(Key.Spacebar, active = true, overlayOpen = true, fullscreen = false))
+        assertNull(resolveAnimePlayerKeyAction(Key.DirectionLeft, active = true, overlayOpen = false, fullscreen = false, hasModifier = true))
+        assertNull(resolveAnimePlayerKeyAction(Key.M, active = true, overlayOpen = true, fullscreen = false))
     }
 }

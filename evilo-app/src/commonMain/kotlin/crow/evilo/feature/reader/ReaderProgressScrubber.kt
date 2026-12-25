@@ -32,8 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -80,6 +82,7 @@ internal fun ReaderProgressScrubber(
     val interaction = remember(state.content, state.chapterIndex, count, reverse, enabled) { MutableInteractionSource() }
     val dragging by interaction.collectIsDraggedAsState()
     val textDirection = LocalLayoutDirection.current
+    val haptics = LocalHapticFeedback.current
     val gapPx = with(LocalDensity.current) { EviloSpacing.Small.roundToPx() }
     val popupPosition = remember(gapPx) { ReaderPreviewPosition(gapPx) }
     val selected = (target ?: position.value).coerceIn(0, count - 1)
@@ -95,7 +98,13 @@ internal fun ReaderProgressScrubber(
     CompositionLocalProvider(LocalLayoutDirection provides if (reverse) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Slider(
             value = selected.toFloat(),
-            onValueChange = { target = it.roundToInt().coerceIn(0, count - 1) },
+            onValueChange = { raw ->
+                val next = raw.roundToInt().coerceIn(0, count - 1)
+                if (target != next) {
+                    target = next
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+            },
             onValueChangeFinished = {
                 val destination = target
                 target = null

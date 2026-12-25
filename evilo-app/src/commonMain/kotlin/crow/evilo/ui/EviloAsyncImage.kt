@@ -206,7 +206,7 @@ internal fun EviloAsyncImage(
                     Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                         val hasRetry = failure.canRetry && manualRetry != null
-                        if (hasRetry) IconButton(onClick = { manualRetry?.invoke() }) {
+                        if (hasRetry) IconButton(onClick = { manualRetry() }) {
                             Icon(EviloIcons.Refresh, stringResource(Res.string.image_retry_for, description))
                         }
                         // Never trade the only Retry action for Info on a narrow cover.

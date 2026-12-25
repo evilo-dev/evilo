@@ -15,9 +15,12 @@ import {
 import { EVILO_ICONS, iconSvg } from './icons.js';
 import {
   MOTION_SPECS,
+  prefersReducedMotion,
   originFromEvent,
   runThemeReveal,
   renderCharDiff,
+  capsuleMagneticPosition,
+  capsuleOverscroll,
   syncSlidingIndicator,
 } from './motion.js';
 import {
@@ -763,9 +766,152 @@ function init() {
     if (!simBannerRunning) $('sim-status-reveal').classList.remove('is-open');
   });
 
-  // Floating Navigation Capsule + Anchored Glass Popover
+  // Floating Navigation Capsule + Liquid-Glass Drag, Magnetic Snap & Jelly Bounce
   const capPill = $('capsule-pill');
-  if ('registerProperty' in CSS) capPill.classList.add('is-elastic');
+  const capTabsEl = $('demo-capsule').querySelector('.ev-capsule-tabs');
+  const capBtns = Array.from(capTabsEl.querySelectorAll('[data-cap-idx]'));
+  const CAP_SLOT_PX = 52;
+  const CAP_GAP_PX = 4;
+  const CAP_STRIDE_PX = CAP_SLOT_PX + CAP_GAP_PX;
+  const CAP_PILL_WIDTH = 48;
+  const CAP_HOLD_LIFT_MS = 140;
+  const CAP_MAX_INDEX = Math.max(0, capBtns.length - 1);
+
+  capPill.classList.add('is-liquid');
+
+  const capPhysics = {
+    index: 0,
+    dragging: false,
+    dragTarget: 0,
+    overscroll: 0,
+    lead: 0,
+    leadVel: 0,
+    follow: 0,
+    followVel: 0,
+    lift: 0,
+    liftVel: 0,
+    squish: 0,
+    squishVel: 0,
+    rafId: 0,
+    lastTime: 0,
+    squishTimer: 0,
+  };
+
+  const stepSpring = (val, vel, target, dampingRatio, stiffness, dt) => {
+    const damping = 2 * dampingRatio * Math.sqrt(stiffness);
+    const acc = (target - val) * stiffness - vel * damping;
+    const nextVel = vel + acc * dt;
+    return [val + nextVel * dt, nextVel];
+  };
+
+  const setCapsuleHighlight = (activeIdx) => {
+    capBtns.forEach((b, idx) => b.classList.toggle('is-active', idx === activeIdx));
+  };
+
+  const paintCapsulePill = () => {
+    const separation = Math.abs(capPhysics.lead - capPhysics.follow) * CAP_STRIDE_PX;
+    const travelStretch = Math.min(0.30, separation / CAP_PILL_WIDTH);
+    const edgeStretch = capPhysics.dragging ? Math.min(0.14, Math.abs(capPhysics.overscroll) * 0.28) : 0;
+    const stretch = Math.min(0.32, travelStretch + edgeStretch);
+    const liftScale = 1 + capPhysics.lift * 0.12;
+    const jelly = Math.max(-0.14, Math.min(0.16, capPhysics.squish));
+    const tx = (capPhysics.lead + capPhysics.follow) * 0.5 * CAP_STRIDE_PX;
+    const sx = (1 + stretch + jelly) * liftScale;
+    const sy = (1 - stretch * 0.27 - jelly * 0.72) * liftScale;
+    capPill.style.transform = `translate3d(${tx.toFixed(2)}px, 0, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+    capPill.style.setProperty('--ev-cap-lift', Math.max(0, Math.min(1, capPhysics.lift)).toFixed(3));
+  };
+
+  const snapCapsuleImmediate = (targetIdx) => {
+    clearTimeout(capPhysics.squishTimer);
+    cancelAnimationFrame(capPhysics.rafId);
+    capPhysics.rafId = 0;
+    capPhysics.lead = targetIdx;
+    capPhysics.leadVel = 0;
+    capPhysics.follow = targetIdx;
+    capPhysics.followVel = 0;
+    capPhysics.lift = capPhysics.dragging ? 1 : 0;
+    capPhysics.liftVel = 0;
+    capPhysics.squish = 0;
+    capPhysics.squishVel = 0;
+    paintCapsulePill();
+  };
+
+  const startCapsuleLoop = () => {
+    if (capPhysics.rafId) return;
+    capPhysics.lastTime = performance.now();
+    const tick = (now) => {
+      const dt = Math.max(0.001, Math.min(0.032, (now - capPhysics.lastTime) / 1000));
+      capPhysics.lastTime = now;
+
+      if (capPhysics.dragging) {
+        const leadAlpha = 1 - Math.exp(-45 * dt);
+        capPhysics.lead += (capPhysics.dragTarget - capPhysics.lead) * leadAlpha;
+        capPhysics.leadVel = 0;
+        const acc = (capPhysics.lead - capPhysics.follow) * 620 - capPhysics.followVel * 32;
+        capPhysics.followVel += acc * dt;
+        capPhysics.follow += capPhysics.followVel * dt;
+      } else {
+        [capPhysics.lead, capPhysics.leadVel] = stepSpring(capPhysics.lead, capPhysics.leadVel, capPhysics.index, 0.56, 460, dt);
+        [capPhysics.follow, capPhysics.followVel] = stepSpring(capPhysics.follow, capPhysics.followVel, capPhysics.index, 0.64, 290, dt);
+      }
+
+      const liftTarget = capPhysics.dragging ? 1 : 0;
+      [capPhysics.lift, capPhysics.liftVel] = stepSpring(capPhysics.lift, capPhysics.liftVel, liftTarget, 0.50, 520, dt);
+      [capPhysics.squish, capPhysics.squishVel] = stepSpring(capPhysics.squish, capPhysics.squishVel, 0, 0.36, 520, dt);
+      paintCapsulePill();
+
+      const settled = !capPhysics.dragging
+        && Math.abs(capPhysics.lead - capPhysics.index) < 0.001
+        && Math.abs(capPhysics.follow - capPhysics.index) < 0.001
+        && Math.abs(capPhysics.leadVel) < 0.01
+        && Math.abs(capPhysics.followVel) < 0.01
+        && Math.abs(capPhysics.lift) < 0.001
+        && Math.abs(capPhysics.liftVel) < 0.01
+        && Math.abs(capPhysics.squish) < 0.001
+        && Math.abs(capPhysics.squishVel) < 0.01;
+      if (settled) {
+        snapCapsuleImmediate(capPhysics.index);
+      } else {
+        capPhysics.rafId = requestAnimationFrame(tick);
+      }
+    };
+    capPhysics.rafId = requestAnimationFrame(tick);
+  };
+
+  const animateCapsuleTo = (targetIdx, fromRelease = false, velocityTabs = 0) => {
+    const clamped = Math.max(0, Math.min(CAP_MAX_INDEX, targetIdx));
+    const changed = clamped !== capPhysics.index;
+    const distance = Math.abs(clamped - capPhysics.lead);
+    capPhysics.index = clamped;
+    capPhysics.dragging = false;
+    capPhysics.overscroll = 0;
+    setCapsuleHighlight(clamped);
+    closeCapsulePop();
+
+    if (prefersReducedMotion()) {
+      snapCapsuleImmediate(clamped);
+      return;
+    }
+    const initVel = fromRelease ? Math.max(-18, Math.min(18, velocityTabs)) : 0;
+    capPhysics.leadVel = initVel;
+    capPhysics.followVel = initVel * 0.65;
+    clearTimeout(capPhysics.squishTimer);
+    if (fromRelease || changed) {
+      const impulse = fromRelease
+        ? -(1.5 + Math.min(1.8, Math.abs(initVel) * 0.14 + distance * 0.55))
+        : -(1.3 + Math.min(1.6, distance * 0.50));
+      if (!fromRelease && distance > 0.75) {
+        capPhysics.squishTimer = setTimeout(() => {
+          capPhysics.squishVel += impulse;
+          startCapsuleLoop();
+        }, 80);
+      } else {
+        capPhysics.squishVel += impulse;
+      }
+    }
+    startCapsuleLoop();
+  };
 
   const closeCapsulePop = () => {
     state.capsuleMenu = null;
@@ -822,13 +968,118 @@ function init() {
     pop.classList.add('is-open');
   };
 
-  document.querySelectorAll('[data-cap-idx]').forEach((btn) => {
+  // Pointer drag + 140ms hold-lift + magnetic snap + rubber-band overscroll
+  let activePointerId = null;
+  let pointerStartX = 0;
+  let pointerStartY = 0;
+  let pointerLastX = 0;
+  let pointerLastTime = 0;
+  let pointerVelPx = 0;
+  let capHoldTimer = 0;
+  let suppressNextClick = false;
+
+  const rawPosFromClientX = (clientX) => {
+    const rect = capTabsEl.getBoundingClientRect();
+    const localX = clientX - rect.left;
+    return (localX - CAP_SLOT_PX * 0.5) / CAP_STRIDE_PX;
+  };
+
+  const enterDragMode = (clientX) => {
+    if (capPhysics.dragging) return;
+    capPhysics.dragging = true;
+    if (activePointerId !== null) {
+      try { capTabsEl.setPointerCapture(activePointerId); } catch (_) {}
+    }
+    closeCapsulePop();
+    const raw = rawPosFromClientX(clientX);
+    capPhysics.dragTarget = capsuleMagneticPosition(raw, CAP_MAX_INDEX);
+    capPhysics.overscroll = capsuleOverscroll(raw, CAP_MAX_INDEX);
+    setCapsuleHighlight(Math.max(0, Math.min(CAP_MAX_INDEX, Math.round(raw))));
+    if (prefersReducedMotion()) {
+      snapCapsuleImmediate(capPhysics.dragTarget);
+    } else {
+      startCapsuleLoop();
+    }
+  };
+
+  capTabsEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || CAP_MAX_INDEX <= 0) return;
+    activePointerId = e.pointerId;
+    pointerStartX = e.clientX;
+    pointerStartY = e.clientY;
+    pointerLastX = e.clientX;
+    pointerLastTime = performance.now();
+    pointerVelPx = 0;
+    suppressNextClick = false;
+    clearTimeout(capHoldTimer);
+    capHoldTimer = setTimeout(() => {
+      if (activePointerId === e.pointerId) enterDragMode(pointerLastX);
+    }, CAP_HOLD_LIFT_MS);
+  });
+
+  capTabsEl.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== activePointerId) return;
+    const now = performance.now();
+    const dt = Math.max(1, now - pointerLastTime);
+    const dxStep = e.clientX - pointerLastX;
+    pointerVelPx = pointerVelPx * 0.4 + (dxStep / dt) * 1000 * 0.6;
+    pointerLastX = e.clientX;
+    pointerLastTime = now;
+
+    if (!capPhysics.dragging) {
+      const dx = e.clientX - pointerStartX;
+      const dy = e.clientY - pointerStartY;
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        clearTimeout(capHoldTimer);
+        activePointerId = null;
+        return;
+      }
+      if (Math.abs(dx) > 4 && Math.abs(dx) >= Math.abs(dy)) {
+        clearTimeout(capHoldTimer);
+        enterDragMode(e.clientX);
+      }
+    }
+    if (capPhysics.dragging) {
+      const raw = rawPosFromClientX(e.clientX);
+      capPhysics.dragTarget = capsuleMagneticPosition(raw, CAP_MAX_INDEX);
+      capPhysics.overscroll = capsuleOverscroll(raw, CAP_MAX_INDEX);
+      setCapsuleHighlight(Math.max(0, Math.min(CAP_MAX_INDEX, Math.round(raw))));
+      if (prefersReducedMotion()) {
+        snapCapsuleImmediate(capPhysics.dragTarget);
+      } else {
+        startCapsuleLoop();
+      }
+    }
+  });
+
+  const finishCapsuleDrag = (e, cancelled = false) => {
+    if (e.pointerId !== activePointerId) return;
+    clearTimeout(capHoldTimer);
+    activePointerId = null;
+    try { capTabsEl.releasePointerCapture(e.pointerId); } catch (_) {}
+    if (!capPhysics.dragging) return;
+    suppressNextClick = true;
+    setTimeout(() => { suppressNextClick = false; }, 0);
+    const targetIdx = cancelled
+      ? capPhysics.index
+      : Math.max(0, Math.min(CAP_MAX_INDEX, Math.round(rawPosFromClientX(pointerLastX))));
+    const velTabs = cancelled ? 0 : pointerVelPx / CAP_STRIDE_PX;
+    animateCapsuleTo(targetIdx, true, velTabs);
+  };
+
+  capTabsEl.addEventListener('pointerup', (e) => finishCapsuleDrag(e, false));
+  capTabsEl.addEventListener('pointercancel', (e) => finishCapsuleDrag(e, true));
+
+  capBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-cap-idx]').forEach((b) => b.classList.toggle('is-active', b === btn));
-      capPill.style.setProperty('--cap-index', btn.dataset.capIdx);
-      closeCapsulePop();
+      if (suppressNextClick) {
+        suppressNextClick = false;
+        return;
+      }
+      animateCapsuleTo(Number(btn.dataset.capIdx), false, 0);
     });
   });
+  paintCapsulePill();
   $('cap-more-btn').addEventListener('click', () => openCapsulePop('more'));
   $('cap-kind-btn').addEventListener('click', () => openCapsulePop('kind'));
   $('cap-scroll-toggle').addEventListener('click', () => {

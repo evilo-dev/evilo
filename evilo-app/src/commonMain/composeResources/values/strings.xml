@@ -166,6 +166,8 @@
     <string name="plugin_debug_timing">%1$s: %2$d ms</string>
     <string name="plugin_debug_total">Total: %1$d ms</string>
     <string name="plugin_debug_timing_note">A module download appears only when the loader requests it. Cached-module checks and runtime initialization may share a phase; these are observed boundaries, not individual cryptographic timings.</string>
+    <string name="plugin_debug_copy">Copy timings</string>
+    <string name="plugin_debug_copied">Startup timings copied</string>
     <string name="plugin_phase_negotiating">Connecting the plugin service and checking compatibility</string>
     <string name="plugin_phase_recording">Saving the verified installation</string>
     <string name="plugin_session_closed">Plugin disconnected. Open it again to continue.</string>
@@ -203,7 +205,12 @@
     <string name="source_catalog_updated_at">Publisher catalog date: %1$s</string>
     <string name="source_remove_count_description">Remove %1$s and its %2$d installation records? Catalog cache and source-specific version limits are removed. Private plugin data is retained.</string>
     <string name="source_add_title">Add plugin source</string>
+    <string name="source_empty_title">No plugin sources</string>
+    <string name="source_clear_url">Clear URL</string>
     <string name="source_copy_url">Copy source URL</string>
+    <string name="source_url_copied">Source URL copied.</string>
+    <string name="plugin_copy_id">Copy ID</string>
+    <string name="plugin_id_copied">Plugin ID copied.</string>
     <string name="source_disabled_catalog">This source is disabled. Cached metadata can be viewed, but installation, updating and opening are blocked.</string>
     <string name="source_catalog_empty">No plugins in this source for the current filters</string>
     <string name="source_catalog_empty_hint">Try another type, clear the search, or check this source for updates.</string>
@@ -268,6 +275,7 @@
     <string name="image_error_limit_hint">The compressed size or decoded dimensions exceed the safety limits. Limits cannot be disabled.</string>
     <string name="image_error_session_hint">Open the plugin again. Requests from closed sessions cannot be reused.</string>
     <string name="image_error_copy">Copy redacted details</string>
+    <string name="image_error_copied">Redacted details copied</string>
     <string name="image_loading">Loading image</string>
     <string name="image_unknown_error">Image decoding or loading failed</string>
     <string name="source_toggle_for">Enable or disable %1$s</string>
@@ -300,7 +308,7 @@
     <string name="image_error_address_omitted">Omitted because the address is invalid</string>
     <string name="image_error_address_hint">The plugin must return a valid, direct HTTP(S) image address. Blank addresses cannot be retried.</string>
     <string name="image_error_redirect_hint">Redirects are not followed. The plugin must return the final approved image address.</string>
-    <string name="image_error_byte_limit">Compressed byte limit: %1$d</string>
+    <string name="image_error_byte_limit">Compressed size limit: %1$s</string>
     <string name="image_error_dimension_limit">Dimension limit: %1$d pixels per side | %2$d total pixels</string>
     <string name="plugin_recommended_release">Recommended compatible release</string>
     <string name="plugin_view_source_copy">View this source copy</string>
@@ -341,6 +349,9 @@
     <string name="font_progress">Downloading: %1$d%</string>
     <string name="font_download_size">Download size: %1$d KiB</string>
     <string name="font_downloaded_size">Downloaded: %1$d KiB</string>
+    <string name="font_preview_label">Preview text</string>
+    <string name="font_preview_placeholder">Type text to compare fonts</string>
+    <string name="font_preview_reset">Reset preview text</string>
     <string name="font_source">Font release and source</string>
     <string name="font_network_note">Downloads use the published Gitee release and its approved HTTPS attachment CDN. The catalog supplies each file\'s size and SHA-256; evilo verifies both before decoding. Browsers still require CORS access, and storage quotas and eviction apply. The catalog itself is not signed by evilo\'s plugin keys; checksums detect transfer or local changes, not a compromised publisher.</string>
 </resources>

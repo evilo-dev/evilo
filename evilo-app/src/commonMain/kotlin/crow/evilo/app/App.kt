@@ -116,7 +116,7 @@ fun App(debugDiagnostics: Boolean = platformDebugDiagnostics(), contentReady: Bo
     val fontState = currentEnvironment?.fonts?.state?.collectAsState()?.value
     val fontId = fontState?.selectedId ?: FontCatalog.SYSTEM_ID
     val family = remember(currentEnvironment, fontId, fontState?.selectedFont) {
-        fontState?.selectedFont?.let { currentEnvironment?.fontLoader?.family(it) } ?: FontFamily.Default
+        fontState?.selectedFont?.let { currentEnvironment.fontLoader.family(it) } ?: FontFamily.Default
     }
     val appearanceState = currentEnvironment?.appearance?.state?.collectAsState()?.value
     val appearance = appearanceState?.settings ?: crow.evilo.appearance.AppearanceSettings()

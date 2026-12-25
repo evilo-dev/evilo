@@ -22,6 +22,8 @@
     <string name="media_catalog_restore_position">Return to saved position</string>
     <string name="media_catalog_full_title">Full title</string>
     <string name="media_catalog_full_authors">Full author list</string>
+    <string name="media_catalog_copy">Copy</string>
+    <string name="media_catalog_copied">Copied</string>
     <string name="media_detail_provider_filters">Source filters</string>
     <string name="media_detail_provider_filters_active">Source filters applied</string>
     <string name="media_detail_status">Status</string>
