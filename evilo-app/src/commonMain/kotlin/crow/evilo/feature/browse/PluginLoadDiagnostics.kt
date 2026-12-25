@@ -16,17 +16,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import crow.evilo.app.LocalAppDiagnostics
 import crow.evilo.app.PluginLoadTiming
 import crow.evilo.app.resources.*
 import crow.evilo.ui.EviloSpacing
+import crow.evilo.ui.LocalEviloToastState
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
+internal fun formatPluginLoadDiagnostics(title: String, lines: List<String>, totalLine: String? = null): String =
+    buildList {
+        if (title.isNotBlank()) add(title)
+        addAll(lines)
+        if (!totalLine.isNullOrBlank()) add(totalLine)
+    }.joinToString("\n")
+
 @Composable
-internal fun PluginLoadDiagnostics(timings: List<PluginLoadTiming>) {
-    if (!LocalAppDiagnostics.current || timings.isEmpty()) return
-    val current = timings.last()
+private fun rememberRunningTimingMs(timings: List<PluginLoadTiming>): Long {
+    val current = timings.lastOrNull() ?: return 0L
     var runningMs by remember(current) { mutableStateOf(current.started.elapsedNow().inWholeMilliseconds) }
     LaunchedEffect(current) {
         if (current.finishedAtMs == null) {
@@ -36,26 +45,68 @@ internal fun PluginLoadDiagnostics(timings: List<PluginLoadTiming>) {
             }
         }
     }
+    return runningMs
+}
+
+@Composable
+internal fun PluginLoadDiagnostics(
+    timings: List<PluginLoadTiming>,
+    showHeading: Boolean = true,
+    runningMs: Long = rememberRunningTimingMs(timings),
+) {
+    if (!LocalAppDiagnostics.current || timings.isEmpty()) return
+    val current = timings.last()
+    val tabularBodySmall = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
     Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-        Text(stringResource(Res.string.plugin_debug_timings), style = MaterialTheme.typography.titleSmall)
+        if (showHeading) {
+            Text(stringResource(Res.string.plugin_debug_timings), style = MaterialTheme.typography.titleSmall)
+        }
         timings.forEach { timing ->
             val elapsed = timing.finishedAtMs?.minus(timing.startedAtMs) ?: runningMs
             Text(stringResource(Res.string.plugin_debug_timing, pluginDebugPhaseLabel(timing.phase), elapsed),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = tabularBodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         current.finishedAtMs?.let {
-            Text(stringResource(Res.string.plugin_debug_total, it), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(Res.string.plugin_debug_total, it), style = tabularBodySmall)
         }
         Text(stringResource(Res.string.plugin_debug_timing_note), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+@Suppress("DEPRECATION")
 @Composable
 internal fun PluginLoadDiagnosticsDialog(timings: List<PluginLoadTiming>, onDismiss: () -> Unit) {
     if (!LocalAppDiagnostics.current) return
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(Res.string.plugin_debug_timings)) },
-        text = { SelectionContainer {
-            Column(Modifier.verticalScroll(rememberScrollState())) { PluginLoadDiagnostics(timings) }
-        } }, confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.home_dismiss)) } })
+    val clipboard = LocalClipboardManager.current
+    val toasts = LocalEviloToastState.current
+    val title = stringResource(Res.string.plugin_debug_timings)
+    val copiedMessage = stringResource(Res.string.plugin_debug_copied)
+    val runningMs = rememberRunningTimingMs(timings)
+    val timingLines = timings.map { timing ->
+        val elapsed = timing.finishedAtMs?.minus(timing.startedAtMs) ?: runningMs
+        stringResource(Res.string.plugin_debug_timing, pluginDebugPhaseLabel(timing.phase), elapsed)
+    }
+    val totalLine = timings.lastOrNull()?.finishedAtMs?.let { stringResource(Res.string.plugin_debug_total, it) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            SelectionContainer {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    PluginLoadDiagnostics(timings, showHeading = false, runningMs = runningMs)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.home_dismiss)) } },
+        dismissButton = if (timings.isNotEmpty()) {
+            {
+                TextButton(onClick = {
+                    val report = formatPluginLoadDiagnostics(title, timingLines, totalLine)
+                    clipboard.setText(AnnotatedString(report))
+                    toasts.show(copiedMessage)
+                }) { Text(stringResource(Res.string.plugin_debug_copy)) }
+            }
+        } else null,
+    )
 }

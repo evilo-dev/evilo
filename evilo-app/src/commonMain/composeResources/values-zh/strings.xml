@@ -166,6 +166,8 @@
     <string name="plugin_debug_timing">%1$s：%2$d ms</string>
     <string name="plugin_debug_total">总耗时：%1$d ms</string>
     <string name="plugin_debug_timing_note">仅当加载器发起模块请求时显示下载步骤。缓存校验与运行时初始化可能合并计时；这些是实际可观察的步骤，不是单独的密码学运算耗时。</string>
+    <string name="plugin_debug_copy">复制耗时日志</string>
+    <string name="plugin_debug_copied">已复制启动耗时日志</string>
     <string name="plugin_phase_negotiating">正在连接插件服务并检查兼容性</string>
     <string name="plugin_phase_recording">正在保存已验证的安装记录</string>
     <string name="plugin_session_closed">插件已断开，重新打开后继续。</string>

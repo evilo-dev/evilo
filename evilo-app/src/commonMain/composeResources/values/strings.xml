@@ -166,6 +166,8 @@
     <string name="plugin_debug_timing">%1$s: %2$d ms</string>
     <string name="plugin_debug_total">Total: %1$d ms</string>
     <string name="plugin_debug_timing_note">A module download appears only when the loader requests it. Cached-module checks and runtime initialization may share a phase; these are observed boundaries, not individual cryptographic timings.</string>
+    <string name="plugin_debug_copy">Copy timings</string>
+    <string name="plugin_debug_copied">Startup timings copied</string>
     <string name="plugin_phase_negotiating">Connecting the plugin service and checking compatibility</string>
     <string name="plugin_phase_recording">Saving the verified installation</string>
     <string name="plugin_session_closed">Plugin disconnected. Open it again to continue.</string>
