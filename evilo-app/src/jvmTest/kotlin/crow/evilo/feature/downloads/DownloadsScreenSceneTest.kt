@@ -7,6 +7,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
 import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.feature.reader.MediaSourceSession
 import crow.evilo.model.MediaChapter
@@ -25,6 +30,7 @@ import crow.evilo.ui.EviloToastState
 import crow.evilo.ui.LocalEviloToastState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -165,6 +171,124 @@ class DownloadsScreenSceneTest {
             scene.close()
             manager.close()
         }
+    }
+
+    @Test
+    fun matchesDownloadedWorkMatchesTitlePluginAndAuthorsCaseInsensitively() {
+        val id = MediaId("p", MediaKind.MANGA, "1")
+        val work = OfflineDownloadedWork(
+            workKey = MediaLibraryWorkKey("src", id, "a".repeat(64)),
+            kind = MediaKind.MANGA,
+            pluginId = "p",
+            pluginName = "MangaDex",
+            title = "Frieren: Beyond Journey's End",
+            authors = listOf("Kanehito Yamada", "Tsukasa Abe"),
+            item = MediaItem(id, "Frieren: Beyond Journey's End", "https://example.invalid/1"),
+            chapterCount = 3,
+            totalBytes = 4096L,
+            updatedAtEpochMillis = 1L,
+        )
+        assertTrue(matchesDownloadedWork(work, ""))
+        assertTrue(matchesDownloadedWork(work, "   "))
+        assertTrue(matchesDownloadedWork(work, "frieren"))
+        assertTrue(matchesDownloadedWork(work, "MANGADEX"))
+        assertTrue(matchesDownloadedWork(work, "yamada"))
+        assertFalse(matchesDownloadedWork(work, "one piece"))
+    }
+
+    @Test
+    fun filterAppearsAtThresholdAndClearAllShowsToast() = runTest {
+        val store = MemoryOfflineDownloadStore()
+        val manager = OfflineDownloadManager(store, backgroundScope)
+        val toasts = EviloToastState()
+        val pub = "d".repeat(64)
+        repeat(DOWNLOADS_FILTER_THRESHOLD) { index ->
+            val id = MediaId("plugin.$index", MediaKind.NOVEL, "work-$index")
+            val key = MediaLibraryWorkKey("src", id, pub)
+            val item = MediaItem(id, "Offline Novel $index", "https://example.invalid/$index")
+            val chapter = MediaChapter(id, "ch-1", "Chapter 1", "https://example.invalid/$index/1")
+            store.saveChapter(
+                workKey = key,
+                pluginName = "Source$index",
+                item = item,
+                chapter = chapter,
+                chapterIndex = 0,
+                textContent = "Offline chapter text $index",
+                pages = emptyList(),
+            )
+        }
+        val scene = ImageComposeScene(480, 900, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalEviloToastState provides toasts) {
+                    DownloadsScreen(dispatch = {}, manager = manager)
+                }
+            }
+        }
+        try {
+            renderSignature(scene)
+            val searchField = allNodes(scene).firstOrNull {
+                it.config.getOrNull(SemanticsActions.SetText) != null
+            }
+            assertNotNull(searchField, "Filter field should appear once downloaded works reach threshold.")
+            searchField.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(AnnotatedString("zzz-no-match"))
+            renderSignature(scene)
+            assertTrue(
+                allNodes(scene).none { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Offline Novel 0" } == true
+                },
+                "Unmatched filter query should hide non-matching downloaded works.",
+            )
+            val clearFiltersButton = allNodes(scene).firstOrNull { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.contains("Clear", ignoreCase = true) && !it.text.contains("downloads", ignoreCase = true) ||
+                            it.text.contains("清除筛选")
+                    } == true
+            }
+            assertNotNull(clearFiltersButton, "Empty filter state should offer a Clear filters button.")
+            clearFiltersButton.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            renderSignature(scene)
+            assertTrue(
+                allNodes(scene).any { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Offline Novel 0" } == true
+                },
+                "Clearing filters should restore downloaded works.",
+            )
+
+            val clearAllTrigger = allNodes(scene).firstOrNull { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.contains("Clear all", ignoreCase = true) || it.text.contains("清空全部")
+                    } == true
+            }
+            assertNotNull(clearAllTrigger, "Downloaded works header should expose Clear all button.")
+            clearAllTrigger.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            renderSignature(scene)
+            val confirmButton = allNodes(scene).lastOrNull { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.contains("Clear all", ignoreCase = true) || it.text.contains("清空全部")
+                    } == true
+            }
+            assertNotNull(confirmButton, "Clear all dialog should expose a confirmation button.")
+            confirmButton.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            renderSignature(scene)
+            assertTrue(store.works().first().isEmpty(), "Confirming Clear all should empty offline downloads.")
+            assertNotNull(toasts.current, "Clearing all downloads should display a confirmation toast.")
+        } finally {
+            scene.close()
+            manager.close()
+        }
+    }
+
+    private fun allNodes(scene: ImageComposeScene): List<SemanticsNode> {
+        val result = mutableListOf<SemanticsNode>()
+        fun walk(node: SemanticsNode) {
+            result += node
+            node.children.forEach(::walk)
+        }
+        scene.semanticsOwners.forEach { walk(it.rootSemanticsNode) }
+        return result
     }
 
     private fun TestScope.renderSignature(scene: ImageComposeScene): Long {

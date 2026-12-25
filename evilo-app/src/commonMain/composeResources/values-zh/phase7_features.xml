@@ -125,6 +125,10 @@
     <string name="downloads_chapter_deleted">已删除离线章节。</string>
     <string name="downloads_clear_all">清空全部下载</string>
     <string name="downloads_clear_confirm">确定删除所有离线章节和缓存页面吗？</string>
+    <string name="downloads_cleared_toast">已清空全部离线缓存。</string>
+    <string name="downloads_search_hint">筛选已下载作品</string>
+    <string name="downloads_no_matches_title">没有匹配的离线作品</string>
+    <string name="downloads_no_matches_description">没有已下载作品匹配「%1$s」。</string>
     <string name="downloads_queued">排队中</string>
     <string name="downloads_downloading_pages">下载中 %1$d / %2$d</string>
     <string name="downloads_downloading_text">下载中…</string>

@@ -40,10 +40,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.DialogProperties
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.PluginHomeIntent
 import crow.evilo.feature.browse.mediaKindLabel
@@ -53,12 +55,23 @@ import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
+import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloToastState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+
+internal const val DOWNLOADS_FILTER_THRESHOLD = 4
+
+internal fun matchesDownloadedWork(work: OfflineDownloadedWork, rawQuery: String): Boolean {
+    val query = rawQuery.trim()
+    if (query.isEmpty()) return true
+    return work.title.contains(query, ignoreCase = true) ||
+        work.pluginName.contains(query, ignoreCase = true) ||
+        work.authors.any { it.contains(query, ignoreCase = true) }
+}
 
 @Composable
 internal fun DownloadsScreen(
@@ -73,10 +86,16 @@ internal fun DownloadsScreen(
     val toasts = LocalEviloToastState.current
     val colors = MaterialTheme.colorScheme
     val deleteFailedMessage = stringResource(Res.string.downloads_delete_failed)
+    val clearedAllMessage = stringResource(Res.string.downloads_cleared_toast)
     val retrySessionClosedMessage = stringResource(Res.string.downloads_retry_session_closed)
     var confirmClearAll by remember { mutableStateOf(false) }
     var pendingDeleteWork by remember { mutableStateOf<OfflineDownloadedWork?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var filterQuery by rememberSaveable { mutableStateOf("") }
+    val totalBytes = remember(works) { works.sumOf { it.totalBytes.coerceAtLeast(0L) } }
+    val filteredWorks = remember(works, filterQuery) {
+        if (filterQuery.isBlank()) works else works.filter { matchesDownloadedWork(it, filterQuery) }
+    }
     val isEmpty = queue.tasks.isEmpty() && works.isEmpty()
 
     AnimatedContent(
@@ -156,24 +175,61 @@ internal fun DownloadsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text(stringResource(Res.string.downloads_saved_title), style = MaterialTheme.typography.titleMedium)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+                                ) {
+                                    Text(stringResource(Res.string.downloads_saved_title), style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        text = stringResource(Res.string.downloads_storage_summary, works.size, formatDownloadBytes(totalBytes)),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        color = colors.onSurfaceVariant,
+                                    )
+                                }
                                 TextButton(enabled = enabled && !busy, onClick = { confirmClearAll = true }) {
                                     Text(stringResource(Res.string.downloads_clear_all))
                                 }
                             }
                         }
-                        items(works, key = { downloadedWorkItemKey(it.workKey) }) { work ->
-                            DownloadedWorkCard(
-                                work = work,
-                                enabled = enabled && !busy,
-                                modifier = Modifier.animateItem(),
-                                onOpenOffline = {
-                                    dispatch(PluginHomeIntent.OpenOfflineWork(work.workKey))
-                                },
-                                onDelete = {
-                                    pendingDeleteWork = work
-                                },
-                            )
+                        if (works.size >= DOWNLOADS_FILTER_THRESHOLD || filterQuery.isNotBlank()) {
+                            item(key = "downloads-saved-filter") {
+                                EviloSearchField(
+                                    value = filterQuery,
+                                    onValueChange = { filterQuery = it },
+                                    hint = stringResource(Res.string.downloads_search_hint),
+                                    modifier = Modifier.fillMaxWidth().animateItem(),
+                                    enabled = enabled && !busy,
+                                    showHistory = false,
+                                )
+                            }
+                        }
+                        if (filteredWorks.isEmpty()) {
+                            item(key = "downloads-saved-no-match") {
+                                EviloEmptyState(
+                                    icon = EviloIcons.Search,
+                                    title = stringResource(Res.string.downloads_no_matches_title),
+                                    description = stringResource(Res.string.downloads_no_matches_description, filterQuery.trim()),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = EviloSpacing.Large).animateItem(),
+                                ) {
+                                    OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
+                                        Text(stringResource(Res.string.home_clear_filters))
+                                    }
+                                }
+                            }
+                        } else {
+                            items(filteredWorks, key = { downloadedWorkItemKey(it.workKey) }) { work ->
+                                DownloadedWorkCard(
+                                    work = work,
+                                    enabled = enabled && !busy,
+                                    modifier = Modifier.animateItem(),
+                                    onOpenOffline = {
+                                        dispatch(PluginHomeIntent.OpenOfflineWork(work.workKey))
+                                    },
+                                    onDelete = {
+                                        pendingDeleteWork = work
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -186,8 +242,20 @@ internal fun DownloadsScreen(
         val deletedToast = stringResource(Res.string.downloads_work_deleted, workToDelete.title)
         AlertDialog(
             onDismissRequest = { if (!busy) pendingDeleteWork = null },
+            properties = DialogProperties(dismissOnBackPress = !busy, dismissOnClickOutside = !busy),
             title = { Text(stringResource(Res.string.downloads_delete_work)) },
-            text = { Text(stringResource(Res.string.downloads_delete_work_confirm, workToDelete.title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                    Text(stringResource(Res.string.downloads_delete_work_confirm, workToDelete.title))
+                    AnimatedVisibility(
+                        visible = busy,
+                        enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                        exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+                    ) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                }
+            },
             confirmButton = {
                 Button(
                     enabled = !busy,
@@ -223,8 +291,20 @@ internal fun DownloadsScreen(
     if (confirmClearAll) {
         AlertDialog(
             onDismissRequest = { if (!busy) confirmClearAll = false },
+            properties = DialogProperties(dismissOnBackPress = !busy, dismissOnClickOutside = !busy),
             title = { Text(stringResource(Res.string.downloads_clear_all)) },
-            text = { Text(stringResource(Res.string.downloads_clear_confirm)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                    Text(stringResource(Res.string.downloads_clear_confirm))
+                    AnimatedVisibility(
+                        visible = busy,
+                        enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                        exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+                    ) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                }
+            },
             confirmButton = {
                 Button(
                     enabled = !busy,
@@ -234,7 +314,9 @@ internal fun DownloadsScreen(
                         scope.launch {
                             try {
                                 manager.store.clearAll()
+                                filterQuery = ""
                                 confirmClearAll = false
+                                toasts.show(clearedAllMessage)
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (_: Exception) {

@@ -125,6 +125,10 @@
     <string name="downloads_chapter_deleted">Deleted downloaded chapter.</string>
     <string name="downloads_clear_all">Clear all downloads</string>
     <string name="downloads_clear_confirm">Delete all downloaded chapters and cached offline pages?</string>
+    <string name="downloads_cleared_toast">Cleared all offline downloads.</string>
+    <string name="downloads_search_hint">Filter downloaded works</string>
+    <string name="downloads_no_matches_title">No matching downloads</string>
+    <string name="downloads_no_matches_description">No downloaded works match "%1$s".</string>
     <string name="downloads_queued">Queued</string>
     <string name="downloads_downloading_pages">Downloading %1$d / %2$d</string>
     <string name="downloads_downloading_text">Downloading…</string>
