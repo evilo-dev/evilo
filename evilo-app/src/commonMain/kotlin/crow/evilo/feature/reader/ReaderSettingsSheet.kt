@@ -142,7 +142,7 @@ internal fun ReaderSettingsSheet(
                         }
                     }
                 }
-                val enabled = state.initialized && !state.storageError
+                val enabled = state.initialized && !state.storageError && !state.saving
                 val settings = state.settings
                 val isNovel = kind == MediaKind.NOVEL
                 val showImageControls = hasImages && !isNovel
