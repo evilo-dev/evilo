@@ -18,6 +18,7 @@ import crow.evilo.app.LocalAppDiagnostics
 import crow.evilo.network.ktor.NetworkPolicyViolation
 import crow.evilo.feature.reader.ImageFailure
 import crow.evilo.feature.reader.ImageFailureKind
+import crow.evilo.feature.reader.formatReaderImageBytes
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -48,14 +49,22 @@ private fun imageFailureHint(failure: ImageFailure): String = stringResource(whe
     }
 })
 
+internal fun formatImageByteLimit(bytes: Long): String {
+    val safe = bytes.coerceAtLeast(0L)
+    if (safe < 1024L) return "$safe B"
+    return "${formatReaderImageBytes(safe)} ($safe B)"
+}
+
 @Suppress("DEPRECATION")
 @Composable
 internal fun EviloImageErrorDetails(failure: ImageFailure, onDismiss: () -> Unit, onPluginDetails: (() -> Unit)? = null, onRetry: (() -> Unit)? = null) {
     val clipboard = LocalClipboardManager.current
+    val toasts = LocalEviloToastState.current
+    val copiedMessage = stringResource(Res.string.image_error_copied)
     val category = stringResource(Res.string.image_error_category, imageFailureLabel(failure))
     val address = stringResource(Res.string.image_error_address, failure.redactedAddress ?: stringResource(Res.string.image_error_address_omitted))
     val status = failure.httpStatus?.let { stringResource(Res.string.image_error_http, it) }
-    val bytes = failure.maxBytes?.let { stringResource(Res.string.image_error_byte_limit, it) }
+    val bytes = failure.maxBytes?.let { stringResource(Res.string.image_error_byte_limit, formatImageByteLimit(it)) }
     val dimensions = failure.maxDimension?.let { stringResource(Res.string.image_error_dimension_limit, it, failure.maxPixels ?: 0) }
     val hint = imageFailureHint(failure)
     val policy = if (LocalAppDiagnostics.current) failure.policyViolation?.let {
@@ -84,5 +93,10 @@ internal fun EviloImageErrorDetails(failure: ImageFailure, onDismiss: () -> Unit
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.home_dismiss)) } },
-        dismissButton = { TextButton(onClick = { clipboard.setText(AnnotatedString(diagnostic)) }) { Text(stringResource(Res.string.image_error_copy)) } })
+        dismissButton = {
+            TextButton(onClick = {
+                clipboard.setText(AnnotatedString(diagnostic))
+                toasts.show(copiedMessage)
+            }) { Text(stringResource(Res.string.image_error_copy)) }
+        })
 }

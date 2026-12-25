@@ -273,6 +273,7 @@
     <string name="image_error_limit_hint">压缩大小或解码尺寸超出限制，不提供关闭限制的操作。</string>
     <string name="image_error_session_hint">请重新打开插件，不能复用已关闭会话的请求。</string>
     <string name="image_error_copy">复制脱敏详情</string>
+    <string name="image_error_copied">已复制脱敏详情</string>
     <string name="image_loading">正在加载图片</string>
     <string name="image_unknown_error">图片解码或加载失败</string>
     <string name="source_toggle_for">启用或停用 %1$s</string>
@@ -305,7 +306,7 @@
     <string name="image_error_address_omitted">地址无效，已省略</string>
     <string name="image_error_address_hint">插件需要返回有效的 HTTP(S) 图片直接地址。未提供地址时不提供重试。</string>
     <string name="image_error_redirect_hint">应用不跟随图片跳转，插件需要返回最终已获批准的图片地址。</string>
-    <string name="image_error_byte_limit">压缩数据字节上限：%1$d</string>
+    <string name="image_error_byte_limit">压缩大小上限：%1$s</string>
     <string name="image_error_dimension_limit">单边尺寸上限：%1$d 像素；总像素上限：%2$d</string>
     <string name="plugin_recommended_release">推荐的兼容版本</string>
     <string name="plugin_view_source_copy">查看此来源副本</string>

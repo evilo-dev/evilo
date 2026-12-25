@@ -273,6 +273,7 @@
     <string name="image_error_limit_hint">The compressed size or decoded dimensions exceed the safety limits. Limits cannot be disabled.</string>
     <string name="image_error_session_hint">Open the plugin again. Requests from closed sessions cannot be reused.</string>
     <string name="image_error_copy">Copy redacted details</string>
+    <string name="image_error_copied">Redacted details copied</string>
     <string name="image_loading">Loading image</string>
     <string name="image_unknown_error">Image decoding or loading failed</string>
     <string name="source_toggle_for">Enable or disable %1$s</string>
@@ -305,7 +306,7 @@
     <string name="image_error_address_omitted">Omitted because the address is invalid</string>
     <string name="image_error_address_hint">The plugin must return a valid, direct HTTP(S) image address. Blank addresses cannot be retried.</string>
     <string name="image_error_redirect_hint">Redirects are not followed. The plugin must return the final approved image address.</string>
-    <string name="image_error_byte_limit">Compressed byte limit: %1$d</string>
+    <string name="image_error_byte_limit">Compressed size limit: %1$s</string>
     <string name="image_error_dimension_limit">Dimension limit: %1$d pixels per side | %2$d total pixels</string>
     <string name="plugin_recommended_release">Recommended compatible release</string>
     <string name="plugin_view_source_copy">View this source copy</string>
