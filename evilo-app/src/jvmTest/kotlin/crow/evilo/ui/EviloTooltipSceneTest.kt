@@ -11,12 +11,19 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Retention coverage for pointer-release exit motion; not native pointer/callback verification. */
@@ -54,6 +61,78 @@ class EviloTooltipSceneTest {
             frame(scene)
             assertFalse(mounted)
         } finally { scene.close() }
+    }
+
+    @Test
+    fun interactiveCopyableTooltipInvokesCopyAndDismisses() = runTest {
+        var visible by mutableStateOf(true)
+        var copies = 0
+        var dismissals = 0
+        val scene = ImageComposeScene(400, 300, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                MaterialTheme {
+                    EviloFullTextTooltip(
+                        text = "A very long Japanese/English work title",
+                        onDismiss = {
+                            dismissals++
+                            visible = false
+                        },
+                        title = "Full title",
+                        visible = visible,
+                        timeoutMillis = null,
+                        held = false,
+                        copyLabel = "Copy",
+                        onCopy = { copies++ },
+                    )
+                }
+            }
+        }
+        try {
+            repeat(6) { frame(scene) }
+            val copyButton = findButton(scene, "Copy")
+            assertNotNull(copyButton, "Non-held copyable tooltip should expose its Copy action.")
+            copyButton.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            frame(scene)
+            assertEquals(1, copies)
+            assertEquals(1, dismissals)
+            assertFalse(visible)
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun heldTooltipHidesCopyButton() = runTest {
+        val scene = ImageComposeScene(400, 300, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                MaterialTheme {
+                    EviloFullTextTooltip(
+                        text = "A held preview title",
+                        onDismiss = {},
+                        visible = true,
+                        timeoutMillis = null,
+                        held = true,
+                        copyLabel = "Copy",
+                        onCopy = {},
+                    )
+                }
+            }
+        }
+        try {
+            repeat(6) { frame(scene) }
+            assertNull(findButton(scene, "Copy"), "Held tooltips must not render an interactive Copy button.")
+        } finally { scene.close() }
+    }
+
+    private fun findButton(scene: ImageComposeScene, label: String): SemanticsNode? {
+        val nodes = mutableListOf<SemanticsNode>()
+        fun walk(node: SemanticsNode) {
+            nodes += node
+            node.children.forEach(::walk)
+        }
+        scene.semanticsOwners.forEach { walk(it.rootSemanticsNode) }
+        return nodes.firstOrNull { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+        }
     }
 
     private fun TestScope.frame(scene: ImageComposeScene) {

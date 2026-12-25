@@ -80,6 +80,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -376,9 +377,13 @@ internal fun EviloFullTextTooltip(
     visible: Boolean = true,
     timeoutMillis: Long? = 10_000L,
     held: Boolean = false,
+    copyLabel: String? = null,
+    onCopy: (() -> Unit)? = null,
 ) {
     val active = LocalEviloPageActive.current
+    val showCopy = !held && copyLabel != null && onCopy != null
     val latestDismiss by rememberUpdatedState(onDismiss)
+    val latestCopy by rememberUpdatedState(onCopy)
     val density = LocalDensity.current
     val windowSize = LocalWindowInfo.current.containerSize
     val gap = with(density) { EviloSpacing.Small.roundToPx() }
@@ -394,12 +399,12 @@ internal fun EviloFullTextTooltip(
     val visibility = remember(text) { androidx.compose.animation.core.MutableTransitionState(false) }
     visibility.targetState = visible && active
     val accessibility = LocalAccessibilityManager.current
-    LaunchedEffect(visible, active, text, timeoutMillis, accessibility) {
+    LaunchedEffect(visible, active, text, timeoutMillis, accessibility, showCopy) {
         if (visible && active && timeoutMillis != null) {
             val requested = timeoutMillis.coerceIn(1_000L, 30_000L)
             // Do not cap the accessibility service's recommended reading time.
             val recommended = accessibility?.calculateRecommendedTimeoutMillis(requested,
-                containsIcons = false, containsText = true, containsControls = false) ?: requested
+                containsIcons = false, containsText = true, containsControls = showCopy) ?: requested
             kotlinx.coroutines.delay(recommended)
             latestDismiss()
         }
@@ -442,6 +447,11 @@ internal fun EviloFullTextTooltip(
                     else SelectionContainer {
                         Text(text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center)
+                    }
+                    if (showCopy) {
+                        TextButton(onClick = { latestCopy?.invoke(); latestDismiss() }) {
+                            Text(copyLabel)
+                        }
                     }
                 }
             }

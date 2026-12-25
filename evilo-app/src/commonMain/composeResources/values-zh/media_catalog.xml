@@ -22,6 +22,8 @@
     <string name="media_catalog_restore_position">返回保存的位置</string>
     <string name="media_catalog_full_title">完整标题</string>
     <string name="media_catalog_full_authors">完整作者</string>
+    <string name="media_catalog_copy">复制</string>
+    <string name="media_catalog_copied">已复制</string>
     <string name="media_detail_provider_filters">来源筛选</string>
     <string name="media_detail_provider_filters_active">已应用来源筛选</string>
     <string name="media_detail_status">状态</string>

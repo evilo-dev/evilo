@@ -60,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -67,6 +68,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -314,10 +316,22 @@ internal fun MediaCatalogMetadata(text: String, style: TextStyle, lines: Int, on
         maxLines = lines, textAlign = TextAlign.Center, enabled = active, onClick = onClick)
 }
 
+@Suppress("DEPRECATION")
 @Composable
 internal fun MediaCatalogFullText(text: String, author: Boolean, onDismiss: () -> Unit) {
-    crow.evilo.ui.EviloFullTextTooltip(text = text, onDismiss = onDismiss,
-        title = stringResource(if (author) Res.string.media_catalog_full_authors else Res.string.media_catalog_full_title))
+    val clipboard = LocalClipboardManager.current
+    val toasts = LocalEviloToastState.current
+    val copiedMessage = stringResource(Res.string.media_catalog_copied)
+    crow.evilo.ui.EviloFullTextTooltip(
+        text = text,
+        onDismiss = onDismiss,
+        title = stringResource(if (author) Res.string.media_catalog_full_authors else Res.string.media_catalog_full_title),
+        copyLabel = stringResource(Res.string.media_catalog_copy),
+        onCopy = {
+            clipboard.setText(AnnotatedString(text))
+            toasts.show(copiedMessage)
+        },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
