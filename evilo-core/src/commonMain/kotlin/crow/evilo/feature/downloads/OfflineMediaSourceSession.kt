@@ -5,6 +5,7 @@ import crow.evilo.feature.reader.MediaSourceSession
 import crow.evilo.model.MediaContent
 import crow.evilo.model.MediaStream
 import crow.evilo.model.Page
+import crow.evilo.network.ktor.HttpTransferProgress
 import crow.evilo.plugin.api.MediaSource
 import crow.evilo.plugin.api.PluginDescriptor
 import crow.evilo.plugin.api.PluginOperation
@@ -137,6 +138,12 @@ class OfflineFirstMediaSourceSession(
     override fun approveImageRequest(url: String, headers: Map<String, String>): SourceRequest =
         if (url.startsWith(OFFLINE_SCHEME)) SourceRequest(url = url, headers = emptyMap())
         else delegate.approveImageRequest(url, headers)
+
+    override suspend fun imageBytes(url: String, headers: Map<String, String>, onProgress: (HttpTransferProgress) -> Unit): ByteArray {
+        // Interface delegation forwards this overload directly to the live session unless overridden.
+        if (!url.startsWith(OFFLINE_SCHEME)) return delegate.imageBytes(url, headers, onProgress)
+        return imageBytes(url, headers).also { onProgress(HttpTransferProgress(it.size.toLong())) }
+    }
 
     override suspend fun imageBytes(url: String, headers: Map<String, String>): ByteArray {
         if (!url.startsWith(OFFLINE_SCHEME)) return delegate.imageBytes(url, headers)
