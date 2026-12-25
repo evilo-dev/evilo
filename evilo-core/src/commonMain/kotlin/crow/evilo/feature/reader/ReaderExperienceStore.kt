@@ -63,6 +63,7 @@ class ReaderExperienceStore(
     private data class LibraryQueue(
         val open: Boolean = true,
         val statsReset: ReadingStatsReset = ReadingStatsReset.Initial,
+        val replacementCutoffEpochMillis: Long = -1L,
         val readings: Map<MediaLibraryWorkKey, LibraryReading> = emptyMap(),
         val cursors: Map<MediaLibraryWorkKey, ActivityCursor> = emptyMap(),
         val stats: Map<Pair<String, MediaKind>, StatDelta> = emptyMap(),
@@ -156,7 +157,8 @@ class ReaderExperienceStore(
         libraryQueue.update { queued ->
             val queue = queued.withStatsReset(reset)
             val key = work.key
-            if (!queue.open || (queue.readings[key]?.position?.updatedAtEpochMillis ?: -1L) > readAtEpochMillis) queue
+            if (!queue.open || readAtEpochMillis <= queue.replacementCutoffEpochMillis ||
+                (queue.readings[key]?.position?.updatedAtEpochMillis ?: -1L) > readAtEpochMillis) queue
             else {
                 val readings = queue.readings - key + (key to reading)
                 val boundedReadings = if (readings.size <= ReaderProgressLimits.MAX_ENTRIES) readings else
@@ -255,6 +257,29 @@ class ReaderExperienceStore(
         scope.launch {
             initialize()
             if (restored && !mutable.value.storageError) drain()
+        }
+    }
+
+    /** Replace committed library data only after existing reader writes finish. */
+    suspend fun <T> withLibraryReplacement(timestamp: () -> Long, replace: suspend () -> T): T = libraryMutex.withLock {
+        withContext(NonCancellable) {
+            val startedAt = timestamp()
+            check(mediaLibraryEpochMillis(startedAt)) { "Library replacement clock is outside the supported range." }
+            val result = replace()
+            var cutoff = startedAt
+            try {
+                val completedAt = timestamp()
+                check(mediaLibraryEpochMillis(completedAt)) { "Library replacement clock is outside the supported range." }
+                cutoff = maxOf(startedAt, completedAt)
+            } finally {
+                // The database replacement has committed: obsolete queued data must not undo it,
+                // even if reading the completion clock fails afterward.
+                libraryQueue.update { queue -> queue.copy(readings = emptyMap(), cursors = emptyMap(), stats = emptyMap(),
+                    statsReset = library?.readingStatsReset ?: queue.statsReset,
+                    replacementCutoffEpochMillis = maxOf(queue.replacementCutoffEpochMillis, cutoff)) }
+            }
+            mutable.update { it.copy(libraryWriteError = false) }
+            result
         }
     }
 

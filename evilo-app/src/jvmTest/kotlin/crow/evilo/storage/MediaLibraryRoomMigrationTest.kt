@@ -5,13 +5,18 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import crow.evilo.feature.downloads.OfflineChapterPage
 import crow.evilo.feature.library.BackupRestoreMode
+import crow.evilo.feature.library.MediaLibraryBackupService
+import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryBookmark
 import crow.evilo.feature.library.MediaLibraryChapter
 import crow.evilo.feature.library.MediaLibraryPosition
 import crow.evilo.feature.library.MediaLibraryReopenReference
 import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.feature.library.MediaLibraryWorkSnapshot
+import crow.evilo.feature.reader.ReaderExperienceStore
+import crow.evilo.feature.reader.ReaderSettingsStore
 import crow.evilo.feature.reader.ReaderReadingProgress
+import crow.evilo.search.SearchHistoryStore
 import crow.evilo.feature.reader.ReaderWorkKey
 import crow.evilo.model.MediaChapter
 import crow.evilo.model.MediaId
@@ -26,13 +31,81 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
 import okio.Path.Companion.toPath
 
 class MediaLibraryRoomMigrationTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun backupReplacementSerializesReaderWritesAndPersistsTheRestoredRoomData() = runTest {
+        val directory = Files.createTempDirectory("evilo-replacement-queue-").toString().toPath()
+        val path = (directory / "catalogs.db").toString()
+        val database = open(path)
+        val backend = database.library()
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val delayed = object : MediaLibraryStore by backend {
+            override suspend fun writeReading(work: MediaLibraryWorkSnapshot, position: MediaLibraryPosition, readAtEpochMillis: Long?) {
+                if (!release.isCompleted) {
+                    entered.complete(Unit)
+                    release.await()
+                }
+                backend.writeReading(work, position, readAtEpochMillis)
+            }
+        }
+        val preferences = EviloPreferencesRepository(MemoryDataStore(EviloPreferences()))
+        val reader = ReaderExperienceStore(preferences, this, library = delayed)
+        val settings = ReaderSettingsStore(preferences, this)
+        val histories = SearchHistoryStore(preferences, this)
+        val clock = object : Clock { override fun now() = kotlin.time.Instant.fromEpochMilliseconds(2500L) }
+        val service = MediaLibraryBackupService(delayed, preferences, settings, histories, clock, experienceStore = reader)
+        val key = MediaLibraryWorkKey("source", MediaId("plugin", MediaKind.MANGA, "replacement"), "a".repeat(64))
+        val work = MediaLibraryWorkSnapshot(key, "Restored Work")
+        val restored = MediaLibraryPosition("restored", imageIndex = 7, updatedAtEpochMillis = 500L)
+        try {
+            backend.writeReading(work, restored)
+            backend.recordReadingActivity("2026-12-01", MediaKind.MANGA, 100L, updatedAtEpochMillis = 500L)
+            val prepared = service.prepareImport(service.exportJson())
+            reader.recordReading(work, "live", 1000L, imageIndex = 1)
+            reader.recordReading(work, "live", 2000L, imageIndex = 2)
+            reader.flushLibraryWrites()
+            runCurrent()
+            assertTrue(entered.isCompleted)
+            val restoring = async { service.restore(prepared, BackupRestoreMode.REPLACE) }
+            runCurrent()
+            assertTrue(!restoring.isCompleted)
+            release.complete(Unit)
+            restoring.await()
+            reader.recordReading(work, "late", 2200L, imageIndex = 9)
+            reader.flushLibraryWrites()
+            runCurrent()
+            reader.close()
+            assertEquals(restored, backend.position(key).first())
+            assertEquals(500L, backend.history().first().single().readAtEpochMillis)
+            assertEquals(100L, backend.readingStats().first().single().durationMillis)
+        } finally {
+            release.complete(Unit)
+            reader.close()
+            settings.close()
+            histories.close()
+            database.close()
+        }
+        try {
+            val reopened = open(path)
+            try {
+                assertEquals(restored, reopened.library().position(key).first())
+                assertEquals(100L, reopened.library().readingStats().first().single().durationMillis)
+            } finally { reopened.close() }
+        } finally { FileSystem.SYSTEM.deleteRecursively(directory) }
+    }
+
     @Test
     fun largeLibraryWindowsStayOrderedAcrossPageBoundariesAndDeletion() = runTest {
         val directory = Files.createTempDirectory("evilo-large-library-").toString().toPath()

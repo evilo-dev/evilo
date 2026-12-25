@@ -1,5 +1,6 @@
 package crow.evilo.feature.library
 
+import crow.evilo.feature.reader.ReaderExperienceStore
 import crow.evilo.feature.reader.ReaderSettings
 import crow.evilo.feature.reader.ReaderSettingsIntent
 import crow.evilo.feature.reader.ReaderSettingsStore
@@ -214,6 +215,7 @@ class MediaLibraryBackupService(
     private val readerSettingsStore: ReaderSettingsStore,
     private val searchHistoryStore: SearchHistoryStore,
     private val clock: Clock = Clock.System,
+    private val experienceStore: ReaderExperienceStore? = null,
 ) {
     private val json = Json {
         prettyPrint = true
@@ -330,7 +332,11 @@ class MediaLibraryBackupService(
 
     suspend fun restore(prepared: PreparedLibraryBackup, mode: BackupRestoreMode): BackupRestoreSummary {
         val document = prepared.document
-        val importResult = library.importLibraryData(prepared.data, mode)
+        val importResult = if (mode == BackupRestoreMode.REPLACE && experienceStore != null) {
+            experienceStore.withLibraryReplacement(timestamp = { libraryNow(clock) }) {
+                library.importLibraryData(prepared.data, mode)
+            }
+        } else library.importLibraryData(prepared.data, mode)
         preferences.setReaderSettings(document.readerSettings.normalized())
         readerSettingsStore.dispatch(ReaderSettingsIntent.Reload)
 
