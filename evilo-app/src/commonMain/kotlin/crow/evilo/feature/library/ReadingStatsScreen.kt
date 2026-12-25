@@ -1,10 +1,13 @@
 package crow.evilo.feature.library
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -13,6 +16,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,13 +29,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -53,6 +61,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.mediaKindLabel
 import crow.evilo.ui.EviloAnimatedText
@@ -67,6 +76,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
+internal val READING_STATS_RANGES = listOf(7, 14, 30)
+
+internal fun shouldShowStatsDayLabel(index: Int, totalDays: Int, isToday: Boolean, isSelected: Boolean): Boolean {
+    if (totalDays <= 14) return true
+    if (isToday || isSelected || index == 0) return true
+    return index % 5 == 0
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReadingStatsScreen(
     library: MediaLibraryStore,
@@ -76,7 +94,8 @@ internal fun ReadingStatsScreen(
 ) {
     val stats by remember(library) { library.readingStats(90) }.collectAsState(emptyList())
     val today = remember(stats) { todayProvider() }
-    val summary = remember(stats, today) { summarizeReadingStats(stats, today, recentDayCount = 14) }
+    var recentDayCount by rememberSaveable { mutableStateOf(14) }
+    val summary = remember(stats, today, recentDayCount) { summarizeReadingStats(stats, today, recentDayCount = recentDayCount) }
     val scope = rememberCoroutineScope()
     val toasts = LocalEviloToastState.current
     val clearedMessage = stringResource(Res.string.stats_cleared)
@@ -85,6 +104,12 @@ internal fun ReadingStatsScreen(
     var clearing by remember { mutableStateOf(false) }
     var selectedDayKey by rememberSaveable { mutableStateOf<String?>(null) }
     val colors = MaterialTheme.colorScheme
+
+    LaunchedEffect(recentDayCount, summary.recentDays) {
+        if (selectedDayKey != null && summary.recentDays.none { it.day == selectedDayKey }) {
+            selectedDayKey = null
+        }
+    }
 
     AnimatedContent(
         targetState = stats.isEmpty(),
@@ -173,7 +198,7 @@ internal fun ReadingStatsScreen(
                                                         item.chaptersCompleted,
                                                         item.sessionsCount,
                                                     ),
-                                                    style = MaterialTheme.typography.bodySmall,
+                                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                                     color = colors.onSurfaceVariant,
                                                 )
                                             }
@@ -214,24 +239,56 @@ internal fun ReadingStatsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Column(Modifier.fillMaxWidth().padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                                        Text(stringResource(Res.string.stats_recent_14_days), style = MaterialTheme.typography.titleMedium)
-                                        EviloAnimatedText(
-                                            text = detailText,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (selectedDay != null) colors.primary else colors.onSurfaceVariant,
-                                            label = "stats-selected-day",
-                                        )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+                                        ) {
+                                            EviloAnimatedText(
+                                                text = stringResource(Res.string.stats_recent_days, recentDayCount),
+                                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                                label = "stats-range-title",
+                                            )
+                                            EviloAnimatedText(
+                                                text = detailText,
+                                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                                color = if (selectedDay != null) colors.primary else colors.onSurfaceVariant,
+                                                label = "stats-selected-day",
+                                            )
+                                        }
+                                        FlowRow(
+                                            modifier = Modifier.selectableGroup(),
+                                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+                                        ) {
+                                            READING_STATS_RANGES.forEach { days ->
+                                                FilterChip(
+                                                    selected = recentDayCount == days,
+                                                    onClick = { recentDayCount = days },
+                                                    enabled = enabled,
+                                                    label = {
+                                                        Text(
+                                                            stringResource(Res.string.stats_range_days, days),
+                                                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                                        )
+                                                    },
+                                                )
+                                            }
+                                        }
                                     }
                                     Row(
                                         modifier = Modifier.fillMaxWidth().height(136.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(if (summary.recentDays.size > 14) 2.dp else 4.dp),
                                         verticalAlignment = Alignment.Bottom,
                                     ) {
-                                        summary.recentDays.forEach { day ->
+                                        summary.recentDays.forEachIndexed { index, day ->
                                             val isSelected = selectedDay?.day == day.day
                                             val isToday = day.day == today
                                             val hasActivity = day.durationMillis > 0L || day.chaptersCompleted > 0
+                                            val showDayLabel = shouldShowStatsDayLabel(index, summary.recentDays.size, isToday, isSelected)
                                             val fraction = (day.durationMillis.toFloat() / maxDuration.toFloat()).coerceIn(0f, 1f)
                                             val targetHeight = if (barsRevealed && day.durationMillis > 0L) (fraction * 96f).coerceAtLeast(6f).dp else 2.dp
                                             val animatedHeight by animateDpAsState(
@@ -288,8 +345,10 @@ internal fun ReadingStatsScreen(
                                                 )
                                                 Spacer(Modifier.height(4.dp))
                                                 Text(
-                                                    text = day.day.takeLast(2),
-                                                    style = MaterialTheme.typography.labelSmall,
+                                                    text = if (showDayLabel) day.day.takeLast(2) else "",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                                    maxLines = 1,
+                                                    softWrap = false,
                                                     color = if (isSelected || isToday) colors.primary else colors.onSurfaceVariant,
                                                 )
                                                 Box(
@@ -327,8 +386,20 @@ internal fun ReadingStatsScreen(
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { if (!clearing) confirmClear = false },
+            properties = DialogProperties(dismissOnBackPress = !clearing, dismissOnClickOutside = !clearing),
             title = { Text(stringResource(Res.string.stats_clear)) },
-            text = { Text(stringResource(Res.string.stats_clear_confirm)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                    Text(stringResource(Res.string.stats_clear_confirm))
+                    AnimatedVisibility(
+                        visible = clearing,
+                        enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                        exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+                    ) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                }
+            },
             confirmButton = {
                 Button(
                     enabled = !clearing,
@@ -375,7 +446,11 @@ private fun StatKpiCard(label: String, value: String, modifier: Modifier = Modif
     ) {
         Column(Modifier.padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-            EviloAnimatedText(value, style = MaterialTheme.typography.headlineSmall, label = "stats-kpi-$label")
+            EviloAnimatedText(
+                value,
+                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                label = "stats-kpi-$label",
+            )
         }
     }
 }

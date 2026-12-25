@@ -50,6 +50,8 @@
     <string name="stats_sessions">阅读会话</string>
     <string name="stats_by_kind">按内容类型</string>
     <string name="stats_recent_14_days">近 14 天</string>
+    <string name="stats_recent_days">近 %1$d 天</string>
+    <string name="stats_range_days">%1$d 天</string>
     <string name="stats_empty">暂无阅读或观看统计记录。</string>
     <string name="stats_clear">清空统计</string>
     <string name="stats_clear_confirm">确定清空全部阅读与观看统计记录吗？</string>
