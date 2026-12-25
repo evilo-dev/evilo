@@ -132,7 +132,7 @@ class OfflineFirstImageProgressTest {
             override fun externalStreamUrl(stream: MediaStream): String = stream.url
             override suspend fun close() = Unit
         }
-        val session = OfflineFirstMediaSourceSession(live, "src:demo.plugin", store)
+        val session = OfflineFirstMediaSourceSession.wrap(live, "src:demo.plugin", store)
 
         suspend fun downloadedPageUrl(): String {
             store.saveChapter(workKey, "Demo", item, chapter, 0, null,

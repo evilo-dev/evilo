@@ -120,7 +120,7 @@ class OfflineDownloadsTest {
             // Verify OfflineFirstMediaSourceSession serves ch:1 locally (0 new network calls) and falls back for ch:2.
             val beforeContentCalls = networkContentCalls
             val beforeImageCalls = networkImageCalls
-            val offlineFirst = OfflineFirstMediaSourceSession(liveSession, "src:demo.plugin", observed)
+            val offlineFirst = OfflineFirstMediaSourceSession.wrap(liveSession, "src:demo.plugin", observed)
             val servedCh1 = offlineFirst.source.execute(PluginOperation(PluginOperationKind.CONTENT, MediaKind.MANGA, item = item, chapter = ch1))
             assertEquals(1, pageReads)
             val servedPageUrl = assertNotNull(servedCh1.content?.images?.single()?.imageUrl)

@@ -124,7 +124,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
         else {
             val retained = try { sessionOwner.retainSession(session) }
             catch (_: PluginSessionClosedException) { null }
-            retained?.let { crow.evilo.feature.downloads.OfflineFirstMediaSourceSession(it, installationKey, offlineDownloadManager.store) }
+            retained?.let { crow.evilo.feature.downloads.OfflineFirstMediaSourceSession.wrap(it, installationKey, offlineDownloadManager.store) }
         }
     }
     val readerSettingsStore = koinInject<ReaderSettingsStore>()

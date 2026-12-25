@@ -1,12 +1,14 @@
 package crow.evilo.feature.downloads
 
 import crow.evilo.feature.library.MediaLibraryWorkKey
+import crow.evilo.feature.reader.ConfigurableMediaSourceSession
 import crow.evilo.feature.reader.MediaSourceSession
 import crow.evilo.model.MediaContent
 import crow.evilo.model.MediaStream
 import crow.evilo.model.Page
 import crow.evilo.network.ktor.HttpTransferProgress
 import crow.evilo.plugin.api.MediaSource
+import crow.evilo.plugin.api.PluginCredentialReference
 import crow.evilo.plugin.api.PluginDescriptor
 import crow.evilo.plugin.api.PluginOperation
 import crow.evilo.plugin.api.PluginOperationKind
@@ -104,11 +106,27 @@ class OfflineMediaSourceSession(
  * Wraps an active live [MediaSourceSession] so already-downloaded chapters and their pages are
  * served directly from [OfflineDownloadStore] without hitting the network.
  */
-class OfflineFirstMediaSourceSession(
+class OfflineFirstMediaSourceSession private constructor(
     private val delegate: MediaSourceSession,
     private val installationKey: String,
     private val store: OfflineDownloadStore,
 ) : MediaSourceSession by delegate {
+    companion object {
+        /** Preserve optional live capabilities without advertising them on ordinary sessions. */
+        fun wrap(delegate: MediaSourceSession, installationKey: String, store: OfflineDownloadStore): MediaSourceSession {
+            val offline = OfflineFirstMediaSourceSession(delegate, installationKey, store)
+            return if (delegate is ConfigurableMediaSourceSession) ConfigurableOfflineSession(offline, delegate) else offline
+        }
+    }
+
+    private class ConfigurableOfflineSession(offline: MediaSourceSession,
+        private val delegate: ConfigurableMediaSourceSession) : ConfigurableMediaSourceSession, MediaSourceSession by offline {
+        override val configuration get() = delegate.configuration
+        override fun grantCredential(actionId: String, accountId: String, secret: String) =
+            delegate.grantCredential(actionId, accountId, secret)
+        override fun revokeCredential(reference: PluginCredentialReference) = delegate.revokeCredential(reference)
+    }
+
     private val publisherId: String? get() = delegate.verifiedPublisherId
     private val sourceId: String get() = installationKey.substringBefore(':')
 
