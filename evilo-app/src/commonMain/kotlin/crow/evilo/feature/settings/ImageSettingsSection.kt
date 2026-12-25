@@ -1,7 +1,13 @@
 package crow.evilo.feature.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,14 +46,20 @@ internal fun ImageSettingsSection() {
     val enabled = state.initialized && !state.storageError
     LaunchedEffect(images, active) { if (active) images.refreshCacheUsage() }
     Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-        if (state.storageError || readerState.storageError) SettingsDetailGroup {
-            Column(Modifier.padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                Text(stringResource(Res.string.images_settings_failed), color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = {
-                    if (state.storageError) store.dispatch(ImageSettingsIntent.Reload)
-                    if (readerState.storageError) reader.dispatch(ReaderSettingsIntent.Reload)
-                }, enabled = active) { Text(stringResource(Res.string.app_retry)) }
+        AnimatedVisibility(
+            visible = state.storageError || readerState.storageError,
+            enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+            exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+        ) {
+            SettingsDetailGroup {
+                Column(Modifier.padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    Text(stringResource(Res.string.images_settings_failed), color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        if (state.storageError) store.dispatch(ImageSettingsIntent.Reload)
+                        if (readerState.storageError) reader.dispatch(ReaderSettingsIntent.Reload)
+                    }, enabled = active) { Text(stringResource(Res.string.app_retry)) }
+                }
             }
         }
         EviloSettingsGroup(stringResource(Res.string.images_reading_group)) {
@@ -104,7 +116,7 @@ internal fun ImageSettingsSection() {
                             Text(stringResource(Res.string.images_cache_group), style = MaterialTheme.typography.titleSmall)
                             EviloAnimatedText(
                                 "${stringResource(Res.string.images_cache_usage, imageCacheSizeLabel(usage))} / ${state.settings.memoryCacheMiB} MiB",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -143,13 +155,18 @@ internal fun imageCacheSizeLabel(bytes: Long): String {
     return "${tenths / 10}.${tenths % 10} MiB"
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ImageChoiceRow(title: String, description: String = "", content: @Composable FlowRowScope.() -> Unit) {
+internal fun ImageChoiceRow(title: String, description: String = "", content: @Composable FlowRowScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
         Text(title, style = MaterialTheme.typography.titleSmall)
         if (description.isNotEmpty()) Text(description, style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small), content = content)
+        FlowRow(
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+            content = content,
+        )
     }
 }
 
