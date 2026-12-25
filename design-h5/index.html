@@ -323,6 +323,16 @@
                 </div>
               </div>
 
+              <fieldset class="ev-choice-set" data-adaptive-choice>
+                <legend data-zh="自适应单选 · 屏幕方向" data-en="Adaptive Single Choice · Orientation">自适应单选 · 屏幕方向</legend>
+                <div class="ev-choice-options">
+                  <label class="ev-choice-option" for="choice-system"><span data-choice-label data-zh="跟随系统" data-en="Follow system">跟随系统</span><input id="choice-system" type="radio" name="adaptive-choice" value="system" checked></label>
+                  <label class="ev-choice-option" for="choice-portrait"><span data-choice-label data-zh="竖屏" data-en="Portrait">竖屏</span><input id="choice-portrait" type="radio" name="adaptive-choice" value="portrait"></label>
+                  <label class="ev-choice-option" for="choice-landscape"><span data-choice-label data-zh="横屏" data-en="Landscape">横屏</span><input id="choice-landscape" type="radio" name="adaptive-choice" value="landscape"></label>
+                </div>
+                <p class="ev-row-sub" data-zh="48dp 等宽、等高选项；空间不足时使用完整标签的全宽单选行。选中不插入图标、不移动文字。" data-en="Equal-width, equal-height 48dp choices; full-width radio rows when labels do not fit. Selection never inserts an icon or shifts text.">48dp 等宽、等高选项；空间不足时使用完整标签的全宽单选行。选中不插入图标、不移动文字。</p>
+              </fieldset>
+
               <div>
                 <h2 class="ev-section-title" style="margin-bottom:10px;" data-zh="搜索栏与彩色历史胶囊（回车新增）" data-en="EviloSearchField & Colorful History Chips">搜索栏与彩色历史胶囊（回车新增）</h2>
                 <div class="ev-search-field">
@@ -335,7 +345,7 @@
             </div>
 
             <div class="ev-settings-group">
-              <div class="ev-settings-head">EviloSettingsGroup · 分组设置与 MD3 Expressive 滑块</div>
+              <div class="ev-settings-head"><span data-ev-icon="Tune" data-ev-size="18"></span><span>EviloSettingsGroup · MD3 Expressive</span></div>
               <div class="ev-settings-row">
                 <div class="ev-settings-main">
                   <span data-ev-icon="Palette" data-ev-size="22"></span>

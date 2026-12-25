@@ -117,6 +117,29 @@ function hydrateStaticIcons(root = document) {
 /* ==========================================================================
    Bilingual (zh / en) Synchronizer
    ========================================================================== */
+function syncAdaptiveChoices() {
+  document.querySelectorAll('[data-adaptive-choice]').forEach((group) => {
+    const options = group.querySelector('.ev-choice-options');
+    const labels = [...group.querySelectorAll('[data-choice-label]')];
+    const width = options.getBoundingClientRect().width;
+    if (width <= 0 || labels.length === 0) return;
+    // Measure unconstrained text; stacked labels may already have wrapped.
+    const measure = document.createElement('span');
+    measure.className = 'ev-choice-measure';
+    measure.setAttribute('aria-hidden', 'true');
+    group.append(measure);
+    let widest = 0;
+    labels.forEach((label) => {
+      measure.style.font = getComputedStyle(label).font;
+      measure.textContent = label.textContent;
+      widest = Math.max(widest, measure.getBoundingClientRect().width);
+    });
+    measure.remove();
+    options.style.setProperty('--ev-choice-count', labels.length);
+    options.classList.toggle('is-stacked', widest + 26 > width / labels.length);
+  });
+}
+
 function applyLocale() {
   document.documentElement.lang = state.locale === 'zh' ? 'zh-CN' : 'en';
   document.querySelectorAll('[data-zh][data-en]').forEach((el) => {
@@ -130,6 +153,7 @@ function applyLocale() {
   updateBreakpointMeta();
   syncAppearanceUI();
   try { localStorage.setItem(STORAGE.locale, state.locale); } catch (_) {}
+  syncAdaptiveChoices();
 }
 
 /* ==========================================================================
@@ -543,6 +567,8 @@ function init() {
   if (NAV_VIEWS.some((v) => v.id === hashView)) state.view = hashView;
 
   hydrateStaticIcons();
+  const choiceObserver = new ResizeObserver(syncAdaptiveChoices);
+  document.querySelectorAll('[data-adaptive-choice]').forEach((group) => choiceObserver.observe(group));
 
   // Navigation items
   document.querySelectorAll('[data-nav-view]').forEach((link) => {

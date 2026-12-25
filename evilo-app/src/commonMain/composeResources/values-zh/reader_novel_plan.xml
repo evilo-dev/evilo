@@ -41,7 +41,7 @@
     <string name="reader_page_gap">连续图片页间距</string>
     <string name="reader_keep_screen_on">阅读时保持屏幕常亮</string>
     <string name="reader_orientation">阅读器方向</string>
-    <string name="reader_orientation_system">进入阅读器前的系统设置</string>
+    <string name="reader_orientation_system">跟随系统</string>
     <string name="reader_orientation_portrait">竖屏</string>
     <string name="reader_orientation_landscape">横屏</string>
     <string name="reader_volume_keys">使用音量键翻页</string>

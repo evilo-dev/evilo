@@ -29,6 +29,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.dismiss
@@ -553,12 +554,17 @@ internal fun EviloSettingSwitch(title: String, checked: Boolean, enabled: Boolea
 
 @Composable
 internal fun EviloSettingsGroup(title: String, modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surface, content: @Composable ColumnScope.() -> Unit) {
+    color: Color = MaterialTheme.colorScheme.surface, icon: ImageVector? = null,
+    content: @Composable ColumnScope.() -> Unit) {
     Surface(modifier, shape = MaterialTheme.shapes.large, color = color,
         border = BorderStroke(EviloLayout.BorderWidth, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.fillMaxWidth()) {
-            EviloAnimatedText(title, Modifier.padding(start = EviloSpacing.Large, end = EviloSpacing.Large, top = EviloSpacing.Large),
-                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Row(Modifier.fillMaxWidth().padding(start = EviloSpacing.Large, end = EviloSpacing.Large, top = EviloSpacing.Large),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                if (icon != null) Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize), tint = MaterialTheme.colorScheme.primary)
+                EviloAnimatedText(title, Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
             content()
         }
     }

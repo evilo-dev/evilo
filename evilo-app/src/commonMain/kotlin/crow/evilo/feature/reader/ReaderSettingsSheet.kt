@@ -24,14 +24,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -58,6 +54,8 @@ import crow.evilo.ui.EviloAnimatedText
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaKind
 import crow.evilo.ui.EviloIcons
+import crow.evilo.ui.EviloSettingsGroup
+import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
@@ -69,7 +67,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ReaderSettingsSheet(
     state: ReaderSettingsState,
@@ -81,9 +79,9 @@ internal fun ReaderSettingsSheet(
     onWorkSettings: ((ReaderSettings) -> Unit)? = null,
     onClearWorkSettings: (() -> Unit)? = null,
     kind: MediaKind = if (hasText && !hasImages) MediaKind.NOVEL else MediaKind.MANGA,
+    capabilities: ReaderPlatformCapabilities = rememberReaderPlatformEffects().capabilities,
 ) {
     val active = LocalEviloPageActive.current
-    val capabilities = rememberReaderPlatformEffects().capabilities
     MaterialTheme(motionScheme = EviloMotion.SheetScheme) {
         ModalBottomSheet(
             onDismissRequest = onDismiss,
@@ -98,17 +96,18 @@ internal fun ReaderSettingsSheet(
         ) {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(EviloSpacing.Large),
-                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraLarge),
             ) {
                 val toasts = LocalEviloToastState.current
                 val resetDone = stringResource(Res.string.settings_plan_reader_reset_done)
                 val canReset = state.initialized && !state.storageError && !state.saving && state.settings != ReaderSettings()
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
                 ) {
-                    Text(stringResource(Res.string.reader_settings), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(Res.string.reader_settings), Modifier.align(Alignment.CenterVertically),
+                        style = MaterialTheme.typography.titleLarge)
                     TextButton(
                         onClick = {
                             onIntent(ReaderSettingsIntent.ResetDefaults)
@@ -168,7 +167,7 @@ internal fun ReaderSettingsSheet(
                             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
                         ) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                                Text(stringResource(Res.string.reader_experience_indicator_title), style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(Res.string.reader_experience_indicator_title), style = MaterialTheme.typography.titleSmall)
                                 ReaderSettingHint(stringResource(Res.string.reader_experience_indicator_hint))
                             }
                             Switch(checked = settings.showPageIndicator, enabled = enabled, onCheckedChange = null)
@@ -325,20 +324,11 @@ private fun ReaderWorkSettingsGroup(state: ReaderSettingsState, work: ReaderWork
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderSpreadChoices(current: ReaderSpread, enabled: Boolean, onSelect: (ReaderSpread) -> Unit) {
-    Text(stringResource(Res.string.reader_spread), style = MaterialTheme.typography.bodyLarge)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-        verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall), modifier = Modifier.fillMaxWidth()) {
+    ReaderSegmentedChoices(Res.string.reader_spread, current, enabled,
         listOf(ReaderSpread.SINGLE to Res.string.reader_spread_single, ReaderSpread.DOUBLE to Res.string.reader_spread_double,
-            ReaderSpread.FIRST_PAGE_ALONE to Res.string.reader_spread_first_alone).forEach { (value, label) ->
-            FilterChip(selected = current == value, enabled = enabled, onClick = { if (current != value) onSelect(value) },
-                label = { Text(stringResource(label)) },
-                leadingIcon = if (current == value) ({ Icon(EviloIcons.Check, null, Modifier.size(EviloLayout.InlineIconSize)) }) else null,
-                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget))
-        }
-    }
+            ReaderSpread.FIRST_PAGE_ALONE to Res.string.reader_spread_first_alone), onSelect)
 }
 
 @Composable
@@ -346,25 +336,19 @@ private fun ReaderSettingSwitch(title: StringResource, checked: Boolean, enabled
     Row(Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget)
         .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-        Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
         Switch(checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
 @Composable
 private fun ReaderSettingsGroup(title: StringResource, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-            Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize), tint = MaterialTheme.colorScheme.primary)
-            Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        }
-        Surface(shape = MaterialTheme.shapes.large, color = crow.evilo.ui.EviloSheetAppearance.groupColor) {
-            Column(
-                Modifier.fillMaxWidth().padding(EviloSpacing.Large),
-                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                content = content,
-            )
-        }
+    EviloSettingsGroup(stringResource(title), color = crow.evilo.ui.EviloSheetAppearance.groupColor, icon = icon) {
+        Column(
+            Modifier.fillMaxWidth().padding(EviloSpacing.Large),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+            content = content,
+        )
     }
 }
 
@@ -380,24 +364,17 @@ private fun ReaderSettingDivider() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun <T> ReaderSegmentedChoices(
+internal fun <T> ReaderSegmentedChoices(
     title: StringResource,
     current: T,
     enabled: Boolean,
     choices: List<Pair<T, StringResource>>,
     onSelect: (T) -> Unit,
 ) {
-    Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        choices.forEachIndexed { index, (value, label) ->
-            SegmentedButton(
-                selected = current == value,
-                onClick = { if (current != value) onSelect(value) },
-                enabled = enabled,
-                shape = SegmentedButtonDefaults.itemShape(index, choices.size),
-                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-            ) { Text(stringResource(label), textAlign = TextAlign.Center) }
-        }
+    val label = stringResource(title)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+        Text(label, style = MaterialTheme.typography.titleSmall)
+        EviloSingleChoice(label, current, choices.map { (value, resource) -> value to stringResource(resource) }, enabled, onSelect)
     }
 }
 
@@ -420,7 +397,7 @@ private fun ReaderDirectionMenu(direction: ReaderDirection, enabled: Boolean, on
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                 Text(stringResource(Res.string.reader_direction), Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                 Text(currentLabel, Modifier.weight(1f), textAlign = TextAlign.End)
                 Icon(EviloIcons.Down, null, Modifier.size(EviloLayout.InlineIconSize))
             }
@@ -441,24 +418,11 @@ private fun ReaderDirectionMenu(direction: ReaderDirection, enabled: Boolean, on
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderBackgroundChoices(background: ReaderBackground, enabled: Boolean, onSelect: (ReaderBackground) -> Unit) {
-    Text(stringResource(Res.string.reader_background), style = MaterialTheme.typography.bodyLarge)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-        verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall), modifier = Modifier.fillMaxWidth()) {
+    ReaderSegmentedChoices(Res.string.reader_background, background, enabled,
         listOf(ReaderBackground.THEME to Res.string.reader_theme, ReaderBackground.LIGHT to Res.string.reader_light,
-            ReaderBackground.DARK to Res.string.reader_dark).forEach { (value, label) ->
-            FilterChip(
-                selected = background == value,
-                enabled = enabled,
-                onClick = { if (background != value) onSelect(value) },
-                label = { Text(stringResource(label)) },
-                leadingIcon = if (background == value) ({ Icon(EviloIcons.Check, null, Modifier.size(EviloLayout.InlineIconSize)) }) else null,
-                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-            )
-        }
-    }
+            ReaderBackground.DARK to Res.string.reader_dark), onSelect)
 }
 
 @Composable
@@ -476,9 +440,12 @@ private fun ReaderSettingSlider(
     val titleText = stringResource(title)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-        Text(titleText, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        EviloAnimatedText(valueText, style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary, identity = title)
+        Text(titleText, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            EviloAnimatedText(valueText, Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurface, identity = title)
+        }
     }
     Slider(
         value = pending.coerceIn(range.start, range.endInclusive),

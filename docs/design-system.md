@@ -405,6 +405,20 @@ still requires approval.
   approved cached full page of the same retry generation can serve a first preview
   without refetching. Text/video use labeled placeholders.
   Cancelled dragging clears the target without navigation.
+- Reader settings reuse `EviloSettingsGroup` with an optional leading 18dp icon,
+  an in-surface heading, 24dp corners, a 1dp `outlineVariant` border and 16dp body
+  padding. Row labels use `titleSmall`; related controls have 8–12dp separation.
+  The title and Reset action wrap onto separate lines when they cannot fit together.
+  `EviloSingleChoice` measures labels with the active font and density: when every
+  label fits, choices are equal-width, equal-height segments with 48dp minimum touch
+  targets and no leading check that squeezes or moves text. Otherwise all choices
+  become full-width radio rows with complete labels and the same minimum height,
+  calculated from the tallest label. Both forms expose single-choice semantics,
+  retain selection while disabled, and ignore a repeated tap on the current value.
+  Background, spread, layout, fit, crop and platform-orientation controls share this
+  primitive; direction retains its existing dropdown. The H5 reference demonstrates
+  the same component using native radios, content-aware sizing, visible keyboard
+  focus and reduced-motion transitions, without implementing a reader page.
 - A grouped rounded settings sheet configures layout, direction, page/width fit,
   theme/light/dark background, page indicator, and text size/line height/margins.
   It shares the 400ms sheet scheme. The default panel background is 94% opaque, and

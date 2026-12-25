@@ -41,7 +41,7 @@
     <string name="reader_page_gap">Continuous image page spacing</string>
     <string name="reader_keep_screen_on">Keep screen on while reading</string>
     <string name="reader_orientation">Reader orientation</string>
-    <string name="reader_orientation_system">Previous system setting</string>
+    <string name="reader_orientation_system">Follow system</string>
     <string name="reader_orientation_portrait">Portrait</string>
     <string name="reader_orientation_landscape">Landscape</string>
     <string name="reader_volume_keys">Turn pages with volume keys</string>
