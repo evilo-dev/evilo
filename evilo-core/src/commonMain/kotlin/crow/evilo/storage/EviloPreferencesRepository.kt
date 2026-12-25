@@ -6,6 +6,7 @@ import crow.evilo.appearance.AppearanceSettings
 import crow.evilo.appearance.AppearanceSettingsRepository
 import crow.evilo.feature.reader.ReaderSettings
 import crow.evilo.feature.reader.ReaderSettingsRepository
+import crow.evilo.feature.reader.ReaderWorkOverride
 import crow.evilo.feature.reader.CatalogDisplayPreferences
 import crow.evilo.feature.reader.CatalogDisplaySettingsRepository
 import crow.evilo.search.SearchHistory
@@ -92,6 +93,21 @@ class EviloPreferencesRepository(private val dataStore: DataStore<EviloPreferenc
 
     override suspend fun setReaderSettings(settings: ReaderSettings) {
         dataStore.updateData { it.copy(readerSettings = settings.normalized()) }
+    }
+
+    /** Commit only the three reader preference fields contained in a library backup. */
+    internal suspend fun updateLibraryBackupPreferences(
+        settings: ReaderSettings,
+        updateOverrides: (List<ReaderWorkOverride>) -> List<ReaderWorkOverride>,
+        updateHistories: (List<SearchHistory>) -> List<SearchHistory>,
+    ) {
+        dataStore.updateData { current ->
+            current.copy(
+                readerSettings = settings.normalized(),
+                readerWorkOverrides = updateOverrides(current.readerWorkOverrides),
+                searchHistories = updateHistories(current.searchHistories),
+            )
+        }
     }
 
     private val locks = StoreLock()

@@ -2,7 +2,6 @@ package crow.evilo.feature.library
 
 import crow.evilo.feature.reader.ReaderExperienceStore
 import crow.evilo.feature.reader.ReaderSettings
-import crow.evilo.feature.reader.ReaderSettingsIntent
 import crow.evilo.feature.reader.ReaderSettingsStore
 import crow.evilo.feature.reader.ReaderWorkOverride
 import crow.evilo.feature.reader.ReaderWorkOverrideLimits
@@ -14,7 +13,11 @@ import crow.evilo.search.SearchHistoryStore
 import crow.evilo.storage.EviloPreferencesRepository
 import crow.evilo.storage.libraryNow
 import kotlin.time.Clock
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -330,50 +333,57 @@ class MediaLibraryBackupService(
         )
     }
 
+    /** Finish an accepted restore before propagating caller cancellation. */
     suspend fun restore(prepared: PreparedLibraryBackup, mode: BackupRestoreMode): BackupRestoreSummary {
         val document = prepared.document
-        val importResult = if (mode == BackupRestoreMode.REPLACE && experienceStore != null) {
-            experienceStore.withLibraryReplacement(timestamp = { libraryNow(clock) }) {
-                library.importLibraryData(prepared.data, mode)
-            }
-        } else library.importLibraryData(prepared.data, mode)
-        preferences.setReaderSettings(document.readerSettings.normalized())
-        readerSettingsStore.dispatch(ReaderSettingsIntent.Reload)
-
+        val validSettings = document.readerSettings.normalized()
         val validOverrides = ReaderWorkOverrideLimits.normalized(document.readerWorkOverrides)
-        if (mode == BackupRestoreMode.REPLACE) {
-            preferences.replaceReaderWorkOverrides(validOverrides)
-            readerSettingsStore.dispatch(ReaderSettingsIntent.Reload)
-        } else if (validOverrides.isNotEmpty()) {
-            val current = preferences.readerWorkOverrides.first()
-            val merged = (validOverrides + current).distinctBy { it.work }
-            preferences.replaceReaderWorkOverrides(merged)
-            readerSettingsStore.dispatch(ReaderSettingsIntent.Reload)
-        }
-
         val validHistories = SearchHistoryLimits.normalized(document.searchHistories)
-        if (mode == BackupRestoreMode.REPLACE) {
-            preferences.updateSearchHistories { validHistories }
-            searchHistoryStore.initialize()
-        } else if (validHistories.isNotEmpty()) {
-            preferences.updateSearchHistories { existing ->
-                val byScope = existing.associateBy { it.scope }.toMutableMap()
-                for (incoming in validHistories) {
-                    val current = byScope[incoming.scope]?.queries.orEmpty()
-                    val merged = (current + incoming.queries).distinctBy { it.lowercase() }
-                        .take(SearchHistoryLimits.QUERIES_PER_SCOPE)
-                    byScope[incoming.scope] = SearchHistory(incoming.scope, merged)
+        currentCoroutineContext().ensureActive()
+        val summary = withContext(NonCancellable) {
+            val importResult = if (mode == BackupRestoreMode.REPLACE && experienceStore != null) {
+                experienceStore.withLibraryReplacement(timestamp = { libraryNow(clock) }) {
+                    library.importLibraryData(prepared.data, mode)
                 }
-                byScope.values.toList()
-            }
-            searchHistoryStore.initialize()
+            } else library.importLibraryData(prepared.data, mode)
+            preferences.updateLibraryBackupPreferences(
+                validSettings,
+                updateOverrides = { current ->
+                    when {
+                        mode == BackupRestoreMode.REPLACE -> validOverrides
+                        validOverrides.isEmpty() -> current
+                        else -> ReaderWorkOverrideLimits.normalized((validOverrides + current).distinctBy { it.work })
+                    }
+                },
+                updateHistories = { existing ->
+                    when {
+                        mode == BackupRestoreMode.REPLACE -> validHistories
+                        validHistories.isEmpty() -> existing
+                        else -> {
+                            val byScope = existing.associateBy { it.scope }.toMutableMap()
+                            for (incoming in validHistories) {
+                                val current = byScope[incoming.scope]?.queries.orEmpty()
+                                val merged = (current + incoming.queries).distinctBy { it.lowercase() }
+                                    .take(SearchHistoryLimits.QUERIES_PER_SCOPE)
+                                byScope[incoming.scope] = SearchHistory(incoming.scope, merged)
+                            }
+                            SearchHistoryLimits.normalized(byScope.values.toList())
+                        }
+                    }
+                },
+            )
+            // Await one reload after all preference fields commit; dispatch would be
+            // ignored during another settings write or return before state catches up.
+            readerSettingsStore.initialize()
+            if (mode == BackupRestoreMode.REPLACE || validHistories.isNotEmpty()) searchHistoryStore.initialize()
+            BackupRestoreSummary(
+                library = importResult,
+                readerSettingsRestored = true,
+                workOverridesRestored = validOverrides.size,
+                searchHistoriesRestored = validHistories.size,
+            )
         }
-
-        return BackupRestoreSummary(
-            library = importResult,
-            readerSettingsRestored = true,
-            workOverridesRestored = validOverrides.size,
-            searchHistoriesRestored = validHistories.size,
-        )
+        currentCoroutineContext().ensureActive()
+        return summary
     }
 }
