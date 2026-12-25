@@ -2,6 +2,7 @@ package crow.evilo.storage
 
 import crow.evilo.feature.library.BackupRestoreMode
 import crow.evilo.feature.library.DailyReadingStat
+import crow.evilo.feature.library.ReadingStatsReset
 import crow.evilo.feature.library.MEDIA_LIBRARY_MAX_SAFE_INTEGER
 import crow.evilo.feature.library.MediaLibraryBookmark
 import crow.evilo.feature.library.MediaLibraryCategory
@@ -31,7 +32,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Preview store. Each write publishes all of its changes in one StateFlow update. */
+/** Preview store. Each data write publishes its stored records in one StateFlow update. */
 class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLibraryStore {
     private data class StoredWork(val snapshot: MediaLibraryWorkSnapshot, val at: Long)
     private data class Favorite(val addedAt: Long, val generation: Long, val chapters: Set<String>? = null)
@@ -76,6 +77,8 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
 
     private val operations = Mutex()
     private val state = MutableStateFlow(State())
+    private val statsReset = MutableStateFlow(ReadingStatsReset.Initial)
+    override val readingStatsReset: ReadingStatsReset get() = statsReset.value
 
     private fun <T> observe(read: (State) -> T): Flow<T> = state.map(read).distinctUntilChanged()
 
@@ -363,14 +366,17 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
         }
     }
 
-    override suspend fun recordReadingActivity(
-        day: String,
-        kind: MediaKind,
-        durationDeltaMillis: Long,
-        chaptersDelta: Int,
-        sessionsDelta: Int,
-        updatedAtEpochMillis: Long,
-    ) = operations.withLock {
+    override suspend fun recordReadingActivity(day: String, kind: MediaKind, durationDeltaMillis: Long,
+        chaptersDelta: Int, sessionsDelta: Int, updatedAtEpochMillis: Long) =
+        recordActivity(day, kind, durationDeltaMillis, chaptersDelta, sessionsDelta, updatedAtEpochMillis, null)
+
+    override suspend fun recordReadingActivity(day: String, kind: MediaKind, durationDeltaMillis: Long,
+        chaptersDelta: Int, sessionsDelta: Int, updatedAtEpochMillis: Long, resetGeneration: Long) =
+        recordActivity(day, kind, durationDeltaMillis, chaptersDelta, sessionsDelta, updatedAtEpochMillis, resetGeneration)
+
+    private suspend fun recordActivity(day: String, kind: MediaKind, durationDeltaMillis: Long,
+        chaptersDelta: Int, sessionsDelta: Int, updatedAtEpochMillis: Long, resetGeneration: Long?) = operations.withLock {
+        if (resetGeneration != null && resetGeneration != statsReset.value.generation) return@withLock
         require(
             mediaLibraryDayKey(day) &&
                 durationDeltaMillis in 0..MEDIA_LIBRARY_MAX_SAFE_INTEGER &&
@@ -398,7 +404,9 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
     }
 
     override suspend fun clearReadingStats() = operations.withLock {
+        val nextReset = ReadingStatsReset(statsReset.value.generation + 1L, libraryNow(clock))
         state.value = state.value.copy(readingStats = emptyMap())
+        statsReset.value = nextReset
     }
 
     override suspend fun exportLibraryData(): MediaLibraryExportData = operations.withLock {

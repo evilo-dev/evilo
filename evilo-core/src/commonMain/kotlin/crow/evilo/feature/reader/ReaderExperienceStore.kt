@@ -1,6 +1,7 @@
 package crow.evilo.feature.reader
 
 import crow.evilo.feature.library.MediaLibraryPosition
+import crow.evilo.feature.library.ReadingStatsReset
 import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.feature.library.MediaLibraryWorkSnapshot
@@ -52,7 +53,7 @@ class ReaderExperienceStore(
     private val library: MediaLibraryStore? = null,
 ) {
     private class LibraryReading(val work: MediaLibraryWorkSnapshot, val position: MediaLibraryPosition)
-    private data class ActivityCursor(val timestamp: Long, val chapterId: String)
+    private data class ActivityCursor(val timestamp: Long, val chapterId: String, val restartStats: Boolean = false)
     private data class StatDelta(
         val durationMillis: Long = 0L,
         val chaptersCompleted: Int = 0,
@@ -61,6 +62,7 @@ class ReaderExperienceStore(
     )
     private data class LibraryQueue(
         val open: Boolean = true,
+        val statsReset: ReadingStatsReset = ReadingStatsReset.Initial,
         val readings: Map<MediaLibraryWorkKey, LibraryReading> = emptyMap(),
         val cursors: Map<MediaLibraryWorkKey, ActivityCursor> = emptyMap(),
         val stats: Map<Pair<String, MediaKind>, StatDelta> = emptyMap(),
@@ -75,7 +77,7 @@ class ReaderExperienceStore(
     private var restored = false
 
     private val libraryMutex = Mutex()
-    private val libraryQueue = MutableStateFlow(LibraryQueue())
+    private val libraryQueue = MutableStateFlow(LibraryQueue(statsReset = library?.readingStatsReset ?: ReadingStatsReset.Initial))
     private val libraryWakeUp = Channel<Unit>(Channel.CONFLATED)
 
     private fun observeLibraryQueue() = scope.launch {
@@ -137,12 +139,22 @@ class ReaderExperienceStore(
             videoDurationMs = duration, videoCompleted = completed))
     }
 
+    private fun LibraryQueue.withStatsReset(reset: ReadingStatsReset): LibraryQueue {
+        if (reset.generation <= statsReset.generation) return this
+        return copy(statsReset = reset, stats = emptyMap(), cursors = cursors.mapValues { (_, cursor) ->
+            val activeAtClear = reset.clearedAtEpochMillis - cursor.timestamp in 0..MAX_ACTIVE_READING_GAP_MS
+            cursor.copy(timestamp = if (activeAtClear) reset.clearedAtEpochMillis else cursor.timestamp, restartStats = true)
+        })
+    }
+
     private fun enqueue(work: MediaLibraryWorkSnapshot, position: MediaLibraryPosition) {
+        val reset = library?.readingStatsReset ?: return
         val readAtEpochMillis = position.updatedAtEpochMillis
         val reading = LibraryReading(work, position)
         val day = Instant.fromEpochMilliseconds(readAtEpochMillis)
             .toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
-        libraryQueue.update { queue ->
+        libraryQueue.update { queued ->
+            val queue = queued.withStatsReset(reset)
             val key = work.key
             if (!queue.open || (queue.readings[key]?.position?.updatedAtEpochMillis ?: -1L) > readAtEpochMillis) queue
             else {
@@ -152,14 +164,16 @@ class ReaderExperienceStore(
                 val previous = queue.cursors[key]
                 val nextCursors: Map<MediaLibraryWorkKey, ActivityCursor>
                 val nextStats: Map<Pair<String, MediaKind>, StatDelta>
-                if (previous != null && readAtEpochMillis < previous.timestamp) {
+                // Late pre-clear samples still save their position, but cannot restart old statistics.
+                val beforeStatsReset = queue.statsReset.generation > 0L && readAtEpochMillis <= queue.statsReset.clearedAtEpochMillis
+                if (previous != null && readAtEpochMillis < previous.timestamp || beforeStatsReset) {
                     nextCursors = queue.cursors
                     nextStats = queue.stats
                 } else {
                     val gap = if (previous == null) -1L else readAtEpochMillis - previous.timestamp
                     val durationDelta = if (gap in 1..MAX_ACTIVE_READING_GAP_MS) gap else 0L
-                    val sessionDelta = if (previous == null || gap > MAX_ACTIVE_READING_GAP_MS) 1 else 0
-                    val chapterDelta = if (previous == null || previous.chapterId != position.chapterId) 1 else 0
+                    val sessionDelta = if (previous == null || previous.restartStats || gap > MAX_ACTIVE_READING_GAP_MS) 1 else 0
+                    val chapterDelta = if (previous == null || previous.restartStats || previous.chapterId != position.chapterId) 1 else 0
                     val cursors = queue.cursors + (key to ActivityCursor(readAtEpochMillis, position.chapterId))
                     nextCursors = if (cursors.size <= ReaderProgressLimits.MAX_ENTRIES) cursors else
                         cursors - cursors.minBy { it.value.timestamp }.key
@@ -262,7 +276,9 @@ class ReaderExperienceStore(
     }
 
     private suspend fun commitReadingStats(store: MediaLibraryStore) {
-        val snapshot = libraryQueue.value.stats
+        libraryQueue.update { it.withStatsReset(store.readingStatsReset) }
+        val batch = libraryQueue.value
+        val snapshot = batch.stats
         if (snapshot.isEmpty()) return
         for ((statKey, delta) in snapshot) {
             withContext(NonCancellable) {
@@ -273,8 +289,12 @@ class ReaderExperienceStore(
                     chaptersDelta = delta.chaptersCompleted,
                     sessionsDelta = delta.sessionsCount,
                     updatedAtEpochMillis = delta.updatedAtEpochMillis,
+                    resetGeneration = batch.statsReset.generation,
                 )
-                libraryQueue.update { queue ->
+                libraryQueue.update { queued ->
+                    val queue = queued.withStatsReset(store.readingStatsReset)
+                    // A completed old write must never subtract activity accumulated after a clear.
+                    if (queue.statsReset.generation != batch.statsReset.generation) return@update queue
                     val current = queue.stats[statKey] ?: return@update queue
                     val remainingDuration = (current.durationMillis - delta.durationMillis).coerceAtLeast(0L)
                     val remainingChapters = (current.chaptersCompleted - delta.chaptersCompleted).coerceAtLeast(0)

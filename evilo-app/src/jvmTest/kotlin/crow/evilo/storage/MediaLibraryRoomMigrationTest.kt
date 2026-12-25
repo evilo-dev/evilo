@@ -371,6 +371,25 @@ class MediaLibraryRoomMigrationTest {
                 assertTrue(library.categories().first().isEmpty())
                 // Deleting a category keeps the favorite itself.
                 assertEquals(1, library.favorites(MediaKind.MANGA).first().size)
+                val oldStatsGeneration = library.readingStatsReset.generation
+                library.clearReadingStats()
+                assertTrue(library.readingStats().first().isEmpty())
+                assertEquals(oldStatsGeneration + 1L, library.readingStatsReset.generation)
+                library.recordReadingActivity("2026-12-19", MediaKind.MANGA, 5000L, updatedAtEpochMillis = 4000L,
+                    resetGeneration = oldStatsGeneration)
+                assertTrue(library.readingStats().first().isEmpty(), "An old queued generation must not restore Room statistics.")
+                library.recordReadingActivity("2026-12-19", MediaKind.MANGA, 2500L, chaptersDelta = 1, sessionsDelta = 1,
+                    updatedAtEpochMillis = 4000L, resetGeneration = library.readingStatsReset.generation)
+                assertEquals(2500L, library.readingStats().first().single().durationMillis)
+                assertEquals(2, library.position(mangaKey).first()?.imageIndex)
+                val currentStatsGeneration = library.readingStatsReset.generation
+                library.clearReadingStats()
+                library.recordReadingActivity("2026-12-19", MediaKind.MANGA, 9000L, updatedAtEpochMillis = 5000L,
+                    resetGeneration = currentStatsGeneration)
+                assertTrue(library.readingStats().first().isEmpty())
+                // Immediate writes remain compatible after a reset; no schema fields are added for runtime generations.
+                library.recordReadingActivity("2026-12-19", MediaKind.MANGA, 300L, updatedAtEpochMillis = 5500L)
+                assertEquals(300L, library.readingStats().first().single().durationMillis)
                 library.clearReadingStats()
                 assertTrue(library.readingStats().first().isEmpty())
             } finally {

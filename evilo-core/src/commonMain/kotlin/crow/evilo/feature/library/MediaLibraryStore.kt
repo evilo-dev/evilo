@@ -261,6 +261,10 @@ interface MediaLibraryStore {
 
     fun readingStats(limitDays: Int = 90): Flow<List<DailyReadingStat>> = flowOf(emptyList())
 
+    /** Published synchronously after a successful clear on this store instance. */
+    val readingStatsReset: ReadingStatsReset get() = ReadingStatsReset.Initial
+
+    /** Immediate updates retain this signature; buffered producers must pass a captured reset generation. */
     suspend fun recordReadingActivity(
         day: String,
         kind: MediaKind,
@@ -270,6 +274,22 @@ interface MediaLibraryStore {
         updatedAtEpochMillis: Long,
     ) = Unit
 
+    /** Queued producers capture this store's generation when activity is observed; real stores check it under the clear/write lock. */
+    suspend fun recordReadingActivity(
+        day: String,
+        kind: MediaKind,
+        durationDeltaMillis: Long,
+        chaptersDelta: Int = 0,
+        sessionsDelta: Int = 0,
+        updatedAtEpochMillis: Long,
+        resetGeneration: Long,
+    ) {
+        if (readingStatsReset.generation == resetGeneration) {
+            recordReadingActivity(day, kind, durationDeltaMillis, chaptersDelta, sessionsDelta, updatedAtEpochMillis)
+        }
+    }
+
+    /** Implementations reject stale queued generations atomically with their statistics writes. */
     suspend fun clearReadingStats() = Unit
 
     suspend fun exportLibraryData(): MediaLibraryExportData = MediaLibraryExportData()

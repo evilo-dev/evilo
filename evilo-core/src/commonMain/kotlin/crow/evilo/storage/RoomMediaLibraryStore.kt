@@ -12,6 +12,7 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import crow.evilo.feature.library.BackupRestoreMode
 import crow.evilo.feature.library.DailyReadingStat
+import crow.evilo.feature.library.ReadingStatsReset
 import crow.evilo.feature.library.MEDIA_LIBRARY_MAX_SAFE_INTEGER
 import crow.evilo.feature.library.MediaLibraryBookmark
 import crow.evilo.feature.library.MediaLibraryCategory
@@ -32,7 +33,12 @@ import crow.evilo.feature.library.mediaLibraryEpochMillis
 import crow.evilo.feature.reader.ReaderReadingProgress
 import crow.evilo.model.MediaKind
 import kotlin.time.Clock
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -774,15 +780,21 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
             .distinctUntilChanged()
     }
 
-    @Transaction
-    override suspend fun recordReadingActivity(
-        day: String,
-        kind: MediaKind,
-        durationDeltaMillis: Long,
-        chaptersDelta: Int,
-        sessionsDelta: Int,
-        updatedAtEpochMillis: Long,
-    ) {
+    private val statsOperations = Mutex()
+    private val statsReset = MutableStateFlow(ReadingStatsReset.Initial)
+    override val readingStatsReset: ReadingStatsReset get() = statsReset.value
+
+    override suspend fun recordReadingActivity(day: String, kind: MediaKind, durationDeltaMillis: Long,
+        chaptersDelta: Int, sessionsDelta: Int, updatedAtEpochMillis: Long) =
+        recordActivity(day, kind, durationDeltaMillis, chaptersDelta, sessionsDelta, updatedAtEpochMillis, null)
+
+    override suspend fun recordReadingActivity(day: String, kind: MediaKind, durationDeltaMillis: Long,
+        chaptersDelta: Int, sessionsDelta: Int, updatedAtEpochMillis: Long, resetGeneration: Long) =
+        recordActivity(day, kind, durationDeltaMillis, chaptersDelta, sessionsDelta, updatedAtEpochMillis, resetGeneration)
+
+    private suspend fun recordActivity(day: String, kind: MediaKind, durationDeltaMillis: Long,
+        chaptersDelta: Int, sessionsDelta: Int, updatedAtEpochMillis: Long, resetGeneration: Long?) = statsOperations.withLock {
+        if (resetGeneration != null && resetGeneration != statsReset.value.generation) return@withLock
         require(
             mediaLibraryDayKey(day) &&
                 durationDeltaMillis in 0..MEDIA_LIBRARY_MAX_SAFE_INTEGER &&
@@ -790,13 +802,18 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
                 sessionsDelta >= 0 &&
                 mediaLibraryEpochMillis(updatedAtEpochMillis),
         ) { "Invalid reading activity increment." }
-        if (durationDeltaMillis == 0L && chaptersDelta == 0 && sessionsDelta == 0) return
+        if (durationDeltaMillis == 0L && chaptersDelta == 0 && sessionsDelta == 0) return@withLock
         upsertReadingStatDelta(day, kind.name, durationDeltaMillis, chaptersDelta, sessionsDelta, updatedAtEpochMillis)
     }
 
-    @Transaction
-    override suspend fun clearReadingStats() {
-        deleteAllReadingStats()
+    override suspend fun clearReadingStats() = statsOperations.withLock {
+        val nextReset = ReadingStatsReset(statsReset.value.generation + 1L, libraryNow(Clock.System))
+        // Generated write queries already commit in transactions. Keep the lock outside them,
+        // and finish deletion plus reset publication together once the clear has started.
+        withContext(NonCancellable) {
+            deleteAllReadingStats()
+            statsReset.value = nextReset
+        }
     }
 
     @Transaction

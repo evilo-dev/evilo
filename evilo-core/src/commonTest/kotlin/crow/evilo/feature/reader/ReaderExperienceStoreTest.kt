@@ -11,6 +11,7 @@ import crow.evilo.model.MediaKind
 import crow.evilo.storage.MemoryMediaLibraryStore
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -213,6 +214,187 @@ class ReaderExperienceStoreTest {
             assertEquals(true, position?.videoCompleted)
             assertEquals(2000L, position?.videoPositionMs)
         } finally { store.close() }
+    }
+
+    @Test
+    fun clearingStatsBeforeFlushDoesNotRestoreQueuedActivityOrDeleteReadingPositions() = runTest {
+        val clock = StatsClock(2500L)
+        val library = MemoryMediaLibraryStore(clock)
+        val store = ReaderExperienceStore(Repository(), this, library = library)
+        val work = libraryWork(MediaKind.MANGA)
+        try {
+            store.recordReading(work, "chapter", 1000L, imageIndex = 1)
+            store.recordReading(work, "chapter", 2000L, imageIndex = 2)
+            library.clearReadingStats()
+            store.flushLibraryWrites()
+            runCurrent()
+            val stats = library.readingStats().first()
+            assertTrue(stats.isEmpty(), "Pre-clear pending activity was written back: $stats")
+            assertEquals(2, library.position(work.key).first()?.imageIndex)
+            assertEquals(2000L, library.history().first().single().readAtEpochMillis)
+        } finally { store.close() }
+        assertTrue(library.readingStats().first().isEmpty())
+    }
+
+    @Test
+    fun clearingStatsBeforeShutdownDiscardsQueuedStatsButStillSavesTheLastViewport() = runTest {
+        val library = MemoryMediaLibraryStore(StatsClock(2500L))
+        val store = ReaderExperienceStore(Repository(), this, library = library)
+        val work = libraryWork(MediaKind.NOVEL)
+        try {
+            store.recordReading(work, "chapter", 1000L, textCharacter = 1)
+            store.recordReading(work, "chapter", 2000L, textCharacter = 20)
+            library.clearReadingStats()
+            store.close()
+            assertTrue(library.readingStats().first().isEmpty(), "Shutdown must not resurrect pre-clear statistics.")
+            assertEquals(20, library.position(work.key).first()?.textCharacter)
+            assertEquals(2000L, library.history().first().single().readAtEpochMillis)
+        } finally { store.close() }
+    }
+
+    @Test
+    fun clearingStatsDropsFailedDeltasAndRestartsSessionChapterAndDurationCounts() = runTest {
+        val clock = StatsClock(2500L)
+        val library = MemoryMediaLibraryStore(clock)
+        var failStats = true
+        val failing = object : MediaLibraryStore by library {
+            override suspend fun recordReadingActivity(day: String, kind: MediaKind, durationDeltaMillis: Long,
+                chaptersDelta: Int, sessionsDelta: Int, updatedAtEpochMillis: Long, resetGeneration: Long) {
+                if (failStats) error("Stats fixture write failed.")
+                library.recordReadingActivity(day, kind, durationDeltaMillis, chaptersDelta, sessionsDelta, updatedAtEpochMillis, resetGeneration)
+            }
+        }
+        val store = ReaderExperienceStore(Repository(), this, library = failing)
+        val work = libraryWork(MediaKind.MANGA)
+        try {
+            store.recordReading(work, "chapter", 1000L, imageIndex = 1)
+            store.recordReading(work, "chapter", 2000L, imageIndex = 2)
+            store.flushLibraryWrites()
+            runCurrent()
+            assertTrue(store.state.value.libraryWriteError)
+            library.clearReadingStats()
+            failStats = false
+            store.flushLibraryWrites()
+            runCurrent()
+            assertTrue(library.readingStats().first().isEmpty(), "Retried pre-clear activity must be discarded.")
+            assertFalse(store.state.value.libraryWriteError)
+            store.recordReading(work, "chapter", 3000L, imageIndex = 3)
+            store.flushLibraryWrites()
+            runCurrent()
+            val stats = library.readingStats().first().single()
+            assertEquals(500L, stats.durationMillis, "Only time since the clear at 2500ms may be counted.")
+            assertEquals(1, stats.chaptersCompleted)
+            assertEquals(1, stats.sessionsCount)
+            assertEquals(3, library.position(work.key).first()?.imageIndex)
+        } finally { failStats = false; store.close() }
+    }
+
+    @Test
+    fun anInflightPreClearWriteCannotRestoreOldStatsOrConsumeNewQueuedActivity() = runTest {
+        val library = MemoryMediaLibraryStore(StatsClock(2500L))
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val delayed = object : MediaLibraryStore by library {
+            override suspend fun recordReadingActivity(day: String, kind: MediaKind, durationDeltaMillis: Long,
+                chaptersDelta: Int, sessionsDelta: Int, updatedAtEpochMillis: Long, resetGeneration: Long) {
+                if (!release.isCompleted) {
+                    entered.complete(Unit)
+                    release.await()
+                }
+                library.recordReadingActivity(day, kind, durationDeltaMillis, chaptersDelta, sessionsDelta, updatedAtEpochMillis, resetGeneration)
+            }
+        }
+        val store = ReaderExperienceStore(Repository(), this, library = delayed)
+        val work = libraryWork(MediaKind.MANGA)
+        try {
+            store.recordReading(work, "chapter", 1000L, imageIndex = 1)
+            store.recordReading(work, "chapter", 2000L, imageIndex = 2)
+            store.flushLibraryWrites()
+            runCurrent()
+            assertTrue(entered.isCompleted, "The old write must be in flight before clearing.")
+            library.clearReadingStats()
+            store.recordReading(work, "chapter", 3000L, imageIndex = 3)
+            store.flushLibraryWrites()
+            release.complete(Unit)
+            runCurrent()
+            val stats = library.readingStats().first().single()
+            assertEquals(500L, stats.durationMillis, "An old completion must neither restore old time nor subtract the new delta.")
+            assertEquals(1, stats.chaptersCompleted)
+            assertEquals(1, stats.sessionsCount)
+            assertEquals(3, library.position(work.key).first()?.imageIndex)
+        } finally { release.complete(Unit); store.close() }
+    }
+
+    @Test
+    fun clearingStatsDoesNotChargeIdleTimeBeforeTheNextReadingSession() = runTest {
+        val library = MemoryMediaLibraryStore(StatsClock(200_000L))
+        val store = ReaderExperienceStore(Repository(), this, library = library)
+        val work = libraryWork(MediaKind.MANGA)
+        try {
+            store.recordReading(work, "chapter", 1000L, imageIndex = 1)
+            library.clearReadingStats()
+            store.recordReading(work, "chapter", 200_100L, imageIndex = 2)
+            store.flushLibraryWrites()
+            runCurrent()
+            val stats = library.readingStats().first().single()
+            assertEquals(0L, stats.durationMillis)
+            assertEquals(1, stats.chaptersCompleted)
+            assertEquals(1, stats.sessionsCount)
+        } finally { store.close() }
+    }
+
+    @Test
+    fun repeatedStatsClearsResetAllMediaKindsWithoutDeletingTheirPositions() = runTest {
+        val clock = StatsClock(2500L)
+        val library = MemoryMediaLibraryStore(clock)
+        val store = ReaderExperienceStore(Repository(), this, library = library)
+        val manga = libraryWork(MediaKind.MANGA)
+        val novel = libraryWork(MediaKind.NOVEL)
+        try {
+            store.recordReading(manga, "manga", 1000L, imageIndex = 1)
+            store.recordReading(novel, "novel", 1100L, textCharacter = 1)
+            library.clearReadingStats()
+            store.recordReading(manga, "manga", 3000L, imageIndex = 2)
+            store.recordReading(novel, "novel", 3000L, textCharacter = 2)
+            store.flushLibraryWrites()
+            runCurrent()
+            val first = library.readingStats().first()
+            assertEquals(setOf(MediaKind.MANGA, MediaKind.NOVEL), first.map { it.kind }.toSet())
+            assertTrue(first.all { it.durationMillis == 500L && it.chaptersCompleted == 1 && it.sessionsCount == 1 })
+            clock.millis = 3500L
+            library.clearReadingStats()
+            store.recordReading(manga, "manga", 4000L, imageIndex = 3)
+            store.flushLibraryWrites()
+            runCurrent()
+            val second = library.readingStats().first().single()
+            assertEquals(MediaKind.MANGA, second.kind)
+            assertEquals(500L, second.durationMillis)
+            assertEquals(1, second.sessionsCount)
+            assertEquals(2, library.position(novel.key).first()?.textCharacter)
+            assertEquals(2, library.history().first().size)
+        } finally { store.close() }
+    }
+
+    @Test
+    fun lateSamplesAtOrBeforeTheStatsClearSavePositionsWithoutRecreatingStatistics() = runTest {
+        val library = MemoryMediaLibraryStore(StatsClock(200_000L))
+        val store = ReaderExperienceStore(Repository(), this, library = library)
+        val work = libraryWork(MediaKind.MANGA)
+        try {
+            store.recordReading(work, "chapter", 1000L, imageIndex = 1)
+            library.clearReadingStats()
+            store.recordReading(work, "chapter", 1500L, imageIndex = 2)
+            store.recordReading(work, "chapter", 200_000L, imageIndex = 3)
+            store.flushLibraryWrites()
+            runCurrent()
+            assertTrue(library.readingStats().first().isEmpty())
+            assertEquals(3, library.position(work.key).first()?.imageIndex)
+            assertEquals(200_000L, library.history().first().single().readAtEpochMillis)
+        } finally { store.close() }
+    }
+
+    private class StatsClock(var millis: Long) : Clock {
+        override fun now(): Instant = Instant.fromEpochMilliseconds(millis)
     }
 
     private fun libraryWork(kind: MediaKind) = MediaLibraryWorkSnapshot(
