@@ -117,6 +117,7 @@ class ReaderSettingsTest {
             runCurrent()
             assertEquals(ReaderSettings(), store.state.value.settings)
             assertEquals(ReaderSettings(), repository.readerSettings.value)
+            assertEquals(1L, store.state.value.resetSuccessCount)
             assertFalse(store.state.value.storageError)
             assertFalse(store.state.value.saving)
         } finally { store.close() }
@@ -146,6 +147,52 @@ class ReaderSettingsTest {
         closing.close()
         assertFalse(closing.state.value.saving)
         assertEquals(0, writes)
+    }
+
+    @Test
+    fun resetAcknowledgementsAdvanceOnlyAfterSuccessfulResetCommitsAndAreNotPersisted() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var fail = false
+        val repository = object : ReaderSettingsRepository {
+            override val readerSettings = MutableStateFlow(ReaderSettings(layout = ReaderLayout.PAGED))
+            override suspend fun setReaderSettings(settings: ReaderSettings) {
+                gate.await()
+                if (fail) error("Reset acknowledgement fixture failed.")
+                readerSettings.value = settings
+            }
+        }
+        val store = ReaderSettingsStore(repository, this)
+        try {
+            store.initialize()
+            store.dispatch(ReaderSettingsIntent.ResetDefaults)
+            runCurrent()
+            assertTrue(store.state.value.saving)
+            assertEquals(0L, store.state.value.resetSuccessCount)
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals(1L, store.state.value.resetSuccessCount)
+            store.dispatch(ReaderSettingsIntent.Layout(ReaderLayout.PAGED))
+            runCurrent()
+            assertEquals(1L, store.state.value.resetSuccessCount)
+            fail = true
+            store.dispatch(ReaderSettingsIntent.ResetDefaults)
+            runCurrent()
+            assertEquals(1L, store.state.value.resetSuccessCount)
+            assertEquals(ReaderLayout.PAGED, store.state.value.settings.layout)
+            assertTrue(store.state.value.storageError)
+            fail = false
+            store.dispatch(ReaderSettingsIntent.Reload)
+            runCurrent()
+            store.dispatch(ReaderSettingsIntent.ResetDefaults)
+            runCurrent()
+            assertEquals(2L, store.state.value.resetSuccessCount)
+            val reopened = ReaderSettingsStore(repository, this)
+            try {
+                reopened.initialize()
+                assertEquals(ReaderSettings(), reopened.state.value.settings)
+                assertEquals(0L, reopened.state.value.resetSuccessCount)
+            } finally { reopened.close() }
+        } finally { gate.complete(Unit); store.close() }
     }
 
     @Test

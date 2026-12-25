@@ -23,6 +23,8 @@ data class ReaderSettingsState(
     val storageError: Boolean = false,
     val error: String? = null,
     val workOverrides: List<ReaderWorkOverride> = emptyList(),
+    /** In-memory acknowledgement; only successful ResetDefaults commits increment it. */
+    val resetSuccessCount: Long = 0L,
 ) {
     fun forWork(work: ReaderWorkKey): ReaderSettings = workOverrides.firstOrNull { it.work == work }?.applyTo(settings) ?: settings
 }
@@ -105,7 +107,8 @@ class ReaderSettingsStore(
                     // An in-flight DataStore commit and the published setting must agree at shutdown.
                     withContext(NonCancellable) {
                         repository.setReaderSettings(next)
-                        mutable.update { it.copy(settings = next, storageError = false, error = null) }
+                        mutable.update { it.copy(settings = next, storageError = false, error = null,
+                            resetSuccessCount = if (intent == ReaderSettingsIntent.ResetDefaults) it.resetSuccessCount + 1L else it.resetSuccessCount) }
                     }
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (failure: Exception) { mutable.update { it.copy(storageError = true, error = detail(failure)) } }

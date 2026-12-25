@@ -35,8 +35,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -82,6 +84,17 @@ internal fun ReaderSettingsSheet(
     capabilities: ReaderPlatformCapabilities = rememberReaderPlatformEffects().capabilities,
 ) {
     val active = LocalEviloPageActive.current
+    val toasts = LocalEviloToastState.current
+    val resetDone = stringResource(Res.string.settings_plan_reader_reset_done)
+    var observedResetSuccess by remember { mutableLongStateOf(state.resetSuccessCount) }
+    LaunchedEffect(state.resetSuccessCount, active) {
+        val completed = state.resetSuccessCount
+        if (completed != observedResetSuccess) {
+            val newSuccess = completed > observedResetSuccess
+            observedResetSuccess = completed
+            if (newSuccess && active) toasts.show(resetDone)
+        }
+    }
     MaterialTheme(motionScheme = EviloMotion.SheetScheme) {
         ModalBottomSheet(
             onDismissRequest = onDismiss,
@@ -98,8 +111,6 @@ internal fun ReaderSettingsSheet(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(EviloSpacing.Large),
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraLarge),
             ) {
-                val toasts = LocalEviloToastState.current
-                val resetDone = stringResource(Res.string.settings_plan_reader_reset_done)
                 val canReset = state.initialized && !state.storageError && !state.saving && state.settings != ReaderSettings()
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -109,10 +120,7 @@ internal fun ReaderSettingsSheet(
                     Text(stringResource(Res.string.reader_settings), Modifier.align(Alignment.CenterVertically),
                         style = MaterialTheme.typography.titleLarge)
                     TextButton(
-                        onClick = {
-                            onIntent(ReaderSettingsIntent.ResetDefaults)
-                            toasts.show(resetDone)
-                        },
+                        onClick = { onIntent(ReaderSettingsIntent.ResetDefaults) },
                         enabled = canReset && active,
                     ) {
                         Text(stringResource(Res.string.settings_plan_reader_reset_defaults))
