@@ -1,5 +1,6 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,6 +31,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,13 +87,31 @@ internal fun AnimePlayerSettingsSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
+                    .animateContentSize(EviloMotion.componentSpec())
                     .padding(EviloSpacing.Large),
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
             ) {
-                Text(
-                    text = stringResource(Res.string.anime_player_settings),
-                    style = MaterialTheme.typography.titleLarge,
-                )
+                val canResetPlayback = kotlin.math.abs(controller.playbackSpeed - 1.0f) >= 0.01f ||
+                    controller.scaleMode != VideoScaleMode.FIT
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.anime_player_settings),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    TextButton(
+                        enabled = canResetPlayback,
+                        onClick = {
+                            controller.setSpeed(1.0f)
+                            controller.setScaleMode(VideoScaleMode.FIT)
+                        },
+                    ) {
+                        Text(stringResource(Res.string.settings_plan_reader_reset_defaults))
+                    }
+                }
 
                 // Playback Speed
                 Surface(
@@ -109,7 +130,7 @@ internal fun AnimePlayerSettingsSheet(
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                             verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().selectableGroup(),
                         ) {
                             speeds.forEach { speed ->
                                 val selected = kotlin.math.abs(controller.playbackSpeed - speed) < 0.01f
@@ -168,7 +189,7 @@ internal fun AnimePlayerSettingsSheet(
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().selectableGroup(),
                             ) {
                                 streams.forEachIndexed { idx, stream ->
                                     val selected = idx == activeStreamIndex
