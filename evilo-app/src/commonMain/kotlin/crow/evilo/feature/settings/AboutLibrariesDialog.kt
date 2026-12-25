@@ -1,13 +1,16 @@
 package crow.evilo.feature.settings
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +43,7 @@ import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.HomePage
 import crow.evilo.feature.browse.PluginHomeIntent
 import crow.evilo.feature.browse.PluginHomeState
+import crow.evilo.ui.EviloChangingText
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
@@ -57,6 +61,8 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 private data class LibrariesLoad(val libraries: Libs? = null, val failed: Boolean = false)
+
+private enum class LibrariesPhase { FAILED, LOADING, EMPTY, READY }
 
 internal fun matchesOpenSourceLibrary(library: Library, rawQuery: String): Boolean {
     val needle = rawQuery.trim()
@@ -98,58 +104,109 @@ internal fun AboutLibrariesScreen(state: PluginHomeState, dispatch: (PluginHomeI
     val filteredLibraries = remember(allLibraries, filterQuery) {
         if (filterQuery.isBlank()) allLibraries else allLibraries.filter { matchesOpenSourceLibrary(it, filterQuery) }
     }
+    val phase = when {
+        loaded.failed -> LibrariesPhase.FAILED
+        loaded.libraries == null -> LibrariesPhase.LOADING
+        allLibraries.isEmpty() -> LibrariesPhase.EMPTY
+        else -> LibrariesPhase.READY
+    }
     CompositionLocalProvider(LocalSettingsSearchTarget provides target, LocalSettingsSearchItem provides null) {
-        Column(Modifier.fillMaxSize()) {
-            SettingsSearchAnchor("about.licenses") {
-                Text(stringResource(Res.string.settings_experience_open_source_summary), Modifier.padding(EviloLayout.PagePadding),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            when {
-                loaded.failed -> EviloRetryState(stringResource(Res.string.settings_plan_libraries_error_title),
-                    stringResource(Res.string.settings_plan_libraries_error_hint), { if (active) reload++ }, Modifier.weight(1f))
-                loaded.libraries == null -> EviloLoadingState(stringResource(Res.string.settings_experience_libraries_loading), Modifier.weight(1f))
-                allLibraries.isEmpty() -> EviloEmptyState(EviloIcons.Book,
-                    stringResource(Res.string.settings_plan_libraries_empty_title), stringResource(Res.string.settings_plan_libraries_empty_hint), Modifier.weight(1f)) { }
-                else -> {
-                    EviloSearchField(
-                        value = filterQuery,
-                        onValueChange = { filterQuery = it },
-                        hint = stringResource(Res.string.settings_plan_libraries_search_hint),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = EviloLayout.PagePadding),
-                        enabled = active,
-                        showHistory = false,
-                    )
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val horizontalPadding = settingsHorizontalPadding(maxWidth, EviloLayout.ReaderMaxWidth)
+            val verticalPadding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+            Column(Modifier.fillMaxSize()) {
+                SettingsSearchAnchor("about.licenses") {
                     Text(
-                        text = if (filterQuery.isNotBlank()) {
-                            stringResource(Res.string.settings_plan_libraries_filtered_count, filteredLibraries.size, allLibraries.size)
-                        } else {
-                            stringResource(Res.string.settings_plan_libraries_count, allLibraries.size)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
+                        stringResource(Res.string.settings_experience_open_source_summary),
+                        Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = verticalPadding),
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = EviloLayout.PagePadding, vertical = EviloSpacing.Small),
                     )
-                    if (filteredLibraries.isEmpty()) {
-                        Box(Modifier.weight(1f).fillMaxWidth().padding(EviloLayout.PagePadding), contentAlignment = Alignment.Center) {
-                            EviloEmptyState(
-                                icon = EviloIcons.Search,
-                                title = stringResource(Res.string.settings_plan_libraries_no_match_title),
-                                description = stringResource(Res.string.settings_plan_libraries_no_match_hint, filterQuery.trim()),
-                            ) {
-                                OutlinedButton(enabled = active, onClick = { filterQuery = "" }) {
-                                    Text(stringResource(Res.string.home_clear_filters))
-                                }
+                }
+                AnimatedContent(
+                    targetState = phase,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    transitionSpec = { fadeIn(EviloMotion.componentSpec()) togetherWith fadeOut(EviloMotion.exitSpec()) },
+                    label = "about-libraries-phase",
+                ) { currentPhase ->
+                    when (currentPhase) {
+                        LibrariesPhase.FAILED -> EviloRetryState(
+                            stringResource(Res.string.settings_plan_libraries_error_title),
+                            stringResource(Res.string.settings_plan_libraries_error_hint),
+                            { if (active) reload++ },
+                            Modifier.fillMaxSize(),
+                        )
+                        LibrariesPhase.LOADING -> EviloLoadingState(
+                            stringResource(Res.string.settings_experience_libraries_loading),
+                            Modifier.fillMaxSize(),
+                        )
+                        LibrariesPhase.EMPTY -> EviloEmptyState(
+                            EviloIcons.Book,
+                            stringResource(Res.string.settings_plan_libraries_empty_title),
+                            stringResource(Res.string.settings_plan_libraries_empty_hint),
+                            Modifier.fillMaxSize(),
+                        ) { }
+                        LibrariesPhase.READY -> {
+                            val listState = rememberSettingsListState(emptyList())
+                            val countText = if (filterQuery.isNotBlank()) {
+                                stringResource(Res.string.settings_plan_libraries_filtered_count, filteredLibraries.size, allLibraries.size)
+                            } else {
+                                stringResource(Res.string.settings_plan_libraries_count, allLibraries.size)
                             }
-                        }
-                    } else {
-                        LazyColumn(
-                            Modifier.weight(1f).fillMaxWidth(),
-                            state = rememberSettingsListState(emptyList()),
-                            contentPadding = PaddingValues(horizontal = EviloLayout.PagePadding, vertical = EviloSpacing.Small),
-                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
-                        ) {
-                            items(filteredLibraries, key = { it.uniqueId }) { library ->
-                                OpenSourceLibrary(library, ::open, Modifier.animateItem())
+                            Column(Modifier.fillMaxSize()) {
+                                EviloSearchField(
+                                    value = filterQuery,
+                                    onValueChange = { filterQuery = it },
+                                    hint = stringResource(Res.string.settings_plan_libraries_search_hint),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
+                                    enabled = active,
+                                    showHistory = false,
+                                )
+                                EviloChangingText(
+                                    text = countText,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = EviloSpacing.Small),
+                                )
+                                AnimatedContent(
+                                    targetState = filteredLibraries.isEmpty(),
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    transitionSpec = { fadeIn(EviloMotion.componentSpec()) togetherWith fadeOut(EviloMotion.exitSpec()) },
+                                    label = "about-libraries-filter-phase",
+                                ) { noMatch ->
+                                    if (noMatch) {
+                                        Box(
+                                            Modifier.fillMaxSize().padding(horizontal = horizontalPadding, vertical = verticalPadding),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            EviloEmptyState(
+                                                icon = EviloIcons.Search,
+                                                title = stringResource(Res.string.settings_plan_libraries_no_match_title),
+                                                description = stringResource(Res.string.settings_plan_libraries_no_match_hint, filterQuery.trim()),
+                                            ) {
+                                                OutlinedButton(enabled = active, onClick = { filterQuery = "" }) {
+                                                    Text(stringResource(Res.string.home_clear_filters))
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        LazyColumn(
+                                            Modifier.fillMaxSize(),
+                                            state = listState,
+                                            contentPadding = PaddingValues(
+                                                start = horizontalPadding,
+                                                end = horizontalPadding,
+                                                top = EviloSpacing.Small,
+                                                bottom = verticalPadding,
+                                            ),
+                                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                                        ) {
+                                            items(filteredLibraries, key = { it.uniqueId }) { library ->
+                                                OpenSourceLibrary(library, ::open, Modifier.animateItem())
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
