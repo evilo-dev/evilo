@@ -37,6 +37,7 @@
     <string name="home_empty_description">可以添加 JSON 源、刷新订阅，或切换其他内容类型。</string>
     <string name="home_add_source">添加 JSON 源</string>
     <string name="home_error">操作失败</string>
+    <string name="dialog_close">关闭对话框</string>
     <string name="home_dismiss">关闭提示</string>
     <string name="home_cancel">取消</string>
     <string name="plugin_overseas">海外</string>
@@ -75,6 +76,9 @@
     <string name="source_title">插件源</string>
     <string name="source_subtitle">订阅源管理</string>
     <string name="source_catalog_subtitle">插件目录</string>
+    <string name="source_search_results">搜索结果</string>
+    <string name="source_filtered_results">筛选结果</string>
+    <string name="source_clear_filters_short">清除筛选</string>
     <string name="source_description">填写返回插件目录 JSON 的地址即可订阅，文件名没有限制。插件源不能修改 App 信任的签名公钥。</string>
     <string name="source_url">JSON 插件源地址</string>
     <string name="source_add">订阅</string>
@@ -131,6 +135,7 @@
     <string name="library_title">书架</string>
     <string name="library_empty_title">书架为空</string>
     <string name="library_empty_description">已保存的漫画会显示在这里。</string>
+    <string name="browse_search_plugins">搜索插件</string>
     <string name="browse_search_installed">搜索已安装插件</string>
     <string name="browse_pending_source">待选择来源</string>
     <string name="browse_filter_source">按插件源筛选</string>

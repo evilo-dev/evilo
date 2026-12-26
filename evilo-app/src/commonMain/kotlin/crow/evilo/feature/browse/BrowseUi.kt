@@ -15,6 +15,9 @@ import crow.evilo.app.PluginLoadPhase
 import crow.evilo.app.LocalAppDiagnostics
 import org.jetbrains.compose.resources.stringResource
 
+/** Film/TV is retired from selection; keep MediaKind.FILM for stored data and legacy plugins. */
+internal val selectableMediaKinds = listOf(MediaKind.MANGA, MediaKind.NOVEL, MediaKind.ANIME)
+
 @Composable
 fun mediaKindLabel(kind: MediaKind): String = stringResource(when (kind) {
     MediaKind.MANGA -> Res.string.kind_manga

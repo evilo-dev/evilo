@@ -684,11 +684,17 @@
   <!-- Retained-Exit AlertDialog -->
   <div id="demo-dialog" class="ev-backdrop" role="alertdialog" aria-modal="true" aria-hidden="true">
     <div class="ev-dialog-card">
-      <h3 class="ev-section-title" style="margin-bottom:8px;">AlertDialog · 28dp</h3>
-      <p class="ev-section-sub" style="margin:0 0 20px;" data-zh="28dp 超大圆角、24% 遮罩、主体支持 animateContentSize；关闭时平滑缩放到 0.94 并淡出，支持 Escape 关闭。" data-en="28dp corners, 24% scrim, smooth 0.94 scale+fade exit, and Escape dismissal.">28dp 超大圆角、24% 遮罩、主体支持 animateContentSize；关闭时平滑缩放到 0.94 并淡出，支持 Escape 关闭。</p>
-      <div class="ev-btn-row" style="justify-content:flex-end;">
-        <button id="dialog-cancel-btn" class="ev-btn ev-btn-text" type="button" data-zh="取消" data-en="Cancel">取消</button>
-        <button id="dialog-confirm-btn" class="ev-btn ev-btn-primary" type="button" data-zh="确认" data-en="Confirm">确认</button>
+      <div class="ev-dialog-header">
+        <span class="ev-dialog-icon is-danger" aria-hidden="true"><span data-ev-icon="Delete" data-ev-size="18"></span></span>
+        <h3 class="ev-dialog-title" data-zh="移除此插件源？" data-en="Remove this source?">移除此插件源？</h3>
+        <button id="dialog-close-btn" class="ev-dialog-close" type="button" aria-label="Close dialog"><span data-ev-icon="Close" data-ev-size="18"></span></button>
+      </div>
+      <div class="ev-dialog-body">
+        <p data-zh="会移除订阅和该源的插件安装记录，保留插件独立存储数据。关闭时平滑退回并淡出。" data-en="Removes the subscription and its installation records while keeping private plugin data. Closing eases out and fades.">会移除订阅和该源的插件安装记录，保留插件独立存储数据。关闭时平滑退回并淡出。</p>
+      </div>
+      <div class="ev-dialog-footer">
+        <button id="dialog-cancel-btn" class="ev-btn ev-btn-outlined" type="button" data-zh="取消" data-en="Cancel">取消</button>
+        <button id="dialog-confirm-btn" class="ev-btn ev-btn-danger" type="button" data-zh="移除" data-en="Remove">移除</button>
       </div>
     </div>
   </div>

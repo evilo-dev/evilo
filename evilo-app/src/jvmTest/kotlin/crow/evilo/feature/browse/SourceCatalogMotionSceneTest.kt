@@ -35,8 +35,15 @@ import crow.evilo.plugin.catalog.PluginAuthor
 import crow.evilo.plugin.catalog.PluginCatalog
 import crow.evilo.plugin.catalog.PluginRelease
 import crow.evilo.plugin.catalog.PluginRepositoryState
+import crow.evilo.search.SearchHistory
+import crow.evilo.search.SearchHistoryScope
+import crow.evilo.search.SearchHistoryStore
+import crow.evilo.storage.EviloPreferences
+import crow.evilo.storage.EviloPreferencesRepository
+import crow.evilo.storage.MemoryDataStore
 import crow.evilo.ui.EviloTheme
 import crow.evilo.ui.EviloToastState
+import crow.evilo.ui.LocalEviloSearchHistory
 import crow.evilo.ui.LocalEviloToastState
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -50,6 +57,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
@@ -92,7 +100,9 @@ class SourceCatalogMotionSceneTest {
                 assertEquals(settled.background, settled.points[2], "Removed entries must leave no residue.")
 
                 fixture.settle()
-                assertTrue(fixture.scene.hasText("2 matching plugins"), "The result count row must reveal after filtering.")
+                assertTrue(fixture.scene.hasText("Filtered results"), "The result section head must reveal after filtering.")
+                assertTrue(fixture.scene.hasText("2"), "The result section head must show the matching count.")
+                assertTrue(fixture.scene.hasText("Clear filters"))
                 assertTrue(fixture.scene.hasText("Alpha Reader"))
                 assertFalse(fixture.scene.hasText("Delta Novel"), "Non-installed entries must unmount after the filter settles.")
             } finally {
@@ -120,13 +130,64 @@ class SourceCatalogMotionSceneTest {
 
             val clear = fixture.scene.nodes().first { node ->
                 node.config.getOrNull(SemanticsActions.OnClick) != null &&
-                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Clear search and filters" } == true
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Clear filters" } == true
             }
             fixture.tap(clear)
             fixture.settle()
             assertTrue(fixture.scene.hasText("Delta Novel"), "Clearing filters must restore the catalog.")
             assertTrue(fixture.scene.hasText("Hidden NSFW plugins: 1"))
             assertFalse(fixture.scene.hasText("No plugins in this source for the current filters"))
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun searchHistoryStaysBelowFiltersHidesForQueriesAndClearingAnimatesLayout() = runTest {
+        val fixture = Fixture(this, width = 390, installedCount = 2)
+        try {
+            fixture.settle()
+            assertTrue(fixture.scene.hasText("Search history"), "Empty queries show recent searches below the filter.")
+            val filterBefore = fixture.scene.node(Role.RadioButton, "All plugins").boundsInRoot
+            val historyTitle = fixture.scene.nodeText("Search history").boundsInRoot
+            val noticeBefore = fixture.scene.nodeText("Hidden NSFW plugins: 1").boundsInRoot
+            assertTrue(filterBefore.bottom <= historyTitle.top, "Search history sits below the All/Installed filter.")
+            assertTrue(historyTitle.bottom <= noticeBefore.top)
+
+            fixture.tap(fixture.scene.nodeText("Alpha"))
+            fixture.settle()
+            assertFalse(fixture.scene.hasText("Search history"), "Typing or picking a query hides search history.")
+            assertTrue(fixture.scene.hasText("Search results"))
+            assertTrue(fixture.scene.hasText("1"))
+            assertTrue(fixture.scene.hasText("Clear filters"))
+            assertTrue(fixture.scene.hasText("Alpha Reader"))
+            assertFalse(fixture.scene.hasText("Delta Novel"))
+            val filter = fixture.scene.node(Role.RadioButton, "All plugins").boundsInRoot
+            val notice = fixture.scene.nodeText("Hidden NSFW plugins: 1").boundsInRoot
+            val resultTitle = fixture.scene.nodeText("Search results").boundsInRoot
+            val card = fixture.scene.nodeText("Alpha Reader").boundsInRoot
+            assertEquals(filterBefore.top, filter.top, 0.5f)
+            assertTrue(notice.top < noticeBefore.top, "Collapsed history pulls the notice up smoothly.")
+            assertTrue(filter.top < notice.top && notice.top < resultTitle.top && resultTitle.top < card.top,
+                "Controls, notice, result section head, and cards keep a clear top-to-bottom order.")
+
+            val clear = fixture.scene.nodes().first { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Clear search" } == true
+            }
+            fixture.tap(clear)
+            fixture.advance(112)
+            val midNoticeTop = fixture.scene.nodeText("Hidden NSFW plugins: 1").boundsInRoot.top
+            fixture.settle()
+            assertTrue(fixture.scene.hasText("Search history"), "Clearing restores recent searches below the filter.")
+            assertTrue(fixture.scene.hasText("Alpha Reader"))
+            assertTrue(fixture.scene.hasText("Delta Novel"))
+            assertFalse(fixture.scene.hasText("Search results"))
+            assertEquals(filterBefore.top, fixture.scene.node(Role.RadioButton, "All plugins").boundsInRoot.top, 0.5f)
+            val settledNoticeTop = fixture.scene.nodeText("Hidden NSFW plugins: 1").boundsInRoot.top
+            assertEquals(noticeBefore.top, settledNoticeTop, 0.5f)
+            assertTrue(midNoticeTop > notice.top && midNoticeTop < settledNoticeTop,
+                "Clearing reaches the previous layout through an intermediate animated position instead of jumping.")
         } finally {
             fixture.close()
         }
@@ -140,6 +201,12 @@ class SourceCatalogMotionSceneTest {
         installedCount: Int,
     ) {
         private val sourceId = "demo"
+        private val historyRepository = EviloPreferencesRepository(MemoryDataStore(EviloPreferences(
+            searchHistories = listOf(SearchHistory(SearchHistoryScope.SourceCatalog(sourceId),
+                listOf("Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta"))))))
+        private val history = SearchHistoryStore(historyRepository, scope.backgroundScope).also { store ->
+            scope.backgroundScope.launch { store.initialize() }
+        }
         private val subscription = CatalogSubscription(sourceId, "https://plugins.example.com/catalog.json")
         private val release = PluginRelease(
             version = "1.0.0", versionCode = 1, kinds = setOf(MediaKind.MANGA), languages = listOf("en"),
@@ -169,7 +236,7 @@ class SourceCatalogMotionSceneTest {
         )
         val scene = ImageComposeScene(width, 760, coroutineContext = scope.backgroundScope.coroutineContext) {
             EviloTheme(darkTheme = false) {
-                CompositionLocalProvider(LocalEviloToastState provides toasts) {
+                CompositionLocalProvider(LocalEviloToastState provides toasts, LocalEviloSearchHistory provides history) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         SourceCatalogScreen(state, sourceId, images) { intent ->
                             when (intent) {
@@ -227,6 +294,18 @@ class SourceCatalogMotionSceneTest {
             scene.render(scope.testScheduler.currentTime * 1_000_000L).close()
             scene.sendPointerEvent(PointerEventType.Release, center)
             scope.runCurrent()
+        }
+
+        fun advance(elapsedMs: Long) {
+            var remaining = elapsedMs
+            while (remaining > 0L) {
+                val chunk = minOf(16L, remaining)
+                scope.advanceTimeBy(chunk)
+                scope.runCurrent()
+                scene.render(scope.testScheduler.currentTime * 1_000_000L).close()
+                scope.runCurrent()
+                remaining -= chunk
+            }
         }
 
         fun settle(frames: Int = 30) {

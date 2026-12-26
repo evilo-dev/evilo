@@ -6,6 +6,7 @@
 - Persistent tinted AppBar (`surface` mixed 8% toward `primary`, `3dp` shadow).
 - Back button enters/exits with `fadeIn + expandHorizontally` / `fadeOut + shrinkHorizontally`.
 - Subtitles slide symmetrically from the start edge (`EviloAppBarTitle`).
+- **Menu Scrim**: Opening a capsule menu keeps the page visually enabled and fades in a blurred 9dp page copy + dim scrim behind the panel instead of flashing disabled-gray controls.
 - **Contextual Actions**: Root-destination actions (e.g., Refresh on `HomeDestination.UPDATES`, `HomePage.PluginUpdates`, `InstalledPlugins`, `SourceCatalog`) animate in/out with `fadeIn + scaleIn(0.86f)` / `fadeOut + scaleOut(0.86f)` and use `EviloSpinningRefreshIcon` (`900ms` continuous linear rotation while checking).
 
 ## 2. Floating Navigation Capsule & Anchored Glass Popover (`PluginNavigation.kt`, `EviloNavigationGlass.kt`)
@@ -32,7 +33,7 @@
 - HSV color gradient tracks include a `1dp` `outlineVariant` stroke so light/dark endpoints remain legible.
 
 ## 6. Dialogs, Modal Bottom Sheets & Long-Press Tooltips
-- **Dialogs (`AlertDialog`)**: `28dp` corner radius, `surfaceContainerHigh`, `24%` scrim, scrollable body with `animateContentSize` and `AnimatedVisibility` for inline validation errors, explicit Cancel/Confirm actions, smooth enter/exit scale+fade (`0.94 -> 1.0`).
+- **Dialogs (`EviloDialog`)**: Wasmline-style 460dp panel (640 wide / 780 large) with 28dp corners, `surface`, 1dp `outlineVariant` border and dialog shadow over a blurred 42%/58% scrim; 34dp tinted header icon tile (error-container for danger), 16sp title with close action, scrollable secondary `onSurfaceVariant` body, and a divided footer with right-aligned pill actions (outlined Cancel, primary or error-container danger confirm). Locks close/outside/back and actions while busy; mirrors H5 `.ev-dialog-card`.
 - **Modal Bottom Sheets**: `28dp` top corners, `EviloSheetAppearance` (`94%` container, `24%` scrim, `18%` drag-handle highlight), bound to `400ms` `EviloMotion.SheetScheme`.
 - **Long-Press Tooltips (`EviloEllipsisText`, `EviloFullTextTooltip`)**: Translucent `EviloGlassSurface` anchored above ellipsized text; pointer release dismisses with retained `180ms` fade + `0.96` scale.
 

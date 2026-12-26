@@ -4,14 +4,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import coil3.PlatformContext
 import crow.evilo.app.EviloImages
 import crow.evilo.model.MediaKind
@@ -35,6 +43,7 @@ import io.ktor.client.engine.mock.MockEngine
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -48,20 +57,44 @@ class BrowseTypographyAndSourcesSceneTest {
     fun browseSectionHeadShowsScopeCountAndManageSourcesAction() = runTest {
         val fixture = Fixture(this)
         val intents = mutableListOf<PluginHomeIntent>()
+        var state by mutableStateOf(fixture.browseState)
         val scene = fixture.scene {
-            PluginBrowseScreen(fixture.browseState, fixture.images, dispatch = { intents += it })
+            PluginHomeScreen(state, fixture.images, HOST) { intent ->
+                intents += intent
+                when (intent) {
+                    PluginHomeIntent.ShowBrowseSources -> state = state.copy(overlay = HomeOverlay.BrowseSources)
+                    is PluginHomeIntent.DismissExpectedOverlay ->
+                        if (state.overlay == intent.expected) state = state.copy(overlay = null)
+                    else -> Unit
+                }
+            }
         }
         try {
             fixture.settle(scene)
             assertTrue(scene.hasText("Installed plugins"))
             assertTrue(scene.hasText("2"), "The installed count is presented as a badge.")
             assertTrue(scene.hasText("Current type: Manga"))
+            assertTrue(scene.hasText("All sources"), "The source filter is a labeled pill beside search.")
+            assertTrue(scene.nodes().none { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Manage sources" } == true
+            }, "The section head stays clean; source management lives in the filter dialog and More menu.")
+            val filter = scene.nodes().first { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "All sources" } == true
+            }
+            fixture.tap(scene, filter)
+            fixture.settle(scene, frames = 8)
             val manage = scene.nodes().first { node ->
                 node.config.getOrNull(SemanticsActions.OnClick) != null &&
                     node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Manage sources" } == true
             }
             fixture.tap(scene, manage)
-            assertEquals(listOf<PluginHomeIntent>(PluginHomeIntent.ShowSources), intents)
+            assertEquals(
+                listOf(PluginHomeIntent.ShowBrowseSources,
+                    PluginHomeIntent.DismissExpectedOverlay(HomeOverlay.BrowseSources), PluginHomeIntent.ShowSources),
+                intents.filter { it !is PluginHomeIntent.SetSearchLabels },
+            )
             fixture.close()
         } finally {
             scene.close()
@@ -105,6 +138,70 @@ class BrowseTypographyAndSourcesSceneTest {
         } finally {
             installed.close()
             sources.close()
+        }
+    }
+
+    @Test
+    fun capsuleMenuScrimFadesInWithoutGrayingPageControls() = runTest {
+        val fixture = Fixture(this)
+        var state by mutableStateOf(fixture.browseState)
+        val scene = fixture.scene { PluginHomeScreen(state, fixture.images, HOST, {}) }
+        try {
+            fixture.settle(scene)
+            val search = scene.nodes().first { it.config.getOrNull(SemanticsActions.SetText) != null }.boundsInRoot
+            val points = buildList {
+                var y = (search.top + 10f).toInt()
+                while (y <= (search.bottom - 10f).toInt()) {
+                    var x = (search.left + 12f).toInt()
+                    while (x <= (search.right - 12f).toInt()) { add(IntOffset(x, y)); x += 10 }
+                    y += 8
+                }
+            }
+            val before = fixture.sample(scene, points)
+            state = state.copy(overlay = HomeOverlay.More)
+            val first = fixture.sample(scene, points)
+            assertEquals(before, first, "Opening the menu must not gray page controls before the scrim fades in.")
+            fixture.advance(scene, 112)
+            val mid = fixture.sample(scene, points)
+            assertNotEquals(before, mid, "The page scrim fades in instead of snapping.")
+            fixture.advance(scene, 600)
+            val settled = fixture.sample(scene, points)
+            assertNotEquals(mid, settled, "The scrim finishes easing over the component duration.")
+            assertTrue(settled.sumOf { it.luminance().toDouble() } < before.sumOf { it.luminance().toDouble() },
+                "The dim scrim darkens the page behind the popup.")
+        } finally {
+            scene.close()
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun rootBrowseMovesGlobalSearchToAppBarAndHidesFilmKind() = runTest {
+        val fixture = Fixture(this)
+        val intents = mutableListOf<PluginHomeIntent>()
+        val scene = fixture.scene { PluginHomeScreen(fixture.browseState, fixture.images, HOST) { intents += it } }
+        val kinds = fixture.scene { PluginHomeScreen(fixture.browseState.copy(overlay = HomeOverlay.ContentKinds), fixture.images, HOST, {}) }
+        try {
+            fixture.settle(scene)
+            val globalSearch = scene.nodes().first { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Search all plugins" } == true
+            }
+            assertEquals(1, scene.nodes().count { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Search all plugins" } == true
+            }, "Global search is an app-bar action, not a duplicate icon beside the search field.")
+            fixture.tap(scene, globalSearch)
+            assertTrue(PluginHomeIntent.ShowGlobalSearch(MediaKind.MANGA) in intents)
+
+            fixture.settle(kinds, frames = 18)
+            assertTrue(kinds.hasText("Manga"))
+            assertTrue(kinds.hasText("Novels"))
+            assertTrue(kinds.hasText("Anime"))
+            assertFalse(kinds.hasText("Film & TV"), "Film/TV is no longer selectable.")
+            fixture.close()
+        } finally {
+            scene.close()
+            kinds.close()
         }
     }
 
@@ -201,6 +298,26 @@ class BrowseTypographyAndSourcesSceneTest {
             scene.render(scope.testScheduler.currentTime * 1_000_000L).close()
             scene.sendPointerEvent(PointerEventType.Release, center)
             scope.runCurrent()
+        }
+
+        fun sample(scene: ImageComposeScene, points: List<IntOffset>): List<Color> {
+            scope.runCurrent()
+            return scene.render(scope.testScheduler.currentTime * 1_000_000L).use { image ->
+                val pixels = image.toComposeImageBitmap().toPixelMap()
+                points.map { pixels[it.x, it.y] }
+            }
+        }
+
+        fun advance(scene: ImageComposeScene, elapsedMs: Long) {
+            var remaining = elapsedMs
+            while (remaining > 0L) {
+                val chunk = minOf(16L, remaining)
+                scope.advanceTimeBy(chunk)
+                scope.runCurrent()
+                scene.render(scope.testScheduler.currentTime * 1_000_000L).close()
+                scope.runCurrent()
+                remaining -= chunk
+            }
         }
 
         fun close() {

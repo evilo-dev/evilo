@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,6 +20,9 @@ import androidx.compose.ui.text.AnnotatedString
 import crow.evilo.app.LocalAppDiagnostics
 import crow.evilo.app.PluginLoadTiming
 import crow.evilo.app.resources.*
+import crow.evilo.ui.EviloDialog
+import crow.evilo.ui.EviloDialogButton
+import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloToastState
 import kotlinx.coroutines.delay
@@ -88,25 +90,27 @@ internal fun PluginLoadDiagnosticsDialog(timings: List<PluginLoadTiming>, onDism
         stringResource(Res.string.plugin_debug_timing, pluginDebugPhaseLabel(timing.phase), elapsed)
     }
     val totalLine = timings.lastOrNull()?.finishedAtMs?.let { stringResource(Res.string.plugin_debug_total, it) }
-    AlertDialog(
+    EviloDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            SelectionContainer {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    PluginLoadDiagnostics(timings, showHeading = false, runningMs = runningMs)
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.home_dismiss)) } },
-        dismissButton = if (timings.isNotEmpty()) {
-            {
-                TextButton(onClick = {
+        title = title,
+        icon = EviloIcons.Info,
+        actions = {
+            if (timings.isNotEmpty()) EviloDialogButton(
+                text = stringResource(Res.string.plugin_debug_copy),
+                primary = false,
+                onClick = {
                     val report = formatPluginLoadDiagnostics(title, timingLines, totalLine)
                     clipboard.setText(AnnotatedString(report))
                     toasts.show(copiedMessage)
-                }) { Text(stringResource(Res.string.plugin_debug_copy)) }
+                },
+            )
+            EviloDialogButton(stringResource(Res.string.home_dismiss), onClick = onDismiss)
+        },
+    ) {
+        SelectionContainer {
+            Column {
+                PluginLoadDiagnostics(timings, showHeading = false, runningMs = runningMs)
             }
-        } else null,
-    )
+        }
+    }
 }

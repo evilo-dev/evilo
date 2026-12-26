@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -83,6 +82,9 @@ import crow.evilo.model.MediaKind
 import crow.evilo.ui.EviloAnimatedText
 import crow.evilo.ui.EviloChangingText
 import crow.evilo.ui.EviloContentTransition
+import crow.evilo.ui.EviloDialog
+import crow.evilo.ui.EviloDialogButton
+import crow.evilo.ui.EviloDialogTone
 import crow.evilo.ui.EviloCountBadge
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
@@ -1028,53 +1030,61 @@ private fun MyRemovalDialog(state: MyRemovalState, library: MediaLibraryStore, e
         is MyRemoval.Favorite -> stringResource(Res.string.my_favorites_remove_description, request.work.displayTitle())
         is MyRemoval.Bookmark -> stringResource(Res.string.my_chapter_bookmark_remove_confirm, request.entry.displayChapterTitle())
     }
-    AlertDialog(onDismissRequest = { if (!busy) onDismiss() }, containerColor = colors.surface,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                Text(description)
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (failed) Text(stringResource(when (request) {
-                    is MyRemoval.Favorite -> Res.string.my_favorites_change_error
-                    is MyRemoval.Bookmark -> Res.string.my_chapter_bookmark_change_error
-                    else -> Res.string.my_history_change_error
-                }), color = colors.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                if (!busy) {
-                    busy = true
-                    failed = false
-                    scope.launch {
-                        try {
-                            when (request) {
-                                is MyRemoval.ClearHistory -> library.clearHistory(request.kind)
-                                is MyRemoval.History -> library.removeHistory(request.work.key)
-                                is MyRemoval.Favorite -> library.removeFavorite(request.work.key)
-                                is MyRemoval.Bookmark -> library.removeBookmark(request.entry.work.key, request.entry.chapter.id)
-                            }
-                            onDismiss()
-                            state.restoreListFocus = true
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            failed = true
-                        } finally {
-                            busy = false
-                        }
+    val confirm: () -> Unit = {
+        if (!busy) {
+            busy = true
+            failed = false
+            scope.launch {
+                try {
+                    when (request) {
+                        is MyRemoval.ClearHistory -> library.clearHistory(request.kind)
+                        is MyRemoval.History -> library.removeHistory(request.work.key)
+                        is MyRemoval.Favorite -> library.removeFavorite(request.work.key)
+                        is MyRemoval.Bookmark -> library.removeBookmark(request.entry.work.key, request.entry.chapter.id)
                     }
+                    onDismiss()
+                    state.restoreListFocus = true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    failed = true
+                } finally {
+                    busy = false
                 }
-            }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError)) {
-                Text(stringResource(when (request) {
+            }
+        }
+    }
+    EviloDialog(
+        onDismissRequest = onDismiss,
+        title = title,
+        icon = EviloIcons.Delete,
+        tone = EviloDialogTone.DANGER,
+        dismissEnabled = !busy,
+        actions = {
+            EviloDialogButton(stringResource(Res.string.my_cancel), onClick = onDismiss, enabled = !busy, primary = false)
+            EviloDialogButton(
+                text = stringResource(when (request) {
                     is MyRemoval.ClearHistory -> Res.string.my_history_clear
                     is MyRemoval.History -> Res.string.my_history_remove
                     is MyRemoval.Favorite -> Res.string.my_favorites_remove
                     is MyRemoval.Bookmark -> Res.string.my_chapter_bookmark_remove
-                }))
-            }
+                }),
+                onClick = confirm,
+                enabled = !busy,
+                danger = true,
+            )
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(Res.string.my_cancel)) } })
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            Text(description)
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (failed) Text(stringResource(when (request) {
+                is MyRemoval.Favorite -> Res.string.my_favorites_change_error
+                is MyRemoval.Bookmark -> Res.string.my_chapter_bookmark_change_error
+                else -> Res.string.my_history_change_error
+            }), color = colors.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
+    }
 }
 
 @Composable

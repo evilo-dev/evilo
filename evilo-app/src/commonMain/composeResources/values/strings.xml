@@ -37,6 +37,7 @@
     <string name="home_empty_description">Add a JSON source, refresh your subscriptions, or choose another content type.</string>
     <string name="home_add_source">Add JSON Source</string>
     <string name="home_error">Operation failed</string>
+    <string name="dialog_close">Close dialog</string>
     <string name="home_dismiss">Dismiss</string>
     <string name="home_cancel">Cancel</string>
     <string name="plugin_overseas">Overseas</string>
@@ -75,6 +76,9 @@
     <string name="source_title">Plugin Sources</string>
     <string name="source_subtitle">Subscriptions and sources</string>
     <string name="source_catalog_subtitle">Plugin catalog</string>
+    <string name="source_search_results">Search results</string>
+    <string name="source_filtered_results">Filtered results</string>
+    <string name="source_clear_filters_short">Clear filters</string>
     <string name="source_description">Subscribe using a URL that returns a plugin catalog JSON document; the filename does not matter. The source cannot change the application signing authority.</string>
     <string name="source_url">JSON source URL</string>
     <string name="source_add">Subscribe</string>
@@ -131,6 +135,7 @@
     <string name="library_title">Library</string>
     <string name="library_empty_title">Your library is empty</string>
     <string name="library_empty_description">Your saved manga will appear here.</string>
+    <string name="browse_search_plugins">Search plugins</string>
     <string name="browse_search_installed">Search installed plugins</string>
     <string name="browse_pending_source">Choose a source</string>
     <string name="browse_filter_source">Filter by source</string>

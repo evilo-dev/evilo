@@ -91,6 +91,7 @@ internal object EviloMotion {
     const val SlowDurationMillis = 560
     const val ReplacementDurationMillis = 320
     const val SheetDurationMillis = 400
+    const val ListInsertSettleDelayMillis = 300
     const val ToastDurationMillis = 5_000L
     val Easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
     val SettleEasing = CubicBezierEasing(0.16f, 0f, 0.12f, 1f)
@@ -109,6 +110,10 @@ internal object EviloMotion {
     fun <T> exitSpec(): TweenSpec<T> = tween(scaledDuration(ExitDurationMillis), easing = Easing)
     fun <T> replacementSpec(): TweenSpec<T> = tween(scaledDuration(ReplacementDurationMillis), easing = Easing)
     fun <T> sheetSpec(): TweenSpec<T> = tween(scaledDuration(SheetDurationMillis), easing = Easing)
+
+    // Existing rows settle into place before newly inserted rows fade in, so bordered cards never overlap mid-move.
+    fun <T> listItemFadeInSpec(): TweenSpec<T> = tween(scaledDuration(ComponentDurationMillis),
+        delayMillis = scaledDuration(ListInsertSettleDelayMillis), easing = Easing)
 
     val Scheme: MotionScheme = object : MotionScheme {
         override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = spatialSpec()

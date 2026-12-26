@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -81,22 +80,30 @@ internal fun EviloImageErrorDetails(failure: ImageFailure, onDismiss: () -> Unit
         stringResource(Res.string.image_error_header, it)
     } else null
     val diagnostic = listOfNotNull(category, address, status, bytes, dimensions, policy, header, hint).joinToString("\n")
-    AlertDialog(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text(stringResource(Res.string.image_error_details)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-                SelectionContainer { Text(diagnostic, style = MaterialTheme.typography.bodyMedium) }
-                if (failure.canRetry && onRetry != null) TextButton(onClick = { onDismiss(); onRetry() }) { Text(stringResource(Res.string.source_retry)) }
-                if (failure.kind == ImageFailureKind.PERMISSION && onPluginDetails != null) TextButton(onClick = {
-                    onDismiss(); onPluginDetails()
-                }) { Text(stringResource(Res.string.plugin_details_action)) }
-            }
+    EviloDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.image_error_details),
+        icon = EviloIcons.Image,
+        actions = {
+            EviloDialogButton(
+                text = stringResource(Res.string.image_error_copy),
+                primary = false,
+                onClick = {
+                    clipboard.setText(AnnotatedString(diagnostic))
+                    toasts.show(copiedMessage)
+                },
+            )
+            EviloDialogButton(stringResource(Res.string.home_dismiss), onClick = onDismiss)
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.home_dismiss)) } },
-        dismissButton = {
-            TextButton(onClick = {
-                clipboard.setText(AnnotatedString(diagnostic))
-                toasts.show(copiedMessage)
-            }) { Text(stringResource(Res.string.image_error_copy)) }
-        })
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+            SelectionContainer { Text(diagnostic, style = MaterialTheme.typography.bodyMedium) }
+            if (failure.canRetry && onRetry != null) TextButton(onClick = { onDismiss(); onRetry() }) {
+                Text(stringResource(Res.string.source_retry))
+            }
+            if (failure.kind == ImageFailureKind.PERMISSION && onPluginDetails != null) TextButton(onClick = {
+                onDismiss(); onPluginDetails()
+            }) { Text(stringResource(Res.string.plugin_details_action)) }
+        }
+    }
 }

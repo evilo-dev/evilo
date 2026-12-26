@@ -1175,9 +1175,10 @@ function init() {
   // Feedback & Icons: Dialog, Modal Sheet, Pull-to-Refresh + Progress Ring, Long-Press Tooltip, Icon Gallery
   $('open-dialog-btn').addEventListener('click', () => setBackdropOpen($('demo-dialog'), true));
   $('dialog-cancel-btn').addEventListener('click', () => setBackdropOpen($('demo-dialog'), false));
+  $('dialog-close-btn').addEventListener('click', () => setBackdropOpen($('demo-dialog'), false));
   $('dialog-confirm-btn').addEventListener('click', () => {
     setBackdropOpen($('demo-dialog'), false);
-    showToast(state.locale === 'zh' ? '已确认弹框操作' : 'Dialog confirmed');
+    showToast(state.locale === 'zh' ? '已移除示例插件源' : 'Sample source removed');
   });
   $('demo-dialog').addEventListener('click', (e) => { if (e.target === $('demo-dialog')) setBackdropOpen($('demo-dialog'), false); });
 

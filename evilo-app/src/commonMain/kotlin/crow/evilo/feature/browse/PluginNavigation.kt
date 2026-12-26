@@ -402,7 +402,7 @@ private fun CapsuleMenuPanel(menu: HomeOverlay, state: PluginHomeState, maxHeigh
                         HomeCapsuleMenuItem(stringResource(Res.string.downloads_title), EviloIcons.Download,
                             onClick = { dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.DOWNLOADS)) })
                     }
-                    HomeOverlay.ContentKinds -> MediaKind.entries.forEach { choice ->
+                    HomeOverlay.ContentKinds -> selectableMediaKinds.forEach { choice ->
                         HomeCapsuleMenuItem(mediaKindLabel(choice), EviloIcons.kind(choice),
                             selected = choice == state.displayedKind, count = state.kindCounts[choice] ?: 0,
                             enabled = state.canMutate,

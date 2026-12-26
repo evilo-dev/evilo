@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -61,11 +60,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.mediaKindLabel
 import crow.evilo.ui.EviloAnimatedText
 import crow.evilo.ui.EviloEmptyState
+import crow.evilo.ui.EviloDialog
+import crow.evilo.ui.EviloDialogButton
+import crow.evilo.ui.EviloDialogTone
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
@@ -384,26 +385,19 @@ internal fun ReadingStatsScreen(
     }
 
     if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { if (!clearing) confirmClear = false },
-            properties = DialogProperties(dismissOnBackPress = !clearing, dismissOnClickOutside = !clearing),
-            title = { Text(stringResource(Res.string.stats_clear)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-                    Text(stringResource(Res.string.stats_clear_confirm))
-                    AnimatedVisibility(
-                        visible = clearing,
-                        enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
-                        exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
-                    ) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
+        EviloDialog(
+            onDismissRequest = { confirmClear = false },
+            title = stringResource(Res.string.stats_clear),
+            icon = EviloIcons.Delete,
+            tone = EviloDialogTone.DANGER,
+            dismissEnabled = !clearing,
+            actions = {
+                EviloDialogButton(stringResource(Res.string.my_cancel), onClick = { confirmClear = false },
+                    enabled = !clearing, primary = false)
+                EviloDialogButton(
+                    text = stringResource(Res.string.stats_clear),
                     enabled = !clearing,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError),
+                    danger = true,
                     onClick = {
                         clearing = true
                         scope.launch {
@@ -422,16 +416,20 @@ internal fun ReadingStatsScreen(
                             }
                         }
                     },
+                )
+            },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                Text(stringResource(Res.string.stats_clear_confirm))
+                AnimatedVisibility(
+                    visible = clearing,
+                    enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                    exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
                 ) {
-                    Text(stringResource(Res.string.stats_clear))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
-            },
-            dismissButton = {
-                TextButton(enabled = !clearing, onClick = { confirmClear = false }) {
-                    Text(stringResource(Res.string.my_cancel))
-                }
-            },
-        )
+            }
+        }
     }
 }
 

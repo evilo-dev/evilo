@@ -607,17 +607,19 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     if (chapterToDelete != null && work != null && downloadManager != null && active) {
         val deleteFailed = stringResource(Res.string.downloads_delete_failed)
         val chapterDeleted = stringResource(Res.string.downloads_chapter_deleted)
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { if (!deletingChapter) pendingDeleteChapter = null },
-            title = { Text(stringResource(Res.string.downloads_delete_chapter)) },
-            text = { Text(stringResource(Res.string.downloads_delete_chapter_confirm, chapterToDelete.title)) },
-            confirmButton = {
-                androidx.compose.material3.Button(
+        crow.evilo.ui.EviloDialog(
+            onDismissRequest = { pendingDeleteChapter = null },
+            title = stringResource(Res.string.downloads_delete_chapter),
+            icon = EviloIcons.Delete,
+            tone = crow.evilo.ui.EviloDialogTone.DANGER,
+            dismissEnabled = !deletingChapter,
+            actions = {
+                crow.evilo.ui.EviloDialogButton(stringResource(Res.string.my_cancel),
+                    onClick = { pendingDeleteChapter = null }, enabled = !deletingChapter, primary = false)
+                crow.evilo.ui.EviloDialogButton(
+                    text = stringResource(Res.string.downloads_delete_chapter),
                     enabled = !deletingChapter,
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = colors.error,
-                        contentColor = colors.onError,
-                    ),
+                    danger = true,
                     onClick = {
                         deletingChapter = true
                         detailScope.launch {
@@ -634,16 +636,11 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                             }
                         }
                     },
-                ) {
-                    Text(stringResource(Res.string.downloads_delete_chapter))
-                }
+                )
             },
-            dismissButton = {
-                TextButton(enabled = !deletingChapter, onClick = { pendingDeleteChapter = null }) {
-                    Text(stringResource(Res.string.my_cancel))
-                }
-            },
-        )
+        ) {
+            Text(stringResource(Res.string.downloads_delete_chapter_confirm, chapterToDelete.title))
+        }
     }
     if (categoriesDialogOpen && work != null && active) {
         crow.evilo.feature.library.WorkCategoriesDialog(

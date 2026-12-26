@@ -1,6 +1,10 @@
 package crow.evilo.feature.browse
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -9,7 +13,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -18,7 +24,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -26,6 +34,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,16 +47,18 @@ import crow.evilo.app.resources.*
 import crow.evilo.plugin.catalog.CatalogSnapshot
 import crow.evilo.plugin.catalog.SourceCheckState
 import crow.evilo.ui.EviloBarTransition
-import crow.evilo.ui.EviloChangingText
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloRetryState
 import crow.evilo.ui.EviloSearchField
+import crow.evilo.ui.EviloSearchHistoryChips
+import crow.evilo.ui.EviloSectionHeader
 import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
+import crow.evilo.ui.LocalEviloSearchHistory
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -78,6 +89,11 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
     val projection = remember(state.entries, state.catalog, state.sourceFilters[id], state.sourceQueries[id], id) {
         projectSourceCatalog(state, id)
     }
+    val query = state.sourceQueries[id].orEmpty()
+    val queryActive = query.isNotBlank()
+    val searchHistory = LocalEviloSearchHistory.current
+    val historyEntries = searchHistory?.entries?.collectAsState()?.value
+        ?.get(crow.evilo.search.SearchHistoryScope.SourceCatalog(id)).orEmpty()
     val presentation = sourceCatalogPresentation(projection.entries.isNotEmpty(), check, snapshot,
         source.enabled && state.catalog.refreshing)
     PullToRefreshBox(isRefreshing = showPullProgress, onRefresh = {
@@ -114,41 +130,45 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                     }
                     var resultCount by remember { mutableStateOf(projection.entries.size) }
                     if (projection.entries.isNotEmpty()) resultCount = projection.entries.size
+                    val clearFilters: () -> Unit = {
+                        dispatch(PluginHomeIntent.SearchSource(id, ""))
+                        dispatch(PluginHomeIntent.FilterSource(id, CatalogFilter.ALL))
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
                         if (filtersInline) {
                             Row(Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                EviloSearchField(state.sourceQueries[id].orEmpty(), { dispatch(PluginHomeIntent.SearchSource(id, it)) },
+                                verticalAlignment = Alignment.Top) {
+                                EviloSearchField(query, { dispatch(PluginHomeIntent.SearchSource(id, it)) },
                                     stringResource(Res.string.browse_search_source), Modifier.weight(1f),
-                                    historyScope = crow.evilo.search.SearchHistoryScope.SourceCatalog(id))
+                                    historyScope = crow.evilo.search.SearchHistoryScope.SourceCatalog(id),
+                                    showHistory = false, clearFocusOnClose = true)
                                 filterControl(Modifier.width(248.dp))
                             }
                         } else {
-                            EviloSearchField(state.sourceQueries[id].orEmpty(), { dispatch(PluginHomeIntent.SearchSource(id, it)) },
+                            EviloSearchField(query, { dispatch(PluginHomeIntent.SearchSource(id, it)) },
                                 stringResource(Res.string.browse_search_source), Modifier.fillMaxWidth(),
-                                historyScope = crow.evilo.search.SearchHistoryScope.SourceCatalog(id))
+                                historyScope = crow.evilo.search.SearchHistoryScope.SourceCatalog(id),
+                                showHistory = false, clearFocusOnClose = true)
                             filterControl(Modifier.fillMaxWidth())
                         }
-                        EviloBarTransition(visible = activeFilter && projection.entries.isNotEmpty(),
-                            modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                EviloChangingText(
-                                    stringResource(Res.string.home_result_count, resultCount),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                                TextButton(onClick = {
-                                    dispatch(PluginHomeIntent.SearchSource(id, ""))
-                                    dispatch(PluginHomeIntent.FilterSource(id, CatalogFilter.ALL))
-                                }, enabled = pageActive) {
-                                    Text(stringResource(Res.string.home_clear_filters))
-                                }
-                            }
+                        AnimatedVisibility(
+                            visible = query.isBlank() && historyEntries.isNotEmpty(),
+                            enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                            exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+                        ) {
+                            EviloSearchHistoryChips(
+                                history = historyEntries,
+                                onPick = { term ->
+                                    if (pageActive) {
+                                        dispatch(PluginHomeIntent.SearchSource(id, term))
+                                        searchHistory?.record(crow.evilo.search.SearchHistoryScope.SourceCatalog(id), term)
+                                    }
+                                },
+                                onRemove = { term -> if (pageActive) searchHistory?.remove(crow.evilo.search.SearchHistoryScope.SourceCatalog(id), term) },
+                                onClear = { if (pageActive) searchHistory?.clear(crow.evilo.search.SearchHistoryScope.SourceCatalog(id)) },
+                                enabled = pageActive,
+                            )
                         }
                         SourceCheckIndicator(checking && !showPullProgress && (projection.entries.isNotEmpty() || error != null))
                         SourceCheckStatus(state, id, showProgress = false)
@@ -168,6 +188,15 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                             enabled = pageActive,
                             onAdjust = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) },
                         )
+                        EviloBarTransition(visible = activeFilter && projection.entries.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth()) {
+                            EviloSectionHeader(
+                                title = stringResource(if (queryActive) Res.string.source_search_results
+                                    else Res.string.source_filtered_results),
+                                count = resultCount.toString(),
+                                trailing = { SourceClearFiltersButton(clearFilters, pageActive) },
+                            )
+                        }
                     }
                 }
                 val visiblePresentation = if (checking && projection.entries.isEmpty() && error == null)
@@ -195,10 +224,10 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                                 placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())
                                 .fillMaxWidth()) {
                             if (activeFilter) {
-                                TextButton(onClick = {
+                                SourceClearFiltersButton({
                                     dispatch(PluginHomeIntent.SearchSource(id, ""))
                                     dispatch(PluginHomeIntent.FilterSource(id, CatalogFilter.ALL))
-                                }) { Text(stringResource(Res.string.home_clear_filters)) }
+                                }, LocalEviloPageActive.current)
                             } else if (source.enabled) {
                                 TextButton(
                                     onClick = { dispatch(PluginHomeIntent.RefreshSource(id)) },
@@ -212,13 +241,27 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                 items(projection.entries, key = { it.key }) { entry ->
                     PluginRow(entry, images, enabled = !state.changing && !state.selectingKind, compact = false,
                         nsfw = entry.plugin.nsfw || state.catalog.isPluginNsfw(entry.plugin.id),
-                        modifier = Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                        modifier = Modifier.animateItem(fadeInSpec = EviloMotion.listItemFadeInSpec(),
                             placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
                         onOpen = { dispatch(PluginHomeIntent.ManagePlugin(entry.key)) },
                         onSettings = { dispatch(PluginHomeIntent.ManagePlugin(entry.key)) })
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SourceClearFiltersButton(onClick: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
+        modifier = modifier.heightIn(min = 40.dp),
+    ) {
+        Icon(EviloIcons.Close, null, Modifier.size(16.dp))
+        Text(stringResource(Res.string.source_clear_filters_short), Modifier.padding(start = 6.dp),
+            style = MaterialTheme.typography.labelMedium)
     }
 }
 

@@ -301,6 +301,18 @@ floating controls and Material modal scrims communicate elevation. Never encode
 selection or a warning only through color: retain labels, checks, or state
 semantics.
 
+## Dialogs
+
+Shared dialogs use `EviloDialog` (Wasmline-style): centered 460dp panel (640dp wide,
+780dp large) with 28dp corners, `surface` fill, 1dp `outlineVariant` border and dialog
+elevation, over a blurred 42%/58% scrim. The header has a 34dp tinted icon tile
+(`primaryContainer` or `errorContainer` for danger), 16sp title with heading semantics,
+and a 40dp close action. Body copy uses `onSurfaceVariant` inside a scrollable
+12dp-gap column; options/detail text stay readable. A divided footer right-aligns
+pill actions: outlined Cancel and primary (or error-container danger) confirm buttons.
+Dismiss/back, outside tap, close, and actions share the busy/disabled gating.
+`design-h5/` demonstrates the same layout and scrim.
+
 ## Startup
 
 - Android uses AndroidX Core SplashScreen for cold launch; iOS uses a static launch
@@ -326,17 +338,21 @@ semantics.
   Browse, History, Work Updates, and Favorites, followed by More and the current
   media type in the two fixed end slots. A short round-ended divider separates
   the groups. All controls share the same unselected appearance; More and Type
-  have a filled background only while their own menu is open. More contains only
-  Settings and Plugin Management. Both menus open above the bar and align with
+  have a filled background only while their own menu is open. More contains
+  Settings, Plugin Sources, Installed Plugins, Plugin Updates, and Downloads. Both menus open above the bar and align with
   its end edge as one panel: pressing the other fixed control swaps the panel's
   content in place while the bar stays put, and pressing the open control,
   clicking outside, Escape, or Back closes it. The type menu shows the current selection and installed counts
-  for other types. Escape, Back, and outside dismissal close the menu without
+  for other types. While a capsule menu is open the page content stays visually enabled
+  (no abrupt disabled-gray flash) and is covered by an animated blurred dim scrim
+  (9dp page blur on supported platforms, fading over the component duration); the
+  page remains input-blocked behind the menu. Escape, Back, and outside dismissal close the menu without
   changing the destination. In keyboard mode Compose requests focus on the
   selected row or first entry on open, and requests focus on the trigger again
   if the root stays active after dismissal.
 - The type descriptor supplies the ordered visible destinations and the default.
-  Browse is the default for manga, novel, anime, and film/TV. Selecting another
+  Browse is the default for manga, novel, and anime. Film/TV is retired from the
+  type selector (stored data and legacy plugin kinds remain readable). Selecting another
   type keeps the current destination by ID when the new type supports it;
   otherwise it uses the new default. A retained destination reads the new type's
   data without starting a provider check. A failed preference write restores the
@@ -422,7 +438,7 @@ History, Updates, and Favorites show only the current type. History uses the sha
 section head with a count badge and a compact error-tonal Clear history action;
 date groups use localized Today/Yesterday or month-day labels with a hairline
 instead of raw ISO date headings. Clearing History removes that type's history and retains reading and playback positions. Anime and
-film/TV history shows progress reported by the inline player. Opening a link
+legacy film/TV history shows progress reported by the inline player. Opening a link
 in an external player leaves the saved progress unchanged. Manga and novel Favorites switch between Bookshelf (favorite works)
 and Chapters (independent chapter bookmarks). Work details has a separate bookmark button beside each supported chapter. Video Favorites lists works only.
 Details, Resume, and exact chapter/episode are distinct row actions. A direct
@@ -560,8 +576,8 @@ still requires approval.
   Plugin Management (`Installed Plugins`, subtitle All types) lists installed copies across
   types, checks their enabled sources for new releases through pull-to-refresh, and
   has no app-bar cross-link. Plugin Sources (subtitle Subscriptions and sources) is
-  reachable from the More menu and from the Browse section head's Manage sources
-  action; plugin source catalogs use the Plugin catalog subtitle. App bars do not
+  reachable from the More menu and from the Browse source-filter dialog's Manage
+  sources action; plugin source catalogs use the Plugin catalog subtitle. App bars do not
   carry duplicate refresh buttons. Installed groups use the shared section head with
   the source name as title and the installed count as subtitle, never a middot title.
   A source catalog uses pull-to-refresh and a
@@ -570,9 +586,15 @@ still requires approval.
   beside search from the 600dp rail breakpoint, full-width beneath it on
   compact widths, and radio rows when large text cannot fit the segments. Switching
   scope keeps the search field and segmented control mounted: catalog entries and
-  load/empty/failure states animate in place through `animateItem`, while the result
-  count row (with `EviloChangingText`) and hidden-NSFW notice expand and collapse
-  through `EviloBarTransition` instead of crossfading the whole screen. Media catalog, search, and compact details
+  load/empty/failure states animate in place through `animateItem` (new rows wait for
+  existing rows to settle before fading in), while the hidden-NSFW notice and result
+  section head expand and collapse through `EviloBarTransition` instead of crossfading
+  the whole screen. Search history sits below the search/scope controls and appears
+  only while the query is blank, animating its height as it hides for a query or
+  returns after clearing. The result section head uses the shared count pill
+  ("Search results" or "Filtered results") with a compact Clear filters action; clearing
+  search keeps the scope filter and hidden-NSFW notice stable and animates the rows
+  back into place. Media catalog, search, and compact details
   supply the shared bar's title and actions; full-width details, the reader, and
   fullscreen cover preview draw their own controls. The ordinary bar paints the
   status inset with `surface` and casts a 3dp shadow.
@@ -615,11 +637,14 @@ still requires approval.
   The display sheet offers grid/list,
   two/three columns, and cover lookahead off/two/four. Lookahead defaults off, is
   sequential and bounded, cancels when inactive, and never loads remote pages.
-- Browse starts with a pill local-search field and a source-filter action, followed
-  by one shared section head for Installed plugins with a count badge, the current
-  type subtitle, and a compact Manage sources action, then a flat adaptive plugin
-  list. Source names appear as captions on cards, not collapsible parents around them.
-  Source management retains rounded initial avatars. Browse has no All/Installed switch or statistics banner.
+- Browse starts with a pill local-search field (short "Search plugins" hint, no duplicate
+  inline search icon) beside a labeled source-filter pill showing All sources or the
+  current source. Search history appears below that row only while the query is blank.
+  The corner search action in the app bar opens global plugin search. Below, one
+  shared section head for Installed plugins shows a count badge and current type
+  subtitle, then a flat adaptive plugin list. Source names appear as captions on cards,
+  not collapsible parents around them. Source management retains rounded initial avatars.
+  Browse has no All/Installed switch or statistics banner.
   The More menu exposes Settings, Plugin Sources, Installed Plugins, Plugin Updates,
   and Downloads so source management does not hide behind installed-plugin actions.
 - Available versions use independent full-width rounded selectable cards with

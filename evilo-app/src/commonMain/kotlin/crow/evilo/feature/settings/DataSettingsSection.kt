@@ -8,7 +8,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -37,6 +36,9 @@ import crow.evilo.feature.library.MediaLibraryBackupService
 import crow.evilo.feature.library.MediaLibraryImportResult
 import crow.evilo.feature.library.PreparedLibraryBackup
 import crow.evilo.feature.library.libraryDay
+import crow.evilo.ui.EviloDialog
+import crow.evilo.ui.EviloDialogButton
+import crow.evilo.ui.EviloDialogTone
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
@@ -236,36 +238,25 @@ internal fun DataSettingsSection(dispatch: (PluginHomeIntent) -> Unit) {
     }
 
     pending?.let { prepared ->
-        AlertDialog(
+        EviloDialog(
             onDismissRequest = { pending = null },
-            title = { Text(stringResource(Res.string.backup_replace_confirm_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        Res.string.backup_replace_confirm_message,
-                        prepared.favorites, prepared.history, prepared.positions, prepared.bookmarks,
-                    ),
-                )
+            title = stringResource(Res.string.backup_replace_confirm_title),
+            icon = EviloIcons.Save,
+            tone = EviloDialogTone.DANGER,
+            actions = {
+                EviloDialogButton(stringResource(Res.string.my_cancel), onClick = { pending = null }, primary = false)
+                EviloDialogButton(stringResource(Res.string.backup_import_replace_title), danger = true, onClick = {
+                    pending = null
+                    runImport(BackupRestoreMode.REPLACE, prepared)
+                })
             },
-            confirmButton = {
-                Button(
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                    onClick = {
-                        pending = null
-                        runImport(BackupRestoreMode.REPLACE, prepared)
-                    },
-                ) {
-                    Text(stringResource(Res.string.backup_import_replace_title))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pending = null }) {
-                    Text(stringResource(Res.string.my_cancel))
-                }
-            },
-        )
+        ) {
+            Text(
+                stringResource(
+                    Res.string.backup_replace_confirm_message,
+                    prepared.favorites, prepared.history, prepared.positions, prepared.bookmarks,
+                ),
+            )
+        }
     }
 }

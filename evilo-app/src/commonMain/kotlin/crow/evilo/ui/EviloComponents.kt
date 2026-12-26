@@ -1,10 +1,12 @@
 package crow.evilo.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -126,6 +128,7 @@ internal fun EviloSearchField(
     closeContentDescription: String? = null,
     focusRequester: FocusRequester? = null,
     transparentContainer: Boolean = false,
+    clearFocusOnClose: Boolean = false,
 ) {
     val existingTransfer = LocalEviloSearchTransfer.current
     if (existingTransfer == null) {
@@ -134,7 +137,8 @@ internal fun EviloSearchField(
                 historyScope = historyScope, showHistory = showHistory, textFieldModifier = textFieldModifier,
                 onClose = onClose, searchIconActionable = searchIconActionable,
                 searchContentDescription = searchContentDescription, closeContentDescription = closeContentDescription,
-                focusRequester = focusRequester, transparentContainer = transparentContainer)
+                focusRequester = focusRequester, transparentContainer = transparentContainer,
+                clearFocusOnClose = clearFocusOnClose)
         }
         return
     }
@@ -173,7 +177,14 @@ internal fun EviloSearchField(
                 focus.clearFocus()
                 keyboard?.hide()
                 override()
-            } else onValueChange("")
+            } else {
+                if (clearFocusOnClose) {
+                    skipBlurHistory = focused
+                    focus.clearFocus()
+                    keyboard?.hide()
+                }
+                onValueChange("")
+            }
         }
     }
     val textStyle = MaterialTheme.typography.bodyMedium
@@ -276,20 +287,27 @@ internal fun EviloSearchField(
             }
         }
         val history = historyScope?.let { entries[it] }.orEmpty()
-        if (showHistory && historyScope != null && histories != null) EviloSearchHistoryChips(
+        val showHistoryNow = showHistory && historyScope != null && histories != null && history.isNotEmpty()
+        AnimatedVisibility(
+            visible = showHistoryNow,
+            enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+            exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+        ) {
+            if (historyScope != null) EviloSearchHistoryChips(
                 if (showHistory && inputEnabled) history else emptyList(),
                 enabled = showHistory && inputEnabled,
                 onPick = { term ->
                     if (latestInputEnabled) {
                         skipBlurHistory = focused
                         onValueChange(term)
-                        histories.record(historyScope, term)
+                        histories?.record(historyScope, term)
                         onSearch?.invoke(term)
                         focus.clearFocus()
                     }
                 },
-                onRemove = { term -> if (latestInputEnabled) histories.remove(historyScope, term) },
-                onClear = { if (latestInputEnabled) histories.clear(historyScope) })
+                onRemove = { term -> if (latestInputEnabled) histories?.remove(historyScope, term) },
+                onClear = { if (latestInputEnabled) histories?.clear(historyScope) })
+        }
     }
 }
 

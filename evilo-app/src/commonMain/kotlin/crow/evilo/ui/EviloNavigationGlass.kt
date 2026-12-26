@@ -1,7 +1,14 @@
 package crow.evilo.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -9,10 +16,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -23,15 +33,12 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.DpOffset
@@ -39,17 +46,58 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-internal class EviloNavigationBackdrop(val page: GraphicsLayer, val effect: RenderEffect) {
+internal class EviloNavigationBackdrop(val page: GraphicsLayer, val effect: RenderEffect, val scrimEffect: RenderEffect) {
     var origin: Offset? by mutableStateOf(null)
 }
 
 @Composable
 internal fun rememberEviloNavigationBackdrop(): EviloNavigationBackdrop? {
-    val radius = with(LocalDensity.current) { 16.dp.toPx() }
+    val density = LocalDensity.current
+    val radius = with(density) { 16.dp.toPx() }
+    val scrimRadius = with(density) { 9.dp.toPx() }
     val effect = remember(radius) { BlurEffect(radius, radius) }
+    val scrimBlur = remember(scrimRadius) { BlurEffect(scrimRadius, scrimRadius) }
     if (!effect.isSupported() || LocalInspectionMode.current) return null
+    val scrimEffect = scrimBlur.takeIf { it.isSupported() } ?: effect
     val page = rememberGraphicsLayer()
-    return remember(page, effect) { EviloNavigationBackdrop(page, effect) }
+    return remember(page, effect, scrimEffect) { EviloNavigationBackdrop(page, effect, scrimEffect) }
+}
+
+/**
+ * Fades a blurred copy of the captured page plus a dim scrim behind an open capsule menu.
+ * The page itself stays visually enabled; interaction is blocked by the dialog-like scrim layer.
+ */
+@Composable
+internal fun EviloNavigationScrim(visible: Boolean, backdrop: EviloNavigationBackdrop?, modifier: Modifier = Modifier) {
+    val visibility = remember { MutableTransitionState(false) }
+    visibility.targetState = visible
+    if (!visibility.currentState && !visibility.targetState) return
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.surface.luminance() < 0.5f
+    val scrim = if (dark) Color.Black.copy(alpha = 0.44f) else Color(0xFF0F1614).copy(alpha = 0.26f)
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    AnimatedVisibility(
+        visibleState = visibility,
+        modifier = modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() },
+        enter = fadeIn(EviloMotion.componentSpec()),
+        exit = fadeOut(EviloMotion.exitSpec()),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            val capture = backdrop
+            if (capture != null) {
+                Box(Modifier.fillMaxSize().graphicsLayer { renderEffect = capture.scrimEffect }) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val page = capture.page
+                        if (!page.isReleased && page.size.width > 0 && page.size.height > 0) {
+                            val delta = (capture.origin ?: Offset.Zero) - origin
+                            translate(delta.x, delta.y) { drawLayer(page) }
+                        }
+                    }
+                }
+            }
+            Box(Modifier.fillMaxSize().background(scrim))
+        }
+    }
 }
 
 /** Record only the page. Neither the AppBar, the capsule nor its popups can feed back into the blur. */

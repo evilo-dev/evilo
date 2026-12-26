@@ -56,6 +56,7 @@ import crow.evilo.app.EviloImages
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.PluginHomeIntent
 import crow.evilo.feature.browse.mediaKindLabel
+import crow.evilo.feature.browse.selectableMediaKinds
 import crow.evilo.feature.reader.CoverlessMediaCatalogRow
 import crow.evilo.feature.reader.MediaCatalogCard
 import crow.evilo.feature.reader.isCoverlessCatalog
@@ -113,7 +114,7 @@ internal fun GlobalSearchScreen(
                         verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
                     ) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                            MediaKind.entries.forEach { kind ->
+                            selectableMediaKinds.forEach { kind ->
                                 FilterChip(
                                     selected = state.kind == kind,
                                     enabled = enabled,

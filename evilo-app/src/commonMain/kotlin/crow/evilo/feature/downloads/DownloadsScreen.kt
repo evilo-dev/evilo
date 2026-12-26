@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -45,13 +44,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.window.DialogProperties
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.PluginHomeIntent
 import crow.evilo.feature.browse.mediaKindLabel
 import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.ui.EviloChangingText
 import crow.evilo.ui.EviloEmptyState
+import crow.evilo.ui.EviloDialog
+import crow.evilo.ui.EviloDialogButton
+import crow.evilo.ui.EviloDialogTone
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
@@ -240,26 +241,19 @@ internal fun DownloadsScreen(
     val workToDelete = pendingDeleteWork
     if (workToDelete != null) {
         val deletedToast = stringResource(Res.string.downloads_work_deleted, workToDelete.title)
-        AlertDialog(
-            onDismissRequest = { if (!busy) pendingDeleteWork = null },
-            properties = DialogProperties(dismissOnBackPress = !busy, dismissOnClickOutside = !busy),
-            title = { Text(stringResource(Res.string.downloads_delete_work)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-                    Text(stringResource(Res.string.downloads_delete_work_confirm, workToDelete.title))
-                    AnimatedVisibility(
-                        visible = busy,
-                        enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
-                        exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
-                    ) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
+        EviloDialog(
+            onDismissRequest = { pendingDeleteWork = null },
+            title = stringResource(Res.string.downloads_delete_work),
+            icon = EviloIcons.Delete,
+            tone = EviloDialogTone.DANGER,
+            dismissEnabled = !busy,
+            actions = {
+                EviloDialogButton(stringResource(Res.string.my_cancel), onClick = { pendingDeleteWork = null },
+                    enabled = !busy, primary = false)
+                EviloDialogButton(
+                    text = stringResource(Res.string.downloads_delete_work),
                     enabled = !busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError),
+                    danger = true,
                     onClick = {
                         busy = true
                         scope.launch {
@@ -276,39 +270,36 @@ internal fun DownloadsScreen(
                             }
                         }
                     },
+                )
+            },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                Text(stringResource(Res.string.downloads_delete_work_confirm, workToDelete.title))
+                AnimatedVisibility(
+                    visible = busy,
+                    enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                    exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
                 ) {
-                    Text(stringResource(Res.string.downloads_delete_work))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
-            },
-            dismissButton = {
-                TextButton(enabled = !busy, onClick = { pendingDeleteWork = null }) {
-                    Text(stringResource(Res.string.my_cancel))
-                }
-            },
-        )
+            }
+        }
     }
 
     if (confirmClearAll) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) confirmClearAll = false },
-            properties = DialogProperties(dismissOnBackPress = !busy, dismissOnClickOutside = !busy),
-            title = { Text(stringResource(Res.string.downloads_clear_all)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-                    Text(stringResource(Res.string.downloads_clear_confirm))
-                    AnimatedVisibility(
-                        visible = busy,
-                        enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
-                        exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
-                    ) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
+        EviloDialog(
+            onDismissRequest = { confirmClearAll = false },
+            title = stringResource(Res.string.downloads_clear_all),
+            icon = EviloIcons.Delete,
+            tone = EviloDialogTone.DANGER,
+            dismissEnabled = !busy,
+            actions = {
+                EviloDialogButton(stringResource(Res.string.my_cancel), onClick = { confirmClearAll = false },
+                    enabled = !busy, primary = false)
+                EviloDialogButton(
+                    text = stringResource(Res.string.downloads_clear_all),
                     enabled = !busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError),
+                    danger = true,
                     onClick = {
                         busy = true
                         scope.launch {
@@ -326,16 +317,20 @@ internal fun DownloadsScreen(
                             }
                         }
                     },
+                )
+            },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                Text(stringResource(Res.string.downloads_clear_confirm))
+                AnimatedVisibility(
+                    visible = busy,
+                    enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                    exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
                 ) {
-                    Text(stringResource(Res.string.downloads_clear_all))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
-            },
-            dismissButton = {
-                TextButton(enabled = !busy, onClick = { confirmClearAll = false }) {
-                    Text(stringResource(Res.string.my_cancel))
-                }
-            },
-        )
+            }
+        }
     }
 }
 

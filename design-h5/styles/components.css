@@ -1071,11 +1071,13 @@ html[data-tone="dark"] .ev-capsule-pill::after {
   position: fixed;
   inset: 0;
   z-index: 300;
-  background: rgba(0, 0, 0, 0.24);
+  background: color-mix(in srgb, var(--ev-scrim) 42%, transparent);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 20px;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--ev-dur-component) var(--ev-ease-standard);
@@ -1092,24 +1094,101 @@ html[data-tone="dark"] .ev-capsule-pill::after {
   pointer-events: auto;
 }
 
+/* Wasmline-style dialog: 460dp panel, 28dp corners, tinted icon tile, close action,
+   scrollable secondary body and a divided right-aligned footer. */
 .ev-dialog-card {
   width: 100%;
-  max-width: 420px;
+  max-width: 460px;
+  max-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border-radius: var(--ev-r-xl);
-  padding: 24px;
-  background: var(--ev-surface-container-high);
+  background: var(--ev-surface);
   color: var(--ev-on-surface);
-  border: 1px solid var(--ev-outline-variant);
+  border: 1px solid color-mix(in srgb, var(--ev-outline-variant) 75%, transparent);
   box-shadow: var(--ev-shadow-panel);
-  transform: scale(0.94);
+  transform: translateY(8px) scale(0.96);
   opacity: 0;
   transition: transform var(--ev-dur-component) var(--ev-ease-standard),
-              opacity var(--ev-dur-exit) var(--ev-ease-standard);
+              opacity var(--ev-dur-component) var(--ev-ease-standard);
 }
 
 .ev-backdrop.is-open .ev-dialog-card {
-  transform: scale(1);
+  transform: translateY(0) scale(1);
   opacity: 1;
+}
+
+.ev-dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 12px 10px 20px;
+}
+
+.ev-dialog-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--ev-r-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--ev-primary-container);
+  color: var(--ev-on-primary-container);
+}
+
+.ev-dialog-icon.is-danger {
+  background: var(--ev-error-container);
+  color: var(--ev-on-error-container);
+}
+
+.ev-dialog-title {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--ev-on-surface);
+}
+
+.ev-dialog-close {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--ev-r-pill);
+  background: transparent;
+  color: var(--ev-on-surface-variant);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color var(--ev-dur-component) var(--ev-ease-standard);
+}
+
+.ev-dialog-close:hover { background: var(--ev-surface-container-high); }
+
+.ev-dialog-body {
+  padding: 2px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--ev-on-surface-variant);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.ev-dialog-body p { margin: 0; }
+
+.ev-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid color-mix(in srgb, var(--ev-outline-variant) 60%, transparent);
 }
 
 .ev-sheet-card {
