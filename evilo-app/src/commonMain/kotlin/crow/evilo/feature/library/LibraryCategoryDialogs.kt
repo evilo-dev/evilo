@@ -6,7 +6,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -339,8 +340,12 @@ internal fun WorkCategoriesDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = !busy && synced) {
-                                selected = if (checked) selected - category.id else selected + category.id
+                            .toggleable(
+                                value = checked,
+                                enabled = !busy && synced,
+                                role = Role.Checkbox,
+                            ) { isChecked ->
+                                selected = if (isChecked) selected + category.id else selected - category.id
                             }
                             .padding(vertical = EviloSpacing.ExtraSmall),
                         verticalAlignment = Alignment.CenterVertically,
@@ -349,9 +354,7 @@ internal fun WorkCategoriesDialog(
                         Checkbox(
                             checked = checked,
                             enabled = !busy && synced,
-                            onCheckedChange = { isChecked ->
-                                selected = if (isChecked) selected + category.id else selected - category.id
-                            },
+                            onCheckedChange = null,
                         )
                         Text(
                             text = category.name,

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import crow.evilo.app.resources.*
 import crow.evilo.ui.EviloAnimatedText
@@ -243,6 +245,35 @@ internal fun PluginUpdatesScreen(
     }
 }
 
+@Composable
+internal fun PluginApprovalRow(
+    version: String,
+    fingerprint: String,
+    approved: Boolean,
+    enabled: Boolean,
+    onApprovedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = approved,
+                enabled = enabled,
+                role = Role.Checkbox,
+                onValueChange = onApprovedChange,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+    ) {
+        Checkbox(checked = approved, enabled = enabled, onCheckedChange = null)
+        Text(
+            text = stringResource(Res.string.plugin_updates_approve_third_party, version, fingerprint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PluginUpdateCard(
@@ -383,25 +414,13 @@ private fun PluginUpdateCard(
                     color = colors.error,
                 )
             } else if (!candidate.officialSigner) {
-                val shortFingerprint = candidate.signerFingerprint?.take(16).orEmpty()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = enabled) { onToggleThirdPartyApproval(!approvedThirdParty) },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                ) {
-                    Checkbox(
-                        checked = approvedThirdParty,
-                        enabled = enabled,
-                        onCheckedChange = onToggleThirdPartyApproval,
-                    )
-                    Text(
-                        text = stringResource(Res.string.plugin_updates_approve_third_party, candidate.toVersion, shortFingerprint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurface,
-                    )
-                }
+                PluginApprovalRow(
+                    version = candidate.toVersion,
+                    fingerprint = candidate.signerFingerprint?.take(16).orEmpty(),
+                    approved = approvedThirdParty,
+                    enabled = enabled,
+                    onApprovedChange = onToggleThirdPartyApproval,
+                )
             }
 
             failureMessage?.let { msg ->

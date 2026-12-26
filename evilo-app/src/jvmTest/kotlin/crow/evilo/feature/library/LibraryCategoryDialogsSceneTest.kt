@@ -1,17 +1,30 @@
 package crow.evilo.feature.library
 
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaKind
 import crow.evilo.storage.MemoryMediaLibraryStore
 import crow.evilo.ui.EviloTheme
+import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -19,6 +32,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class LibraryCategoryDialogsSceneTest {
@@ -65,6 +79,173 @@ class LibraryCategoryDialogsSceneTest {
             )
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun categoryRowsUseSingleToggleableCheckboxTargetAndSaveSelection() = runTest {
+        val base = MemoryMediaLibraryStore()
+        val key = MediaLibraryWorkKey("src", MediaId("demo", MediaKind.MANGA, "w1"), "b".repeat(64))
+        val work = MediaLibraryWorkSnapshot(key, "Category Work", listOf("Author"))
+        val sciFi = base.createCategory("Sci-Fi")
+        val fantasy = base.createCategory("Fantasy")
+        base.setFavorite(work, true)
+        base.setFavoriteCategories(key, emptySet())
+        var dismissed = false
+        val scene = roleScene(base, work) { dismissed = true }
+        try {
+            settle(scene)
+            capture(scene, "category-dialog-rows-480")
+            val rows = categoryRows(scene)
+            assertEquals(2, rows.size, "Each category must expose exactly one toggleable checkbox row.")
+            assertTrue(rows.all { it.config.getOrNull(SemanticsProperties.Role) == Role.Checkbox })
+            assertTrue(rows.all { it.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.Off })
+            rows.forEach(::assertNoClickableAncestor)
+
+            tap(scene, categoryRow(scene, "Sci-Fi").boundsInRoot.center)
+            settle(scene)
+            assertEquals(ToggleableState.On, categoryRow(scene, "Sci-Fi").config.getOrNull(SemanticsProperties.ToggleableState))
+            assertEquals(ToggleableState.Off, categoryRow(scene, "Fantasy").config.getOrNull(SemanticsProperties.ToggleableState))
+
+            val fantasyBounds = categoryRow(scene, "Fantasy").boundsInRoot
+            tap(scene, Offset(fantasyBounds.left + 24f, fantasyBounds.center.y))
+            settle(scene)
+            assertEquals(ToggleableState.On, categoryRow(scene, "Fantasy").config.getOrNull(SemanticsProperties.ToggleableState),
+                "Tapping the checkbox area must toggle exactly once.")
+
+            val fantasyAgain = categoryRow(scene, "Fantasy").boundsInRoot
+            tap(scene, Offset(fantasyAgain.left + 24f, fantasyAgain.center.y))
+            settle(scene)
+            assertEquals(ToggleableState.Off, categoryRow(scene, "Fantasy").config.getOrNull(SemanticsProperties.ToggleableState),
+                "A second checkbox-area tap must clear the selection.")
+
+            tap(scene, button(scene, "Save").boundsInRoot.center)
+            settle(scene)
+            assertTrue(dismissed)
+            assertEquals(setOf(sciFi.id), base.favoriteCategoryIds(key).first(), "Only the selected category must be saved.")
+            assertTrue(base.favoriteCategoryIds(key).first().none { it == fantasy.id })
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun busyCategoryDialogDisablesCategoryRowsAndSave() = runTest {
+        val base = MemoryMediaLibraryStore()
+        val key = MediaLibraryWorkKey("src", MediaId("demo", MediaKind.MANGA, "w2"), "c".repeat(64))
+        val work = MediaLibraryWorkSnapshot(key, "Busy Category Work", listOf("Author"))
+        base.createCategory("Sci-Fi")
+        base.setFavorite(work, true)
+        base.setFavoriteCategories(key, emptySet())
+        val gate = CompletableDeferred<Unit>()
+        val gated = object : MediaLibraryStore by base {
+            override suspend fun setFavoriteCategories(key: MediaLibraryWorkKey, ids: Set<Long>) {
+                gate.await()
+            }
+        }
+        var dismissed = false
+        val scene = roleScene(gated, work) { dismissed = true }
+        try {
+            settle(scene)
+            tap(scene, categoryRow(scene, "Sci-Fi").boundsInRoot.center)
+            settle(scene)
+            assertEquals(ToggleableState.On, categoryRow(scene, "Sci-Fi").config.getOrNull(SemanticsProperties.ToggleableState))
+
+            tap(scene, button(scene, "Save").boundsInRoot.center)
+            settle(scene)
+            val busyRow = categoryRow(scene, "Sci-Fi")
+            assertNotNull(busyRow.config.getOrNull(SemanticsProperties.Disabled))
+            assertNotNull(button(scene, "Save").config.getOrNull(SemanticsProperties.Disabled))
+            tap(scene, busyRow.boundsInRoot.center)
+            settle(scene)
+            assertEquals(ToggleableState.On, categoryRow(scene, "Sci-Fi").config.getOrNull(SemanticsProperties.ToggleableState),
+                "A busy dialog must ignore category taps.")
+            assertEquals(false, dismissed)
+
+            gate.complete(Unit)
+            settle(scene)
+            assertTrue(dismissed)
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun TestScope.roleScene(
+        library: MediaLibraryStore,
+        work: MediaLibraryWorkSnapshot,
+        onDismiss: () -> Unit,
+    ): ImageComposeScene = ImageComposeScene(480, 640,
+        coroutineContext = backgroundScope.coroutineContext) {
+        EviloTheme(darkTheme = false) {
+            WorkCategoriesDialog(
+                library = library,
+                work = work,
+                onManageCategories = {},
+                onDismiss = onDismiss,
+            )
+        }
+    }
+
+    private fun categoryRows(scene: ImageComposeScene): List<SemanticsNode> = nodes(scene).filter { node ->
+        node.config.getOrNull(SemanticsActions.OnClick) != null &&
+            node.config.getOrNull(SemanticsProperties.Role) == Role.Checkbox &&
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Sci-Fi" || it.text == "Fantasy" } == true
+    }
+
+    private fun categoryRow(scene: ImageComposeScene, name: String): SemanticsNode =
+        nodes(scene).single { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Checkbox &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == name } == true
+        }
+
+    private fun button(scene: ImageComposeScene, label: String): SemanticsNode =
+        nodes(scene).first { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+        }
+
+    private fun assertNoClickableAncestor(node: SemanticsNode) {
+        var parent = node.parent
+        while (parent != null) {
+            assertTrue(parent.config.getOrNull(SemanticsActions.OnClick) == null,
+                "A category checkbox row must not be nested in another clickable node.")
+            parent = parent.parent
+        }
+    }
+
+    private fun nodes(scene: ImageComposeScene): List<SemanticsNode> = buildList {
+        fun visit(node: SemanticsNode) {
+            add(node)
+            node.children.forEach(::visit)
+        }
+        scene.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+    }
+
+    private fun TestScope.tap(scene: ImageComposeScene, point: Offset) {
+        scene.sendPointerEvent(PointerEventType.Press, point)
+        advanceTimeBy(20)
+        runCurrent()
+        scene.render(testScheduler.currentTime * 1_000_000L).close()
+        scene.sendPointerEvent(PointerEventType.Release, point)
+    }
+
+    private fun TestScope.settle(scene: ImageComposeScene) {
+        repeat(24) {
+            runCurrent()
+            scene.render(testScheduler.currentTime * 1_000_000L).close()
+            advanceTimeBy(24)
+        }
+        runCurrent()
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
         }
     }
 
