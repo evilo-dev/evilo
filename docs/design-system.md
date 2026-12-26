@@ -438,7 +438,7 @@ History, Updates, and Favorites show only the current type. History uses the sha
 section head with a count badge and a compact error-tonal Clear history action;
 date groups use localized Today/Yesterday or month-day labels with a hairline
 instead of raw ISO date headings. Clearing History removes that type's history and retains reading and playback positions. Anime and
-legacy film/TV history shows progress reported by the inline player. Opening a link
+legacy film/TV history shows readable position/duration or Watched captions reported by the inline player, never raw source chapter IDs. Opening a link
 in an external player leaves the saved progress unchanged. Manga and novel Favorites switch between Bookshelf (favorite works)
 and Chapters (independent chapter bookmarks). Work details has a separate bookmark button beside each supported chapter. Video Favorites lists works only.
 Details, Resume, and exact chapter/episode are distinct row actions. A direct

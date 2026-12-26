@@ -160,6 +160,14 @@ internal fun MyLibraryScreen(
 
 private val ReadingKinds = setOf(MediaKind.MANGA, MediaKind.NOVEL)
 
+/** User-facing playback progress only; opaque source chapter IDs stay out of the history caption. */
+internal fun historyVideoCaption(position: MediaLibraryPosition, completedLabel: String): String? {
+    val positionMs = position.videoPositionMs ?: return null
+    if (position.videoCompleted) return completedLabel
+    val duration = position.videoDurationMs?.let { " / " + formatVideoTime(it) }.orEmpty()
+    return formatVideoTime(positionMs) + duration
+}
+
 internal fun matchesLibraryFilter(work: MediaLibraryWorkSnapshot, rawQuery: String): Boolean {
     val needle = rawQuery.trim()
     if (needle.isEmpty()) return true
@@ -263,10 +271,8 @@ private fun MyHistory(
                     actionLabel = stringResource(Res.string.my_open_details), enabled = enabled,
                     modifier = Modifier.animateItem(),
                     timestamp = entry.readAtEpochMillis.libraryTime(zone),
-                    caption = entry.position.videoPositionMs?.let { ms ->
-                        val duration = entry.position.videoDurationMs?.let { " / " + formatVideoTime(it) }.orEmpty()
-                        val status = if (entry.position.videoCompleted) stringResource(Res.string.video_completed) else formatVideoTime(ms) + duration
-                        "$status · ${entry.position.chapterId}"
+                    caption = entry.position.videoPositionMs?.let {
+                        historyVideoCaption(entry.position, stringResource(Res.string.video_completed))
                     },
                     completed = entry.position.videoCompleted,
                     onResume = { onOpen(entry.work, MediaLibraryOpenTarget.Resume) },
