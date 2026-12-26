@@ -94,6 +94,10 @@
     <string name="plugin_updates_update_all">Update selected (%1$d)</string>
     <string name="plugin_updates_version_transition">v%1$s → v%2$s</string>
     <string name="plugin_updates_notes_title">Release notes</string>
+    <string name="plugin_updates_notes_expand_action">Expand release notes</string>
+    <string name="plugin_updates_notes_collapse_action">Collapse release notes</string>
+    <string name="plugin_updates_notes_expanded">Release notes expanded</string>
+    <string name="plugin_updates_notes_collapsed">Release notes collapsed</string>
     <string name="plugin_updates_approve_third_party">I approve v%1$s from this publisher (%2$s)</string>
     <string name="plugin_updates_blocked_publisher">Publisher changed — uninstall the current copy before installing the replacement.</string>
     <string name="plugin_updates_progress">Updating %1$d of %2$d: %3$s…</string>

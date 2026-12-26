@@ -51,6 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import crow.evilo.app.resources.*
 import crow.evilo.ui.EviloAnimatedText
@@ -246,6 +248,85 @@ internal fun PluginUpdatesScreen(
 }
 
 @Composable
+internal fun PluginReleaseNotes(
+    notes: String,
+    installationKey: String,
+    versionCode: Long,
+    enabled: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    var notesExpanded by rememberSaveable(installationKey, versionCode) { mutableStateOf(false) }
+    var notesOverflow by remember(notes) { mutableStateOf(false) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (notesExpanded) 180f else 0f,
+        animationSpec = EviloMotion.componentSpec(),
+        label = "update-notes-chevron",
+    )
+    val expandable = notesOverflow || notesExpanded
+    val expandLabel = stringResource(
+        if (notesExpanded) Res.string.plugin_updates_notes_collapse_action
+        else Res.string.plugin_updates_notes_expand_action,
+    )
+    val stateText = stringResource(
+        if (notesExpanded) Res.string.plugin_updates_notes_expanded
+        else Res.string.plugin_updates_notes_collapsed,
+    )
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = colors.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(EviloMotion.componentSpec())
+            .then(
+                if (expandable) {
+                    Modifier
+                        .clickable(enabled = enabled, onClickLabel = expandLabel, role = Role.Button) {
+                            notesExpanded = !notesExpanded
+                        }
+                        .semantics { stateDescription = stateText }
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        Column(Modifier.padding(EviloSpacing.Medium), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(Res.string.plugin_updates_notes_title),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                )
+                if (expandable) {
+                    Icon(
+                        EviloIcons.Down,
+                        stringResource(
+                            if (notesExpanded) Res.string.search_history_collapse
+                            else Res.string.search_history_expand,
+                        ),
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(EviloLayout.InlineIconSize)
+                            .graphicsLayer { rotationZ = chevronRotation },
+                    )
+                }
+            }
+            Text(
+                text = notes,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = if (notesExpanded) Int.MAX_VALUE else 3,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { layout ->
+                    if (!notesExpanded) notesOverflow = layout.hasVisualOverflow
+                },
+            )
+        }
+    }
+}
+
+@Composable
 internal fun PluginApprovalRow(
     version: String,
     fingerprint: String,
@@ -342,62 +423,12 @@ private fun PluginUpdateCard(
             }
 
             candidate.releaseNotes?.let { notes ->
-                var notesExpanded by rememberSaveable(candidate.installationKey, candidate.recommended.versionCode) {
-                    mutableStateOf(false)
-                }
-                var notesOverflow by remember(notes) { mutableStateOf(false) }
-                val chevronRotation by animateFloatAsState(
-                    targetValue = if (notesExpanded) 180f else 0f,
-                    animationSpec = EviloMotion.componentSpec(),
-                    label = "update-notes-chevron",
+                PluginReleaseNotes(
+                    notes = notes,
+                    installationKey = candidate.installationKey,
+                    versionCode = candidate.recommended.versionCode,
+                    enabled = enabled,
                 )
-                val expandable = notesOverflow || notesExpanded
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = colors.surfaceContainerLow,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateContentSize(EviloMotion.componentSpec())
-                        .then(
-                            if (expandable) Modifier.clickable(enabled = enabled) { notesExpanded = !notesExpanded }
-                            else Modifier,
-                        ),
-                ) {
-                    Column(Modifier.padding(EviloSpacing.Medium), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.plugin_updates_notes_title),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.onSurfaceVariant,
-                            )
-                            if (expandable) {
-                                Icon(
-                                    EviloIcons.Down,
-                                    stringResource(
-                                        if (notesExpanded) Res.string.search_history_collapse
-                                        else Res.string.search_history_expand,
-                                    ),
-                                    tint = colors.onSurfaceVariant,
-                                    modifier = Modifier.size(EviloLayout.InlineIconSize)
-                                        .graphicsLayer { rotationZ = chevronRotation },
-                                )
-                            }
-                        }
-                        Text(
-                            text = notes,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = if (notesExpanded) Int.MAX_VALUE else 3,
-                            overflow = TextOverflow.Ellipsis,
-                            onTextLayout = { layout ->
-                                if (!notesExpanded) notesOverflow = layout.hasVisualOverflow
-                            },
-                        )
-                    }
-                }
             }
 
             val block = candidate.block

@@ -94,6 +94,10 @@
     <string name="plugin_updates_update_all">更新已选 (%1$d)</string>
     <string name="plugin_updates_version_transition">v%1$s → v%2$s</string>
     <string name="plugin_updates_notes_title">更新说明</string>
+    <string name="plugin_updates_notes_expand_action">展开更新说明</string>
+    <string name="plugin_updates_notes_collapse_action">收起更新说明</string>
+    <string name="plugin_updates_notes_expanded">更新说明已展开</string>
+    <string name="plugin_updates_notes_collapsed">更新说明已收起</string>
     <string name="plugin_updates_approve_third_party">我确认授权此发布者的 v%1$s 版本（%2$s）</string>
     <string name="plugin_updates_blocked_publisher">发布者已变更，请先卸载当前副本再安装替换版本。</string>
     <string name="plugin_updates_progress">正在更新 %1$d / %2$d：%3$s…</string>
