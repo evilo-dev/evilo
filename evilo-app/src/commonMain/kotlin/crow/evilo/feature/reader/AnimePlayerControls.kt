@@ -57,6 +57,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
@@ -360,6 +366,7 @@ private fun AnimeVideoScrubber(
     val haptics = LocalHapticFeedback.current
     val latestOnSeekTo by rememberUpdatedState(onSeekTo)
     val latestDuration by rememberUpdatedState(durationMs)
+    val progressLabel = stringResource(Res.string.anime_progress)
     LaunchedEffect(durationMs <= 0L) {
         if (durationMs <= 0L) dragging = false
     }
@@ -367,6 +374,28 @@ private fun AnimeVideoScrubber(
     Box(
         modifier = modifier
             .height(36.dp)
+            .semantics {
+                contentDescription = progressLabel
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    current = if (durationMs > 0L) {
+                        (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                    } else 0f,
+                    range = 0f..1f,
+                )
+                if (durationMs <= 0L) {
+                    disabled()
+                } else {
+                    setProgress { value ->
+                        val duration = latestDuration
+                        if (duration <= 0L) {
+                            false
+                        } else {
+                            latestOnSeekTo((value.coerceIn(0f, 1f) * duration).roundToLong())
+                            true
+                        }
+                    }
+                }
+            }
             .onSizeChanged { trackWidthPx = it.width.coerceAtLeast(1) }
             .pointerInput(Unit) {
                 detectTapGestures { offset ->

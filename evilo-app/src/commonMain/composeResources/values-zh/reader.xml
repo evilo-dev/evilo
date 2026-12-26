@@ -45,6 +45,7 @@
     <string name="anime_copy_stream_url">复制播放链接</string>
     <string name="anime_stream_url_copied">已复制播放链接</string>
     <string name="anime_play">播放</string>
+    <string name="anime_progress">播放进度</string>
     <string name="anime_pause">暂停</string>
     <string name="anime_replay_10s">快退 10 秒</string>
     <string name="anime_forward_10s">快进 10 秒</string>

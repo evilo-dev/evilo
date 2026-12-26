@@ -45,6 +45,7 @@
     <string name="anime_copy_stream_url">Copy stream URL</string>
     <string name="anime_stream_url_copied">Stream URL copied</string>
     <string name="anime_play">Play</string>
+    <string name="anime_progress">Playback progress</string>
     <string name="anime_pause">Pause</string>
     <string name="anime_replay_10s">Rewind 10 seconds</string>
     <string name="anime_forward_10s">Forward 10 seconds</string>

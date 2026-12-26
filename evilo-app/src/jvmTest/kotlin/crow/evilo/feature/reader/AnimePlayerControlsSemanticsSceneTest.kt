@@ -1,0 +1,150 @@
+package crow.evilo.feature.reader
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import crow.evilo.ui.EviloTheme
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.math.abs
+import org.jetbrains.skia.EncodedImageFormat
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
+class AnimePlayerControlsSemanticsSceneTest {
+    @Test
+    fun scrubberExposesProgressRangeAndSeeksThroughSemantics() = runTest {
+        for (dark in listOf(false, true)) {
+            val controller = AnimeVideoController(startPositionMs = 50_000L).apply {
+                durationMs = 200_000L
+                bufferedMs = 100_000L
+                isPlaying = true
+                isBuffering = false
+            }
+            val scene = overlayScene(controller, dark)
+            try {
+                settle(scene)
+                val scrubber = scrubber(scene)
+                val info = scrubber.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)
+                assertNotNull(info, "Scrubber must expose a progress range.")
+                assertEquals(0f, info.range.start)
+                assertEquals(1f, info.range.endInclusive)
+                assertNear(0.25f, info.current)
+                assertTrue(scrubber.config.getOrNull(SemanticsProperties.ContentDescription)
+                    ?.any { it == "Playback progress" } == true)
+                val setProgress = scrubber.config.getOrNull(SemanticsActions.SetProgress)
+                assertNotNull(setProgress, "Scrubber must expose a SetProgress accessibility action.")
+
+                assertEquals(true, setProgress.action?.invoke(0.5f))
+                settle(scene)
+                assertEquals(100_000L, controller.positionMs)
+                assertNear(0.5f, scrubber(scene).config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.current ?: -1f)
+
+                assertEquals(true, scrubber(scene).config.getOrNull(SemanticsActions.SetProgress)?.action?.invoke(2f))
+                settle(scene)
+                assertEquals(200_000L, controller.positionMs)
+
+                capture(scene, "anime-scrubber-${if (dark) "dark" else "light"}-360")
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
+    @Test
+    fun scrubberWithoutDurationStaysDisabledAndHasNoSeekAction() = runTest {
+        val controller = AnimeVideoController(startPositionMs = 5_000L).apply {
+            durationMs = 0L
+            isBuffering = false
+        }
+        val scene = overlayScene(controller, dark = true)
+        try {
+            settle(scene)
+            val scrubber = scrubber(scene)
+            val info = scrubber.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)
+            assertNotNull(info)
+            assertEquals(0f, info.current)
+            assertEquals(0f, info.range.start)
+            assertEquals(1f, info.range.endInclusive)
+            assertNotNull(scrubber.config.getOrNull(SemanticsProperties.Disabled))
+            assertTrue(scrubber.config.getOrNull(SemanticsActions.SetProgress)?.action == null,
+                "An unknown-duration scrubber must not expose a seek action.")
+            assertEquals(5_000L, controller.positionMs)
+            capture(scene, "anime-scrubber-unknown-360")
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun TestScope.overlayScene(controller: AnimeVideoController, dark: Boolean): ImageComposeScene =
+        ImageComposeScene(360, 640, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = dark) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    AnimePlayerOverlay(
+                        visible = true,
+                        fullscreen = false,
+                        episodeTitle = "Episode 1",
+                        streams = emptyList(),
+                        activeStreamIndex = 0,
+                        controller = controller,
+                        onBack = {},
+                        onSelectStream = {},
+                        onOpenSettings = {},
+                        onOpenEpisodes = {},
+                        onOpenExternal = null,
+                        onToggleFullscreen = {},
+                        onSeekBy = {},
+                    )
+                }
+            }
+        }
+
+    private fun scrubber(scene: ImageComposeScene): SemanticsNode = nodes(scene).first { node ->
+        node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Playback progress" } == true
+    }
+
+    private fun assertNear(expected: Float, actual: Float) {
+        assertTrue(abs(expected - actual) < 0.001f, "Expected $expected but was $actual")
+    }
+
+    private fun nodes(scene: ImageComposeScene): List<SemanticsNode> = buildList {
+        fun visit(node: SemanticsNode) {
+            add(node)
+            node.children.forEach(::visit)
+        }
+        scene.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+    }
+
+    private fun TestScope.settle(scene: ImageComposeScene) {
+        repeat(24) {
+            runCurrent()
+            scene.render(testScheduler.currentTime * 1_000_000L).close()
+            advanceTimeBy(24)
+        }
+        runCurrent()
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
+        }
+    }
+}
