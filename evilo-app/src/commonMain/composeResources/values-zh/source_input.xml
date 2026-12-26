@@ -1,8 +1,7 @@
 <resources>
     <string name="source_input_hint">粘贴可信发布者提供的目录或订阅直链。</string>
-    <string name="source_input_invalid">请输入完整的 HTTPS 地址，不要包含空格或 # 片段。</string>
+    <string name="source_input_invalid">请输入完整的 HTTP 或 HTTPS 地址，不要包含空格或 # 片段。</string>
     <string name="source_input_credentials">请移除地址中的用户名和密码。</string>
-    <string name="source_input_http">请使用 HTTPS，或在下方明确允许 HTTP。</string>
     <string name="source_input_duplicate">此地址已在插件源列表中。</string>
     <string name="source_input_ready">订阅后即可查看目录。安装插件前请核对发布者。</string>
 </resources>

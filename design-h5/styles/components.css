@@ -2,7 +2,7 @@
    evilo Shared UI Component Primitives
    ========================================================================== */
 
-/* Rounded Outline Icons (EviloIcons.kt: 24x24, 2.2 stroke, 2.8 hollow gear) */
+/* Rounded Outline Icons (EviloIcons.kt: 24x24, 2.2 stroke, 2.1 Wasmline gear) */
 .ev-icon {
   width: 24px;
   height: 24px;
@@ -18,7 +18,7 @@
 
 .ev-icon.is-inline { width: 18px; height: 18px; }
 .ev-icon.is-state { width: 32px; height: 32px; }
-.ev-icon.is-gear { stroke-width: 2.8; }
+.ev-icon.is-gear { stroke-width: 2.1; }
 
 @keyframes ev-spin {
   from { transform: rotate(0deg); }

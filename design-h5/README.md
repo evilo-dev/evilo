@@ -42,7 +42,7 @@ auto-increments if `8081` is occupied).
   3.5% neutral tint / 20-step contrast solver for other derived presets).
 - `scripts/icons.js`: Full 1:1 synchronized `EviloIcons.kt` vector path registry
   (`24×24`, `2.2` rounded stroke, dedicated `Updates` bell, tangent-aligned
-  `Refresh`, `2.8` hollow six-tooth `Settings` gear).
+  `Refresh`, `2.1` Wasmline/Lucide rounded `Settings` gear).
 - `scripts/motion.js`: `EviloMotion` timing/curve specs, `450ms` circular View
   Transition reveal + disc fallback, `EviloChangingText` character-diff counter,
   sliding indicator sync, and reduced-motion discipline.

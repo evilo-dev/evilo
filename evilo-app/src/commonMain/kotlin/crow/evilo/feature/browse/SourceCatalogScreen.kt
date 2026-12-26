@@ -140,8 +140,11 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                             }
                         }
                         if (projection.hiddenNsfw > 0) {
-                            Text(stringResource(Res.string.home_hidden_nsfw, projection.hiddenNsfw), style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }) { Text(stringResource(Res.string.settings_browse)) }
+                            HiddenPluginsNotice(
+                                count = projection.hiddenNsfw,
+                                enabled = LocalEviloPageActive.current,
+                                onAdjust = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) },
+                            )
                         }
                     }
                 }

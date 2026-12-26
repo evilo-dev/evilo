@@ -26,7 +26,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -186,22 +185,23 @@ internal fun PluginSourcesScreen(state: PluginHomeState, dispatch: (PluginHomeIn
     }
 }
 
+internal fun sourceAllowsHttp(url: String): Boolean = url.trim().startsWith("http://")
+
 @Composable
 internal fun AddPluginSourceScreen(state: PluginHomeState, dispatch: (PluginHomeIntent) -> Unit) {
     var url by rememberSaveable { mutableStateOf("") }
-    var allowHttp by rememberSaveable { mutableStateOf(false) }
     val subscriptions = state.catalog.subscriptions
     val validator = remember(subscriptions) { SourceAddressValidator(subscriptions.map { it.url }) }
-    val status = remember(url, allowHttp, validator) { validator.status(url, allowHttp) }
+    val allowsHttp = sourceAllowsHttp(url)
+    val status = remember(url, validator) { validator.status(url, allowHttp = sourceAllowsHttp(url)) }
     val canSubmit = state.canMutate && status == SourceAddressStatus.READY
     val submit: () -> Unit = {
-        if (canSubmit) dispatch(PluginHomeIntent.AddSource(url.trim(), allowHttp))
+        if (canSubmit) dispatch(PluginHomeIntent.AddSource(url.trim(), allowsHttp))
     }
     val hint = when (status) {
         SourceAddressStatus.EMPTY -> Res.string.source_input_hint
-        SourceAddressStatus.INVALID -> Res.string.source_input_invalid
+        SourceAddressStatus.INVALID, SourceAddressStatus.NEEDS_HTTP_CONSENT -> Res.string.source_input_invalid
         SourceAddressStatus.CREDENTIALS -> Res.string.source_input_credentials
-        SourceAddressStatus.NEEDS_HTTP_CONSENT -> Res.string.source_input_http
         SourceAddressStatus.DUPLICATE -> Res.string.source_input_duplicate
         SourceAddressStatus.READY -> Res.string.source_input_ready
     }
@@ -236,25 +236,7 @@ internal fun AddPluginSourceScreen(state: PluginHomeState, dispatch: (PluginHome
                     keyboardActions = KeyboardActions(onDone = { submit() }),
                 )
             }
-            item {
-                Row(
-                    Modifier.fillMaxWidth().toggleable(
-                        allowHttp,
-                        enabled = state.canMutate,
-                        role = Role.Checkbox,
-                        onValueChange = { allowHttp = it },
-                    ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(allowHttp, onCheckedChange = null, enabled = state.canMutate)
-                    Text(
-                        stringResource(Res.string.source_http_consent),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-            if (allowHttp || url.trim().startsWith("http://")) item {
+            if (allowsHttp) item {
                 Text(
                     stringResource(Res.string.plugin_http_warning),
                     color = MaterialTheme.colorScheme.error,

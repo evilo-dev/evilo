@@ -269,7 +269,7 @@ spacing scales.
 | Pill/circle | Search fields and standard Material buttons |
 | Outline | 1, using `outlineVariant`; selected choices use `primary` |
 | Elevation | Flat cards at 0; app bars at 3; floating controls at 6 |
-| Icons | 24 viewport/action size, 18 inline size; restored 2.2-unit rounded outlines, no oversized filled silhouettes; settings uses one hollow six-tooth 2.8-unit Outline vector based on the supplied reference; selector has no secondary chevron |
+| Icons | 24 viewport/action size, 18 inline size; restored 2.2-unit rounded outlines, no oversized filled silhouettes; settings uses the Wasmline/Lucide rounded gear at 2.1 units; selector has no secondary chevron |
 | Plugin avatar | 48 with medium rounded shape |
 | Plugin row action | One 48-touch-target Info action in a 16-radius container; no separate trailing chevron |
 | Minimum touch target | 48; use Material controls and adequately padded rows |
@@ -279,8 +279,8 @@ navigation, Updates, Refresh, Save, Share, Zoom, Font, Search, Close, and Info. 
 page-local replacements. Ordinary strokes retain the original 2.2-unit rounded
 joins, turns and endpoints; `EviloIcons.Updates` renders a rounded outline notification bell for the
 Work Updates destination and empty state, while `EviloIcons.Refresh` uses a clean open circular arc
-whose arrowhead aligns to the circle tangent for refresh actions. Settings uses the reference-based
-2.8-unit six-tooth Outline with no solid fill and no alternate local variants. Back/Forward and
+whose arrowhead aligns to the circle tangent for refresh actions. Settings uses the
+Wasmline/Lucide rounded gear at 2.1 units with no solid fill and no alternate local variants. Back/Forward and
 carousel chevrons mirror with layout direction; PreviousChapter remains left and NextChapter right
 so chapter order is explicit even in RTL reading. Their drawings reuse the same rounded arrow forms,
 with localized action descriptions supplied by each caller.
@@ -415,8 +415,7 @@ and Chapters (independent chapter bookmarks). Work details has a separate bookma
 Details, Resume, and exact chapter/episode are distinct row actions. A direct
 Resume or chapter launch returns to the originating list; opening a reader from
 details returns to details first. Updates checks favorited works of the current
-type via the TopAppBar animated refresh action (`EviloSpinningRefreshIcon`) or
-pull-to-refresh (`PullToRefreshBox`), displaying progress, summary, and
+type via pull-to-refresh (`PullToRefreshBox`), displaying progress, summary, and
 expandable failures inside an animated `MyUpdatesStatusBanner` rather than a
 stranded top-left button in the list body; discovered updates are grouped by
 day, and empty states embed a centered tonal refresh action. Favorites switches
@@ -544,8 +543,9 @@ still requires approval.
   (Settings sub-pages, catalog pages, etc.) visually identical. The reserved line
   keeps the bar's height fixed, so the body never moves.
   Plugin Management lists installed copies, checks their enabled sources for new
-  releases, and links to Plugin Sources. A source catalog has Refresh and Source
-  Settings, not a media-type selector. Media catalog, search, and compact details
+  releases through pull-to-refresh, and links to Plugin Sources. App bars do not
+  carry duplicate refresh buttons. A source catalog uses pull-to-refresh and a
+  Source Settings app-bar action, not a media-type selector. Media catalog, search, and compact details
   supply the shared bar's title and actions; full-width details, the reader, and
   fullscreen cover preview draw their own controls. The ordinary bar paints the
   status inset with `surface` and casts a 3dp shadow.
@@ -691,7 +691,11 @@ still requires approval.
   a labeled Reload button. Keep content width at most 480dp and allow scrolling
   for short windows/large text. Distinguish no installations, sources added without
   installation, disabled sources, unsupported media kind, search/source misses,
-  and NSFW-hidden entries without exposing names. Actual content/settings retain cards.
+  and NSFW-hidden entries without exposing names. Hidden-NSFW notices use a compact
+  single-row `surfaceContainerLow` action card with a shield icon, count, and an
+  Adjust action; they do not use a loose sentence plus a settings-page title button.
+  Source entry accepts an HTTP URL directly, shows the transport warning, and no longer
+  requires a separate HTTP-consent checkbox. Actual content/settings retain cards.
   Catalog failures also support pull-to-refresh with Material's expressive loading
   indicator; chapter/detail failures retain explicit reload and the saved failure
   detail in a labeled rounded error surface directly above Retry. Chapter reload reuses already loaded work details rather than repeating

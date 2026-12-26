@@ -40,5 +40,5 @@
 
 - Uniform `24 × 24` viewport (`18dp` inline, `24dp` standard, `32dp` state emblem).
 - `2.2` rounded stroke (`StrokeCap.Round`, `StrokeJoin.Round`, quadratic `Q/q` corner softening).
-- `EviloIcons.Updates` is a dedicated rounded outline bell (`HomeDestination.UPDATES`); `EviloIcons.Refresh` is a tangent-aligned circular refresh arrow; `EviloIcons.Settings` is a single shared hollow six-tooth `2.8` stroke gear.
+- `EviloIcons.Updates` is a dedicated rounded outline bell (`HomeDestination.UPDATES`); `EviloIcons.Refresh` is a tangent-aligned circular refresh arrow; `EviloIcons.Settings` is the shared Wasmline/Lucide rounded gear at `2.1` stroke.
 - All glyphs in `design-h5/scripts/icons.js` stay 1:1 synchronized with `EviloIcons.kt`.

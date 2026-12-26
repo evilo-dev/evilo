@@ -73,7 +73,7 @@ class EviloVisualComponentsTest {
         val path = EviloIcons.Settings.root[0] as VectorPath
         assertEquals(null, path.fill)
         assertTrue(path.stroke != null)
-        assertEquals(2.8f, path.strokeLineWidth)
+        assertEquals(2.1f, path.strokeLineWidth)
         assertEquals(StrokeCap.Round, path.strokeLineCap)
         assertEquals(StrokeJoin.Round, path.strokeLineJoin)
         assertEquals(24.dp, EviloIcons.Settings.defaultWidth)

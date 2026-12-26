@@ -28,9 +28,10 @@
     <string name="home_refresh">Refresh</string>
     <string name="home_search">Search plugins or authors</string>
     <string name="home_clear_search">Clear search</string>
-    <string name="home_hidden_nsfw">%1$d NSFW plugins are hidden by your content preferences.</string>
+    <string name="home_hidden_nsfw">Hidden NSFW plugins: %1$d</string>
+    <string name="home_hidden_nsfw_action">Adjust</string>
     <string name="home_hidden_title">Plugins are hidden</string>
-    <string name="home_hidden_description">%1$d NSFW plugins for this type are hidden. You can change this in Content Preferences.</string>
+    <string name="home_hidden_description">%1$d NSFW plugins for this type are hidden. Enable them in Browse and content.</string>
     <string name="home_empty_title">No plugins for this type yet</string>
     <string name="home_empty_description">Add a JSON source, refresh your subscriptions, or choose another content type.</string>
     <string name="home_add_source">Add JSON Source</string>
@@ -73,7 +74,6 @@
     <string name="source_title">Plugin Sources</string>
     <string name="source_description">Subscribe using a URL that returns a plugin catalog JSON document; the filename does not matter. The source cannot change the application signing authority.</string>
     <string name="source_url">JSON source URL</string>
-    <string name="source_http_consent">Allow unencrypted HTTP for this source and its declared downloads</string>
     <string name="source_add">Subscribe</string>
     <string name="source_remove">Remove</string>
     <string name="source_remove_title">Remove this source?</string>

@@ -402,7 +402,7 @@ function renderIconGallery() {
   grid.innerHTML = EVILO_ICONS.map((entry) => `
     <button class="ev-icon-cell${state.iconGrid ? ' show-grid' : ''}" type="button" data-icon-copy="${entry.name}" title="Copy EviloIcons.${entry.name}">
       ${iconSvg(entry.name, state.iconPx)}
-      <span>${entry.gear ? `${entry.name} (2.8)` : entry.name}</span>
+      <span>${entry.gear ? `${entry.name} (2.1)` : entry.name}</span>
     </button>`).join('');
   grid.querySelectorAll('[data-icon-copy]').forEach((btn) => {
     btn.addEventListener('click', () => copyText(`EviloIcons.${btn.dataset.iconCopy}`));

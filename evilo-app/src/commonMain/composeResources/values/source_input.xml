@@ -1,8 +1,7 @@
 <resources>
     <string name="source_input_hint">Paste a direct catalog or subscription URL from a publisher you trust.</string>
-    <string name="source_input_invalid">Enter a complete HTTPS URL without spaces or fragments.</string>
+    <string name="source_input_invalid">Enter a complete HTTP or HTTPS URL without spaces or fragments.</string>
     <string name="source_input_credentials">Remove the username and password from the URL.</string>
-    <string name="source_input_http">Use HTTPS or explicitly allow HTTP below.</string>
     <string name="source_input_duplicate">This source is already in your sources list.</string>
     <string name="source_input_ready">Subscribe to load the catalog. Review the publisher before installing a plugin.</string>
 </resources>
