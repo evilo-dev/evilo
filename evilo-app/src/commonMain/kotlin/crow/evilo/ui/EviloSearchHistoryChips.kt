@@ -147,13 +147,20 @@ fun EviloSearchHistoryChips(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(Res.string.search_history_title), Modifier.weight(1f),
                 style = titleStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            EviloGlassSurface(shape = CircleShape) {
-                Box(Modifier.size(32.dp).clip(CircleShape)
+            Box(
+                modifier = Modifier
+                    .size(EviloLayout.MinimumTouchTarget)
+                    .clip(CircleShape)
                     .clickable(enabled = inputEnabled, role = Role.Button,
                         onClickLabel = stringResource(Res.string.search_history_clear)) {
                         if (latestInputEnabled) { transfer?.cancel(); onClear() }
-                    }, contentAlignment = Alignment.Center) {
-                    Icon(EviloIcons.Delete, stringResource(Res.string.search_history_clear), Modifier.size(16.dp))
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                EviloGlassSurface(shape = CircleShape) {
+                    Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                        Icon(EviloIcons.Delete, stringResource(Res.string.search_history_clear), Modifier.size(16.dp))
+                    }
                 }
             }
         }
@@ -161,7 +168,7 @@ fun EviloSearchHistoryChips(
             HistoryLabel(term, onPick, onRemove, termModifier(term), enabled = inputEnabled)
         }
         // Same control as the work description: an indicator-free chevron below the faded edge.
-        if (overflow) Box(Modifier.fillMaxWidth().height(32.dp)
+        if (overflow) Box(Modifier.fillMaxWidth().height(EviloLayout.MinimumTouchTarget)
             .clickable(enabled = inputEnabled, interactionSource = remember { MutableInteractionSource() },
                 indication = null, onClickLabel = expandLabel) {
                 if (latestInputEnabled) { transfer?.cancel(); expanded = !expanded }
