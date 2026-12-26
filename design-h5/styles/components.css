@@ -689,10 +689,6 @@
               --ev-cap-fade-right var(--ev-dur-component) var(--ev-ease-standard);
 }
 
-.ev-capsule-tabs.is-dragging {
-  transition: none;
-}
-
 .ev-capsule-tabs.is-left-fade {
   -webkit-mask-image:
     radial-gradient(circle 34px at 34px 50%, #000 calc(34px - var(--ev-cap-fade-left)), transparent 34px),

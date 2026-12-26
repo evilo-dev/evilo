@@ -4,11 +4,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -145,6 +143,7 @@ private val CapsuleDividerWidth = 0.5.dp
 private val CapsuleDividerHeight = 24.dp
 private val CapsulePadding = 8.dp
 private val CapsuleTabsEdgeFade = 16.dp
+private val CapsuleOverflowFadeRange = 2.dp
 // One inset for the selection fill, the icon and its ripple, on every side.
 private val CapsuleItemInset = 2.dp
 private val CapsuleMenuGap = 10.dp
@@ -480,10 +479,36 @@ internal fun capsuleOverscroll(rawPosition: Float, maxIndex: Int): Float {
 }
 
 private const val CapsuleOverscrollFadeRange = 0.32f
+private const val CapsuleLiftScale = 1.12f
+
+/**
+ * Overflow of the lifted pill past the visible tab viewport. The lift itself widens
+ * the pill beyond the edge slot, so the fade must begin before any overscroll occurs.
+ */
+internal fun capsuleLiftedEdgeOverflow(
+    position: Float,
+    overscroll: Float,
+    dragging: Boolean,
+    stridePx: Int,
+    slotPx: Int,
+    insetPx: Float,
+    scrollValue: Int,
+    viewportWidthPx: Int,
+): Pair<Float, Float> {
+    if (!dragging) return 0f to 0f
+    val edgeStretch = (abs(overscroll) * 0.28f).coerceAtMost(0.14f)
+    val half = ((slotPx.toFloat() - 2f * insetPx).coerceAtLeast(0f) *
+        CapsuleLiftScale * (1f + edgeStretch)) * 0.5f
+    val center = slotPx * 0.5f + position * stridePx
+    val start = (scrollValue + half - center).coerceAtLeast(0f)
+    val end = (center + half - (scrollValue + viewportWidthPx)).coerceAtLeast(0f)
+    return start to end
+}
 
 /**
  * Returns physical left/right fade widths. Scroll clipping fades by the hidden distance,
- * so a sub-pixel overflow does not dim a full edge; drag overscroll fades in smoothly.
+ * so a sub-pixel overflow does not dim a full edge; drag fade starts as soon as the
+ * lifted pill extends past an edge.
  */
 internal fun capsuleTabEdgeFades(
     scrollValue: Int,
@@ -492,18 +517,29 @@ internal fun capsuleTabEdgeFades(
     dragging: Boolean,
     rtl: Boolean,
     fadePx: Float,
+    dragOverflowStartPx: Float = 0f,
+    dragOverflowEndPx: Float = 0f,
+    overflowFadeRangePx: Float = 0f,
 ): Pair<Float, Float> {
     if (fadePx <= 0f) return 0f to 0f
     val dragFade = if (dragging) {
         (abs(overscroll) / CapsuleOverscrollFadeRange).coerceIn(0f, 1f) * fadePx
     } else 0f
+    val overflowStartFade = if (dragging && dragOverflowStartPx > 0f && overflowFadeRangePx > 0f) {
+        (dragOverflowStartPx / overflowFadeRangePx).coerceIn(0f, 1f) * fadePx
+    } else 0f
+    val overflowEndFade = if (dragging && dragOverflowEndPx > 0f && overflowFadeRangePx > 0f) {
+        (dragOverflowEndPx / overflowFadeRangePx).coerceIn(0f, 1f) * fadePx
+    } else 0f
     val logicalStart = maxOf(
         scrollValue.coerceAtLeast(0).toFloat(),
         if (dragging && overscroll < 0f) dragFade else 0f,
+        overflowStartFade,
     ).coerceIn(0f, fadePx)
     val logicalEnd = maxOf(
         (maxScroll.coerceAtLeast(0) - scrollValue.coerceAtLeast(0)).toFloat(),
         if (dragging && overscroll > 0f) dragFade else 0f,
+        overflowEndFade,
     ).coerceIn(0f, fadePx)
     return if (rtl) logicalEnd to logicalStart else logicalStart to logicalEnd
 }
@@ -668,6 +704,18 @@ private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestinatio
         .wrapContentWidth(Alignment.Start, unbounded = true).offset { IntOffset(-scroll.value, 0) }
     val maxScroll = scroll.maxValue.takeIf { it != Int.MAX_VALUE }?.coerceAtLeast(0) ?: 0
     val edgeFadePx = with(density) { CapsuleTabsEdgeFade.toPx() }
+    val insetPx = with(density) { CapsuleItemInset.toPx() }
+    val viewportWidthPx = scroll.viewportSize.takeIf { it > 0 } ?: contentWidth.toInt()
+    val (dragOverflowStartPx, dragOverflowEndPx) = capsuleLiftedEdgeOverflow(
+        position = dragState.position,
+        overscroll = dragState.overscroll,
+        dragging = dragState.dragging,
+        stridePx = stridePx,
+        slotPx = slotPixels,
+        insetPx = insetPx,
+        scrollValue = scroll.value,
+        viewportWidthPx = viewportWidthPx,
+    )
     val (leftFadePx, rightFadePx) = capsuleTabEdgeFades(
         scrollValue = scroll.value,
         maxScroll = maxScroll,
@@ -675,17 +723,19 @@ private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestinatio
         dragging = dragState.dragging,
         rtl = rtl,
         fadePx = edgeFadePx,
+        dragOverflowStartPx = dragOverflowStartPx,
+        dragOverflowEndPx = dragOverflowEndPx,
+        overflowFadeRangePx = with(density) { CapsuleOverflowFadeRange.toPx() },
     )
-    // Track the finger directly while dragging; settle like a button after release.
-    val fadeSpec: FiniteAnimationSpec<Dp> = if (dragState.dragging) snap() else EviloMotion.componentSpec()
+    // Fade in as soon as the lifted pill overflows; settle on the button transition.
     val leftFade by animateDpAsState(
         targetValue = with(density) { leftFadePx.toDp() },
-        animationSpec = fadeSpec,
+        animationSpec = EviloMotion.componentSpec(),
         label = "capsule-left-fade",
     )
     val rightFade by animateDpAsState(
         targetValue = with(density) { rightFadePx.toDp() },
-        animationSpec = fadeSpec,
+        animationSpec = EviloMotion.componentSpec(),
         label = "capsule-right-fade",
     )
     // The rounded mask cap starts at the tab viewport edge, so the fade reaches full

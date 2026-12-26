@@ -337,8 +337,8 @@ semantics.
   narrow to 48dp per control before it scrolls. Both tab-strip viewport edges
   fade clipped content or drag overscroll over up to 16dp in proportion to the
   overflow; the capsule outer edge fades along its rounded cap while the divider
-  edge uses a straight gradient. During drag the fade tracks the pointer, and
-  after release it settles over the 220ms component transition. The fade layer
+  edge uses a straight gradient. The fade begins as soon as the lifted pill
+  overflows the edge and eases on the 220ms component transition. The fade layer
   is taller than the slot so the lifted pill and its shadow are never clipped.
   The divider, More and Type stay in place.
   Underdamped spring physics (`CapsuleLead`, `CapsuleFollow`, `CapsuleLift`, `CapsuleSquish`)

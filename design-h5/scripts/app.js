@@ -783,6 +783,7 @@ function init() {
   const CAP_PILL_WIDTH = 48;
   const CAP_EDGE_FADE_PX = 16;
   const CAP_OVERSCROLL_FADE_RANGE = 0.32;
+  const CAP_OVERFLOW_FADE_RANGE_PX = 2;
   const CAP_HOLD_LIFT_MS = 140;
   const CAP_MAX_INDEX = Math.max(0, capBtns.length - 1);
 
@@ -833,15 +834,21 @@ function init() {
     const overscroll = capPhysics.dragging ? capPhysics.overscroll : 0;
     const edgeFade = Math.min(CAP_EDGE_FADE_PX,
       Math.abs(overscroll) / CAP_OVERSCROLL_FADE_RANGE * CAP_EDGE_FADE_PX);
-    const leftFade = overscroll < 0 ? edgeFade : 0;
-    const rightFade = overscroll > 0 ? edgeFade : 0;
+    const pillLeft = 2 + tx + CAP_PILL_WIDTH / 2 - CAP_PILL_WIDTH * sx / 2;
+    const pillRight = 2 + tx + CAP_PILL_WIDTH / 2 + CAP_PILL_WIDTH * sx / 2;
+    const tabsWidth = capTabsEl.clientWidth;
+    const overflowFade = (overflow) => tabsWidth > 0
+      ? Math.min(CAP_EDGE_FADE_PX, overflow / CAP_OVERFLOW_FADE_RANGE_PX * CAP_EDGE_FADE_PX)
+      : 0;
+    const leftFade = Math.min(CAP_EDGE_FADE_PX, Math.max(
+      overscroll < 0 ? edgeFade : 0, overflowFade(Math.max(0, -pillLeft))));
+    const rightFade = Math.min(CAP_EDGE_FADE_PX, Math.max(
+      overscroll > 0 ? edgeFade : 0, overflowFade(Math.max(0, pillRight - tabsWidth))));
     capTabsEl.style.setProperty('--ev-cap-fade-left', `${leftFade}px`);
     capTabsEl.style.setProperty('--ev-cap-fade-right', `${rightFade}px`);
-    if (capPhysics.dragging) {
+    if (leftFade > 0) {
       clearTimeout(capLeftFadeTimer);
       capLeftFadeTimer = 0;
-      capTabsEl.classList.toggle('is-left-fade', leftFade > 0);
-    } else if (leftFade > 0) {
       capTabsEl.classList.add('is-left-fade');
     } else if (capTabsEl.classList.contains('is-left-fade') && !capLeftFadeTimer) {
       // Keep the capsule-shaped mask while the fade width transitions back to zero.
@@ -916,7 +923,6 @@ function init() {
     capPhysics.index = clamped;
     capPhysics.dragging = false;
     capPhysics.overscroll = 0;
-    capTabsEl.classList.remove('is-dragging');
     setCapsuleHighlight(clamped);
     closeCapsulePop();
 
@@ -1020,7 +1026,6 @@ function init() {
     capPhysics.dragging = true;
     clearTimeout(capLeftFadeTimer);
     capLeftFadeTimer = 0;
-    capTabsEl.classList.add('is-dragging');
     if (activePointerId !== null) {
       try { capTabsEl.setPointerCapture(activePointerId); } catch (_) {}
     }

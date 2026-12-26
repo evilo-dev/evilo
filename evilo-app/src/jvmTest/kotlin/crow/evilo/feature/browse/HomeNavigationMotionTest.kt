@@ -153,6 +153,40 @@ class HomeNavigationMotionTest {
         assertEquals(8f, rtlDrag.second, 0.01f)
     }
 
+    @Test fun liftedPillOverflowStartsTheFadeBeforeAnyOverscroll() {
+        val (start, end) = capsuleLiftedEdgeOverflow(
+            position = 0f, overscroll = 0f, dragging = true,
+            stridePx = 56, slotPx = 52, insetPx = 2f, scrollValue = 0, viewportWidthPx = 220,
+        )
+        assertTrue(start > 0f, "The lifted edge pill must overflow before overscroll begins.")
+        assertEquals(0f, end)
+        val fade = capsuleTabEdgeFades(0, 0, 0f, dragging = true, rtl = false, fadePx = 16f,
+            dragOverflowStartPx = start, dragOverflowEndPx = end, overflowFadeRangePx = 2f)
+        assertTrue(fade.first in 1f..8f, "Lift overflow should already produce a visible fade: ${fade.first}")
+        assertEquals(0f, fade.second)
+
+        val (middleStart, middleEnd) = capsuleLiftedEdgeOverflow(
+            position = 1f, overscroll = 0f, dragging = true,
+            stridePx = 56, slotPx = 52, insetPx = 2f, scrollValue = 0, viewportWidthPx = 220,
+        )
+        assertEquals(0f to 0f, capsuleTabEdgeFades(0, 0, 0f, dragging = true, rtl = false, fadePx = 16f,
+            dragOverflowStartPx = middleStart, dragOverflowEndPx = middleEnd, overflowFadeRangePx = 2f))
+
+        val (lastStart, lastEnd) = capsuleLiftedEdgeOverflow(
+            position = 3f, overscroll = 0f, dragging = true,
+            stridePx = 56, slotPx = 52, insetPx = 2f, scrollValue = 0, viewportWidthPx = 220,
+        )
+        assertEquals(0f, lastStart)
+        assertTrue(lastEnd > 0f)
+        val rtl = capsuleTabEdgeFades(0, 0, 0f, dragging = true, rtl = true, fadePx = 16f,
+            dragOverflowStartPx = start, dragOverflowEndPx = 0f, overflowFadeRangePx = 2f)
+        assertTrue(rtl.second > 0f && rtl.first == 0f, "RTL puts the outer fade on the right.")
+        assertEquals(0f to 0f, capsuleLiftedEdgeOverflow(
+            position = 0f, overscroll = 0f, dragging = false,
+            stridePx = 56, slotPx = 52, insetPx = 2f, scrollValue = 0, viewportWidthPx = 220,
+        ))
+    }
+
     private fun IntRange.shift(dx: Int) = (first + dx)..(last + dx)
 
     private fun checkMotion(
