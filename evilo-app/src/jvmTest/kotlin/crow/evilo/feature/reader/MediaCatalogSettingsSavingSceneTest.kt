@@ -1,0 +1,340 @@
+package crow.evilo.feature.reader
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.datastore.core.DataStore
+import crow.evilo.app.resources.*
+import crow.evilo.storage.EviloPreferences
+import crow.evilo.storage.EviloPreferencesRepository
+import crow.evilo.storage.MemoryDataStore
+import crow.evilo.ui.EviloTheme
+import crow.evilo.ui.EviloToastState
+import crow.evilo.ui.LocalEviloToastState
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.skia.EncodedImageFormat
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
+class MediaCatalogSettingsSavingSceneTest {
+    @Test
+    fun savingGlobalLayoutDisablesEveryControlAndDoesNotDispatchExtraIntents() = runTest {
+        val fixture = Fixture(this)
+        try {
+            fixture.store.initialize()
+            settle(fixture.scene)
+            fixture.assertControlsEnabled(true)
+            val original = fixture.store.state.value.preferences
+            tap(fixture.scene, fixture.list())
+            settle(fixture.scene)
+            assertTrue(fixture.store.state.value.saving)
+            assertTrue(fixture.data.gate.entered.isCompleted)
+            capture(fixture.scene, "catalog-settings-saving-global")
+            fixture.assertControlsEnabled(false)
+            pressEveryDisabledControl(fixture)
+            assertEquals(listOf<CatalogDisplaySettingsIntent>(CatalogDisplaySettingsIntent.Update(KEY, original.global.copy(layout = CatalogLayout.LIST))), fixture.intents)
+            assertEquals(1, fixture.data.updates)
+            assertEquals(original, fixture.store.state.value.preferences)
+            fixture.data.gate.release.complete(Unit)
+            settle(fixture.scene)
+            assertEquals(CatalogLayout.LIST, fixture.store.state.value.preferences.global.layout)
+            fixture.assertControlsEnabled(true)
+            assertFalse(fixture.hasText(fixture.threeColumnsLabel), "List mode must retain the existing collapsed-column behavior.")
+            capture(fixture.scene, "catalog-settings-committed-global")
+            fixture.data.gate = WriteGate()
+            tap(fixture.scene, bringIntoView(fixture) { fixture.grid() })
+            settle(fixture.scene)
+            assertTrue(fixture.store.state.value.saving, "Restored Grid pointer input must dispatch: intents=${fixture.intents}, updates=${fixture.data.updates}, bounds=${fixture.grid().boundsInRoot}")
+            fixture.data.gate.release.complete(Unit)
+            settle(fixture.scene)
+            assertEquals(CatalogLayout.GRID, fixture.store.state.value.preferences.global.layout)
+            fixture.assertControlsEnabled(true)
+            assertEquals(2, fixture.intents.size)
+            assertEquals(2, fixture.data.updates)
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun savingScopeAndPluginHeaderKeepsGlobalAndOtherInstallationSettingsUnchanged() = runTest {
+        val fixture = Fixture(this, width = 640, dark = true)
+        try {
+            fixture.store.initialize()
+            settle(fixture.scene)
+            val original = fixture.store.state.value.preferences
+            tap(fixture.scene, fixture.scopeSwitch())
+            settle(fixture.scene)
+            assertTrue(fixture.store.state.value.saving)
+            fixture.assertControlsEnabled(false)
+            pressEveryDisabledControl(fixture)
+            assertEquals(listOf<CatalogDisplaySettingsIntent>(CatalogDisplaySettingsIntent.UseGlobal(KEY, false)), fixture.intents)
+            fixture.data.gate.release.complete(Unit)
+            settle(fixture.scene)
+            assertFalse(fixture.store.state.value.preferences.usesGlobal(KEY))
+            assertEquals(original.global, fixture.store.state.value.preferences.effective(KEY))
+            fixture.assertControlsEnabled(true)
+            fixture.data.gate = WriteGate()
+            tap(fixture.scene, bringIntoView(fixture) { fixture.compact() })
+            settle(fixture.scene)
+            fixture.assertControlsEnabled(false)
+            capture(fixture.scene, "catalog-settings-saving-plugin")
+            tap(fixture.scene, bringIntoView(fixture) { fixture.scopeSwitch() })
+            settle(fixture.scene)
+            assertEquals(2, fixture.intents.size)
+            assertEquals(2, fixture.data.updates)
+            fixture.data.gate.release.complete(Unit)
+            settle(fixture.scene)
+            val saved = fixture.store.state.value.preferences
+            assertEquals(DetailHeaderMode.COMPACT, saved.effective(KEY).detailHeaderMode)
+            assertEquals(original.global, saved.global)
+            assertEquals(original.overrides.getValue(OTHER_KEY), saved.overrides.getValue(OTHER_KEY))
+            fixture.assertControlsEnabled(true)
+            capture(fixture.scene, "catalog-settings-committed-plugin")
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun detailsOnlySavingDisablesItsScopeAndHeaderWithoutAddingCatalogControls() = runTest {
+        val fixture = Fixture(this, detailsOnly = true)
+        try {
+            fixture.store.initialize()
+            settle(fixture.scene)
+            assertEquals(3, fixture.controls().size)
+            assertFalse(fixture.hasText(fixture.gridLabel))
+            tap(fixture.scene, fixture.compact())
+            settle(fixture.scene)
+            assertTrue(fixture.store.state.value.saving)
+            fixture.assertControlsEnabled(false)
+            pressEveryDisabledControl(fixture)
+            assertEquals(1, fixture.intents.size)
+            capture(fixture.scene, "catalog-settings-saving-details")
+            fixture.data.gate.release.complete(Unit)
+            settle(fixture.scene)
+            assertEquals(CatalogDisplaySettings(detailHeaderMode = DetailHeaderMode.COMPACT), fixture.store.state.value.preferences.global)
+            fixture.assertControlsEnabled(true)
+            assertFalse(fixture.hasText(fixture.gridLabel))
+            capture(fixture.scene, "catalog-settings-committed-details")
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun failedSaveKeepsOriginalPreferencesAndDisabledControlsUntilExplicitReload() = runTest {
+        val fixture = Fixture(this)
+        try {
+            fixture.data.gate.fail = true
+            fixture.store.initialize()
+            settle(fixture.scene)
+            val original = fixture.store.state.value.preferences
+            tap(fixture.scene, fixture.list())
+            settle(fixture.scene)
+            fixture.assertControlsEnabled(false)
+            fixture.data.gate.release.complete(Unit)
+            settle(fixture.scene)
+            assertFalse(fixture.store.state.value.saving)
+            assertEquals("Catalog settings fixture write failed.", fixture.store.state.value.error)
+            assertEquals(original, fixture.store.state.value.preferences)
+            fixture.assertControlsEnabled(false)
+            tap(fixture.scene, bringIntoView(fixture) { fixture.compact() })
+            settle(fixture.scene)
+            assertEquals(1, fixture.intents.size)
+            val retry = bringIntoView(fixture) { fixture.retry() }
+            assertTrue(retry.config.getOrNull(SemanticsProperties.Disabled) == null)
+            capture(fixture.scene, "catalog-settings-save-failure")
+            tap(fixture.scene, retry)
+            settle(fixture.scene)
+            assertEquals(null, fixture.store.state.value.error)
+            assertEquals(original, fixture.store.state.value.preferences)
+            fixture.assertControlsEnabled(true)
+            assertEquals(CatalogDisplaySettingsIntent.Reload, fixture.intents.last())
+            assertEquals(2, fixture.intents.size)
+            assertEquals(1, fixture.data.updates, "Reload must not rewrite the failed setting.")
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun coverlessModeAndBlankInstallationKeysKeepTheirExistingInputRestrictions() = runTest {
+        val coverless = Fixture(this, width = 640, coverless = true)
+        try {
+            coverless.store.initialize()
+            settle(coverless.scene)
+            assertTrue(coverless.hasText(coverless.coverlessLabel))
+            assertEquals(0, coverless.controls().size)
+            assertTrue(coverless.intents.isEmpty())
+            capture(coverless.scene, "catalog-settings-coverless")
+        } finally { coverless.close() }
+        val blank = Fixture(this, installationKey = "")
+        try {
+            blank.store.initialize()
+            settle(blank.scene)
+            blank.assertControlsEnabled(false)
+            pressEveryDisabledControl(blank)
+            assertTrue(blank.intents.isEmpty())
+            assertEquals(0, blank.data.updates)
+        } finally { blank.close() }
+    }
+
+    private class WriteGate {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var fail = false
+    }
+    private class GatedDataStore : DataStore<EviloPreferences> {
+        val initial = EviloPreferences(catalogDisplayOverrides = mapOf(OTHER_KEY to CatalogDisplaySettings(CatalogLayout.LIST, 3, 4, DetailHeaderMode.COMPACT)))
+        private val delegate = MemoryDataStore(initial)
+        override val data = delegate.data
+        var gate = WriteGate()
+        var updates = 0
+        override suspend fun updateData(transform: suspend (EviloPreferences) -> EviloPreferences): EviloPreferences {
+            updates++
+            val currentGate = gate
+            return delegate.updateData { current ->
+                val next = transform(current)
+                currentGate.entered.complete(Unit)
+                currentGate.release.await()
+                if (currentGate.fail) error("Catalog settings fixture write failed.")
+                next
+            }
+        }
+    }
+    private class Fixture(scope: TestScope, width: Int = 360, dark: Boolean = false,
+        val detailsOnly: Boolean = false, val coverless: Boolean = false, installationKey: String = KEY) {
+        val data = GatedDataStore()
+        val store = CatalogDisplaySettingsStore(EviloPreferencesRepository(data), scope)
+        val intents = mutableListOf<CatalogDisplaySettingsIntent>()
+        private val toasts = EviloToastState()
+        var gridLabel = ""
+        var listLabel = ""
+        var compactLabel = ""
+        var threeColumnsLabel = ""
+        var retryLabel = ""
+        var coverlessLabel = ""
+        val scene = ImageComposeScene(width, 960, coroutineContext = scope.backgroundScope.coroutineContext) {
+            val current by store.state.collectAsState()
+            val grid = stringResource(Res.string.catalog_display_grid)
+            val list = stringResource(Res.string.catalog_display_list)
+            val compact = stringResource(Res.string.detail_settings_compact)
+            val columns = stringResource(Res.string.catalog_display_column_count, 3)
+            val retry = stringResource(Res.string.source_retry)
+            val noCover = stringResource(Res.string.catalog_display_coverless_note)
+            SideEffect { gridLabel = grid; listLabel = list; compactLabel = compact; threeColumnsLabel = columns; retryLabel = retry; coverlessLabel = noCover }
+            CompositionLocalProvider(LocalEviloToastState provides toasts) {
+                EviloTheme(darkTheme = dark) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        MediaCatalogSettingsSheet(current, installationKey,
+                            onIntent = { intents += it; store.dispatch(it) }, onDismiss = {}, detailsOnly = detailsOnly, coverless = coverless)
+                    }
+                }
+            }
+        }
+        fun scroll(): SemanticsNode = allNodes(scene).first { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+        private fun actions(): List<SemanticsNode> = descendants(scroll()).filter { it.config.getOrNull(SemanticsActions.OnClick) != null }
+        fun controls(): List<SemanticsNode> = actions().filterNot { it.hasText(retryLabel) }
+        fun grid(): SemanticsNode = controls().single { it.hasText(gridLabel) }
+        fun list(): SemanticsNode = controls().single { it.hasText(listLabel) }
+        fun compact(): SemanticsNode = controls().single { it.hasText(compactLabel) }
+        fun scopeSwitch(): SemanticsNode = controls().single { it.config.getOrNull(SemanticsProperties.ToggleableState) != null }
+        fun retry(): SemanticsNode = actions().single { it.hasText(retryLabel) }
+        fun hasText(text: String): Boolean = allNodes(scene).any { it.hasText(text) }
+        fun assertControlsEnabled(enabled: Boolean) {
+            val controls = controls()
+            val expected = when {
+                coverless -> 0
+                detailsOnly -> 3
+                store.state.value.preferences.effective(KEY).layout == CatalogLayout.GRID -> 10
+                else -> 8
+            }
+            assertEquals(expected, controls.size)
+            val incorrect = controls.filter { (it.config.getOrNull(SemanticsProperties.Disabled) == null) != enabled }
+            assertTrue(incorrect.isEmpty(),
+                "Every rendered catalog setting must follow its store: enabled=$enabled, saving=${store.state.value.saving}, " +
+                    "error=${store.state.value.error}, incorrect=" + incorrect.joinToString { it.textIdentity().joinToString() })
+        }
+        suspend fun close() {
+            data.gate.release.complete(Unit)
+            scene.close()
+            store.close()
+        }
+    }
+    private companion object {
+        const val KEY = "source:plugin"
+        const val OTHER_KEY = "other:plugin"
+        fun descendants(root: SemanticsNode): List<SemanticsNode> = buildList {
+            fun visit(node: SemanticsNode) { add(node); node.children.forEach(::visit) }
+            visit(root)
+        }
+        fun allNodes(scene: ImageComposeScene): List<SemanticsNode> = scene.semanticsOwners.flatMap { descendants(it.rootSemanticsNode) }
+        fun SemanticsNode.hasText(text: String): Boolean = config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
+        fun SemanticsNode.textIdentity(): List<String> = config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+    }
+    private fun TestScope.pressEveryDisabledControl(fixture: Fixture) {
+        val identities = fixture.controls().map { it.textIdentity() }
+        assertEquals(identities.size, identities.distinct().size, "Address each disabled control by its stable label identity.")
+        for (identity in identities) {
+            val node = bringIntoView(fixture) { fixture.controls().single { it.textIdentity() == identity } }
+            tap(fixture.scene, node)
+            settle(fixture.scene)
+        }
+    }
+    private fun TestScope.bringIntoView(fixture: Fixture, find: () -> SemanticsNode): SemanticsNode {
+        val node = find()
+        val scroll = fixture.scroll()
+        val viewport = scroll.boundsInRoot
+        val top = node.positionInRoot.y
+        val bottom = top + node.size.height
+        val delta = when {
+            top < viewport.top -> top - viewport.top
+            bottom > viewport.bottom -> bottom - viewport.bottom
+            else -> 0f
+        }
+        // Do not overscroll an already visible target: in a sheet that can dismiss it.
+        if (delta != 0f) assertTrue(scroll.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, delta) == true)
+        settle(fixture.scene)
+        return find().also { assertTrue(it.boundsInRoot.height > 0f) }
+    }
+    private fun TestScope.tap(scene: ImageComposeScene, node: SemanticsNode) {
+        val bounds = node.boundsInRoot
+        val position = bounds.center
+        assertTrue(bounds.height > 0f && position.y in 0f..960f, "Pointer target must remain in the scene: ${node.textIdentity()} at $bounds")
+        scene.sendPointerEvent(PointerEventType.Press, position)
+        advanceTimeBy(20)
+        runCurrent()
+        scene.render(testScheduler.currentTime * 1_000_000L).close()
+        scene.sendPointerEvent(PointerEventType.Release, position)
+    }
+    private fun TestScope.settle(scene: ImageComposeScene) {
+        repeat(18) {
+            runCurrent()
+            scene.render(testScheduler.currentTime * 1_000_000L).close()
+            advanceTimeBy(32)
+        }
+        runCurrent()
+    }
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data -> File(directory, "$name.png").writeBytes(data.bytes) }
+        }
+    }
+}

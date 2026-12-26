@@ -55,7 +55,7 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
     val preferences = state.preferences
     val settings = preferences.effective(installationKey)
     val global = preferences.usesGlobal(installationKey)
-    val enabled = state.initialized && state.error == null && installationKey.isNotBlank()
+    val enabled = state.initialized && !state.saving && state.error == null && installationKey.isNotBlank()
     val update: (CatalogDisplaySettings) -> Unit = { onIntent(CatalogDisplaySettingsIntent.Update(installationKey, it)) }
     MaterialTheme(motionScheme = EviloMotion.SheetScheme) {
         ModalBottomSheet(onDismissRequest = onDismiss,
