@@ -39,6 +39,7 @@ import coil3.size.Size
 import crow.evilo.app.SessionImages
 import crow.evilo.ui.EviloAsyncImage
 import crow.evilo.ui.EviloIcons
+import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.ImagePresentation
 
@@ -51,8 +52,10 @@ internal fun ReaderPageThumbnails(state: MediaBrowserState, currentUnit: Int, co
     val labelHeight = readerThumbnailLabelHeight()
     val extraHeight = labelHeight - 32.dp
     LaunchedEffect(currentUnit, count, enabled) {
-        if (enabled && count > 0 && list.layoutInfo.visibleItemsInfo.none { it.index == currentUnit })
-            list.animateScrollToItem(currentUnit.coerceIn(0, count - 1))
+        if (enabled && count > 0 && list.layoutInfo.visibleItemsInfo.none { it.index == currentUnit }) {
+            val target = currentUnit.coerceIn(0, count - 1)
+            if (EviloMotion.durationScale <= 0f) list.scrollToItem(target) else list.animateScrollToItem(target)
+        }
     }
     LazyRow(state = list, reverseLayout = reverse, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
         modifier = Modifier.height(100.dp + extraHeight), userScrollEnabled = enabled) {
