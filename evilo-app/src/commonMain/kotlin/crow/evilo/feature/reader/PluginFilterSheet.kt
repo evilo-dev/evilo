@@ -37,6 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.intl.Locale
@@ -416,17 +419,21 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
                                             update(PluginFilterValue(choiceIds = ids))
                                         }, label = { Text(option.label.text()) }) }
                                 }
-                                PluginFilterControl.TOGGLE -> Switch(value.toggle ?: false, enabled = fieldEnabled,
-                                    onCheckedChange = { update(PluginFilterValue(toggle = it)) })
-                                PluginFilterControl.RANGE -> {
-                                    val number = value.number ?: field.min
-                                    Text(number.toString(), style = MaterialTheme.typography.bodySmall)
-                                    if (field.min < field.max) Slider(number.toFloat(), enabled = fieldEnabled,
-                                        valueRange = field.min.toFloat()..field.max.toFloat(), onValueChange = { raw ->
-                                            update(PluginFilterValue(number = field.min + round((raw - field.min) / field.step)
-                                                .coerceIn(0.0, kotlin.math.floor((field.max - field.min) / field.step)) * field.step))
-                                        })
-                                }
+                                PluginFilterControl.TOGGLE -> PluginFilterToggleControl(
+                                    label = field.label.text(),
+                                    checked = value.toggle ?: false,
+                                    enabled = fieldEnabled,
+                                    onCheckedChange = { update(PluginFilterValue(toggle = it)) },
+                                )
+                                PluginFilterControl.RANGE -> PluginFilterRangeControl(
+                                    label = field.label.text(),
+                                    number = value.number ?: field.min,
+                                    min = field.min,
+                                    max = field.max,
+                                    step = field.step,
+                                    enabled = fieldEnabled,
+                                    onNumberChange = { update(PluginFilterValue(number = it)) },
+                                )
                                 PluginFilterControl.TEXT -> OutlinedTextField(value.text.orEmpty(),
                                     { update(PluginFilterValue(text = it.take(field.maxLength))) }, Modifier.fillMaxWidth(),
                                     singleLine = true, enabled = fieldEnabled)
@@ -517,5 +524,54 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun PluginFilterToggleControl(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Switch(
+        checked = checked,
+        enabled = enabled,
+        onCheckedChange = onCheckedChange,
+        modifier = Modifier.semantics { contentDescription = label },
+    )
+}
+
+@Composable
+internal fun PluginFilterRangeControl(
+    label: String,
+    number: Double,
+    min: Double,
+    max: Double,
+    step: Double,
+    enabled: Boolean,
+    onNumberChange: (Double) -> Unit,
+) {
+    val valueText = number.toString()
+    val stateText = stringResource(Res.string.plan_filter_range_state, valueText)
+    Text(valueText, style = MaterialTheme.typography.bodySmall)
+    if (min < max) {
+        Slider(
+            value = number.toFloat(),
+            enabled = enabled,
+            valueRange = min.toFloat()..max.toFloat(),
+            onValueChange = { raw ->
+                if (enabled) {
+                    onNumberChange(
+                        min + round((raw - min) / step)
+                            .coerceIn(0.0, kotlin.math.floor((max - min) / step)) * step,
+                    )
+                }
+            },
+            modifier = Modifier.semantics {
+                contentDescription = label
+                stateDescription = stateText
+            },
+        )
     }
 }

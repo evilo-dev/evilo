@@ -13,6 +13,7 @@
     <string name="plan_access_unsupported">This provider access action is not supported on this host</string>
     <string name="plan_cancel">Cancel</string>
     <string name="plan_filter_error">Check the selected filter values</string>
+    <string name="plan_filter_range_state">Current value: %1$s</string>
     <string name="plan_access_error">Account access could not be approved</string>
     <string name="plan_access_granted">A session token has been granted. Provider account access is checked by the next request.</string>
     <string name="plan_access_revoke">Clear this session token</string>

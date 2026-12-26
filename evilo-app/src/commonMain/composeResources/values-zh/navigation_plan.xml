@@ -13,6 +13,7 @@
     <string name="plan_access_unsupported">当前应用不支持此插件的访问操作</string>
     <string name="plan_cancel">取消</string>
     <string name="plan_filter_error">请检查筛选值</string>
+    <string name="plan_filter_range_state">当前值：%1$s</string>
     <string name="plan_access_error">无法批准账号访问</string>
     <string name="plan_access_granted">已批准本次连接的令牌。下一次请求仍需由插件 API 确认账号访问权限。</string>
     <string name="plan_access_revoke">清除本次连接令牌</string>
