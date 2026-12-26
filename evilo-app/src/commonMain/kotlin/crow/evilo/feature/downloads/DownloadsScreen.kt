@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
@@ -530,7 +531,14 @@ private fun DownloadedWorkCard(
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(
+                                enabled = enabled,
+                                onClick = onOpenOffline,
+                                onClickLabel = stringResource(Res.string.downloads_open_offline),
+                                role = Role.Button,
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
                     ) {
