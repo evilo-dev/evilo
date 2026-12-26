@@ -48,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -514,7 +515,7 @@ private fun DownloadedWorkCard(
         border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant),
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val stacked = maxWidth < 320.dp || LocalDensity.current.fontScale > 1.3f
+            val stacked = maxWidth < 480.dp || LocalDensity.current.fontScale > 1.3f
             val openLabel: @Composable () -> Unit = {
                 OutlinedButton(enabled = enabled, onClick = onOpenOffline) {
                     Text(stringResource(Res.string.downloads_open_offline))
@@ -573,31 +574,42 @@ private fun DownloadedWorkCard(
                 }
             } else {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = enabled, onClick = onOpenOffline)
-                        .padding(EviloSpacing.Medium),
+                    modifier = Modifier.fillMaxWidth().padding(EviloSpacing.Medium),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
                 ) {
-                    Icon(EviloIcons.kind(work.kind), null, tint = colors.primary)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                        Text(
-                            text = "${mediaKindLabel(work.kind)} · ${work.pluginName}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.onSurfaceVariant,
-                        )
-                        Text(
-                            text = work.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = stringResource(Res.string.downloads_chapter_count, work.chapterCount, formatDownloadBytes(work.totalBytes)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                        )
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable(
+                                enabled = enabled,
+                                onClick = onOpenOffline,
+                                onClickLabel = stringResource(Res.string.downloads_open_offline),
+                                role = Role.Button,
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                    ) {
+                        Icon(EviloIcons.kind(work.kind), null, tint = colors.primary)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                            Text(
+                                text = "${mediaKindLabel(work.kind)} · ${work.pluginName}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                            Text(
+                                text = work.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = stringResource(Res.string.downloads_chapter_count, work.chapterCount, formatDownloadBytes(work.totalBytes)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
                     }
                     openLabel()
                     deleteButton()

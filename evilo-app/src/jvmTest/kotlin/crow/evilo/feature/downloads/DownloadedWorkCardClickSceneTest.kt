@@ -105,6 +105,125 @@ class DownloadedWorkCardClickSceneTest {
         }
     }
 
+    @Test
+    fun wideCardOpenAreaAndActionsAreIndependent() = runTest {
+        val store = singleWorkStore()
+        val manager = OfflineDownloadManager(store, backgroundScope)
+        val dispatched = mutableListOf<PluginHomeIntent>()
+        val scene = ImageComposeScene(640, 900, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloToastState provides EviloToastState()) {
+                EviloTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        DownloadsScreen(dispatch = { dispatched += it }, manager = manager)
+                    }
+                }
+            }
+        }
+        try {
+            settle(scene)
+            capture(scene, "downloaded-card-wide")
+            val open = wideOpenArea(scene)
+            assertEquals("Read offline", open.config.getOrNull(SemanticsActions.OnClick)?.label)
+            assertNoClickableAncestor(open, "Wide card open area")
+            val read = button(scene, "Read offline")
+            assertNoClickableAncestor(read, "Read offline")
+            val delete = deleteButton(scene)
+            assertNoClickableAncestor(delete, "Delete downloads")
+
+            tap(scene, open)
+            settle(scene)
+            assertEquals(1, dispatched.size)
+            assertTrue(dispatched.single() is PluginHomeIntent.OpenOfflineWork)
+
+            tap(scene, read)
+            settle(scene)
+            assertEquals(2, dispatched.size)
+            assertTrue(dispatched.last() is PluginHomeIntent.OpenOfflineWork)
+
+            tap(scene, delete)
+            settle(scene)
+            assertEquals(2, dispatched.size, "Deleting a work must not open it.")
+            assertTrue(nodes(scene).any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains("Delete all downloaded chapters") } == true
+            })
+            assertEquals(1, store.works().first().size)
+        } finally {
+            scene.close()
+            manager.close()
+        }
+    }
+
+    @Test
+    fun wideCardDisabledStateBlocksOpenAndActions() = runTest {
+        val store = singleWorkStore()
+        val manager = OfflineDownloadManager(store, backgroundScope)
+        val dispatched = mutableListOf<PluginHomeIntent>()
+        val scene = ImageComposeScene(640, 900, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloToastState provides EviloToastState()) {
+                EviloTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        DownloadsScreen(dispatch = { dispatched += it }, enabled = false, manager = manager)
+                    }
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val open = wideOpenArea(scene)
+            val read = button(scene, "Read offline")
+            val delete = deleteButton(scene)
+            for (node in listOf(open, read, delete)) {
+                assertTrue(node.config.getOrNull(SemanticsProperties.Disabled) != null)
+                tap(scene, node)
+                settle(scene)
+            }
+            assertTrue(dispatched.isEmpty(), "Disabled downloads must not dispatch open or delete actions.")
+            assertTrue(nodes(scene).none { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains("Delete all downloaded chapters") } == true
+            })
+        } finally {
+            scene.close()
+            manager.close()
+        }
+    }
+
+    private fun singleWorkStore(): MemoryOfflineDownloadStore {
+        val store = MemoryOfflineDownloadStore()
+        val id = MediaId("demo.plugin", MediaKind.MANGA, "work-0")
+        val key = MediaLibraryWorkKey("src", id, "a".repeat(64))
+        kotlinx.coroutines.runBlocking {
+            store.saveChapter(
+                workKey = key,
+                pluginName = "Shared",
+                item = MediaItem(id, "Offline Work 0", "https://example.invalid/0"),
+                chapter = MediaChapter(id, "ch-1", "Chapter 1", "https://example.invalid/0/1"),
+                chapterIndex = 0,
+                textContent = "Offline text 0",
+                pages = emptyList(),
+            )
+        }
+        return store
+    }
+
+    private fun wideOpenArea(scene: ImageComposeScene): SemanticsNode = nodes(scene).single { node ->
+        node.config.getOrNull(SemanticsActions.OnClick) != null &&
+            node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith("Manga · Shared") } == true
+    }
+
+    private fun deleteButton(scene: ImageComposeScene): SemanticsNode = nodes(scene).first { node ->
+        node.config.getOrNull(SemanticsActions.OnClick) != null &&
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Delete downloads" } == true
+    }
+
+    private fun assertNoClickableAncestor(node: SemanticsNode, label: String) {
+        var parent = node.parent
+        while (parent != null) {
+            assertTrue(parent.config.getOrNull(SemanticsActions.OnClick) == null, "$label must not be nested in a clickable node.")
+            parent = parent.parent
+        }
+    }
+
     private fun nodes(scene: ImageComposeScene): List<SemanticsNode> = buildList {
         fun visit(node: SemanticsNode) { add(node); node.children.forEach(::visit) }
         scene.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
