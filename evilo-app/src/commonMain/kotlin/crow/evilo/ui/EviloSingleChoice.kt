@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -46,10 +47,11 @@ internal fun <T> EviloSingleChoice(
     enabled: Boolean,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    labelStyle: TextStyle? = null,
 ) {
     if (choices.isEmpty()) return
     val density = LocalDensity.current
-    val style = MaterialTheme.typography.labelLarge
+    val style = labelStyle ?: MaterialTheme.typography.labelLarge
     val measurer = rememberTextMeasurer()
     val horizontalPadding = EviloSpacing.Medium
     val verticalPadding = EviloSpacing.Small

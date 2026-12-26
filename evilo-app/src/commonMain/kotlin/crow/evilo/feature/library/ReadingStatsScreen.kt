@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,12 +27,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -70,6 +66,7 @@ import crow.evilo.ui.EviloDialogTone
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
+import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloToastState
 import kotlin.time.Clock
@@ -85,7 +82,6 @@ internal fun shouldShowStatsDayLabel(index: Int, totalDays: Int, isToday: Boolea
     return index % 5 == 0
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReadingStatsScreen(
     library: MediaLibraryStore,
@@ -240,46 +236,32 @@ internal fun ReadingStatsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Column(Modifier.fillMaxWidth().padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-                                    Row(
+                                    Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
+                                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
                                     ) {
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
-                                        ) {
-                                            EviloAnimatedText(
-                                                text = stringResource(Res.string.stats_recent_days, recentDayCount),
-                                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                                                label = "stats-range-title",
-                                            )
-                                            EviloAnimatedText(
-                                                text = detailText,
-                                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                                color = if (selectedDay != null) colors.primary else colors.onSurfaceVariant,
-                                                label = "stats-selected-day",
-                                            )
-                                        }
-                                        FlowRow(
-                                            modifier = Modifier.selectableGroup(),
-                                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
-                                        ) {
-                                            READING_STATS_RANGES.forEach { days ->
-                                                FilterChip(
-                                                    selected = recentDayCount == days,
-                                                    onClick = { recentDayCount = days },
-                                                    enabled = enabled,
-                                                    label = {
-                                                        Text(
-                                                            stringResource(Res.string.stats_range_days, days),
-                                                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                                        )
-                                                    },
-                                                )
-                                            }
-                                        }
+                                        EviloAnimatedText(
+                                            text = stringResource(Res.string.stats_recent_days, recentDayCount),
+                                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                            label = "stats-range-title",
+                                        )
+                                        EviloAnimatedText(
+                                            text = detailText,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                            color = if (selectedDay != null) colors.primary else colors.onSurfaceVariant,
+                                            label = "stats-selected-day",
+                                        )
                                     }
+                                    EviloSingleChoice(
+                                        title = stringResource(Res.string.stats_range_title),
+                                        current = recentDayCount,
+                                        choices = READING_STATS_RANGES.map { days ->
+                                            days to stringResource(Res.string.stats_range_days, days)
+                                        },
+                                        enabled = enabled,
+                                        onSelect = { recentDayCount = it },
+                                        labelStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                    )
                                     Row(
                                         modifier = Modifier.fillMaxWidth().height(136.dp),
                                         horizontalArrangement = Arrangement.spacedBy(if (summary.recentDays.size > 14) 2.dp else 4.dp),

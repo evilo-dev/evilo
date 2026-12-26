@@ -52,6 +52,7 @@
     <string name="stats_recent_14_days">Last 14 days</string>
     <string name="stats_recent_days">Last %1$d days</string>
     <string name="stats_range_days">%1$dd</string>
+    <string name="stats_range_title">Time range</string>
     <string name="stats_empty">No reading or watching activity recorded yet.</string>
     <string name="stats_clear">Clear statistics</string>
     <string name="stats_clear_confirm">Delete all recorded reading and watching statistics?</string>

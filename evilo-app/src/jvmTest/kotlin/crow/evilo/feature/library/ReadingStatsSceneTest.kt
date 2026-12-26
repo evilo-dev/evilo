@@ -7,15 +7,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import crow.evilo.model.MediaKind
 import crow.evilo.storage.MemoryMediaLibraryStore
 import crow.evilo.ui.EviloTheme
 import crow.evilo.ui.EviloToastState
 import crow.evilo.ui.LocalEviloToastState
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,6 +32,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class ReadingStatsSceneTest {
@@ -68,20 +74,17 @@ class ReadingStatsSceneTest {
             val populatedSignature = renderSignature(scene)
             assertNotEquals(emptySignature, populatedSignature, "Populated reading stats should replace the empty state.")
 
-            // Tap the rightmost (today) bar in the 14-day chart to select it.
-            val todayBarTap = Offset(432f, 540f)
-            tap(scene, todayBarTap)
+            val todayBar = assertNotNull(findDayBar(scene, "2026-12-25"))
+            tap(scene, todayBar.boundsInRoot.center)
             val todaySelected = renderSignature(scene)
             assertNotEquals(populatedSignature, todaySelected, "Tapping today's bar should highlight it and reveal daily details.")
 
-            // Tap an earlier day bar (2026-12-23) to switch selection.
-            val earlierBarTap = Offset(372f, 540f)
-            tap(scene, earlierBarTap)
+            val earlierBar = assertNotNull(findDayBar(scene, "2026-12-23"))
+            tap(scene, earlierBar.boundsInRoot.center)
             val earlierSelected = renderSignature(scene)
             assertNotEquals(todaySelected, earlierSelected, "Tapping another day bar should switch the highlighted bar and daily detail text.")
 
-            // Tap the currently selected bar again to clear selection.
-            tap(scene, earlierBarTap)
+            tap(scene, assertNotNull(findDayBar(scene, "2026-12-23")).boundsInRoot.center)
             val deselected = renderSignature(scene)
             assertNotEquals(earlierSelected, deselected, "Tapping the selected bar again should clear selection.")
         } finally {
@@ -154,6 +157,158 @@ class ReadingStatsSceneTest {
             )
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun rangeSelectorUsesSharedSegmentedControlWithTabularLabelsAndHeaderAlignment() = runTest {
+        for ((width, dark) in listOf(360 to false, 820 to true)) {
+            val store = populatedStatsStore()
+            val scene = ImageComposeScene(width, 960, coroutineContext = backgroundScope.coroutineContext) {
+                CompositionLocalProvider(LocalEviloToastState provides EviloToastState()) {
+                    EviloTheme(darkTheme = dark) {
+                        ReadingStatsScreen(library = store, todayProvider = { "2026-12-25" })
+                    }
+                }
+            }
+            try {
+                renderSignature(scene)
+                val tabs = rangeTabs(scene)
+                assertEquals(listOf("7d", "14d", "30d"), tabs.map { textOf(it) })
+                assertTrue(tabs.all { it.boundsInRoot.height >= 47f })
+                assertTrue(tabs.map { it.boundsInRoot.top }.let { it.max() - it.min() <= 1f },
+                    "Range choices must share one equal-width segmented row.")
+                assertTrue(tabs.all { it.boundsInRoot.left >= 0f && it.boundsInRoot.right <= width + 1f })
+                assertTrue(rangeTab(scene, "14d").config.getOrNull(SemanticsProperties.Selected) == true)
+                assertTrue(rangeTab(scene, "7d").config.getOrNull(SemanticsProperties.Selected) != true)
+                val layouts = nodeTextLayouts(scene).filter {
+                    it.layoutInput.text.text in setOf("7d", "14d", "30d")
+                }
+                assertEquals(3, layouts.size)
+                assertTrue(layouts.all { it.layoutInput.style.fontFeatureSettings?.contains("tnum") == true },
+                    "Range labels must keep tabular numerals.")
+                val title = textNode(scene, "Last 14 days")
+                val rangeLeft = tabs.minOf { it.boundsInRoot.left }
+                assertTrue(title.boundsInRoot.left <= rangeLeft + 2f && title.boundsInRoot.left >= rangeLeft - 2f,
+                    "Header text and the range control must share the same start alignment.")
+                assertTrue(title.boundsInRoot.bottom <= tabs.minOf { it.boundsInRoot.top })
+                val todayBar = assertNotNull(findDayBar(scene, "2026-12-25"))
+                assertTrue(todayBar.boundsInRoot.top > tabs.maxOf { it.boundsInRoot.bottom },
+                    "The chart must sit below the range control.")
+                capture(scene, "stats-range-$width-$dark")
+
+                tap(scene, rangeTab(scene, "7d").boundsInRoot.center)
+                renderSignature(scene)
+                assertTrue(rangeTab(scene, "7d").config.getOrNull(SemanticsProperties.Selected) == true)
+                assertEquals(7, countDayBars(scene))
+                assertTrue(hasText(scene, "Last 7 days"))
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
+    @Test
+    fun rangeSelectorStaysReadableAtLargeTextAndDisabledStateIgnoresInput() = runTest {
+        val store = populatedStatsStore()
+        val large = ImageComposeScene(320, 1000, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 2f),
+                LocalEviloToastState provides EviloToastState()) {
+                EviloTheme(darkTheme = false) {
+                    ReadingStatsScreen(library = store, todayProvider = { "2026-12-25" })
+                }
+            }
+        }
+        try {
+            renderSignature(large)
+            val tabs = rangeTabs(large)
+            assertEquals(3, tabs.size)
+            assertTrue(tabs.all { it.boundsInRoot.height >= 47f })
+            assertTrue(tabs.all { it.boundsInRoot.left >= 0f && it.boundsInRoot.right <= 321f })
+            val layouts = nodeTextLayouts(large).filter { it.layoutInput.text.text in setOf("7d", "14d", "30d") }
+            assertEquals(3, layouts.size)
+            assertTrue(layouts.none { layout ->
+                layout.multiParagraph.didExceedMaxLines || layout.isLineEllipsized(0) ||
+                    (0 until layout.lineCount).any { line ->
+                        layout.getLineLeft(line) < -1f || layout.getLineRight(line) > layout.size.width + 1f
+                    }
+            }, "Range labels must stay readable at large text.")
+            capture(large, "stats-range-320-2x")
+        } finally {
+            large.close()
+        }
+
+        val disabled = ImageComposeScene(360, 960, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloToastState provides EviloToastState()) {
+                EviloTheme(darkTheme = false) {
+                    ReadingStatsScreen(library = store, enabled = false, todayProvider = { "2026-12-25" })
+                }
+            }
+        }
+        try {
+            renderSignature(disabled)
+            assertTrue(rangeTabs(disabled).all { it.config.getOrNull(SemanticsProperties.Disabled) != null })
+            assertEquals(true, rangeTab(disabled, "14d").config.getOrNull(SemanticsProperties.Selected))
+            tap(disabled, rangeTab(disabled, "7d").boundsInRoot.center)
+            renderSignature(disabled)
+            assertEquals(true, rangeTab(disabled, "14d").config.getOrNull(SemanticsProperties.Selected))
+            assertEquals(14, countDayBars(disabled))
+            capture(disabled, "stats-range-disabled")
+        } finally {
+            disabled.close()
+        }
+    }
+
+    private suspend fun populatedStatsStore(): MemoryMediaLibraryStore {
+        val store = MemoryMediaLibraryStore()
+        store.recordReadingActivity(
+            day = "2026-12-25",
+            kind = MediaKind.MANGA,
+            durationDeltaMillis = 20 * 60_000L,
+            chaptersDelta = 2,
+            sessionsDelta = 1,
+            updatedAtEpochMillis = 1_700_000_000_000L,
+        )
+        store.recordReadingActivity(
+            day = "2026-12-15",
+            kind = MediaKind.NOVEL,
+            durationDeltaMillis = 30 * 60_000L,
+            chaptersDelta = 3,
+            sessionsDelta = 1,
+            updatedAtEpochMillis = 1_700_000_000_000L,
+        )
+        return store
+    }
+
+    private fun rangeTabs(scene: ImageComposeScene): List<SemanticsNode> =
+        allNodes(scene).filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
+            .sortedBy { it.boundsInRoot.left }
+
+    private fun rangeTab(scene: ImageComposeScene, label: String): SemanticsNode =
+        rangeTabs(scene).first { textOf(it) == label }
+
+    private fun textOf(node: SemanticsNode): String =
+        node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
+
+    private fun textNode(scene: ImageComposeScene, text: String): SemanticsNode =
+        allNodes(scene).first { textOf(it) == text }
+
+    private fun hasText(scene: ImageComposeScene, text: String): Boolean =
+        allNodes(scene).any { textOf(it) == text }
+
+    private fun nodeTextLayouts(scene: ImageComposeScene): List<TextLayoutResult> {
+        val layouts = mutableListOf<TextLayoutResult>()
+        allNodes(scene).forEach { node ->
+            node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+        }
+        return layouts
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data -> File(directory, "$name.png").writeBytes(data.bytes) }
         }
     }
 
