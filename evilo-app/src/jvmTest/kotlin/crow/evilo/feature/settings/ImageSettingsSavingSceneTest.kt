@@ -10,10 +10,14 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.datastore.core.DataStore
 import coil3.Canvas
 import coil3.Image
@@ -172,6 +176,48 @@ class ImageSettingsSavingSceneTest {
         }
     }
 
+    @Test
+    fun selectorGroupsUseSharedControlsAndRemainReadable() = runTest {
+        for ((width, dark, scale) in listOf(
+            Triple(360, false, 1f),
+            Triple(360, false, 2f),
+            Triple(640, true, 1f),
+        )) {
+            val fixture = Fixture(this, width, dark, fontScale = scale)
+            try {
+                fixture.initialize()
+                settle(fixture.scene)
+                val radios = fixture.radioControls()
+                assertEquals(8, radios.size, "Prefetch, fit and cache budget must all use the shared single-choice control.")
+                assertTrue(fixture.control("Off").config.getOrNull(SemanticsProperties.Selected) == true)
+                assertTrue(fixture.control("Fit width").config.getOrNull(SemanticsProperties.Selected) == true)
+                assertTrue(fixture.control("32 MiB").config.getOrNull(SemanticsProperties.Selected) == true)
+                val labels = setOf("Off", "2", "4", "Fit page", "Fit width", "16 MiB", "32 MiB", "64 MiB")
+                val layouts = fixture.textLayouts().filter { it.layoutInput.text.text in labels }
+                assertEquals(labels.size, layouts.size)
+                assertTrue(layouts.none { layout ->
+                    layout.multiParagraph.didExceedMaxLines || layout.isLineEllipsized(0) ||
+                        (0 until layout.lineCount).any { line ->
+                            layout.getLineLeft(line) < -1f || layout.getLineRight(line) > layout.size.width + 1f
+                        }
+                }, "Image setting labels must stay readable at $width/$scale.")
+                for (label in labels) {
+                    val visible = bringIntoView(fixture) { fixture.control(label) }
+                    assertTrue(visible.boundsInRoot.height >= 47f, "Control $label must keep 48dp height.")
+                    assertTrue(visible.boundsInRoot.left >= 0f && visible.boundsInRoot.right <= width + 1f)
+                }
+                bringIntoView(fixture) { fixture.control("Off") }
+                capture(fixture.scene, "images-selectors-$width-${scale}-$dark")
+
+                tap(fixture.scene, fixture.control("Fit width"))
+                tap(fixture.scene, fixture.control("Off"))
+                tap(fixture.scene, fixture.control("32 MiB"))
+                settle(fixture.scene)
+                assertEquals(0, fixture.data.attemptedUpdates, "Tapping the selected choice must not write again.")
+            } finally { fixture.close() }
+        }
+    }
+
     private class WriteGate {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
@@ -209,7 +255,7 @@ class ImageSettingsSavingSceneTest {
         override fun draw(canvas: Canvas) = Unit
     }
 
-    private class Fixture(scope: TestScope, width: Int, dark: Boolean) {
+    private class Fixture(scope: TestScope, width: Int, dark: Boolean, fontScale: Float = 1f) {
         val data = GatedDataStore()
         private val preferences = EviloPreferencesRepository(data)
         val imageStore = ImageSettingsStore(preferences, scope)
@@ -240,7 +286,8 @@ class ImageSettingsSavingSceneTest {
             SideEffect { fitPageLabel = page; fitWidthLabel = fitWidth; fadeLabel = fade; clearLabel = clear;
                 retryLabel = retry; failureLabel = failure; cacheClearedLabel = cleared }
             KoinIsolatedContext(container) {
-                CompositionLocalProvider(LocalEviloToastState provides toasts) {
+                CompositionLocalProvider(LocalEviloToastState provides toasts,
+                    LocalDensity provides Density(1f, fontScale)) {
                     EviloTheme(darkTheme = dark) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                             SettingsDetailList(rememberLazyListState()) { item(key = "images") { ImageSettingsSection() } }
@@ -257,6 +304,17 @@ class ImageSettingsSavingSceneTest {
             images.refreshCacheUsage()
         }
         private fun actions(): List<SemanticsNode> = descendants(scroll()).filter { it.config.getOrNull(SemanticsActions.OnClick) != null }
+        fun radioControls(): List<SemanticsNode> = actions().filter {
+            it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton
+        }
+        fun control(label: String): SemanticsNode = actions().single { it.hasText(label) }
+        fun textLayouts(): List<TextLayoutResult> {
+            val layouts = mutableListOf<TextLayoutResult>()
+            allNodes(scene).forEach { node ->
+                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            }
+            return layouts
+        }
         fun fitControls(): List<SemanticsNode> = actions().filter { it.hasText(fitPageLabel) || it.hasText(fitWidthLabel) }
         fun imageControls(): List<SemanticsNode> = actions().filterNot {
             it.hasText(fitPageLabel) || it.hasText(fitWidthLabel) || it.hasText(clearLabel) || it.hasText(retryLabel)

@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSettingSwitch
+import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.app.EviloImages
 import crow.evilo.app.resources.*
 import crow.evilo.feature.reader.*
@@ -50,33 +51,42 @@ internal fun ImageSettingsSection() {
             enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
             exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
         ) {
-            SettingsDetailGroup {
-                Column(Modifier.padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    Text(stringResource(Res.string.images_settings_failed), color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = {
-                        if (state.storageError) store.dispatch(ImageSettingsIntent.Reload)
-                        if (readerState.storageError) reader.dispatch(ReaderSettingsIntent.Reload)
-                    }, enabled = active) { Text(stringResource(Res.string.app_retry)) }
-                }
-            }
+            SettingsErrorBanner(
+                message = stringResource(Res.string.images_settings_failed),
+                onRetry = {
+                    if (state.storageError) store.dispatch(ImageSettingsIntent.Reload)
+                    if (readerState.storageError) reader.dispatch(ReaderSettingsIntent.Reload)
+                },
+                enabled = active,
+            )
         }
         EviloSettingsGroup(stringResource(Res.string.images_reading_group)) {
             SettingsSearchAnchor("images.readerPrefetch") {
                 ImageChoiceRow(stringResource(Res.string.images_reader_prefetch),
                     stringResource(Res.string.images_reader_prefetch_description)) {
-                    listOf(0, 2, 4).forEach { pages -> FilterChip(selected = state.settings.readerPrefetchPages == pages,
-                        onClick = { store.dispatch(ImageSettingsIntent.Prefetch(pages)) }, enabled = enabled,
-                        label = { Text(if (pages == 0) stringResource(Res.string.images_prefetch_off) else pages.toString()) }) }
+                    EviloSingleChoice(
+                        title = stringResource(Res.string.images_reader_prefetch),
+                        current = state.settings.readerPrefetchPages,
+                        choices = listOf(0, 2, 4).map { pages ->
+                            pages to if (pages == 0) stringResource(Res.string.images_prefetch_off) else pages.toString()
+                        },
+                        enabled = enabled,
+                        onSelect = { store.dispatch(ImageSettingsIntent.Prefetch(it)) },
+                    )
                 }
             }
             SettingsDivider()
             SettingsSearchAnchor("images.fit") {
                 ImageChoiceRow(stringResource(Res.string.images_default_fit)) {
-                    ReaderFit.entries.forEach { fit -> FilterChip(selected = readerState.settings.fit == fit,
-                        onClick = { reader.dispatch(ReaderSettingsIntent.Fit(fit)) },
+                    EviloSingleChoice(
+                        title = stringResource(Res.string.images_default_fit),
+                        current = readerState.settings.fit,
+                        choices = ReaderFit.entries.map { fit ->
+                            fit to stringResource(if (fit == ReaderFit.PAGE) Res.string.images_fit_page else Res.string.images_fit_width)
+                        },
                         enabled = readerState.initialized && !readerState.storageError && !readerState.saving,
-                        label = { Text(stringResource(if (fit == ReaderFit.PAGE) Res.string.images_fit_page else Res.string.images_fit_width)) }) }
+                        onSelect = { reader.dispatch(ReaderSettingsIntent.Fit(it)) },
+                    )
                 }
             }
             SettingsDivider()
@@ -95,9 +105,13 @@ internal fun ImageSettingsSection() {
         EviloSettingsGroup(stringResource(Res.string.images_cache_group)) {
             SettingsSearchAnchor("images.cacheBudget") {
                 ImageChoiceRow(stringResource(Res.string.images_cache_budget)) {
-                    listOf(16, 32, 64).forEach { budget -> FilterChip(selected = state.settings.memoryCacheMiB == budget,
-                        onClick = { store.dispatch(ImageSettingsIntent.CacheBudget(budget)) }, enabled = enabled,
-                        label = { Text("$budget MiB") }) }
+                    EviloSingleChoice(
+                        title = stringResource(Res.string.images_cache_budget),
+                        current = state.settings.memoryCacheMiB,
+                        choices = listOf(16, 32, 64).map { budget -> budget to "$budget MiB" },
+                        enabled = enabled,
+                        onSelect = { store.dispatch(ImageSettingsIntent.CacheBudget(it)) },
+                    )
                 }
             }
             SettingsDivider()
@@ -154,18 +168,14 @@ internal fun imageCacheSizeLabel(bytes: Long): String {
     return "${tenths / 10}.${tenths % 10} MiB"
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ImageChoiceRow(title: String, description: String = "", content: @Composable FlowRowScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+internal fun ImageChoiceRow(title: String, description: String = "", content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().selectableGroup().padding(EviloSpacing.Large),
+        verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
         Text(title, style = MaterialTheme.typography.titleSmall)
         if (description.isNotEmpty()) Text(description, style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(
-            modifier = Modifier.selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-            content = content,
-        )
+        content()
     }
 }
 
