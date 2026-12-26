@@ -1,5 +1,10 @@
 package crow.evilo.feature.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -11,7 +16,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,6 +33,7 @@ import crow.evilo.appearance.AppearanceSettingsStore
 import crow.evilo.appearance.CustomThemeColors
 import crow.evilo.appearance.ThemeMode
 import crow.evilo.appearance.ThemePreset
+import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSettingsGroup
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloThemeReveal
@@ -52,12 +57,21 @@ internal fun AppearanceSettingsSection() {
     var secondary by rememberSaveable(custom.secondary) { mutableStateOf(custom.secondary) }
     var tertiary by rememberSaveable(custom.tertiary) { mutableStateOf(custom.tertiary) }
     val draft = CustomThemeColors(primary, secondary, tertiary)
+    var lastError by remember { mutableStateOf(state.error) }
+    if (state.error != null) lastError = state.error
     if (pageActive) sheetPreset?.let { preset -> AppearanceThemeSheet(store, preset) { sheetPreset = null } }
     Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
-        state.error?.let { error ->
-            Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            if (!state.initialized) TextButton(onClick = { store.dispatch(AppearanceSettingsIntent.Refresh) }) {
-                Text(stringResource(Res.string.app_retry))
+        AnimatedVisibility(
+            visible = state.error != null,
+            enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+            exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+        ) {
+            lastError?.let { error ->
+                SettingsErrorBanner(
+                    message = error,
+                    onRetry = { store.dispatch(AppearanceSettingsIntent.Refresh) },
+                    enabled = pageActive && !state.saving,
+                )
             }
         }
         AppearanceSettingsGroup("appearance.mode", stringResource(Res.string.appearance_mode)) {

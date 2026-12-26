@@ -207,6 +207,42 @@ class MotionSettingsSceneTest {
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Motion fixture write failed." } == true
             })
             capture(fixture.scene, "motion-reset-failure")
+            val retry = fixture.retryButton()
+            assertTrue(retry.config.getOrNull(SemanticsProperties.Disabled) == null)
+            tap(fixture.scene, retry)
+            settle(fixture.scene)
+            assertNull(fixture.store.state.value.error)
+            assertEquals(fixture.repository.initial, fixture.store.state.value.settings)
+            assertFalse(fixture.scene.nodes().any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Motion fixture write failed." } == true
+            })
+            capture(fixture.scene, "motion-error-save-recovered")
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun motionLoadFailureShowsRetryBannerAndRecovers() = runTest {
+        val fixture = LoadFailureFixture(this)
+        try {
+            fixture.store.initialize()
+            settle(fixture.scene)
+            assertEquals("Motion fixture load failed.", fixture.store.state.value.error)
+            assertFalse(fixture.store.state.value.initialized)
+            assertTrue(fixture.scene.nodes().any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Motion fixture load failed." } == true
+            })
+            val retry = fixture.retryButton()
+            assertTrue(retry.config.getOrNull(SemanticsProperties.Disabled) == null)
+            capture(fixture.scene, "motion-error-load")
+            fixture.repository.failRead = false
+            tap(fixture.scene, retry)
+            settle(fixture.scene)
+            assertTrue(fixture.store.state.value.initialized)
+            assertNull(fixture.store.state.value.error)
+            assertFalse(fixture.scene.nodes().any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Motion fixture load failed." } == true
+            })
+            capture(fixture.scene, "motion-error-load-recovered")
         } finally { fixture.close() }
     }
 
@@ -228,6 +264,49 @@ class MotionSettingsSceneTest {
             settle(fixture.scene)
             assertNull(fixture.toasts.current, "Reactivation must not publish a stale reset result.")
         } finally { fixture.close() }
+    }
+
+    private inner class LoadFailureFixture(scope: TestScope) {
+        val repository = ReadFailingAppearanceRepository()
+        val store = AppearanceSettingsStore(repository, scope)
+        val container = koinApplication { modules(module { single { store } }) }
+        val toasts = EviloToastState()
+        val scene = ImageComposeScene(360, 900, coroutineContext = scope.backgroundScope.coroutineContext) {
+            KoinIsolatedContext(container) {
+                val state by store.state.collectAsState()
+                CompositionLocalProvider(LocalEviloToastState provides toasts) {
+                    EviloTheme(darkTheme = false, appearance = state.settings) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            MotionSettingsSection()
+                        }
+                    }
+                }
+            }
+        }
+
+        fun retryButton(): SemanticsNode = scene.nodes().first { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Retry" } == true
+        }
+
+        suspend fun close() {
+            scene.close()
+            store.close()
+            container.close()
+        }
+    }
+
+    private class ReadFailingAppearanceRepository : AppearanceSettingsRepository {
+        val initial = AppearanceSettings(motionPace = MotionPace.GENTLE)
+        var failRead = true
+        override val appearanceSettings: kotlinx.coroutines.flow.Flow<AppearanceSettings> =
+            kotlinx.coroutines.flow.flow {
+                if (failRead) error("Motion fixture load failed.")
+                emit(initial)
+            }
+
+        override suspend fun updateAppearanceSettings(update: (AppearanceSettings) -> AppearanceSettings): AppearanceSettings =
+            update(initial)
     }
 
     private class BlockingAppearanceRepository : AppearanceSettingsRepository {
@@ -279,6 +358,11 @@ class MotionSettingsSceneTest {
         fun resetButton(): SemanticsNode = scene.nodes().first { node ->
             node.config.getOrNull(SemanticsActions.OnClick) != null &&
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Reset motion" } == true
+        }
+
+        fun retryButton(): SemanticsNode = scene.nodes().first { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Retry" } == true
         }
 
         suspend fun close() {

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,12 +56,11 @@ internal fun MotionSettingsSection() {
     SettingsDetailList(state = rememberSettingsListState(settingsLazyKeys(SettingsSection.MOTION))) {
         state.error?.let { error ->
             item(key = "motion.error") {
-                Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                    if (!state.initialized) TextButton(onClick = { store.dispatch(AppearanceSettingsIntent.Refresh) }) {
-                        Text(stringResource(Res.string.app_retry))
-                    }
-                }
+                SettingsErrorBanner(
+                    message = error,
+                    onRetry = { store.dispatch(AppearanceSettingsIntent.Refresh) },
+                    enabled = pageActive && !state.saving,
+                )
             }
         }
         item(key = "motion.pace") {
