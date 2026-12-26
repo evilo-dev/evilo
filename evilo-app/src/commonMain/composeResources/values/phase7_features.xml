@@ -72,7 +72,7 @@
     <string name="global_search_empty_prompt">Enter a title or keyword to search all installed plugins for this media type.</string>
     <string name="global_search_no_plugins">No ready installed plugins support %1$s.</string>
     <string name="global_search_progress">Searching %1$d of %2$d plugins…</string>
-    <string name="global_search_summary">%1$d plugins searched · %2$d results</string>
+    <string name="global_search_summary">%1$d plugins · %2$d results</string>
     <string name="global_search_needs_access">Plugin access required. Open the plugin to sign in or configure access.</string>
     <string name="global_search_open_plugin">Open plugin</string>
     <string name="global_search_load_more">Load more</string>

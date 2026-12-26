@@ -126,8 +126,17 @@ class AggregatedSearchStore(
                     groups = initialGroups,
                 )
             },
-            onFailure = {
-                mutableState.update { it.copy(searching = false) }
+            onFailure = { failure ->
+                val message = failure.message?.takeIf { it.isNotBlank() }?.take(500)
+                mutableState.update { current ->
+                    val groups = current.groups.map { group ->
+                        if (group.status == AggregatedPluginSearchStatus.LOADING)
+                            group.copy(status = AggregatedPluginSearchStatus.ERROR, error = message, loadingMore = false)
+                        else group
+                    }
+                    current.copy(searching = false, groups = groups,
+                        completedPlugins = groups.count { it.status != AggregatedPluginSearchStatus.LOADING }.coerceAtMost(current.totalPlugins))
+                }
             },
             onFinish = {
                 mutableState.update { it.copy(searching = false) }

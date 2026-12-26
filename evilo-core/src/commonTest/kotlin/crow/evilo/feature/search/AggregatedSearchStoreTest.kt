@@ -4,6 +4,7 @@ package crow.evilo.feature.search
 
 import crow.evilo.app.PluginSessionConnector
 import crow.evilo.app.TestPluginSession
+import crow.evilo.feature.reader.MediaSourceSession
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaItem
 import crow.evilo.model.MediaKind
@@ -15,12 +16,189 @@ import crow.evilo.plugin.catalog.PluginCatalogRepositoryTest.RepositoryFixture
 import crow.evilo.plugin.catalog.catalogPlugin
 import crow.evilo.plugin.catalog.descriptor
 import crow.evilo.plugin.catalog.pluginCatalog
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AggregatedSearchStoreTest {
+    @Test
+    fun failedCleanupClosesEveryOldSessionEndsNewGroupsAndAllowsOneRetryPerPlugin() = runTest {
+        val plugins = listOf(catalogPlugin().copy(id = "alpha.plugin", name = "Alpha"),
+            catalogPlugin().copy(id = "beta.plugin", name = "Beta"))
+        val fixture = RepositoryFixture(pluginCatalog(plugins))
+        val sessions = mutableListOf<TestPluginSession>()
+        val attempts = mutableMapOf<String, Int>()
+        val requests = mutableListOf<Pair<String, String>>()
+        val message = "Previous search cleanup failed. " + "x".repeat(600)
+        val connector = PluginSessionConnector { plugin, release, _, _ ->
+            val attempt = attempts.getOrElse(plugin.id) { 0 } + 1
+            attempts[plugin.id] = attempt
+            TestPluginSession(plugin.descriptor(release), closeFailure = if (attempt == 1) IllegalStateException(message) else null) { operation ->
+                requests += plugin.id to operation.query
+                PluginResult(items = listOf(MediaItem(MediaId(plugin.id, MediaKind.MANGA, operation.query), operation.query, "https://example.invalid/work")))
+            }.also { sessions += it }
+        }
+        val store = AggregatedSearchStore(fixture.repository, connector, this)
+        try {
+            fixture.installPlugins()
+            store.search(MediaKind.MANGA, "old")
+            store.awaitIdle()
+            assertEquals(2, sessions.size)
+            store.search(MediaKind.MANGA, "new")
+            store.awaitIdle()
+            assertTrue(sessions.all { it.closeCalls == 1 }, "A failed close must not prevent the other close steps.")
+            assertEquals(2, sessions.size, "Cleanup failure must not start replacement sessions for the failed search.")
+            val failed = store.state.value
+            assertFalse(failed.searching)
+            assertEquals("new", failed.submittedQuery)
+            assertEquals(2, failed.completedPlugins)
+            assertTrue(failed.groups.all { it.status == AggregatedPluginSearchStatus.ERROR && it.error == message.take(500) })
+            assertTrue(failed.groups.all { it.items.isEmpty() && it.session == null && !it.loadingMore })
+            for (group in failed.groups) {
+                store.retryPlugin(group.installationKey)
+                store.retryPlugin(group.installationKey)
+            }
+            testScheduler.advanceUntilIdle()
+            assertEquals(mapOf("alpha.plugin" to 2, "beta.plugin" to 2), attempts)
+            assertEquals(2, requests.count { it.second == "new" })
+            assertTrue(store.state.value.groups.all { it.status == AggregatedPluginSearchStatus.READY && it.error == null && it.page == 1 })
+            assertTrue(store.state.value.groups.all { it.items.single().title == "new" })
+            store.close()
+            assertTrue(sessions.all { it.closeCalls == 1 })
+        } finally { store.close(); fixture.transport.close() }
+    }
+
+    @Test
+    fun aSupersededCleanupFailureCannotOverwriteTheLatestQuery() = runTest {
+        val plugin = catalogPlugin().copy(id = "alpha.plugin", name = "Alpha")
+        val fixture = RepositoryFixture(pluginCatalog(listOf(plugin)))
+        val entered = CompletableDeferred<Unit>()
+        val releaseClose = CompletableDeferred<Unit>()
+        val latestStarted = CompletableDeferred<Unit>()
+        val releaseLatest = CompletableDeferred<Unit>()
+        val sessions = mutableListOf<TestPluginSession>()
+        val connector = PluginSessionConnector { metadata, version, _, _ ->
+            val session = TestPluginSession(metadata.descriptor(version)) { operation ->
+                if (operation.query == "latest") { latestStarted.complete(Unit); releaseLatest.await() }
+                PluginResult(items = listOf(MediaItem(MediaId(metadata.id, MediaKind.MANGA, operation.query), operation.query, "https://example.invalid/work")))
+            }
+            sessions += session
+            if (sessions.size == 1) object : MediaSourceSession by session {
+                override suspend fun close() {
+                    session.close()
+                    entered.complete(Unit)
+                    releaseClose.await()
+                    error("Obsolete cleanup failure.")
+                }
+            } else session
+        }
+        val store = AggregatedSearchStore(fixture.repository, connector, this)
+        try {
+            fixture.installPlugins()
+            store.search(MediaKind.MANGA, "old")
+            store.awaitIdle()
+            store.search(MediaKind.MANGA, "discarded")
+            testScheduler.runCurrent()
+            assertTrue(entered.isCompleted)
+            store.search(MediaKind.MANGA, "latest")
+            releaseClose.complete(Unit)
+            testScheduler.runCurrent()
+            assertTrue(latestStarted.isCompleted)
+            assertEquals("latest", store.state.value.submittedQuery)
+            assertTrue(store.state.value.searching)
+            assertEquals(0, store.state.value.completedPlugins)
+            assertEquals(AggregatedPluginSearchStatus.LOADING, store.state.value.groups.single().status)
+            assertEquals(null, store.state.value.groups.single().error)
+            releaseLatest.complete(Unit)
+            store.awaitIdle()
+            assertEquals("latest", store.state.value.submittedQuery)
+            assertEquals(1, store.state.value.completedPlugins)
+            val group = store.state.value.groups.single()
+            assertEquals(AggregatedPluginSearchStatus.READY, group.status)
+            assertEquals("latest", group.items.single().title)
+            assertEquals(null, group.error)
+            assertEquals(2, sessions.size)
+        } finally { releaseClose.complete(Unit); releaseLatest.complete(Unit); store.close(); fixture.transport.close() }
+    }
+
+    @Test
+    fun clearingDuringCleanupDoesNotPublishTheCancelledOperationsFailure() = runTest {
+        val plugin = catalogPlugin().copy(id = "alpha.plugin", name = "Alpha")
+        val fixture = RepositoryFixture(pluginCatalog(listOf(plugin)))
+        val entered = CompletableDeferred<Unit>()
+        val releaseClose = CompletableDeferred<Unit>()
+        var connections = 0
+        val connector = PluginSessionConnector { metadata, version, _, _ ->
+            connections++
+            val session = TestPluginSession(metadata.descriptor(version)) { operation ->
+                PluginResult(items = listOf(MediaItem(MediaId(metadata.id, MediaKind.MANGA, operation.query), operation.query, "https://example.invalid/work")))
+            }
+            if (connections == 1) object : MediaSourceSession by session {
+                override suspend fun close() {
+                    session.close()
+                    entered.complete(Unit)
+                    releaseClose.await()
+                    error("Cancelled cleanup failure.")
+                }
+            } else session
+        }
+        val store = AggregatedSearchStore(fixture.repository, connector, this)
+        try {
+            fixture.installPlugins()
+            store.search(MediaKind.MANGA, "old")
+            store.awaitIdle()
+            store.search(MediaKind.MANGA, "discarded")
+            testScheduler.runCurrent()
+            assertTrue(entered.isCompleted)
+            store.clear()
+            releaseClose.complete(Unit)
+            store.awaitIdle()
+            assertTrue(store.state.value.groups.isEmpty())
+            assertEquals("", store.state.value.submittedQuery)
+            assertEquals(0, store.state.value.completedPlugins)
+            assertEquals(1, connections)
+            store.search(MediaKind.MANGA, "fresh")
+            store.awaitIdle()
+            assertEquals("fresh", store.state.value.groups.single().items.single().title)
+            assertEquals(null, store.state.value.groups.single().error)
+        } finally { releaseClose.complete(Unit); store.close(); fixture.transport.close() }
+    }
+
+    @Test
+    fun cleanupFailureWithoutAMessageLeavesTheExistingLocalizedErrorFallbackAvailable() = runTest {
+        val plugin = catalogPlugin().copy(id = "alpha.plugin", name = "Alpha")
+        val fixture = RepositoryFixture(pluginCatalog(listOf(plugin)))
+        var connections = 0
+        val connector = PluginSessionConnector { metadata, version, _, _ ->
+            connections++
+            TestPluginSession(metadata.descriptor(version), closeFailure = IllegalStateException()) { PluginResult(hasNextPage = true) }
+        }
+        val store = AggregatedSearchStore(fixture.repository, connector, this)
+        try {
+            fixture.installPlugins()
+            store.search(MediaKind.MANGA, "old")
+            store.awaitIdle()
+            store.search(MediaKind.MANGA, "new")
+            store.awaitIdle()
+            val group = store.state.value.groups.single()
+            assertEquals(AggregatedPluginSearchStatus.ERROR, group.status)
+            assertEquals(null, group.error, "No message must use the UI's existing localized error hint, not a class name.")
+            assertEquals(1, store.state.value.completedPlugins)
+            assertEquals(1, connections)
+        } finally { store.close(); fixture.transport.close() }
+    }
+
+    private suspend fun RepositoryFixture.installPlugins() {
+        initialize()
+        repository.state.value.listings.forEach { listing ->
+            val release = listing.plugin.latestRelease
+            repository.recordInstallation(listing, release, listing.plugin.descriptor(release), "d".repeat(64))
+        }
+    }
+
     @Test
     fun searchesInstalledPluginsIsolatesFailuresHandlesNeedsAccessAndClosesSessions() = runTest {
         val alpha = catalogPlugin().copy(id = "alpha.plugin", name = "Alpha")

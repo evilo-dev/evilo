@@ -72,7 +72,7 @@
     <string name="global_search_empty_prompt">输入作品名或关键词，同时搜索当前类型下所有已安装插件。</string>
     <string name="global_search_no_plugins">当前没有可用的 %1$s 已安装插件。</string>
     <string name="global_search_progress">正在搜索 %1$d / %2$d 个插件…</string>
-    <string name="global_search_summary">已搜索 %1$d 个插件 · 共 %2$d 条结果</string>
+    <string name="global_search_summary">%1$d 个插件 · %2$d 条结果</string>
     <string name="global_search_needs_access">插件需要访问授权，请打开插件完成配置或登录。</string>
     <string name="global_search_open_plugin">打开插件</string>
     <string name="global_search_load_more">加载更多</string>
