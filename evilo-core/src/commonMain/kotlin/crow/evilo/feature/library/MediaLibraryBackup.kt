@@ -226,7 +226,7 @@ class MediaLibraryBackupService(
     }
 
     suspend fun exportJson(): String {
-        val exported = library.exportLibraryData()
+        val exported = experienceStore?.exportLibraryData() ?: library.exportLibraryData()
         val settings = preferences.readerSettings.first().normalized()
         val overrides = ReaderWorkOverrideLimits.normalized(preferences.readerWorkOverrides.first())
         val searchHistories = SearchHistoryLimits.normalized(preferences.searchHistories.first())

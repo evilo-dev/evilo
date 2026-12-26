@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import crow.evilo.feature.downloads.OfflineChapterPage
 import crow.evilo.feature.library.BackupRestoreMode
+import crow.evilo.feature.library.EviloBackupDocument
 import crow.evilo.feature.library.MediaLibraryBackupService
 import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryBookmark
@@ -34,14 +35,85 @@ import kotlin.time.Clock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import okio.FileSystem
 import okio.Path.Companion.toPath
 
 class MediaLibraryRoomMigrationTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun backupExportWaitsForReaderWritesAndPersistsTheExportedRoomData() = runTest {
+        val directory = Files.createTempDirectory("evilo-export-queue-").toString().toPath()
+        val path = (directory / "catalogs.db").toString()
+        val base = Clock.System.now().toEpochMilliseconds().let { it - it % 60_000L }
+        val expected = MediaLibraryPosition("live", imageIndex = 2, updatedAtEpochMillis = base + 2000L)
+        val key = MediaLibraryWorkKey("source", MediaId("plugin", MediaKind.MANGA, "export"), "a".repeat(64))
+        try {
+            val database = open(path)
+            val backend = database.library()
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            var snapshots = 0
+            val delayed = object : MediaLibraryStore by backend {
+                override suspend fun writeReading(work: MediaLibraryWorkSnapshot, position: MediaLibraryPosition, readAtEpochMillis: Long?) {
+                    if (!release.isCompleted) { entered.complete(Unit); release.await() }
+                    backend.writeReading(work, position, readAtEpochMillis)
+                }
+                override suspend fun exportLibraryData(): crow.evilo.feature.library.MediaLibraryExportData {
+                    snapshots++
+                    return backend.exportLibraryData()
+                }
+            }
+            val preferences = EviloPreferencesRepository(MemoryDataStore(EviloPreferences()))
+            val reader = ReaderExperienceStore(preferences, this, library = delayed)
+            val settings = ReaderSettingsStore(preferences, this)
+            val histories = SearchHistoryStore(preferences, this)
+            val clock = object : Clock { override fun now() = kotlin.time.Instant.fromEpochMilliseconds(base + 2500L) }
+            val service = MediaLibraryBackupService(delayed, preferences, settings, histories, clock, experienceStore = reader)
+            val work = MediaLibraryWorkSnapshot(key, "Export Work")
+            try {
+                assertNull(backend.position(key).first()) // Open Room before testing the blocked writer.
+                reader.recordReading(work, "live", base + 1000L, imageIndex = 1)
+                reader.recordReading(work, "live", base + 2000L, imageIndex = 2)
+                reader.flushLibraryWrites()
+                runCurrent()
+                assertTrue(entered.isCompleted)
+                val exporting = async { service.exportJson() }
+                try {
+                    runCurrent()
+                    assertTrue(!exporting.isCompleted)
+                    assertEquals(0, snapshots, "No Room snapshot may start before the queued reader write finishes.")
+                    release.complete(Unit)
+                    val document = Json.decodeFromString(EviloBackupDocument.serializer(), exporting.await())
+                    assertEquals(1, snapshots)
+                    assertEquals(2, document.positions.single().imageIndex)
+                    assertEquals(base + 2000L, document.positions.single().updatedAtEpochMillis)
+                    assertEquals(base + 2000L, document.history.single().readAtEpochMillis)
+                    assertEquals(1000L, document.readingStats.single().durationMillis)
+                } finally { release.complete(Unit); exporting.cancelAndJoin() }
+                assertEquals(expected, backend.position(key).first())
+                assertEquals(1000L, backend.readingStats().first().single().durationMillis)
+            } finally {
+                release.complete(Unit)
+                reader.close()
+                settings.close()
+                histories.close()
+                database.close()
+            }
+            val reopened = open(path)
+            try {
+                assertEquals(expected, reopened.library().position(key).first())
+                assertEquals(base + 2000L, reopened.library().history().first().single().readAtEpochMillis)
+                assertEquals(1000L, reopened.library().readingStats().first().single().durationMillis)
+            } finally { reopened.close() }
+        } finally { FileSystem.SYSTEM.deleteRecursively(directory) }
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun backupReplacementSerializesReaderWritesAndPersistsTheRestoredRoomData() = runTest {

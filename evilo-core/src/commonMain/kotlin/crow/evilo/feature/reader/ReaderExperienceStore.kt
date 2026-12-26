@@ -1,5 +1,6 @@
 package crow.evilo.feature.reader
 
+import crow.evilo.feature.library.MediaLibraryExportData
 import crow.evilo.feature.library.MediaLibraryPosition
 import crow.evilo.feature.library.ReadingStatsReset
 import crow.evilo.feature.library.MediaLibraryStore
@@ -19,7 +20,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -290,8 +293,36 @@ class ReaderExperienceStore(
         }
     }
 
-    private suspend fun commitLibraryReading(store: MediaLibraryStore, key: MediaLibraryWorkKey) {
-        val reading = libraryQueue.value.readings[key] ?: return
+    /** Commit one captured reading batch before exporting the app-owned library. */
+    suspend fun exportLibraryData(): MediaLibraryExportData? {
+        val store = library ?: return null
+        currentCoroutineContext().ensureActive()
+        return libraryMutex.withLock {
+            try {
+                libraryQueue.update { it.withStatsReset(store.readingStatsReset) }
+                val batch = libraryQueue.value
+                for ((key, reading) in batch.readings) {
+                    currentCoroutineContext().ensureActive()
+                    commitLibraryReading(store, key, reading)
+                }
+                currentCoroutineContext().ensureActive()
+                commitReadingStats(store, batch)
+                mutable.update { it.copy(libraryWriteError = false) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                mutable.update { it.copy(libraryWriteError = true) }
+                throw failure
+            }
+            currentCoroutineContext().ensureActive()
+            // Keep replacement and later reader writes outside the committed snapshot.
+            store.exportLibraryData().also { currentCoroutineContext().ensureActive() }
+        }
+    }
+
+    private suspend fun commitLibraryReading(store: MediaLibraryStore, key: MediaLibraryWorkKey,
+        reading: LibraryReading? = libraryQueue.value.readings[key]) {
+        if (reading == null) return
         withContext(NonCancellable) {
             store.writeReading(reading.work, reading.position, readAtEpochMillis = reading.position.updatedAtEpochMillis)
             libraryQueue.update { queue ->
@@ -300,9 +331,9 @@ class ReaderExperienceStore(
         }
     }
 
-    private suspend fun commitReadingStats(store: MediaLibraryStore) {
+    private suspend fun commitReadingStats(store: MediaLibraryStore, captured: LibraryQueue? = null) {
         libraryQueue.update { it.withStatsReset(store.readingStatsReset) }
-        val batch = libraryQueue.value
+        val batch = captured ?: libraryQueue.value
         val snapshot = batch.stats
         if (snapshot.isEmpty()) return
         for ((statKey, delta) in snapshot) {
