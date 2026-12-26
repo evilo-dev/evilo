@@ -25,8 +25,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
@@ -46,12 +48,14 @@ internal fun ReaderPageThumbnails(state: MediaBrowserState, currentUnit: Int, co
     reverse: Boolean, enabled: Boolean, onPage: (Int) -> Unit, attemptFor: (Int) -> Int = { 0 },
     onReload: (Int) -> Unit = {}) {
     val list = rememberLazyListState()
+    val labelHeight = readerThumbnailLabelHeight()
+    val extraHeight = labelHeight - 32.dp
     LaunchedEffect(currentUnit, count, enabled) {
         if (enabled && count > 0 && list.layoutInfo.visibleItemsInfo.none { it.index == currentUnit })
             list.animateScrollToItem(currentUnit.coerceIn(0, count - 1))
     }
     LazyRow(state = list, reverseLayout = reverse, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-        modifier = Modifier.height(100.dp), userScrollEnabled = enabled) {
+        modifier = Modifier.height(100.dp + extraHeight), userScrollEnabled = enabled) {
         items(count, key = { it }) { unit ->
             val address = readerUnitPosition(state, unit)
             val page = if (address?.kind == ReaderUnitKind.IMAGE) state.content?.images?.getOrNull(address.index) else null
@@ -61,7 +65,7 @@ internal fun ReaderPageThumbnails(state: MediaBrowserState, currentUnit: Int, co
             }
             val current = unit == currentUnit
             val label = readerUnitLabel(state, unit, count)
-            Box(Modifier.width(64.dp).height(96.dp).clip(MaterialTheme.shapes.medium)
+            Box(Modifier.width(64.dp).height(96.dp + extraHeight).clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .border(if (current) 2.dp else 1.dp,
                     if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
@@ -93,10 +97,16 @@ internal fun readerThumbnailRequest(images: SessionImages, url: String?, headers
         ?.memoryCachePolicy(CachePolicy.ENABLED)
         ?.build()
 
+@Composable
+private fun readerThumbnailLabelHeight(): Dp {
+    val lineHeight = with(LocalDensity.current) { MaterialTheme.typography.labelSmall.lineHeight.toDp() }
+    return maxOf(32.dp, lineHeight + EviloSpacing.Small)
+}
+
 /** The number keeps its own contrast over the lower image edge. */
 @Composable
 internal fun ReaderThumbnailLabel(label: String, current: Boolean = false, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(32.dp)
+    Box(modifier.fillMaxWidth().height(readerThumbnailLabelHeight())
         .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)))),
         contentAlignment = Alignment.BottomCenter) {
         Text(label, Modifier.padding(bottom = 3.dp).clip(MaterialTheme.shapes.extraSmall)
