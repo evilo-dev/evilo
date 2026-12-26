@@ -39,7 +39,7 @@
 
 ## 7. Search Field, History Capsules & Settings Groups
 - Neutral pill search bar (`surface` mixed 45% toward `surfaceContainerLow`, `48dp` height) + borderless colorful `CircleShape` history capsules with separate pick and close targets.
-- `EviloSettingsGroup`: `24dp` rounded `Surface`, `1dp` `outlineVariant`, `primary` heading, leading rounded outline icon, single-line ellipsized description, trailing `Switch` or chevron.
+- `EviloSettingsGroup`: `24dp` rounded `Surface`, `1dp` `outlineVariant`, `primary` heading, leading rounded outline icon, single-line ellipsized description, trailing `Switch` or chevron. Standalone `EviloSettingSwitch` rows may add an optional single-line ellipsized description under the title, matching H5 `.ev-row-sub`.
 
 ## 8. Work Cards, Downloads, Reading Stats & Media Readers
 - **Cover Grid vs. Coverless Dynamic-Tag Rows (`MediaCatalogCard.kt`)**: `4:5` portrait covers (`16:9` video, `16dp` radius) with transparent caption below; coverless rows use `24dp` cards with `FlowRow` metadata/tag pills. Mode switches crossfade smoothly without snapping.

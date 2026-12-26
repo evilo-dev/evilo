@@ -77,7 +77,9 @@
     <string name="global_search_open_plugin">Open plugin</string>
     <string name="global_search_load_more">Load more</string>
     <string name="global_search_no_matches">No matches</string>
+    <string name="global_search_type">Media type</string>
     <string name="global_search_only_with_results">Matches only</string>
+    <string name="global_search_only_with_results_description">Hide plugins without matching results.</string>
     <string name="global_search_clear">Clear</string>
     <string name="global_search_filtered_empty">No plugins returned matching items for "%1$s".</string>
     <string name="global_search_show_all_plugins">Show all plugins</string>

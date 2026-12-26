@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,8 +29,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -69,12 +65,14 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSearchField
+import crow.evilo.ui.EviloSettingSwitch
+import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloSearchHistory
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun GlobalSearchScreen(
     initialKind: MediaKind,
@@ -113,18 +111,6 @@ internal fun GlobalSearchScreen(
                         modifier = Modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
                         verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
                     ) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                            selectableMediaKinds.forEach { kind ->
-                                FilterChip(
-                                    selected = state.kind == kind,
-                                    enabled = enabled,
-                                    onClick = { store.setKind(kind) },
-                                    label = { Text(mediaKindLabel(kind)) },
-                                    leadingIcon = { Icon(EviloIcons.kind(kind), null) },
-                                )
-                            }
-                        }
-
                         EviloSearchField(
                             value = state.query,
                             onValueChange = { store.editQuery(it) },
@@ -140,6 +126,14 @@ internal fun GlobalSearchScreen(
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        EviloSingleChoice(
+                            title = stringResource(Res.string.global_search_type),
+                            current = state.kind,
+                            choices = selectableMediaKinds.map { it to mediaKindLabel(it) },
+                            enabled = enabled,
+                            onSelect = { store.setKind(it) },
                         )
 
                         val showProgress = state.searching && state.totalPlugins > 0
@@ -208,16 +202,15 @@ internal fun GlobalSearchScreen(
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
                             ) {
-                                FilterChip(
-                                    selected = onlyWithResults,
+                                EviloSettingSwitch(
+                                    title = stringResource(Res.string.global_search_only_with_results),
+                                    checked = onlyWithResults,
                                     enabled = enabled,
-                                    onClick = { onlyWithResults = !onlyWithResults },
-                                    label = { Text(stringResource(Res.string.global_search_only_with_results)) },
-                                    leadingIcon = if (onlyWithResults) {
-                                        { Icon(EviloIcons.Check, null, Modifier.size(EviloLayout.InlineIconSize)) }
-                                    } else null,
+                                    onChange = { onlyWithResults = it },
+                                    description = stringResource(Res.string.global_search_only_with_results_description),
+                                    modifier = Modifier.weight(1f),
                                 )
                                 if (showProgress) {
                                     TextButton(

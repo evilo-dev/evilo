@@ -77,7 +77,9 @@
     <string name="global_search_open_plugin">打开插件</string>
     <string name="global_search_load_more">加载更多</string>
     <string name="global_search_no_matches">无匹配结果</string>
+    <string name="global_search_type">媒体类型</string>
     <string name="global_search_only_with_results">仅看有结果</string>
+    <string name="global_search_only_with_results_description">隐藏没有匹配结果的插件。</string>
     <string name="global_search_clear">清空结果</string>
     <string name="global_search_filtered_empty">没有插件返回「%1$s」的匹配结果。</string>
     <string name="global_search_show_all_plugins">显示全部插件</string>

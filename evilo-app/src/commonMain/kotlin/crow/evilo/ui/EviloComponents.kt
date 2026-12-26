@@ -591,12 +591,18 @@ internal fun EviloSettingContent(
 /** Labels are descriptive only; the Material Switch owns the sole toggle/ripple target. */
 @Composable
 internal fun EviloSettingSwitch(title: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier) {
+    modifier: Modifier = Modifier, description: String? = null) {
     // Outgoing pages block input at their root; do not repaint the switch as disabled.
     val inputEnabled = enabled
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-        EviloAnimatedText(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+            EviloAnimatedText(title, style = MaterialTheme.typography.titleSmall)
+            description?.let {
+                EviloEllipsisText(it, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
         androidx.compose.material3.Switch(checked, onCheckedChange = onChange, enabled = inputEnabled,
             modifier = Modifier.sizeIn(minWidth = EviloLayout.MinimumTouchTarget, minHeight = EviloLayout.MinimumTouchTarget).semantics {
                 contentDescription = title

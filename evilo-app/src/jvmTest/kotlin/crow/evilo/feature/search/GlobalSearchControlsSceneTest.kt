@@ -1,0 +1,356 @@
+package crow.evilo.feature.search
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import coil3.PlatformContext
+import crow.evilo.app.EviloImages
+import crow.evilo.app.PluginSessionConnector
+import crow.evilo.app.resources.*
+import crow.evilo.feature.reader.MediaSourceSession
+import crow.evilo.model.MediaId
+import crow.evilo.model.MediaItem
+import crow.evilo.model.MediaKind
+import crow.evilo.model.MediaStream
+import crow.evilo.network.ktor.BoundedHttpTransport
+import crow.evilo.plugin.api.HOST_MEDIA_CAPABILITY
+import crow.evilo.plugin.api.HostDescriptor
+import crow.evilo.plugin.api.MediaSource
+import crow.evilo.plugin.api.PluginDescriptor
+import crow.evilo.plugin.api.PluginJson
+import crow.evilo.plugin.api.PluginOperation
+import crow.evilo.plugin.api.PluginOperationKind
+import crow.evilo.plugin.api.PluginResult
+import crow.evilo.plugin.api.SourceRequest
+import crow.evilo.plugin.catalog.CatalogPlugin
+import crow.evilo.plugin.catalog.CatalogSubscription
+import crow.evilo.plugin.catalog.PLUGIN_CATALOG_SCHEMA_VERSION
+import crow.evilo.plugin.catalog.PluginAuthor
+import crow.evilo.plugin.catalog.PluginCatalog
+import crow.evilo.plugin.catalog.PluginCatalogRepository
+import crow.evilo.plugin.catalog.PluginRelease
+import crow.evilo.storage.CatalogWrite
+import crow.evilo.storage.EviloPreferences
+import crow.evilo.storage.EviloPreferencesRepository
+import crow.evilo.storage.MemoryDataStore
+import crow.evilo.storage.MemoryPluginCatalogStore
+import crow.evilo.ui.EviloTheme
+import crow.evilo.ui.EviloToastState
+import crow.evilo.ui.LocalEviloToastState
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.skia.EncodedImageFormat
+import org.koin.compose.KoinIsolatedContext
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
+class GlobalSearchControlsSceneTest {
+    @Test
+    fun mediaTypeSelectorAndMatchesOnlyFilterKeepSearchBehavior() = runTest {
+        for ((width, dark) in listOf(360 to false, 820 to true)) {
+            val fixture = Fixture(this, width, dark)
+            try {
+                fixture.initialize()
+                fixture.store.search(MediaKind.MANGA, "first")
+                fixture.store.awaitIdle()
+                settle(fixture.scene)
+
+                val segments = fixture.segments()
+                assertEquals(setOf("Manga", "Novels", "Anime"), segments.map { fixture.label(it) }.toSet())
+                assertTrue(segments.all { it.boundsInRoot.height >= 48f })
+                assertTrue(segments.map { it.boundsInRoot.top }.let { it.max() - it.min() <= 1f },
+                    "Equal-width segments must share one row.")
+                assertTrue(segments.map { it.boundsInRoot.left }.let { it.max() - it.min() > 1f },
+                    "Media type choices must be a segmented control, not a single stacked list.")
+                assertTrue(fixture.segment("Manga").config.getOrNull(SemanticsProperties.Selected) == true)
+                assertTrue(fixture.segment("Novels").config.getOrNull(SemanticsProperties.Selected) != true)
+
+                val toggle = fixture.matchesOnlySwitch()
+                assertEquals(ToggleableState.Off, toggle.config.getOrNull(SemanticsProperties.ToggleableState))
+                assertTrue(fixture.hasText("Alpha"))
+                assertTrue(fixture.hasText("Beta"))
+                capture(fixture.scene, "global-search-default-$width-$dark")
+
+                tap(fixture.scene, toggle)
+                settle(fixture.scene)
+                assertEquals(ToggleableState.On, fixture.matchesOnlySwitch().config.getOrNull(SemanticsProperties.ToggleableState))
+                assertTrue(fixture.hasText("Alpha"))
+                assertFalse(fixture.hasText("Beta"), "Matches only must hide plugins without results.")
+                capture(fixture.scene, "global-search-matches-only-$width-$dark")
+
+                tap(fixture.scene, fixture.matchesOnlySwitch())
+                settle(fixture.scene)
+                assertTrue(fixture.hasText("Beta"))
+
+                val searchesBeforeKind = fixture.searches.size
+                tap(fixture.scene, fixture.segment("Novels"))
+                settle(fixture.scene)
+                fixture.store.awaitIdle()
+                settle(fixture.scene)
+                assertEquals(MediaKind.NOVEL, fixture.store.state.value.kind)
+                assertTrue(fixture.segment("Novels").config.getOrNull(SemanticsProperties.Selected) == true)
+                assertTrue(fixture.segment("Manga").config.getOrNull(SemanticsProperties.Selected) != true)
+                assertTrue(fixture.searches.drop(searchesBeforeKind).isNotEmpty() &&
+                    fixture.searches.drop(searchesBeforeKind).all { it.kind == MediaKind.NOVEL },
+                    "Changing the media type must re-run the active query for the new type.")
+                assertTrue(fixture.hasText("Alpha"))
+                capture(fixture.scene, "global-search-novels-$width-$dark")
+            } finally { fixture.close() }
+        }
+    }
+
+    @Test
+    fun matchesOnlyRecoversThroughShowAllAndDisabledControlsIgnorePointerInput() = runTest {
+        val fixture = Fixture(this, 360, false)
+        try {
+            fixture.initialize()
+            fixture.store.search(MediaKind.MANGA, "none")
+            fixture.store.awaitIdle()
+            settle(fixture.scene)
+            assertTrue(fixture.hasText("Alpha"))
+            assertTrue(fixture.hasText("Beta"))
+
+            tap(fixture.scene, fixture.matchesOnlySwitch())
+            settle(fixture.scene)
+            assertEquals(ToggleableState.On, fixture.matchesOnlySwitch().config.getOrNull(SemanticsProperties.ToggleableState))
+            assertFalse(fixture.hasText("Alpha"))
+            assertFalse(fixture.hasText("Beta"))
+            val showAll = fixture.button(fixture.showAllLabel)
+            capture(fixture.scene, "global-search-filtered-empty")
+            tap(fixture.scene, showAll)
+            settle(fixture.scene)
+            assertEquals(ToggleableState.Off, fixture.matchesOnlySwitch().config.getOrNull(SemanticsProperties.ToggleableState))
+            assertTrue(fixture.hasText("Alpha"))
+            assertTrue(fixture.hasText("Beta"))
+
+            val searchesBeforeDisable = fixture.searches.size
+            fixture.enabled = false
+            settle(fixture.scene)
+            assertTrue(fixture.segments().all { it.config.getOrNull(SemanticsProperties.Disabled) != null })
+            assertTrue(fixture.matchesOnlySwitch().config.getOrNull(SemanticsProperties.Disabled) != null)
+            tap(fixture.scene, fixture.segment("Novels"))
+            tap(fixture.scene, fixture.matchesOnlySwitch())
+            settle(fixture.scene)
+            assertEquals(MediaKind.MANGA, fixture.store.state.value.kind)
+            assertEquals(ToggleableState.Off, fixture.matchesOnlySwitch().config.getOrNull(SemanticsProperties.ToggleableState))
+            assertEquals(searchesBeforeDisable, fixture.searches.size)
+            capture(fixture.scene, "global-search-disabled")
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun largeTextFallsBackToFullWidthRadioRowsWithoutClipping() = runTest {
+        val fixture = Fixture(this, 320, dark = false, fontScale = 2f)
+        try {
+            fixture.initialize()
+            settle(fixture.scene)
+            val segments = fixture.segments()
+            assertEquals(setOf("Manga", "Novels", "Anime"), segments.map { fixture.label(it) }.toSet())
+            assertTrue(segments.all { it.boundsInRoot.height >= 48f })
+            val rows = segments.map { it.boundsInRoot }.sortedBy { it.top }
+            assertTrue(rows.zipWithNext().all { (upper, lower) -> lower.top >= upper.bottom - 1f },
+                "Large labels must stack as readable full-width rows instead of squeezing segments.")
+            assertTrue(segments.all { it.boundsInRoot.left >= 0f && it.boundsInRoot.right <= 320f })
+            assertTrue(fixture.segment("Manga").config.getOrNull(SemanticsProperties.Selected) == true)
+            val labelLayouts = fixture.nodes().flatMap { node ->
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+                layouts.filter { layout -> layout.layoutInput.text.text in setOf("Manga", "Novels", "Anime") }
+            }.toSet()
+            assertTrue(labelLayouts.isNotEmpty())
+            assertTrue(labelLayouts.none { layout ->
+                layout.multiParagraph.didExceedMaxLines || layout.isLineEllipsized(0)
+            }, "Media type labels must stay fully readable at large text.")
+            capture(fixture.scene, "global-search-large-text-320")
+        } finally { fixture.close() }
+    }
+
+    private data class SearchCall(val pluginId: String, val kind: MediaKind, val query: String)
+
+    private class FakeSession(override val source: MediaSource) : MediaSourceSession {
+        override val verifiedManifestSha256 = "d".repeat(64)
+        override fun approveImageRequest(url: String, headers: Map<String, String>): SourceRequest = error("This scene must not request images.")
+        override suspend fun imageBytes(url: String, headers: Map<String, String>): ByteArray = error("This scene must not request images.")
+        override fun externalStreamUrl(stream: MediaStream) = stream.url
+        override suspend fun close() = Unit
+    }
+
+    private class Fixture(
+        scope: TestScope,
+        width: Int,
+        dark: Boolean,
+        fontScale: Float = 1f,
+    ) {
+        val searches = mutableListOf<SearchCall>()
+        var enabled by mutableStateOf(true)
+        var showAllLabel = ""
+        private val toasts = EviloToastState()
+        private val transport = BoundedHttpTransport(HttpClient(MockEngine {
+            error("This scene uses cached catalog metadata and must not send HTTP requests.")
+        }) { followRedirects = false }, requestTimeoutMillis = 0)
+        private val records = MemoryPluginCatalogStore()
+        private val preferences = EviloPreferencesRepository(MemoryDataStore(EviloPreferences()))
+        private val catalog = PluginCatalogRepository(records, preferences, transport,
+            HostDescriptor("1.0.0", 1, capabilities = setOf(HOST_MEDIA_CAPABILITY)))
+        private val connector = PluginSessionConnector { plugin, release, _, _ ->
+            val source = object : MediaSource {
+                override val descriptor = PluginDescriptor(plugin.id, plugin.name, release.version, release.versionCode,
+                    release.kinds, release.languages, protocol = release.protocol)
+                override suspend fun execute(operation: PluginOperation): PluginResult {
+                    check(operation.operation == PluginOperationKind.SEARCH)
+                    searches += SearchCall(plugin.id, operation.kind, operation.query)
+                    val items = if (plugin.id == "alpha.plugin" && operation.query != "none") {
+                        listOf(MediaItem(MediaId(plugin.id, operation.kind, "work-1"), "Alpha Result",
+                            "https://example.invalid/alpha"))
+                    } else emptyList()
+                    return PluginResult(items = items)
+                }
+                override suspend fun close() = Unit
+            }
+            FakeSession(source)
+        }
+        val store = AggregatedSearchStore(catalog, connector, scope)
+        private val images = EviloImages(PlatformContext.INSTANCE, transport)
+        private val container = koinApplication { modules(module { single { store }; single { images } }) }
+        val scene = ImageComposeScene(width, 960, coroutineContext = scope.backgroundScope.coroutineContext) {
+            val showAll = stringResource(Res.string.global_search_show_all_plugins)
+            SideEffect { showAllLabel = showAll }
+            KoinIsolatedContext(container) {
+                CompositionLocalProvider(LocalEviloToastState provides toasts,
+                    LocalDensity provides Density(1f, fontScale)) {
+                    EviloTheme(darkTheme = dark) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            GlobalSearchScreen(MediaKind.MANGA, dispatch = {}, enabled = enabled)
+                        }
+                    }
+                }
+            }
+        }
+
+        suspend fun initialize() {
+            records.write(CatalogWrite(
+                subscriptions = listOf(CatalogSubscription("fixture", "https://catalog.example.invalid/search")),
+                cachedCatalogs = mapOf("fixture" to PluginJson.encodeToString(catalogDocument())),
+            ))
+            catalog.initialize()
+            catalog.state.value.listings.forEach { listing ->
+                val release = listing.plugin.latestRelease
+                catalog.recordInstallation(listing, release,
+                    PluginDescriptor(listing.plugin.id, listing.plugin.name, release.version, release.versionCode,
+                        release.kinds, release.languages, protocol = release.protocol), "d".repeat(64))
+            }
+        }
+
+        fun nodes(): List<SemanticsNode> = buildList {
+            fun visit(node: SemanticsNode) { add(node); node.children.forEach(::visit) }
+            scene.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+        }
+
+        fun segments(): List<SemanticsNode> = nodes()
+            .filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
+            .sortedWith(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left }))
+
+        fun segment(label: String): SemanticsNode = segments().first { label(it) == label }
+
+        fun label(node: SemanticsNode): String = node.config.getOrNull(SemanticsProperties.Text)
+            ?.joinToString("") { it.text }.orEmpty()
+
+        fun matchesOnlySwitch(): SemanticsNode = nodes().first { node ->
+            node.config.getOrNull(SemanticsProperties.Role) == Role.Switch &&
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Matches only" } == true
+        }
+
+        fun button(label: String): SemanticsNode = nodes().first { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+        }
+
+        fun hasText(text: String): Boolean = nodes().any { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
+        }
+
+        suspend fun close() {
+            scene.close()
+            store.close()
+            images.close()
+            transport.close()
+            container.close()
+        }
+    }
+
+    private companion object {
+        fun catalogDocument(): PluginCatalog {
+            val release = PluginRelease(version = "1.0.0", versionCode = 1,
+                kinds = setOf(MediaKind.MANGA, MediaKind.NOVEL, MediaKind.ANIME), languages = listOf("en"),
+                manifestUrl = "https://plugins.example.invalid/1/manifest.wlm",
+                sourceUrl = "https://code.example.invalid/tree/${"a".repeat(40)}",
+                sourceRevision = "a".repeat(40), sourceArchiveUrl = "https://plugins.example.invalid/1/sources.zip",
+                sourceArchiveSha256 = "b".repeat(64), publishedAt = "2026-11-09T00:00:00Z")
+            val plugins = listOf("alpha.plugin" to "Alpha", "beta.plugin" to "Beta").map { (id, name) ->
+                CatalogPlugin(id = id, name = name, authors = listOf(PluginAuthor("Fixture author")), overseas = false,
+                    languages = listOf("en"), kinds = setOf(MediaKind.MANGA, MediaKind.NOVEL, MediaKind.ANIME),
+                    nsfw = false, description = "Scene fixture.",
+                    sourceUrl = "https://code.example.invalid/plugin", iconUrl = "", version = "1.0.0",
+                    createdAt = "2026-11-08T00:00:00Z", updatedAt = "2026-11-09T00:00:00Z", availableVersions = listOf(release))
+            }
+            return PluginCatalog(schemaVersion = PLUGIN_CATALOG_SCHEMA_VERSION, id = "scene.catalog", name = "Search source",
+                description = "Cached scene fixture; no remote plugin is loaded.", updatedAt = "2026-11-09T00:00:00Z", plugins = plugins)
+        }
+    }
+
+    private fun TestScope.tap(scene: ImageComposeScene, node: SemanticsNode) {
+        assertTrue(node.boundsInRoot.height > 0f)
+        scene.sendPointerEvent(PointerEventType.Press, node.boundsInRoot.center)
+        advanceTimeBy(20)
+        runCurrent()
+        scene.render(testScheduler.currentTime * 1_000_000L).close()
+        scene.sendPointerEvent(PointerEventType.Release, node.boundsInRoot.center)
+    }
+
+    private fun TestScope.settle(scene: ImageComposeScene) {
+        repeat(24) {
+            runCurrent()
+            scene.render(testScheduler.currentTime * 1_000_000L).close()
+            advanceTimeBy(24)
+        }
+        runCurrent()
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data -> File(directory, "$name.png").writeBytes(data.bytes) }
+        }
+    }
+}
