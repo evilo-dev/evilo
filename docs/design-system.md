@@ -521,7 +521,8 @@ still requires approval.
   Chapter picker and boundary labels are explicit, and failed chapter switches keep
   the currently displayed content until a replacement succeeds. Chapter order toggles in the
   picker header and detail chapter actions share the compact 40dp outlined `EviloOrderToggle`
-  with a rotating chevron so they align with adjacent Cancel/Download actions. Detail chapter lists omit a
+  with a rotating chevron so they align with adjacent Cancel/Download actions. Chapter group
+  pills scroll horizontally and keep a 48dp touch height with centered single-line labels. Detail chapter lists omit a
   duplicate Chapters heading and use transparent scroll-edge fades. Provider-declared groups
   are projected from portable or unambiguous namespaced chapter extensions, without inferring
   editions from titles. Previous/next and chapter-position labels stay inside the current group;

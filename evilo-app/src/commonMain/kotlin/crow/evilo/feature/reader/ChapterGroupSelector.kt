@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -17,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -80,11 +82,13 @@ internal fun ChapterGroupSelector(
                     placementSpec = EviloMotion.spatialSpec(),
                     fadeOutSpec = EviloMotion.exitSpec(),
                 )
+                .heightIn(min = 48.dp)
                 .clip(CircleShape)
                 .background(containerColor)
                 .border(EviloLayout.BorderWidth, borderColor, CircleShape)
                 .selectable(selected, enabled = enabled, role = Role.Tab) { onSelect(group.id) }
-                .padding(horizontal = EviloSpacing.Medium, vertical = 6.dp)) {
+                .padding(horizontal = EviloSpacing.Medium),
+                contentAlignment = Alignment.Center) {
                 Text("${group.name ?: stringResource(Res.string.reader_chapter_group_ungrouped)} · ${group.chapterCount}",
                     style = MaterialTheme.typography.labelMedium, maxLines = 1,
                     color = labelColor)
