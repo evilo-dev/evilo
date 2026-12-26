@@ -10,8 +10,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import crow.evilo.app.resources.*
@@ -38,6 +42,16 @@ internal fun MotionSettingsSection() {
     val enabled = state.initialized && !state.saving && pageActive
     val settings = state.settings
     val resetDone = stringResource(Res.string.motion_reset_done)
+    // Only a committed reset announces completion; leaving the page suppresses a delayed notice.
+    var observedResetSuccess by remember { mutableLongStateOf(state.resetSuccessCount) }
+    LaunchedEffect(state.resetSuccessCount, pageActive) {
+        val completed = state.resetSuccessCount
+        if (completed != observedResetSuccess) {
+            val newSuccess = completed > observedResetSuccess
+            observedResetSuccess = completed
+            if (newSuccess && pageActive) toasts.show(resetDone)
+        }
+    }
     val isDefault = settings.motionPace == MotionPace.STANDARD &&
         settings.pageTransition == PageTransitionStyle.SLIDE_FADE && settings.themeReveal
     SettingsDetailList(state = rememberSettingsListState(settingsLazyKeys(SettingsSection.MOTION))) {
@@ -137,10 +151,7 @@ internal fun MotionSettingsSection() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(
                     onClick = {
-                        if (enabled && !isDefault) {
-                            store.dispatch(AppearanceSettingsIntent.ResetMotion)
-                            toasts.show(resetDone)
-                        }
+                        if (enabled && !isDefault) store.dispatch(AppearanceSettingsIntent.ResetMotion)
                     },
                     enabled = enabled && !isDefault,
                 ) { Text(stringResource(Res.string.motion_reset)) }

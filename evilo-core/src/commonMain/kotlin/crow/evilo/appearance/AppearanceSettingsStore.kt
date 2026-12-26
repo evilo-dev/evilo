@@ -25,6 +25,8 @@ data class AppearanceSettingsState(
     val error: String? = null,
     /** Completed mutations, including failures, let presentation release an old-theme frame. */
     val revision: Long = 0,
+    /** In-memory acknowledgement; only successful ResetMotion commits increment it. */
+    val resetSuccessCount: Long = 0L,
 )
 
 sealed interface AppearanceSettingsIntent {
@@ -92,7 +94,11 @@ class AppearanceSettingsStore(
                                 AppearanceSettingsIntent.Refresh -> current
                             }
                         }
-                        mutable.update { it.copy(settings = saved.copy(preset = saved.preset.currentPreset()), error = null) }
+                        mutable.update { it.copy(
+                            settings = saved.copy(preset = saved.preset.currentPreset()),
+                            error = null,
+                            resetSuccessCount = if (intent == AppearanceSettingsIntent.ResetMotion) it.resetSuccessCount + 1L else it.resetSuccessCount,
+                        ) }
                     }
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (failure: Exception) { mutable.update { it.copy(error = detail(failure)) } }
