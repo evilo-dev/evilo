@@ -3,13 +3,19 @@ package crow.evilo.feature.reader
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.Density
 import crow.evilo.ui.EviloTheme
 import java.io.File
 import kotlin.test.Test
@@ -90,28 +96,114 @@ class AnimePlayerControlsSemanticsSceneTest {
         }
     }
 
-    private fun TestScope.overlayScene(controller: AnimeVideoController, dark: Boolean): ImageComposeScene =
-        ImageComposeScene(360, 640, coroutineContext = backgroundScope.coroutineContext) {
-            EviloTheme(darkTheme = dark) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    AnimePlayerOverlay(
-                        visible = true,
-                        fullscreen = false,
-                        episodeTitle = "Episode 1",
-                        streams = emptyList(),
-                        activeStreamIndex = 0,
-                        controller = controller,
-                        onBack = {},
-                        onSelectStream = {},
-                        onOpenSettings = {},
-                        onOpenEpisodes = {},
-                        onOpenExternal = null,
-                        onToggleFullscreen = {},
-                        onSeekBy = {},
-                    )
+    @Test
+    fun playbackControlsMeetMinimumTouchTargets() = runTest {
+        for ((fontScale, dark) in listOf(1f to false, 1.6f to true)) {
+            val controller = AnimeVideoController(startPositionMs = 50_000L).apply {
+                durationMs = 200_000L
+                bufferedMs = 100_000L
+                isPlaying = true
+                isBuffering = false
+            }
+            val seeks = mutableListOf<Int>()
+            var fullscreenToggles = 0
+            val scene = overlayScene(
+                controller = controller,
+                dark = dark,
+                fontScale = fontScale,
+                onToggleFullscreen = { fullscreenToggles++ },
+                onSeekBy = { seeks += it },
+            )
+            try {
+                settle(scene)
+                val scrubber = scrubber(scene)
+                val rewind = clickableControl(scene, "Rewind 10 seconds")
+                val forward = clickableControl(scene, "Forward 10 seconds")
+                val mute = clickableControl(scene, "Mute")
+                val fullscreen = clickableControl(scene, "Enter fullscreen")
+                val play = clickableControl(scene, "Pause")
+                for (node in listOf(scrubber, rewind, forward, mute, fullscreen, play)) {
+                    assertTrue(node.boundsInRoot.width >= 47.5f && node.boundsInRoot.height >= 47.5f,
+                        "fontScale=$fontScale controls need 48dp touch bounds: ${node.boundsInRoot}")
                 }
+                assertDisjoint(scrubber, mute)
+                assertDisjoint(scrubber, fullscreen)
+                assertDisjoint(mute, fullscreen)
+                assertTrue(listOf(rewind, forward, play).all {
+                    it.boundsInRoot.left >= 0f && it.boundsInRoot.right <= 360f
+                }, "Center controls must stay inside the 360dp width.")
+                capture(scene, "anime-controls-targets-${if (dark) "dark" else "light"}-360")
+
+                tap(scene, clickableControl(scene, "Mute").boundsInRoot.center)
+                settle(scene)
+                assertTrue(controller.muted)
+                tap(scene, clickableControl(scene, "Forward 10 seconds").boundsInRoot.center)
+                settle(scene)
+                assertEquals(listOf(10), seeks)
+                tap(scene, clickableControl(scene, "Enter fullscreen").boundsInRoot.center)
+                settle(scene)
+                assertEquals(1, fullscreenToggles)
+            } finally {
+                scene.close()
             }
         }
+    }
+
+    private fun TestScope.overlayScene(
+        controller: AnimeVideoController,
+        dark: Boolean,
+        fontScale: Float = 1f,
+        onToggleFullscreen: () -> Unit = {},
+        onSeekBy: (Int) -> Unit = {},
+    ): ImageComposeScene =
+        ImageComposeScene(360, 640, coroutineContext = backgroundScope.coroutineContext) {
+            val body: @Composable () -> Unit = {
+                EviloTheme(darkTheme = dark) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        AnimePlayerOverlay(
+                            visible = true,
+                            fullscreen = false,
+                            episodeTitle = "Episode 1",
+                            streams = emptyList(),
+                            activeStreamIndex = 0,
+                            controller = controller,
+                            onBack = {},
+                            onSelectStream = {},
+                            onOpenSettings = {},
+                            onOpenEpisodes = {},
+                            onOpenExternal = null,
+                            onToggleFullscreen = onToggleFullscreen,
+                            onSeekBy = onSeekBy,
+                        )
+                    }
+                }
+            }
+            if (fontScale == 1f) body() else CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) { body() }
+        }
+
+    private fun clickableControl(scene: ImageComposeScene, description: String): SemanticsNode =
+        nodes(scene).first { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == description } == true
+        }
+
+    private fun assertDisjoint(first: SemanticsNode, second: SemanticsNode) {
+        val a = first.boundsInRoot
+        val b = second.boundsInRoot
+        assertTrue(
+            a.right <= b.left + 0.5f || b.right <= a.left + 0.5f ||
+                a.bottom <= b.top + 0.5f || b.bottom <= a.top + 0.5f,
+            "Touch targets must not overlap: $a and $b",
+        )
+    }
+
+    private fun TestScope.tap(scene: ImageComposeScene, point: Offset) {
+        scene.sendPointerEvent(PointerEventType.Press, point)
+        advanceTimeBy(20)
+        runCurrent()
+        scene.render(testScheduler.currentTime * 1_000_000L).close()
+        scene.sendPointerEvent(PointerEventType.Release, point)
+    }
 
     private fun scrubber(scene: ImageComposeScene): SemanticsNode = nodes(scene).first { node ->
         node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Playback progress" } == true

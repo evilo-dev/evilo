@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.IntOffset
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaStream
 import crow.evilo.ui.EviloIcons
+import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import kotlin.math.roundToInt
@@ -177,7 +178,7 @@ internal fun AnimePlayerOverlay(
                     shape = CircleShape,
                     color = Color.Black.copy(alpha = 0.45f),
                     contentColor = Color.White,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -235,7 +236,7 @@ internal fun AnimePlayerOverlay(
                     shape = CircleShape,
                     color = Color.Black.copy(alpha = 0.45f),
                     contentColor = Color.White,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -293,7 +294,7 @@ internal fun AnimePlayerOverlay(
                     )
                     IconButton(
                         onClick = { controller.setMuted(!controller.muted) },
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                     ) {
                         Icon(
                             imageVector = if (controller.muted) EviloIcons.VolumeOff else EviloIcons.VolumeUp,
@@ -306,7 +307,7 @@ internal fun AnimePlayerOverlay(
                     }
                     IconButton(
                         onClick = onToggleFullscreen,
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                     ) {
                         Icon(
                             imageVector = if (fullscreen) EviloIcons.FullscreenExit else EviloIcons.Fullscreen,
@@ -373,7 +374,7 @@ private fun AnimeVideoScrubber(
 
     Box(
         modifier = modifier
-            .height(36.dp)
+            .height(EviloLayout.MinimumTouchTarget)
             .semantics {
                 contentDescription = progressLabel
                 progressBarRangeInfo = ProgressBarRangeInfo(
