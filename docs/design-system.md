@@ -737,6 +737,9 @@ still requires approval.
   through pull-to-refresh, not a permanent Refresh button. User-facing fonts omit
   release/source/public-key/signature essays; actual verification remains enforced.
   Images settings switches are activated only by the Switch; their surrounding row and dividers are not clickable.
+  Plugin source cards make the name/domain/count block the sole catalog-opening button
+  (labeled Open source catalog); the enable Switch and settings IconButton sit beside it
+  as independent actions with no clickable ancestor.
 - `EviloAnimatedText` owns changing display values throughout shared controls: clipped
   4dp slide and fade over 320ms, no first-paint/equal-value animation, stable item
   identity and reduced-motion handling. Cache usage, reader progress, font status and

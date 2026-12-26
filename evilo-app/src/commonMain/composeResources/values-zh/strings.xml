@@ -199,6 +199,7 @@
     <string name="plugin_block_host">此版本需要其他 App 版本</string>
     <string name="plugin_block_protocol">插件协议或所需能力不兼容</string>
     <string name="source_settings">插件源设置</string>
+    <string name="source_open_catalog">打开插件源目录</string>
     <string name="source_enabled">已启用</string>
     <string name="source_disabled">已停用</string>
     <string name="source_toggle_description">停用后从浏览页隐藏且无法打开，安装记录与插件数据仍保留。</string>

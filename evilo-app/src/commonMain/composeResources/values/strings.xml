@@ -199,6 +199,7 @@
     <string name="plugin_block_host">This release requires a different App version</string>
     <string name="plugin_block_protocol">Plugin protocol or capability is incompatible</string>
     <string name="source_settings">Source settings</string>
+    <string name="source_open_catalog">Open source catalog</string>
     <string name="source_enabled">Enabled</string>
     <string name="source_disabled">Disabled</string>
     <string name="source_toggle_description">Disabling hides these plugins in Browse and blocks opening them. Installation records and plugin data are retained.</string>

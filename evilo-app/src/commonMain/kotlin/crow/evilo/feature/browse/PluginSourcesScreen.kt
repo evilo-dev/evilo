@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
@@ -105,9 +107,10 @@ internal fun PluginSourcesScreen(state: PluginHomeState, dispatch: (PluginHomeIn
                         )
                     }
                     items(state.catalog.subscriptions, key = { it.id }) { source ->
-                        val toggleDescription = stringResource(Res.string.source_toggle_for, sourceName(state, source.id))
+                        val displayName = sourceName(state, source.id)
+                        val toggleDescription = stringResource(Res.string.source_toggle_for, displayName)
+                        val openLabel = stringResource(Res.string.source_open_catalog)
                         Surface(
-                            onClick = { dispatch(PluginHomeIntent.ShowSourceCatalog(source.id)) },
                             modifier = Modifier.animateItem(
                                 fadeInSpec = EviloMotion.componentSpec(),
                                 placementSpec = EviloMotion.spatialSpec(),
@@ -123,45 +126,61 @@ internal fun PluginSourcesScreen(state: PluginHomeState, dispatch: (PluginHomeIn
                             ) {
                                 Row(
                                     Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                    verticalAlignment = Alignment.Top,
                                     horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                                 ) {
-                                    SourceAvatar(sourceName(state, source.id))
-                                    Column(Modifier.weight(1f)) {
+                                    Column(
+                                        Modifier.weight(1f)
+                                            .clip(MaterialTheme.shapes.medium)
+                                            .clickable(
+                                                onClickLabel = openLabel,
+                                                role = Role.Button,
+                                                onClick = { dispatch(PluginHomeIntent.ShowSourceCatalog(source.id)) },
+                                            )
+                                            .padding(vertical = EviloSpacing.ExtraSmall),
+                                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                                        ) {
+                                            SourceAvatar(displayName)
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    displayName,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Text(
+                                                    sourceDomain(source.url),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                        val installedCount = state.catalog.installed.count { it.sourceId == source.id }
+                                        val catalogCount = state.catalog.snapshots.firstOrNull { it.subscription.id == source.id }?.catalog?.plugins?.size
                                         Text(
-                                            sourceName(state, source.id),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            sourceDomain(source.url),
+                                            if (catalogCount == null) stringResource(Res.string.source_installed_count, installedCount)
+                                            else stringResource(Res.string.source_install_counts, installedCount, catalogCount),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
-                                    Switch(
-                                        source.enabled,
-                                        onCheckedChange = { dispatch(PluginHomeIntent.EnableSource(source.id, it)) },
-                                        enabled = state.canMutate,
-                                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)
-                                            .semantics { contentDescription = toggleDescription },
-                                    )
-                                }
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    val installedCount = state.catalog.installed.count { it.sourceId == source.id }
-                                    val catalogCount = state.catalog.snapshots.firstOrNull { it.subscription.id == source.id }?.catalog?.plugins?.size
-                                    Text(
-                                        if (catalogCount == null) stringResource(Res.string.source_installed_count, installedCount)
-                                        else stringResource(Res.string.source_install_counts, installedCount, catalogCount),
-                                        Modifier.weight(1f),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    IconButton(onClick = { dispatch(PluginHomeIntent.ShowSourceSettings(source.id)) }) {
-                                        Icon(EviloIcons.Settings, stringResource(Res.string.source_settings))
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Switch(
+                                            source.enabled,
+                                            onCheckedChange = { dispatch(PluginHomeIntent.EnableSource(source.id, it)) },
+                                            enabled = state.canMutate,
+                                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)
+                                                .semantics { contentDescription = toggleDescription },
+                                        )
+                                        IconButton(onClick = { dispatch(PluginHomeIntent.ShowSourceSettings(source.id)) }) {
+                                            Icon(EviloIcons.Settings, stringResource(Res.string.source_settings))
+                                        }
                                     }
                                 }
                                 SourceCheckStatus(state, source.id)
