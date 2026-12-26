@@ -67,6 +67,7 @@
     <string name="my_updates_episode_title">新剧集：%1$s</string>
     <string name="my_updates_found_on">发现于 %1$s</string>
     <string name="my_chapter_bookmarks">章节</string>
+    <string name="library_favorites_tabs">收藏分区</string>
     <string name="my_chapter_bookmarks_empty">还没有收藏章节</string>
     <string name="my_chapter_bookmarks_hint">在作品详情的章节列表中选择书签图标。</string>
     <string name="my_chapter_bookmark_add">收藏%1$s</string>

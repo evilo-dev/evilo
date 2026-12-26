@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -92,6 +91,7 @@ import crow.evilo.ui.EviloInlineRetry
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSectionHeader
+import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloLoadingState
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloPageFooter
@@ -309,18 +309,21 @@ private fun MyFavorites(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MyFavoritesTabs(chapters: Boolean, enabled: Boolean, onSelect: (Boolean) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
-        FlowRow(Modifier.widthIn(max = EviloLayout.ContentMaxWidth).fillMaxWidth().padding(horizontal = padding).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-            FilterChip(selected = !chapters, onClick = { onSelect(false) }, enabled = enabled,
-                label = { Text(stringResource(Res.string.my_shelf)) }, leadingIcon = { Icon(EviloIcons.Book, null) })
-            FilterChip(selected = chapters, onClick = { onSelect(true) }, enabled = enabled,
-                label = { Text(stringResource(Res.string.my_chapter_bookmarks)) }, leadingIcon = { Icon(EviloIcons.Bookmark, null) })
-        }
+        EviloSingleChoice(
+            title = stringResource(Res.string.library_favorites_tabs),
+            current = chapters,
+            choices = listOf(
+                false to stringResource(Res.string.my_shelf),
+                true to stringResource(Res.string.my_chapter_bookmarks),
+            ),
+            enabled = enabled,
+            onSelect = onSelect,
+            modifier = Modifier.widthIn(max = EviloLayout.ContentMaxWidth).fillMaxWidth().padding(horizontal = padding),
+        )
     }
 }
 

@@ -448,7 +448,9 @@ type via pull-to-refresh (`PullToRefreshBox`), displaying progress, summary, and
 expandable failures inside an animated `MyUpdatesStatusBanner` rather than a
 stranded top-left button in the list body; discovered updates are grouped by
 day, and empty states embed a centered tonal refresh action. Favorites switches
-between Bookshelf and Chapters with `EviloContentTransition`. Plugin release
+between Bookshelf and Chapters with `EviloContentTransition`; the two saved-list
+tabs use the shared `EviloSingleChoice` segmented control (stacking as full-width
+rows on narrow screens or large text). Plugin release
 checks remain in More → Plugin Updates / Plugin Management and installation
 still requires approval.
 
