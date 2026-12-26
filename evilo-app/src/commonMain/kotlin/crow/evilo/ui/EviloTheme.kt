@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import crow.evilo.appearance.AppearanceSettings
 import crow.evilo.appearance.ThemePreset
 import crow.evilo.appearance.PageTransitionStyle
+import crow.evilo.appearance.durationScale
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -14,6 +15,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -123,6 +126,9 @@ fun EviloTheme(darkTheme: Boolean = isSystemInDarkTheme(), fontFamily: FontFamil
     val dynamic = if (appearance.preset == ThemePreset.DYNAMIC) platformDynamicColorScheme(dark) else null
     val colors = remember(dark, appearance, dynamic) { dynamic ?: eviloColorScheme(dark, appearance) }
     val typography = remember(fontFamily, fontWeight) { eviloTypography(fontFamily, fontWeight) }
+    val motionScale = appearance.motionPace.durationScale
+    SideEffect { EviloMotion.durationScale = motionScale }
+    DisposableEffect(Unit) { onDispose { EviloMotion.durationScale = 1f } }
     MaterialTheme(
         colorScheme = colors,
         motionScheme = EviloMotion.Scheme,

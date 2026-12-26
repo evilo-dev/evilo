@@ -1,0 +1,157 @@
+package crow.evilo.feature.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import crow.evilo.app.resources.*
+import crow.evilo.appearance.AppearanceSettingsIntent
+import crow.evilo.appearance.AppearanceSettingsStore
+import crow.evilo.appearance.MotionPace
+import crow.evilo.appearance.PageTransitionStyle
+import crow.evilo.feature.browse.SettingsSection
+import crow.evilo.ui.EviloSettingSwitch
+import crow.evilo.ui.EviloSettingsGroup
+import crow.evilo.ui.EviloSingleChoice
+import crow.evilo.ui.EviloSpacing
+import crow.evilo.ui.LocalEviloPageActive
+import crow.evilo.ui.LocalEviloToastState
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+
+@Composable
+internal fun MotionSettingsSection() {
+    val store = koinInject<AppearanceSettingsStore>()
+    val state by store.state.collectAsState()
+    val toasts = LocalEviloToastState.current
+    val pageActive = LocalEviloPageActive.current
+    val enabled = state.initialized && !state.saving && pageActive
+    val settings = state.settings
+    val resetDone = stringResource(Res.string.motion_reset_done)
+    val isDefault = settings.motionPace == MotionPace.STANDARD &&
+        settings.pageTransition == PageTransitionStyle.SLIDE_FADE && settings.themeReveal
+    SettingsDetailList(state = rememberSettingsListState(settingsLazyKeys(SettingsSection.MOTION))) {
+        state.error?.let { error ->
+            item(key = "motion.error") {
+                Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    if (!state.initialized) TextButton(onClick = { store.dispatch(AppearanceSettingsIntent.Refresh) }) {
+                        Text(stringResource(Res.string.app_retry))
+                    }
+                }
+            }
+        }
+        item(key = "motion.pace") {
+            SettingsSearchAnchor("motion.pace") {
+                EviloSettingsGroup(stringResource(Res.string.motion_pace_title)) {
+                    Column(
+                        Modifier.padding(horizontal = EviloSpacing.Large).padding(bottom = EviloSpacing.Large),
+                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                    ) {
+                        Text(
+                            stringResource(Res.string.motion_pace_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        EviloSingleChoice(
+                            title = stringResource(Res.string.motion_pace_title),
+                            current = settings.motionPace,
+                            choices = MotionPace.entries.map { pace ->
+                                pace to stringResource(when (pace) {
+                                    MotionPace.OFF -> Res.string.motion_pace_off
+                                    MotionPace.QUICK -> Res.string.motion_pace_quick
+                                    MotionPace.STANDARD -> Res.string.motion_pace_standard
+                                    MotionPace.GENTLE -> Res.string.motion_pace_gentle
+                                })
+                            },
+                            enabled = enabled,
+                            onSelect = { store.dispatch(AppearanceSettingsIntent.SelectMotionPace(it)) },
+                        )
+                    }
+                }
+            }
+        }
+        item(key = "motion.page") {
+            SettingsSearchAnchor("motion.page") {
+                EviloSettingsGroup(stringResource(Res.string.motion_page_title)) {
+                    Column(
+                        Modifier.padding(horizontal = EviloSpacing.Large).padding(bottom = EviloSpacing.Large),
+                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                    ) {
+                        Text(
+                            stringResource(Res.string.motion_page_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        EviloSingleChoice(
+                            title = stringResource(Res.string.motion_page_title),
+                            current = settings.pageTransition,
+                            choices = pageTransitionChoices().map { style ->
+                                style to stringResource(when (style) {
+                                    PageTransitionStyle.SLIDE_FADE -> Res.string.motion_page_slide_fade
+                                    PageTransitionStyle.SLIDE -> Res.string.motion_page_slide
+                                    PageTransitionStyle.FADE -> Res.string.motion_page_fade
+                                    PageTransitionStyle.NONE -> Res.string.motion_page_none
+                                })
+                            },
+                            enabled = enabled,
+                            onSelect = { store.dispatch(AppearanceSettingsIntent.SelectPageTransition(it)) },
+                        )
+                    }
+                }
+            }
+        }
+        item(key = "motion.theme") {
+            SettingsSearchAnchor("motion.theme") {
+                EviloSettingsGroup(stringResource(Res.string.motion_theme_title)) {
+                    Column(
+                        Modifier.padding(horizontal = EviloSpacing.Large).padding(bottom = EviloSpacing.Large),
+                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                    ) {
+                        Text(
+                            stringResource(Res.string.motion_theme_reveal_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        EviloSettingSwitch(
+                            title = stringResource(Res.string.motion_theme_reveal_title),
+                            checked = settings.themeReveal,
+                            enabled = enabled,
+                            onChange = { store.dispatch(AppearanceSettingsIntent.SelectThemeReveal(it)) },
+                        )
+                    }
+                }
+            }
+        }
+        item(key = "motion.reset") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = {
+                        if (enabled && !isDefault) {
+                            store.dispatch(AppearanceSettingsIntent.ResetMotion)
+                            toasts.show(resetDone)
+                        }
+                    },
+                    enabled = enabled && !isDefault,
+                ) { Text(stringResource(Res.string.motion_reset)) }
+            }
+        }
+    }
+}
+
+private fun pageTransitionChoices(): List<PageTransitionStyle> = listOf(
+    PageTransitionStyle.SLIDE_FADE,
+    PageTransitionStyle.SLIDE,
+    PageTransitionStyle.FADE,
+    PageTransitionStyle.NONE,
+)

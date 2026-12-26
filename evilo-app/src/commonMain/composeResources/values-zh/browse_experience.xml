@@ -1,5 +1,8 @@
 <resources>
     <string name="browse_installed_heading">已安装插件</string>
+    <string name="browse_installed_scope">当前类型：%1$s</string>
+    <string name="browse_installed_all_types">全部类型</string>
+    <string name="browse_manage_sources_action">管理插件源</string>
     <string name="browse_source_caption">来源：%1$s</string>
     <string name="browse_choose_source_caption">打开前选择来源</string>
     <string name="plugin_version_selected">已选版本</string>

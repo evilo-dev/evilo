@@ -1,5 +1,6 @@
 package crow.evilo.ui
 
+import androidx.compose.animation.core.SnapSpec
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import kotlin.test.assertNull
@@ -56,6 +57,29 @@ class EviloMotionTest {
         assertTrue(fonts.targetContentZIndex > appearance.targetContentZIndex)
         assertTrue(appearance.targetContentZIndex > root.targetContentZIndex)
         assertNull(root.sizeTransform)
+    }
+
+    @Test
+    fun motionPaceScalesSharedSpecsAndSnapsWhenDisabled() {
+        try {
+            EviloMotion.durationScale = 0.5f
+            assertEquals(110, EviloMotion.componentSpec<Float>().durationMillis)
+            assertEquals(230, EviloMotion.spatialSpec<Float>().durationMillis)
+            assertEquals(200, EviloMotion.pageSlideSpec<Float>().durationMillis)
+            assertEquals(200, EviloMotion.sheetSpec<Float>().durationMillis)
+            assertTrue(EviloMotion.CapsuleLead !is SnapSpec<*>)
+            EviloMotion.durationScale = 1.35f
+            assertEquals(297, EviloMotion.componentSpec<Float>().durationMillis)
+            EviloMotion.durationScale = 0f
+            assertEquals(0, EviloMotion.componentSpec<Float>().durationMillis)
+            assertEquals(0, EviloMotion.navigationSpec<Float>().durationMillis)
+            assertTrue(EviloMotion.CapsuleLead is SnapSpec<*>)
+            assertTrue(EviloMotion.CapsulePress is SnapSpec<*>)
+        } finally {
+            EviloMotion.durationScale = 1f
+        }
+        assertEquals(220, EviloMotion.componentSpec<Float>().durationMillis)
+        assertTrue(EviloMotion.CapsuleLead !is SnapSpec<*>)
     }
 
     @Test

@@ -200,6 +200,7 @@ class PluginHomeStore(
             is PluginHomeIntent.SelectMore -> if (state.value.page == null && state.value.overlay == HomeOverlay.More) {
                 push(when (intent.destination) {
                     HomeMoreDestination.SETTINGS -> HomePage.Settings()
+                    HomeMoreDestination.SOURCES -> HomePage.Sources
                     HomeMoreDestination.PLUGINS -> HomePage.InstalledPlugins
                     HomeMoreDestination.DOWNLOADS -> HomePage.Downloads
                     HomeMoreDestination.UPDATES -> HomePage.PluginUpdates

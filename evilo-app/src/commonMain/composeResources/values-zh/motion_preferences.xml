@@ -1,7 +1,21 @@
 <resources>
+    <string name="motion_settings_title">动效</string>
+    <string name="motion_settings_summary">动效节奏、页面过渡与主题切换</string>
+    <string name="motion_pace_title">动效节奏</string>
+    <string name="motion_pace_description">统一调整页面、组件与列表过渡的速度。关闭后立即切换，仍遵循系统减少动画设置。</string>
+    <string name="motion_pace_off">关闭</string>
+    <string name="motion_pace_quick">轻快</string>
+    <string name="motion_pace_standard">标准</string>
+    <string name="motion_pace_gentle">舒缓</string>
     <string name="motion_page_title">页面过渡</string>
-    <string name="motion_page_description">选择平滑的页面动效，不使用弹性回弹。仍遵循系统减少动画设置。</string>
+    <string name="motion_page_description">选择页面进入和退出的方式。关闭后立即切换。</string>
     <string name="motion_page_slide">滑动</string>
     <string name="motion_page_fade">淡入淡出</string>
     <string name="motion_page_slide_fade">滑动与淡入淡出</string>
+    <string name="motion_page_none">关闭</string>
+    <string name="motion_theme_title">主题切换</string>
+    <string name="motion_theme_reveal_title">圆形展开动效</string>
+    <string name="motion_theme_reveal_description">切换主题或明暗时从点击位置展开新主题。关闭后直接切换。</string>
+    <string name="motion_reset">恢复默认动效</string>
+    <string name="motion_reset_done">已恢复默认动效。</string>
 </resources>

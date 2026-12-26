@@ -393,7 +393,9 @@ private fun CapsuleMenuPanel(menu: HomeOverlay, state: PluginHomeState, maxHeigh
                         HomeCapsuleMenuItem(stringResource(Res.string.settings_title), EviloIcons.Settings,
                             modifier = if (current) Modifier.focusRequester(initialFocus) else Modifier,
                             onClick = { dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.SETTINGS)) })
-                        HomeCapsuleMenuItem(stringResource(Res.string.browse_manage_installed), EviloIcons.Link,
+                        HomeCapsuleMenuItem(stringResource(Res.string.source_title), EviloIcons.Link,
+                            onClick = { dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.SOURCES)) })
+                        HomeCapsuleMenuItem(stringResource(Res.string.more_installed), EviloIcons.Check,
                             onClick = { dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.PLUGINS)) })
                         HomeCapsuleMenuItem(stringResource(Res.string.plugin_updates_title), EviloIcons.Refresh,
                             onClick = { dispatch(PluginHomeIntent.SelectMore(HomeMoreDestination.UPDATES)) })

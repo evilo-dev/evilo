@@ -1,6 +1,6 @@
 # evilo Motion, Drag & Zero-Jump Transition Rules
 
-Every visual change in `evilo-app` and `design-h5/index.html` must transition smoothly without frame jumps, clipped shadows, or abruptly unmounted exits.
+Every visual change in `evilo-app` and `design-h5/index.html` must transition smoothly without frame jumps, clipped shadows, or abruptly unmounted exits. The user's Settings -> Appearance -> Motion page sets a shared pace (`EviloMotion.durationScale`: Off 0, Quick 0.65x, Standard 1x, Gentle 1.35x), page transition style (Slide and fade, Slide, Fade, Off), and circle theme reveal; system reduced-motion settings still apply.
 
 ## 1. Timing & Easing Tokens (`EviloMotion.kt`)
 

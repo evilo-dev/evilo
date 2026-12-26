@@ -485,6 +485,44 @@ internal fun EviloSectionHeading(title: String, description: String? = null, mod
     }
 }
 
+/** Compact pill count, matching the Wasmline section-head scale. */
+@Composable
+internal fun EviloCountBadge(text: String, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier, shape = CircleShape, color = colors.surfaceContainerHigh, contentColor = colors.onSurfaceVariant) {
+        Box(Modifier.heightIn(min = 20.dp).padding(horizontal = EviloSpacing.Small, vertical = 2.dp),
+            contentAlignment = Alignment.Center) {
+            Text(text, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/** Section head with a title, optional count pill, subtitle, and a trailing action. */
+@Composable
+internal fun EviloSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    count: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                EviloAnimatedText(title, Modifier.weight(1f, fill = false).semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium)
+                if (count != null) EviloCountBadge(count)
+            }
+            subtitle?.let {
+                EviloAnimatedText(it, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        trailing?.invoke()
+    }
+}
+
 @Composable
 internal fun EviloEmptyState(
     icon: ImageVector,

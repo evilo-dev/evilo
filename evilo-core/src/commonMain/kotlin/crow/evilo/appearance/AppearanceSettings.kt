@@ -17,7 +17,18 @@ enum class ThemePreset {
 }
 
 @Serializable
-enum class PageTransitionStyle { SLIDE, FADE, SLIDE_FADE }
+enum class PageTransitionStyle { SLIDE, FADE, SLIDE_FADE, NONE }
+
+@Serializable
+enum class MotionPace { OFF, QUICK, STANDARD, GENTLE }
+
+val MotionPace.durationScale: Float
+    get() = when (this) {
+        MotionPace.OFF -> 0f
+        MotionPace.QUICK -> 0.65f
+        MotionPace.STANDARD -> 1f
+        MotionPace.GENTLE -> 1.35f
+    }
 
 @Serializable
 data class CustomThemeColors(
@@ -33,6 +44,8 @@ data class AppearanceSettings(
     val preset: ThemePreset = ThemePreset.MONOCHROME,
     val customColors: CustomThemeColors = CustomThemeColors(),
     val pageTransition: PageTransitionStyle = PageTransitionStyle.SLIDE_FADE,
+    val motionPace: MotionPace = MotionPace.STANDARD,
+    val themeReveal: Boolean = true,
 ) {
     fun usesDarkTheme(systemDark: Boolean): Boolean = when (mode) {
         ThemeMode.SYSTEM -> systemDark

@@ -12,6 +12,7 @@ import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -50,9 +51,21 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import crow.evilo.appearance.PageTransitionStyle
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 internal object EviloMotion {
+    /** Applies the user's motion pace to every shared spec; zero makes transitions instant. */
+    var durationScale: Float = 1f
+
+    fun scaledDuration(baseMillis: Int): Int =
+        if (durationScale <= 0f) 0 else (baseMillis * durationScale).roundToInt().coerceAtLeast(1)
+
+    private fun capsuleSpring(dampingRatio: Float, stiffness: Float): FiniteAnimationSpec<Float> =
+        if (durationScale <= 0f) snap()
+        else spring(dampingRatio = dampingRatio, stiffness = stiffness, visibilityThreshold = 0.001f)
+
     const val PageDurationMillis = 460
     val PageSlideDistance = 40.dp
     val NavigationSlideDistance = 56.dp
@@ -69,10 +82,10 @@ internal object EviloMotion {
     const val CapsuleSlideMillis = 260
     const val CapsuleSelectionMillis = 300
     // Underdamped springs give the glass capsule elastic overshoot, trailing stretch, and a jelly settle.
-    val CapsuleLead = spring<Float>(dampingRatio = 0.56f, stiffness = 460f, visibilityThreshold = 0.001f)
-    val CapsuleFollow = spring<Float>(dampingRatio = 0.64f, stiffness = 290f, visibilityThreshold = 0.001f)
-    val CapsuleLift = spring<Float>(dampingRatio = 0.50f, stiffness = 520f, visibilityThreshold = 0.001f)
-    val CapsuleSquish = spring<Float>(dampingRatio = 0.36f, stiffness = 520f, visibilityThreshold = 0.001f)
+    val CapsuleLead: FiniteAnimationSpec<Float> get() = capsuleSpring(0.56f, 460f)
+    val CapsuleFollow: FiniteAnimationSpec<Float> get() = capsuleSpring(0.64f, 290f)
+    val CapsuleLift: FiniteAnimationSpec<Float> get() = capsuleSpring(0.50f, 520f)
+    val CapsuleSquish: FiniteAnimationSpec<Float> get() = capsuleSpring(0.36f, 520f)
     const val ComponentDurationMillis = 220
     const val ExitDurationMillis = 180
     const val SlowDurationMillis = 560
@@ -81,25 +94,26 @@ internal object EviloMotion {
     const val ToastDurationMillis = 5_000L
     val Easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
     val SettleEasing = CubicBezierEasing(0.16f, 0f, 0.12f, 1f)
-    val CapsulePress = tween<Float>(80, easing = SettleEasing)
-    val CapsuleRelease = spring<Float>(dampingRatio = 0.5f, stiffness = 550f, visibilityThreshold = 0.001f)
+    val CapsulePress: FiniteAnimationSpec<Float>
+        get() = if (durationScale <= 0f) snap() else tween(scaledDuration(80), easing = SettleEasing)
+    val CapsuleRelease: FiniteAnimationSpec<Float> get() = capsuleSpring(0.5f, 550f)
 
-    fun <T> spatialSpec(): TweenSpec<T> = tween(PageDurationMillis, easing = Easing)
-    fun <T> pageSlideSpec(): TweenSpec<T> = tween(PageSlideMillis, easing = PageEasing)
-    fun <T> pageFadeSpec(): TweenSpec<T> = tween(PageFadeMillis, easing = PageFadeEasing)
-    fun <T> pageScaleSpec(): TweenSpec<T> = tween(PageScaleMillis, easing = PageScaleEasing)
-    fun <T> navigationSpec(): TweenSpec<T> = tween(NavigationSlideMillis, easing = NavigationEasing)
-    fun <T> capsuleSlideSpec(): TweenSpec<T> = tween(CapsuleSlideMillis, easing = NavigationEasing)
-    fun <T> capsuleSelectionSpec(): TweenSpec<T> = tween(CapsuleSelectionMillis, easing = NavigationEasing)
-    fun <T> componentSpec(): TweenSpec<T> = tween(ComponentDurationMillis, easing = Easing)
-    fun <T> exitSpec(): TweenSpec<T> = tween(ExitDurationMillis, easing = Easing)
-    fun <T> replacementSpec(): TweenSpec<T> = tween(ReplacementDurationMillis, easing = Easing)
-    fun <T> sheetSpec(): TweenSpec<T> = tween(SheetDurationMillis, easing = Easing)
+    fun <T> spatialSpec(): TweenSpec<T> = tween(scaledDuration(PageDurationMillis), easing = Easing)
+    fun <T> pageSlideSpec(): TweenSpec<T> = tween(scaledDuration(PageSlideMillis), easing = PageEasing)
+    fun <T> pageFadeSpec(): TweenSpec<T> = tween(scaledDuration(PageFadeMillis), easing = PageFadeEasing)
+    fun <T> pageScaleSpec(): TweenSpec<T> = tween(scaledDuration(PageScaleMillis), easing = PageScaleEasing)
+    fun <T> navigationSpec(): TweenSpec<T> = tween(scaledDuration(NavigationSlideMillis), easing = NavigationEasing)
+    fun <T> capsuleSlideSpec(): TweenSpec<T> = tween(scaledDuration(CapsuleSlideMillis), easing = NavigationEasing)
+    fun <T> capsuleSelectionSpec(): TweenSpec<T> = tween(scaledDuration(CapsuleSelectionMillis), easing = NavigationEasing)
+    fun <T> componentSpec(): TweenSpec<T> = tween(scaledDuration(ComponentDurationMillis), easing = Easing)
+    fun <T> exitSpec(): TweenSpec<T> = tween(scaledDuration(ExitDurationMillis), easing = Easing)
+    fun <T> replacementSpec(): TweenSpec<T> = tween(scaledDuration(ReplacementDurationMillis), easing = Easing)
+    fun <T> sheetSpec(): TweenSpec<T> = tween(scaledDuration(SheetDurationMillis), easing = Easing)
 
     val Scheme: MotionScheme = object : MotionScheme {
         override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = spatialSpec()
         override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = componentSpec()
-        override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = tween(SlowDurationMillis, easing = Easing)
+        override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = tween(scaledDuration(SlowDurationMillis), easing = Easing)
         override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = componentSpec()
         override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = exitSpec()
         override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = spatialSpec()
@@ -122,10 +136,27 @@ internal fun eviloPageZIndex(depth: Int): Float = depth.toFloat()
 
 /** The caller supplies the hold transition from AnimatedContent's public scope API. */
 internal fun eviloOrdinaryPageTransform(change: Int, targetDepth: Int, layoutDirection: Int,
-    holdExit: ExitTransition = ExitTransition.None): ContentTransform {
+    holdExit: ExitTransition = ExitTransition.None,
+    style: PageTransitionStyle = PageTransitionStyle.SLIDE_FADE): ContentTransform {
+    val direction = change.coerceIn(-1, 1) * layoutDirection
+    val zIndex = eviloPageZIndex(targetDepth)
+    if (style == PageTransitionStyle.NONE) {
+        return ContentTransform(EnterTransition.None, ExitTransition.None,
+            targetContentZIndex = zIndex, sizeTransform = null)
+    }
+    if (style == PageTransitionStyle.FADE) {
+        return ContentTransform(fadeIn(EviloMotion.pageFadeSpec()), fadeOut(EviloMotion.pageFadeSpec()) + holdExit,
+            targetContentZIndex = zIndex, sizeTransform = null)
+    }
+    if (style == PageTransitionStyle.SLIDE) {
+        val enter = if (direction == 0) EnterTransition.None else
+            slideInHorizontally(EviloMotion.pageSlideSpec()) { direction * it }
+        val exit = if (direction == 0) ExitTransition.None else
+            slideOutHorizontally(EviloMotion.pageSlideSpec()) { -direction * it }
+        return ContentTransform(enter, exit + holdExit, targetContentZIndex = zIndex, sizeTransform = null)
+    }
     // The new page travels a full width with a slight overshoot and settles from 1.15;
     // the page underneath fades early and recedes to 0.95.
-    val direction = change.coerceIn(-1, 1) * layoutDirection
     val enter = fadeIn(EviloMotion.pageFadeSpec()) +
         (if (direction == 0) EnterTransition.None else
             slideInHorizontally(EviloMotion.pageSlideSpec()) { direction * it }) +
@@ -135,7 +166,7 @@ internal fun eviloOrdinaryPageTransform(change: Int, targetDepth: Int, layoutDir
             slideOutHorizontally(EviloMotion.pageSlideSpec()) { -direction * it }) +
         scaleOut(EviloMotion.pageScaleSpec(), targetScale = 0.95f)
     return ContentTransform(enter, exit + holdExit,
-        targetContentZIndex = eviloPageZIndex(targetDepth), sizeTransform = null)
+        targetContentZIndex = zIndex, sizeTransform = null)
 }
 
 /** In-screen swaps (bottom destinations, filters, load states) keep their local slide. */
@@ -146,9 +177,11 @@ internal fun eviloContentSwapTransform(change: Int, distance: Int, layoutDirecti
     val direction = change.coerceIn(-1, 1) * layoutDirection
     val enterDistance = if (change < 0) distance / 2 else distance
     val exitDistance = if (change < 0) distance else distance / 2
-    val enter = fadeIn(tween(200, delayMillis = 32, easing = EviloMotion.Easing)) +
+    val enter = fadeIn(tween(EviloMotion.scaledDuration(200), delayMillis = EviloMotion.scaledDuration(32),
+        easing = EviloMotion.Easing)) +
         if (direction == 0) EnterTransition.None else slideInHorizontally(EviloMotion.navigationSpec()) { direction * enterDistance }
-    val exit = fadeOut(tween(150, delayMillis = 48, easing = EviloMotion.Easing)) +
+    val exit = fadeOut(tween(EviloMotion.scaledDuration(150), delayMillis = EviloMotion.scaledDuration(48),
+        easing = EviloMotion.Easing)) +
         if (direction == 0) ExitTransition.None else slideOutHorizontally(EviloMotion.navigationSpec()) { -direction * exitDistance }
     return ContentTransform(enter, exit + holdExit,
         targetContentZIndex = eviloPageZIndex(0), sizeTransform = null)
@@ -166,6 +199,7 @@ internal fun <T> EviloPageTransition(
 ) {
     val parentActive = LocalEviloPageActive.current
     val layoutDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+    val pageTransitionStyle = LocalEviloPageTransitionStyle.current
     val payloads = remember { EviloTransitionPayloadCache(targetState, contentKey) }
     val target = backState?.target(targetState) ?: payloads.target(targetState)
     // A recreated transition slot must not reuse a SeekableTransitionState that is
@@ -199,7 +233,7 @@ internal fun <T> EviloPageTransition(
                 initialState.key == this.targetState.key -> ContentTransform(EnterTransition.None, ExitTransition.None,
                     targetContentZIndex = zIndex, sizeTransform = null)
                 else -> eviloOrdinaryPageTransform(change, targetDepth, layoutDirection,
-                    holdExit = ExitTransition.KeepUntilTransitionsFinished)
+                    holdExit = ExitTransition.KeepUntilTransitionsFinished, style = pageTransitionStyle)
             }
             transform.using(null)
         },

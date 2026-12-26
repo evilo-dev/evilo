@@ -65,6 +65,33 @@ class AppearanceSettingsStoreTest {
     }
 
     @Test
+    fun motionSettingsPersistAndResetWithoutTouchingTheme() = runTest {
+        val repository = ControlledRepository()
+        val store = AppearanceSettingsStore(repository, backgroundScope)
+        try {
+            store.initialize()
+            store.dispatch(AppearanceSettingsIntent.SelectPreset(ThemePreset.OCEAN))
+            runCurrent()
+            store.dispatch(AppearanceSettingsIntent.SelectMotionPace(MotionPace.GENTLE))
+            runCurrent()
+            store.dispatch(AppearanceSettingsIntent.SelectPageTransition(PageTransitionStyle.FADE))
+            runCurrent()
+            store.dispatch(AppearanceSettingsIntent.SelectThemeReveal(false))
+            runCurrent()
+            assertEquals(MotionPace.GENTLE, store.state.value.settings.motionPace)
+            assertEquals(PageTransitionStyle.FADE, store.state.value.settings.pageTransition)
+            assertFalse(store.state.value.settings.themeReveal)
+            assertEquals(ThemePreset.OCEAN, store.state.value.settings.preset)
+            store.dispatch(AppearanceSettingsIntent.ResetMotion)
+            runCurrent()
+            assertEquals(MotionPace.STANDARD, store.state.value.settings.motionPace)
+            assertEquals(PageTransitionStyle.SLIDE_FADE, store.state.value.settings.pageTransition)
+            assertTrue(store.state.value.settings.themeReveal)
+            assertEquals(ThemePreset.OCEAN, store.state.value.settings.preset)
+        } finally { store.close() }
+    }
+
+    @Test
     fun initializationPreservesCancellationWithoutPublishingError() = runTest {
         val repository = object : AppearanceSettingsRepository {
             override val appearanceSettings = kotlinx.coroutines.flow.flow<AppearanceSettings> { throw CancellationException("Stopped.") }

@@ -96,12 +96,13 @@ internal fun EviloAsyncImage(
     var state by remember(request, loader) { mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty) }
     var showDetails by remember(request, loader) { mutableStateOf(false) }
     val motionDurationScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]
+    val revealScale = (motionDurationScale?.scaleFactor ?: 1f) * EviloMotion.durationScale
     val hasFallback = fallbackImage != null
-    val transform: (AsyncImagePainter.State) -> AsyncImagePainter.State = remember(presentation, contentScale, motionDurationScale, pageFade, hasFallback) {
+    val transform: (AsyncImagePainter.State) -> AsyncImagePainter.State = remember(presentation, contentScale, revealScale, pageFade, hasFallback) {
         { next ->
             if (next is AsyncImagePainter.State.Success && !hasFallback) next.copy(painter = imageRevealPainter(
                 next.painter, next.result.dataSource, presentation, pageFade,
-                motionDurationScale?.scaleFactor ?: 1f, contentScale,
+                revealScale, contentScale,
             )) else next
         }
     }

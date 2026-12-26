@@ -73,8 +73,34 @@ class AppearanceSettingsTest {
         assertEquals(ThemeMode.SYSTEM, restored.themeMode)
         assertEquals(ThemePreset.TEAL, restored.themePreset)
         assertEquals(CustomThemeColors(), restored.customThemeColors)
+        assertEquals(MotionPace.STANDARD, restored.motionPace)
+        assertTrue(restored.themeReveal)
         assertEquals(ReaderSettings(), restored.readerSettings)
         assertEquals("hanchan-half-round", restored.selectedFontId)
+    }
+
+    @Test
+    fun motionPreferencesRoundTripAndResetWithOtherAppearanceFields() = runTest {
+        val data = MemoryDataStore(EviloPreferences())
+        val preferences = EviloPreferencesRepository(data)
+        val updated = preferences.updateAppearanceSettings {
+            it.copy(motionPace = MotionPace.GENTLE, pageTransition = PageTransitionStyle.FADE, themeReveal = false)
+        }
+        assertEquals(MotionPace.GENTLE, updated.motionPace)
+        assertEquals(PageTransitionStyle.FADE, updated.pageTransition)
+        assertFalse(updated.themeReveal)
+        val restored = EviloPreferencesCodec.decode(EviloPreferencesCodec.encode(data.data.first()))
+        assertEquals(MotionPace.GENTLE, restored.motionPace)
+        assertEquals(PageTransitionStyle.FADE, restored.pageTransition)
+        assertFalse(restored.themeReveal)
+        val reopened = EviloPreferencesRepository(MemoryDataStore(restored))
+        assertEquals(updated, reopened.appearanceSettings.first())
+        val cleared = reopened.updateAppearanceSettings {
+            it.copy(motionPace = MotionPace.OFF, pageTransition = PageTransitionStyle.NONE, themeReveal = true)
+        }
+        assertEquals(MotionPace.OFF, cleared.motionPace)
+        assertEquals(PageTransitionStyle.NONE, cleared.pageTransition)
+        assertTrue(cleared.themeReveal)
     }
 
     @Test

@@ -8,6 +8,7 @@ import crow.evilo.appearance.CustomThemeColors
 import crow.evilo.appearance.ThemeMode
 import crow.evilo.appearance.ThemePreset
 import crow.evilo.appearance.PageTransitionStyle
+import crow.evilo.appearance.MotionPace
 import crow.evilo.search.SearchHistory
 import crow.evilo.search.SearchHistoryLimits
 import crow.evilo.feature.reader.ReaderSettings
@@ -51,6 +52,8 @@ data class EviloPreferences(
     @ProtoNumber(24) val readerGuide: crow.evilo.feature.reader.ReaderGuideState = crow.evilo.feature.reader.ReaderGuideState(),
     @ProtoNumber(25) val readerPositions: List<crow.evilo.feature.reader.ReaderReadingProgress> = emptyList(),
     @ProtoNumber(26) val readerWorkOverrides: List<crow.evilo.feature.reader.ReaderWorkOverride> = emptyList(),
+    @ProtoNumber(27) val motionPace: MotionPace = MotionPace.STANDARD,
+    @ProtoNumber(28) val themeReveal: Boolean = true,
 )
 
 data class EviloSettings(

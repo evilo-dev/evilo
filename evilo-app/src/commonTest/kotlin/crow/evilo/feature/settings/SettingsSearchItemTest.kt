@@ -69,7 +69,11 @@ class SettingsSearchItemTest {
             SettingsSection.IMAGES, SettingsSection.DATA, SettingsSection.SECURITY), settingsHomeSections)
         assertFalse(SettingsSection.THEMING in settingsHomeSections)
         assertFalse(SettingsSection.FONTS in settingsHomeSections)
-        assertEquals(listOf("appearance.theming", "appearance.fonts"), settingsLazyKeys(SettingsSection.APPEARANCE))
+        assertFalse(SettingsSection.MOTION in settingsHomeSections)
+        assertEquals(listOf("appearance.theming", "appearance.fonts", "appearance.motion"),
+            settingsLazyKeys(SettingsSection.APPEARANCE))
+        assertEquals(listOf("motion.pace", "motion.page", "motion.theme"),
+            settingsLazyKeys(SettingsSection.MOTION))
     }
 
     @Test

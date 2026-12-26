@@ -53,6 +53,7 @@ internal fun settingsSectionTitle(section: SettingsSection): String = stringReso
     SettingsSection.APPEARANCE -> Res.string.goal_settings_appearance_title
     SettingsSection.THEMING -> Res.string.goal_settings_theme_title
     SettingsSection.FONTS -> Res.string.goal_settings_font_title
+    SettingsSection.MOTION -> Res.string.motion_settings_title
     SettingsSection.SECURITY -> Res.string.goal_settings_network_title
     SettingsSection.ABOUT -> Res.string.settings_experience_about
     SettingsSection.DATA -> Res.string.settings_data
@@ -64,7 +65,8 @@ internal fun settingsSectionPath(section: SettingsSection): String? {
     if (section == SettingsSection.ROOT) return null
     val root = settingsSectionTitle(SettingsSection.ROOT)
     val title = settingsSectionTitle(section)
-    return if (section == SettingsSection.THEMING || section == SettingsSection.FONTS) {
+    return if (section == SettingsSection.THEMING || section == SettingsSection.FONTS ||
+        section == SettingsSection.MOTION) {
         stringResource(Res.string.goal_settings_appearance_path, root,
             settingsSectionTitle(SettingsSection.APPEARANCE), title)
     } else stringResource(Res.string.goal_settings_section_path, root, title)
@@ -83,6 +85,7 @@ internal fun SettingsScreen(state: PluginHomeState, section: SettingsSection, ho
         SettingsSection.SECURITY -> AppSafetyScreen()
         SettingsSection.ABOUT -> AppAboutScreen(host, pageDispatch)
         SettingsSection.FONTS -> FontSettingsScreen()
+        SettingsSection.MOTION -> MotionSettingsSection()
         else -> SettingsDetailList(state = rememberSettingsListState(settingsLazyKeys(section))) {
             when (section) {
                 SettingsSection.BROWSE -> {
@@ -134,6 +137,12 @@ internal fun SettingsScreen(state: PluginHomeState, section: SettingsSection, ho
                             pageDispatch(PluginHomeIntent.ShowSettings(SettingsSection.FONTS))
                         }
                     } } }
+                    item(key = "appearance.motion") { SettingsSearchAnchor("appearance.motion") { SettingsDetailGroup {
+                        SettingLink(EviloIcons.Tune, stringResource(Res.string.motion_settings_title),
+                            stringResource(Res.string.motion_settings_summary)) {
+                            pageDispatch(PluginHomeIntent.ShowSettings(SettingsSection.MOTION))
+                        }
+                    } } }
                 }
                 SettingsSection.THEMING -> {
                     item(key = "appearance.theming") { AppearanceSettingsSection() }
@@ -141,7 +150,8 @@ internal fun SettingsScreen(state: PluginHomeState, section: SettingsSection, ho
                 SettingsSection.DATA -> {
                     item(key = "data") { DataSettingsSection(pageDispatch) }
                 }
-                SettingsSection.ROOT, SettingsSection.SECURITY, SettingsSection.ABOUT, SettingsSection.FONTS -> Unit
+                SettingsSection.ROOT, SettingsSection.SECURITY, SettingsSection.ABOUT, SettingsSection.FONTS,
+                SettingsSection.MOTION -> Unit
             }
         }
     }
@@ -289,6 +299,7 @@ private fun sectionIcon(section: SettingsSection) = when (section) {
     SettingsSection.APPEARANCE -> EviloIcons.Palette
     SettingsSection.SECURITY -> EviloIcons.Shield
     SettingsSection.DATA -> EviloIcons.Save
+    SettingsSection.MOTION -> EviloIcons.Tune
     else -> EviloIcons.Info
 }
 
@@ -301,5 +312,6 @@ private fun sectionDescription(section: SettingsSection) = stringResource(when (
     SettingsSection.FONTS -> Res.string.settings_experience_fonts_summary
     SettingsSection.SECURITY -> Res.string.settings_experience_security_summary
     SettingsSection.DATA -> Res.string.settings_data_summary
+    SettingsSection.MOTION -> Res.string.motion_settings_summary
     else -> Res.string.settings_experience_about_summary
 })

@@ -33,6 +33,9 @@ sealed interface AppearanceSettingsIntent {
     data class SelectPreset(val preset: ThemePreset) : AppearanceSettingsIntent
     data class ApplyCustomColors(val colors: CustomThemeColors) : AppearanceSettingsIntent
     data class SelectPageTransition(val style: PageTransitionStyle) : AppearanceSettingsIntent
+    data class SelectMotionPace(val pace: MotionPace) : AppearanceSettingsIntent
+    data class SelectThemeReveal(val enabled: Boolean) : AppearanceSettingsIntent
+    data object ResetMotion : AppearanceSettingsIntent
 }
 
 /** App-owned settings outlive the page; a palette changes only after persistence acknowledges it. */
@@ -75,6 +78,13 @@ class AppearanceSettingsStore(
                                 is AppearanceSettingsIntent.SelectMode -> current.copy(mode = intent.mode)
                                 is AppearanceSettingsIntent.SelectPreset -> current.copy(preset = intent.preset.currentPreset())
                                 is AppearanceSettingsIntent.SelectPageTransition -> current.copy(pageTransition = intent.style)
+                                is AppearanceSettingsIntent.SelectMotionPace -> current.copy(motionPace = intent.pace)
+                                is AppearanceSettingsIntent.SelectThemeReveal -> current.copy(themeReveal = intent.enabled)
+                                AppearanceSettingsIntent.ResetMotion -> current.copy(
+                                    motionPace = MotionPace.STANDARD,
+                                    pageTransition = PageTransitionStyle.SLIDE_FADE,
+                                    themeReveal = true,
+                                )
                                 is AppearanceSettingsIntent.ApplyCustomColors -> {
                                     require(intent.colors.isValid()) { "Custom theme colors must be six-digit RGB values." }
                                     current.copy(preset = ThemePreset.CUSTOM, customColors = intent.colors)

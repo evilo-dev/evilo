@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,6 +36,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -70,6 +72,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.HomeCapsuleClearance
 import crow.evilo.feature.browse.homeNavigation
@@ -80,11 +83,13 @@ import crow.evilo.model.MediaKind
 import crow.evilo.ui.EviloAnimatedText
 import crow.evilo.ui.EviloChangingText
 import crow.evilo.ui.EviloContentTransition
+import crow.evilo.ui.EviloCountBadge
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloInlineRetry
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloSearchField
+import crow.evilo.ui.EviloSectionHeader
 import crow.evilo.ui.EviloLoadingState
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloPageFooter
@@ -96,11 +101,15 @@ import crow.evilo.ui.rememberWindowPaging
 import crow.evilo.ui.rememberWindowQuery
 import crow.evilo.ui.WindowPage
 import crow.evilo.ui.WindowQuery
+import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 
@@ -204,20 +213,31 @@ private fun MyHistory(
             )
         }
         if (rows.isNotEmpty()) item("history-controls") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    val caption = if (filterQuery.isNotBlank()) {
-                        stringResource(Res.string.library_filter_count, filteredRows.size, rows.size)
-                    } else {
-                        query.page?.countLabel()
+            val colors = MaterialTheme.colorScheme
+            val filtering = filterQuery.isNotBlank()
+            EviloSectionHeader(
+                title = stringResource(Res.string.my_history_section_title),
+                subtitle = if (filtering) {
+                    stringResource(Res.string.library_filter_count, filteredRows.size, rows.size)
+                } else null,
+                count = (if (filtering) filteredRows.size else rows.size).toString(),
+                trailing = {
+                    FilledTonalButton(
+                        onClick = { removal.request = MyRemoval.ClearHistory(kind) },
+                        enabled = enabled,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = colors.errorContainer,
+                            contentColor = colors.onErrorContainer,
+                        ),
+                        contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
+                        modifier = Modifier.heightIn(min = 40.dp),
+                    ) {
+                        Icon(EviloIcons.Delete, null, Modifier.size(16.dp))
+                        Text(stringResource(Res.string.my_history_clear), Modifier.padding(start = 6.dp),
+                            style = MaterialTheme.typography.labelMedium)
                     }
-                    caption?.let { MyCaption(it) }
-                }
-                TextButton(onClick = { removal.request = MyRemoval.ClearHistory(kind) }, enabled = enabled) {
-                    Icon(EviloIcons.Delete, null, Modifier.size(EviloLayout.InlineIconSize))
-                    Text(stringResource(Res.string.my_history_clear), Modifier.padding(start = EviloSpacing.Small))
-                }
-            }
+                },
+            )
         }
         if (rows.isEmpty() && !query.loading && !query.failed) item("history-empty") {
             EviloEmptyState(EviloIcons.History,
@@ -235,10 +255,7 @@ private fun MyHistory(
             }
         }
         groups.forEach { (day, entries) ->
-            item("history-day:$day") {
-                Text(stringResource(Res.string.my_history_day, day), Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium)
-            }
+            item("history-day:$day") { LibraryDayHeader(day) }
             items(entries, key = { "history:${it.work.key.savedKey()}" }) { entry ->
                 MyWorkCard(entry.work, onClick = { onOpen(entry.work, MediaLibraryOpenTarget.Details) },
                     actionLabel = stringResource(Res.string.my_open_details), enabled = enabled,
@@ -513,7 +530,7 @@ internal fun MyChapterBookmarks(
             MyWorkCard(entry.work, onClick = { onOpen(entry.work, MediaLibraryOpenTarget.Chapter(entry.chapter.id)) },
                 actionLabel = stringResource(Res.string.my_chapter_bookmark_open), enabled = enabled,
                 modifier = Modifier.animateItem(), subtitle = chapterTitle,
-                timestamp = stringResource(Res.string.my_history_day, entry.addedAtEpochMillis.libraryDay()),
+                timestamp = libraryDayLabel(entry.addedAtEpochMillis.libraryDay()),
                 onRemove = { removal.request = MyRemoval.Bookmark(entry) },
                 removeDescription = stringResource(Res.string.my_chapter_bookmark_remove_named, chapterTitle))
         }
@@ -609,13 +626,7 @@ private fun MyUpdates(
                 }
             }
             groups.forEach { (day, entries) ->
-                item("updates-day:$day") {
-                    Text(
-                        stringResource(Res.string.my_history_day, day),
-                        Modifier.animateItem().semantics { heading() },
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
+                item("updates-day:$day") { LibraryDayHeader(day, Modifier.animateItem()) }
                 items(entries, key = { "update:${it.work.key.savedKey()}:${it.chapter.id}" }) { entry ->
                     val reading = kind in ReadingKinds
                     val chapter = entry.chapter.title
@@ -821,12 +832,10 @@ private fun MyLibraryList(
     }
 }
 
-@Composable
-private fun WindowPage<*>.countLabel(): String =
-    stringResource(if (hasMore) Res.string.my_shown_count else Res.string.my_total_count, rows.size)
-
 private fun LazyListScope.myCount(id: String, page: WindowPage<*>?) {
-    if (page != null && page.rows.isNotEmpty()) item("$id-count") { MyCaption(page.countLabel()) }
+    if (page != null && page.rows.isNotEmpty()) item("$id-count") {
+        EviloCountBadge(page.rows.size.toString())
+    }
 }
 
 private fun LazyListScope.myQueryStatus(id: String, query: WindowQuery<*>, enabled: Boolean, loadMore: () -> Unit) {
@@ -842,6 +851,57 @@ private fun LazyListScope.myQueryStatus(id: String, query: WindowQuery<*>, enabl
 @Composable
 private fun MyCaption(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun LibraryDayHeader(day: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().padding(top = EviloSpacing.ExtraSmall),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+    ) {
+        Text(
+            libraryDayLabel(day),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+internal sealed interface LibraryDayLabel {
+    data object Today : LibraryDayLabel
+    data object Yesterday : LibraryDayLabel
+    data class Date(val year: Int, val month: Int, val dayOfMonth: Int) : LibraryDayLabel
+}
+
+internal fun libraryDayLabelKind(day: String, today: LocalDate): LibraryDayLabel? {
+    val date = runCatching { LocalDate.parse(day) }.getOrNull() ?: return null
+    return when {
+        date == today -> LibraryDayLabel.Today
+        date == today.minus(1, DateTimeUnit.DAY) -> LibraryDayLabel.Yesterday
+        else -> LibraryDayLabel.Date(date.year, date.month.ordinal + 1, date.day)
+    }
+}
+
+@Composable
+private fun libraryDayLabel(day: String, zone: TimeZone = TimeZone.currentSystemDefault()): String {
+    val today = Clock.System.now().toLocalDateTime(zone).date
+    return when (val label = libraryDayLabelKind(day, today)) {
+        null -> day
+        LibraryDayLabel.Today -> stringResource(Res.string.my_history_today)
+        LibraryDayLabel.Yesterday -> stringResource(Res.string.my_history_yesterday)
+        is LibraryDayLabel.Date -> {
+            val months = stringResource(Res.string.my_history_months).split('|')
+            val month = months.getOrNull(label.month - 1) ?: label.month.toString()
+            if (label.year == today.year) {
+                stringResource(Res.string.my_history_date_same_year, month, label.dayOfMonth)
+            } else {
+                stringResource(Res.string.my_history_date_other_year, label.year, month, label.dayOfMonth)
+            }
+        }
+    }
 }
 
 @Composable

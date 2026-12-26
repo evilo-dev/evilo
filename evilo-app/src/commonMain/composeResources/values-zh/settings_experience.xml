@@ -3,7 +3,7 @@
     <string name="settings_experience_browse_summary">显示方式、内容过滤与媒体类型</string>
     <string name="settings_experience_plugins_summary">插件来源、安装管理与更新</string>
     <string name="settings_experience_images_summary">图片适配、预览与缓存</string>
-    <string name="settings_experience_appearance_summary">主题、颜色与应用字体</string>
+    <string name="settings_experience_appearance_summary">主题、颜色、字体与动效</string>
     <string name="settings_experience_fonts_summary">下载并选择应用字体</string>
     <string name="settings_experience_security_summary">签名验证与网络权限</string>
     <string name="settings_experience_signature_title">安装确认</string>

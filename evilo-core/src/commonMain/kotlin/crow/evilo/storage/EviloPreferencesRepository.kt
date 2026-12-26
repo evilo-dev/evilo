@@ -67,17 +67,20 @@ class EviloPreferencesRepository(private val dataStore: DataStore<EviloPreferenc
     }
 
     override val appearanceSettings = dataStore.data.map {
-        AppearanceSettings(it.themeMode, it.themePreset, it.customThemeColors, it.pageTransition)
+        AppearanceSettings(it.themeMode, it.themePreset, it.customThemeColors, it.pageTransition,
+            it.motionPace, it.themeReveal)
     }.distinctUntilChanged()
 
     override suspend fun updateAppearanceSettings(update: (AppearanceSettings) -> AppearanceSettings): AppearanceSettings {
         val saved = dataStore.updateData { current ->
-            val next = update(AppearanceSettings(current.themeMode, current.themePreset, current.customThemeColors, current.pageTransition))
+            val next = update(AppearanceSettings(current.themeMode, current.themePreset, current.customThemeColors,
+                current.pageTransition, current.motionPace, current.themeReveal))
             require(next.customColors.isValid()) { "Invalid custom theme colors." }
             current.copy(themeMode = next.mode, themePreset = next.preset, customThemeColors = next.customColors,
-                pageTransition = next.pageTransition)
+                pageTransition = next.pageTransition, motionPace = next.motionPace, themeReveal = next.themeReveal)
         }
-        return AppearanceSettings(saved.themeMode, saved.themePreset, saved.customThemeColors, saved.pageTransition)
+        return AppearanceSettings(saved.themeMode, saved.themePreset, saved.customThemeColors, saved.pageTransition,
+            saved.motionPace, saved.themeReveal)
     }
 
     override val searchHistories = dataStore.data.map { it.searchHistories }.distinctUntilChanged()

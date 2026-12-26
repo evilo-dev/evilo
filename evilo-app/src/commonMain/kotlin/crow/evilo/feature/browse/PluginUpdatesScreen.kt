@@ -286,7 +286,7 @@ private fun PluginUpdateCard(
                 }
                 if (candidate.blocked) {
                     TextButton(enabled = enabled, onClick = onManage) {
-                        Text(stringResource(Res.string.browse_manage_installed))
+                        Text(stringResource(Res.string.more_installed))
                     }
                 } else {
                     Button(enabled = enabled, onClick = onReviewUpdate) {

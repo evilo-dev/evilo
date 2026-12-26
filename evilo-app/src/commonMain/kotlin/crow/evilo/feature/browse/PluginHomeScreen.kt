@@ -143,6 +143,7 @@ import crow.evilo.ui.EviloPageTransition
 import crow.evilo.ui.EviloBackHandler
 import crow.evilo.ui.rememberEviloBackTransition
 import crow.evilo.ui.EviloSearchField
+import crow.evilo.ui.EviloSectionHeader
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.EviloToastHost
 import crow.evilo.ui.EviloToastState
@@ -170,7 +171,7 @@ internal fun PluginHome() {
 @Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
-private fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host: HostDescriptor, dispatch: (PluginHomeIntent) -> Unit) {
+internal fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host: HostDescriptor, dispatch: (PluginHomeIntent) -> Unit) {
     val page = state.page
     val active = (page as? HomePage.PluginBrowser)?.let { state.activeBrowser(it) }
     val themeReveal = crow.evilo.ui.LocalEviloThemeReveal.current
@@ -643,8 +644,14 @@ private fun HomeShellAppBar(state: PluginHomeState, barHost: MediaBrowserBarHost
     val page = state.page
     val hasBack = browserSpec != null || page != null
     val title = browserSpec?.title ?: pageTitle(state)
-    val subtitle = if (browserSpec != null) browserSpec.subtitle
-        else (page as? HomePage.Settings)?.section?.let { crow.evilo.feature.settings.settingsSectionPath(it) }
+    val subtitle = when {
+        browserSpec != null -> browserSpec.subtitle
+        page is HomePage.Settings -> page.section.let { crow.evilo.feature.settings.settingsSectionPath(it) }
+        page == HomePage.InstalledPlugins -> stringResource(Res.string.browse_installed_all_types)
+        page == HomePage.Sources -> stringResource(Res.string.source_subtitle)
+        page is HomePage.SourceCatalog -> stringResource(Res.string.source_catalog_subtitle)
+        else -> null
+    }
     val backEnabled = enabled && (browserSpec?.backEnabled ?: hasBack)
     val onBack: () -> Unit = browserSpec?.onBack ?: { dispatch(PluginHomeIntent.Back) }
     Surface(color = crow.evilo.ui.eviloAppBarColor(MaterialTheme.colorScheme), shadowElevation = EviloElevation.AppBar) {
@@ -689,9 +696,6 @@ private fun HomeAppBarActions(state: PluginHomeState, dispatch: (PluginHomeInten
         Icon(EviloIcons.Close, stringResource(Res.string.home_cancel))
     }
     when (page) {
-        HomePage.InstalledPlugins -> IconButton(onClick = { dispatch(PluginHomeIntent.ShowSources) }) {
-            Icon(EviloIcons.Link, stringResource(Res.string.home_manage_sources))
-        }
         HomePage.PluginUpdates -> Unit
         HomePage.Sources -> {
             IconButton(onClick = { dispatch(PluginHomeIntent.ShowAddSource) }) {
@@ -726,7 +730,7 @@ private fun pageTitle(state: PluginHomeState): String = when (val page = state.p
     is HomePage.SourceSettings -> stringResource(Res.string.source_settings)
     is HomePage.PluginDetail -> stringResource(Res.string.plugin_details)
     is HomePage.ChooseSource -> stringResource(Res.string.plugin_choose_source)
-    HomePage.InstalledPlugins -> stringResource(Res.string.browse_manage_installed)
+    HomePage.InstalledPlugins -> stringResource(Res.string.more_installed)
     HomePage.PluginUpdates -> stringResource(Res.string.plugin_updates_title)
     is HomePage.GlobalSearch -> stringResource(Res.string.global_search_title)
     HomePage.Downloads -> stringResource(Res.string.downloads_title)
@@ -743,7 +747,7 @@ private fun pageTitle(state: PluginHomeState): String = when (val page = state.p
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, dispatch: (PluginHomeIntent) -> Unit, enabled: Boolean = true,
+internal fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, dispatch: (PluginHomeIntent) -> Unit, enabled: Boolean = true,
     displayedKind: crow.evilo.model.MediaKind = state.displayedKind) {
     val filters = state.browseFilters[displayedKind]
     val query = filters?.query.orEmpty()
@@ -803,7 +807,23 @@ private fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, disp
                 }
             }
             if (state.browse.count > 0) item(key = "installed-heading", span = { GridItemSpan(maxLineSpan) }) {
-                Text(stringResource(Res.string.browse_installed_heading), style = MaterialTheme.typography.titleMedium)
+                EviloSectionHeader(
+                    title = stringResource(Res.string.browse_installed_heading),
+                    subtitle = stringResource(Res.string.browse_installed_scope, mediaKindLabel(displayedKind)),
+                    count = state.browse.count.toString(),
+                    trailing = {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { dispatch(PluginHomeIntent.ShowSources) },
+                            enabled = enabled,
+                            contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
+                            modifier = Modifier.heightIn(min = 40.dp),
+                        ) {
+                            Icon(EviloIcons.Link, null, Modifier.size(16.dp))
+                            Text(stringResource(Res.string.browse_manage_sources_action),
+                                Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
+                        }
+                    },
+                )
             }
             state.browse.groups.forEach { group ->
                 items(group.items, key = { it.key }) { row ->
@@ -897,7 +917,7 @@ private fun BrowseEmptyState(state: PluginHomeState, dispatch: (PluginHomeIntent
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages, dispatch: (PluginHomeIntent) -> Unit) {
+internal fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages, dispatch: (PluginHomeIntent) -> Unit) {
     val projection = remember(state.entries, state.catalog, state.installedQuery) { projectInstalledManagement(state) }
     val totalMatched = remember(projection) { projection.groups.sumOf { it.entries.size } }
     val active = LocalEviloPageActive.current
@@ -968,7 +988,12 @@ private fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages, 
             }
             projection.groups.forEach { group ->
                 item(key = "installed:${group.sourceId}", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(stringResource(Res.string.browse_source_group, sourceName(state, group.sourceId), group.entries.size), style = MaterialTheme.typography.titleMedium)
+                    EviloSectionHeader(
+                        title = sourceName(state, group.sourceId),
+                        subtitle = stringResource(Res.string.source_installed_count, group.entries.size),
+                        modifier = Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                            placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
+                    )
                 }
                 items(group.entries, key = { it.key }) { entry -> PluginRow(entry, images, !state.changing, compact = false,
                     nsfw = entry.plugin.nsfw || state.catalog.isPluginNsfw(entry.plugin.id),

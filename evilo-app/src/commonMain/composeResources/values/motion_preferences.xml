@@ -1,7 +1,21 @@
 <resources>
+    <string name="motion_settings_title">Motion</string>
+    <string name="motion_settings_summary">Motion pace, page transitions, and theme reveal</string>
+    <string name="motion_pace_title">Motion pace</string>
+    <string name="motion_pace_description">Adjust page, component, and list transitions together. Off switches immediately. System reduced-motion settings still apply.</string>
+    <string name="motion_pace_off">Off</string>
+    <string name="motion_pace_quick">Quick</string>
+    <string name="motion_pace_standard">Standard</string>
+    <string name="motion_pace_gentle">Gentle</string>
     <string name="motion_page_title">Page transitions</string>
-    <string name="motion_page_description">Choose smooth page movement without spring overshoot. System reduced-motion settings still apply.</string>
+    <string name="motion_page_description">Choose how pages enter and leave. Off switches immediately.</string>
     <string name="motion_page_slide">Slide</string>
     <string name="motion_page_fade">Fade</string>
     <string name="motion_page_slide_fade">Slide and fade</string>
+    <string name="motion_page_none">Off</string>
+    <string name="motion_theme_title">Theme change</string>
+    <string name="motion_theme_reveal_title">Circle reveal</string>
+    <string name="motion_theme_reveal_description">Reveals a new theme or light/dark tone from the point you tapped. Off switches immediately.</string>
+    <string name="motion_reset">Reset motion</string>
+    <string name="motion_reset_done">Motion restored to defaults.</string>
 </resources>

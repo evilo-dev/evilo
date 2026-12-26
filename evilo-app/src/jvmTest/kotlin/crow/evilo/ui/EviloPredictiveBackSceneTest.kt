@@ -384,28 +384,46 @@ class EviloPredictiveBackSceneTest {
     }
 
     @Test
-    fun historicalFadeChoiceStillUsesTheFixedSlideFadeTimeline() = runTest {
-        var page by mutableStateOf("appearance")
-        val state = EviloBackTransitionState(page) { it }
-        val positions = mutableMapOf<String, Float>()
-        val scene = ImageComposeScene(400, 800, coroutineContext = backgroundScope.coroutineContext) {
-            CompositionLocalProvider(LocalEviloPageTransitionStyle provides PageTransitionStyle.FADE) {
-                EviloPageTransition(page, { it }, { if (it == "fonts") 3 else 2 }, backState = state) { route ->
-                    Box(Modifier.fillMaxSize().onGloballyPositioned { positions[route] = it.positionInRoot().x })
+    fun pageTransitionStylesControlWhetherPagesSlideOrFade() = runTest {
+        for ((style, slides) in listOf(
+            PageTransitionStyle.FADE to false,
+            PageTransitionStyle.SLIDE to true,
+            PageTransitionStyle.NONE to false,
+        )) {
+            var page by mutableStateOf("appearance")
+            val state = EviloBackTransitionState(page) { it }
+            val positions = mutableMapOf<String, Float>()
+            val scene = ImageComposeScene(400, 800, coroutineContext = backgroundScope.coroutineContext) {
+                CompositionLocalProvider(LocalEviloPageTransitionStyle provides style) {
+                    EviloPageTransition(page, { it }, { if (it == "fonts") 3 else 2 }, backState = state) { route ->
+                        Box(Modifier.fillMaxSize().onGloballyPositioned { positions[route] = it.positionInRoot().x })
+                    }
                 }
             }
-        }
-        try {
-            frame(scene)
-            page = "fonts"
-            framesUntil(scene) { state.ordinaryTransitionRunning }
-            repeat(8) { frame(scene) }
-            assertTrue(state.ordinaryTransitionRunning)
-            assertTrue(checkNotNull(positions["appearance"]) < 0f)
-            assertTrue(checkNotNull(positions["fonts"]) > 0f)
-            framesUntil(scene) { !state.ordinaryTransitionRunning && state.transition.currentState.key == "fonts" }
-        } finally {
-            scene.close()
+            try {
+                frame(scene)
+                page = "fonts"
+                if (style == PageTransitionStyle.NONE) {
+                    framesUntil(scene) {
+                        !state.ordinaryTransitionRunning && state.transition.currentState.key == "fonts"
+                    }
+                } else {
+                    framesUntil(scene) { state.ordinaryTransitionRunning }
+                    repeat(8) { frame(scene) }
+                    if (slides) {
+                        assertTrue(checkNotNull(positions["appearance"]) < 0f)
+                        assertTrue(checkNotNull(positions["fonts"]) > 0f)
+                    } else {
+                        assertEquals(0f, checkNotNull(positions["appearance"]))
+                        assertEquals(0f, checkNotNull(positions["fonts"]))
+                    }
+                    framesUntil(scene) {
+                        !state.ordinaryTransitionRunning && state.transition.currentState.key == "fonts"
+                    }
+                }
+            } finally {
+                scene.close()
+            }
         }
     }
 

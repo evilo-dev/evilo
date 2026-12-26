@@ -3,7 +3,7 @@
     <string name="settings_experience_browse_summary">Display, filters and media type</string>
     <string name="settings_experience_plugins_summary">Sources, installations and updates</string>
     <string name="settings_experience_images_summary">Image fit, previews and cache</string>
-    <string name="settings_experience_appearance_summary">Theme, colors and fonts</string>
+    <string name="settings_experience_appearance_summary">Theme, colors, fonts and motion</string>
     <string name="settings_experience_fonts_summary">Download and choose application fonts</string>
     <string name="settings_experience_security_summary">Signatures and network permissions</string>
     <string name="settings_experience_signature_title">Installation approval</string>

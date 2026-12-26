@@ -125,10 +125,16 @@ occasional emphasis, not a different accent for every media type.
 only their covers and leave titles/authors on that page background. Dark mode uses the same
 structure and shapes, with its own text, outline, container, and error colors.
 `EviloTheme()` defaults to the system preference. Settings -> Appearance contains
-exactly two navigation links: Theme; Fonts. Secondary toolbar subtitles use the canonical
-Settings - Appearance - Theme/Fonts path, never a search keyword or a verbose row description. The first opens
+three navigation links: Theme; Fonts; Motion. Secondary toolbar subtitles use the canonical
+Settings - Appearance - Theme/Fonts/Motion path, never a search keyword or a verbose row description. The first opens
 `SettingsSection.THEMING`, which persists System, Light, or Dark mode, a preset,
 and custom primary/secondary/tertiary RGB accents. Fonts keeps its dedicated page.
+Motion opens `SettingsSection.MOTION`, which persists a shared motion pace
+(Off, Quick 0.65x, Standard 1x, Gentle 1.35x), page transition style (Slide and
+fade, Slide, Fade, Off), and the circle theme-reveal switch, plus Reset motion.
+Pace scales every `EviloMotion` spec and spring; Off returns snap transitions and
+also disables the reveal. System reduced-motion settings still win. Configured
+motion is saved with the other appearance fields in the protobuf preferences.
 The mode control is segmented; a centered snapping pager shows theme
 previews, lower neighboring cards, an active capsule that tracks continuous pager
 position, and circular previous/next controls. The viewport fades at its left/right
@@ -156,7 +162,8 @@ explicit Apply action, not hexadecimal input fields. Android system-bar and shee
 icon appearance uses the resolved mode.
 
 Explicit appearance changes reveal the committed theme through a 40% soft-edge
-circular radial-gradient mask starting at the selected control over 450ms with
+circular radial-gradient mask starting at the selected control over 450ms (scaled by
+the Motion pace) with
 `CubicBezierEasing(0.455, 0.03, 0.515, 0.955)`. The outer gradient radius
 reaches `farthestCornerDistance / 0.6` so the hard inner stop clears the entire
 viewport. Palette changes and light-to-dark transitions expand the new theme
@@ -164,7 +171,8 @@ outward from the control; dark-to-light transitions on the same palette contract
 the outgoing dark frame inward into the control. One in-memory old-theme frame
 overlays a single live app composition and is masked with `BlendMode.DstIn`; it
 is never exported to a file or external service. Failed saves, no-op mode
-switches with the same resolved tone, zero motion scale, an unavailable first
+switches with the same resolved tone, zero motion scale, Motion pace Off, the
+Circle reveal switch off, an unavailable first
 draw, or windows above eight million pixels apply directly without animating.
 Capture waits for an actual old-theme draw; two alternating display-list layers
 prevent recording over the retained old drawing. The immutable bitmap preserves
@@ -221,7 +229,10 @@ titles use `titleLarge`, section/card titles use `titleMedium` or `titleSmall`,
 descriptions use `bodyMedium`, and long-form reading uses `bodyLarge`. Do not use
 display typography as an oversized catalog banner. Source URLs and revisions
 remain readable and can wrap; card titles and navigation labels may
-ellipsize where space is limited.
+ellipsize where space is limited. Section heads use `EviloSectionHeader`:
+`titleMedium` title with optional semantic heading, a neutral `EviloCountBadge`
+pill (`surfaceContainerHigh`, `labelSmall`), an optional `bodySmall` subtitle,
+and a trailing action; this mirrors `design-h5` `.ev-section-head` / `.ev-badge-neutral`.
 
 Missing characters and emoji may still use platform fallback fonts. Android
 creates a native `Typeface` from actual font bytes in a temporary file. JVM, iOS,
@@ -407,8 +418,10 @@ installation management are not restricted to that type. Browse preserves each
 kind's query, source filter, and scroll position. Opening an installed plugin
 leaves the root capsule behind for catalog, search, work details, and reading.
 
-History, Updates, and Favorites show only the current type. Clearing History
-removes that type's history and retains reading and playback positions. Anime and
+History, Updates, and Favorites show only the current type. History uses the shared
+section head with a count badge and a compact error-tonal Clear history action;
+date groups use localized Today/Yesterday or month-day labels with a hairline
+instead of raw ISO date headings. Clearing History removes that type's history and retains reading and playback positions. Anime and
 film/TV history shows progress reported by the inline player. Opening a link
 in an external player leaves the saved progress unchanged. Manga and novel Favorites switch between Bookshelf (favorite works)
 and Chapters (independent chapter bookmarks). Work details has a separate bookmark button beside each supported chapter. Video Favorites lists works only.
@@ -544,9 +557,14 @@ still requires approval.
   to the start edge on exit without vertical drift, keeping all secondary routes
   (Settings sub-pages, catalog pages, etc.) visually identical. The reserved line
   keeps the bar's height fixed, so the body never moves.
-  Plugin Management lists installed copies, checks their enabled sources for new
-  releases through pull-to-refresh, and links to Plugin Sources. App bars do not
-  carry duplicate refresh buttons. A source catalog uses pull-to-refresh and a
+  Plugin Management (`Installed Plugins`, subtitle All types) lists installed copies across
+  types, checks their enabled sources for new releases through pull-to-refresh, and
+  has no app-bar cross-link. Plugin Sources (subtitle Subscriptions and sources) is
+  reachable from the More menu and from the Browse section head's Manage sources
+  action; plugin source catalogs use the Plugin catalog subtitle. App bars do not
+  carry duplicate refresh buttons. Installed groups use the shared section head with
+  the source name as title and the installed count as subtitle, never a middot title.
+  A source catalog uses pull-to-refresh and a
   Source Settings app-bar action, not a media-type selector. Its All plugins /
   Installed scope uses the connected `EviloSingleChoice` segmented control:
   beside search from the 600dp rail breakpoint, full-width beneath it on
@@ -598,9 +616,12 @@ still requires approval.
   two/three columns, and cover lookahead off/two/four. Lookahead defaults off, is
   sequential and bounded, cancels when inactive, and never loads remote pages.
 - Browse starts with a pill local-search field and a source-filter action, followed
-  by one Installed plugins heading and a flat adaptive plugin list. Source names
-  appear as captions on cards, not collapsible parents around them. Source management
-  retains rounded initial avatars. Browse has no All/Installed switch or statistics banner.
+  by one shared section head for Installed plugins with a count badge, the current
+  type subtitle, and a compact Manage sources action, then a flat adaptive plugin
+  list. Source names appear as captions on cards, not collapsible parents around them.
+  Source management retains rounded initial avatars. Browse has no All/Installed switch or statistics banner.
+  The More menu exposes Settings, Plugin Sources, Installed Plugins, Plugin Updates,
+  and Downloads so source management does not hide behind installed-plugin actions.
 - Available versions use independent full-width rounded selectable cards with
   date, status, a selected outline, and selection semantics. Installed badges have
   no checkmark and do not tint the entire card. Badge height follows the same
@@ -819,14 +840,18 @@ still requires approval.
   morphs, 400 ms sheet transitions, and 560 ms slow Material spatial transitions.
   The shared cubic easing is `(0.4, 0, 0.2, 1)`, with no overshoot; the page
   stack and its title morph use their own curves described below.
+  The persisted Motion pace scales every shared tween and spring from these
+  defaults (Quick 0.65x, Standard 1x, Gentle 1.35x); Off makes them snap.
   Reader settings use the
   separate `EviloMotion.SheetScheme` so the sheet does not close with the shorter
   component fade. The type and More popups are not sheets.
-- Ordinary page navigation uses a stack animation on the body: a full-width slide
+- Ordinary page navigation uses a stack animation on the body: by default a full-width slide
   over 400ms with `(0.48, 0.19, 0.05, 1.03)`, the incoming body settling from 1.15
   to 1 and the outgoing receding from 1 to 0.95 over 500ms with `(0.55, 0.55, 0, 1)`,
-  and both fading over 300ms with `(0.4, 0.4, 0.17, 0.9)`. Back reverses the slide;
-  RTL mirrors it. The AppBar stays mounted and morphs its own title. In-screen content
+  and both fading over 300ms with `(0.4, 0.4, 0.17, 0.9)`. The Motion page can select
+  Slide (movement only), Fade (crossfade without horizontal movement), or Off
+  (instant switch); Back reverses the slide; RTL mirrors it. The AppBar stays
+  mounted and morphs its own title. In-screen content
   swaps (root destinations of the same type, loading states, favorites sections) keep the
   local 380ms slide: the incoming content travels 56dp and the outgoing 28dp in the
   opposite direction, the incoming opacity changes over 200ms after 32ms, and the

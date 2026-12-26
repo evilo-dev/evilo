@@ -179,7 +179,8 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
             if (!state.running) {
                 val pixels = viewport.width.toLong() * viewport.height.toLong()
                 val scale = scope.coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-                if (pixels !in 1..ThemeRevealMaxPixels || scale == 0f) action()
+                if (!latestAppearance.themeReveal || EviloMotion.durationScale <= 0f ||
+                    pixels !in 1..ThemeRevealMaxPixels || scale == 0f) action()
                 else {
                     state.running = true
                     var applied = false
@@ -247,7 +248,7 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
                                 val nextDraw = ThemeDrawRequest(after, latestRevision)
                                 drawRequest = nextDraw
                                 if (withTimeoutOrNull(1_000) { nextDraw.completion.await(); true } == true) {
-                                    progress.animateTo(1f, tween(ThemeRevealDurationMillis, easing = ThemeRevealEasing))
+                                    progress.animateTo(1f, tween(EviloMotion.scaledDuration(ThemeRevealDurationMillis), easing = ThemeRevealEasing))
                                 }
                             }
                         } finally {

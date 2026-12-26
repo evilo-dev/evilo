@@ -13,7 +13,7 @@ import crow.evilo.plugin.catalog.PluginRepositoryState
 import crow.evilo.plugin.catalog.PluginBlock
 
 enum class HomeDestination { BROWSE, HISTORY, UPDATES, FAVORITES }
-enum class HomeMoreDestination { SETTINGS, PLUGINS, DOWNLOADS, UPDATES }
+enum class HomeMoreDestination { SETTINGS, PLUGINS, DOWNLOADS, UPDATES, SOURCES }
 
 /** Ordered slots are presentation; each destination keeps its identity across media types. */
 data class HomeNavigation(
@@ -56,7 +56,7 @@ data class PluginEntry(
     val sourceId get() = listing?.snapshot?.subscription?.id ?: checkNotNull(installation).sourceId
 }
 
-enum class SettingsSection { ROOT, BROWSE, PLUGINS, IMAGES, APPEARANCE, THEMING, SECURITY, ABOUT, FONTS, DATA }
+enum class SettingsSection { ROOT, BROWSE, PLUGINS, IMAGES, APPEARANCE, THEMING, SECURITY, ABOUT, FONTS, DATA, MOTION }
 
 sealed interface HomePage {
     data object Sources : HomePage
