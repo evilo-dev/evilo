@@ -40,6 +40,30 @@ class EviloEdgeFadeTest {
     }
 
     @Test
+    fun roundedFadeFollowsTheCapsuleCapInsteadOfAVerticalLine() = runTest {
+        val scene = ImageComposeScene(100, 60, coroutineContext = backgroundScope.coroutineContext) {
+            Box(Modifier.fillMaxSize().background(Color.White)) {
+                Box(Modifier.fillMaxSize()
+                    .eviloHorizontalEdgeFade(left = 16.dp, roundedLeft = true, roundedInset = 4.dp)
+                    .background(Color.Black))
+            }
+        }
+        try {
+            scene.render(0L).use { frame ->
+                val pixels = frame.toComposeImageBitmap().toPixelMap()
+                // At mid-height the cap boundary lies outside the box, so the fade starts inside.
+                assertTrue(pixels[0, 30].red in 0.5f..0.9f, "Mid-height fade should be partial.")
+                assertTrue(pixels[12, 30].red < 0.05f, "Mid-height content after the fade is opaque.")
+                // Near the top the curved cap lies inside the box; the same columns differ.
+                assertTrue(pixels[0, 5].red > 0.95f, "Outside the curved cap must be transparent.")
+                assertTrue(pixels[5, 5].red > 0.95f)
+                assertTrue(pixels[12, 5].red > 0.6f, "Curved fade must still be partial near the top.")
+                assertTrue(pixels[30, 5].red < 0.05f, "Inside the curved cap stays opaque.")
+            }
+        } finally { scene.close() }
+    }
+
+    @Test
     fun zeroWidthFadesLeaveContentUnchanged() = runTest {
         val scene = ImageComposeScene(40, 20, coroutineContext = backgroundScope.coroutineContext) {
             Box(Modifier.fillMaxSize().background(Color.White)) {

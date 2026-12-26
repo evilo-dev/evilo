@@ -805,6 +805,7 @@ function init() {
     lastTime: 0,
     squishTimer: 0,
   };
+  let capLeftFadeTimer = 0;
 
   const stepSpring = (val, vel, target, dampingRatio, stiffness, dt) => {
     const damping = 2 * dampingRatio * Math.sqrt(stiffness);
@@ -832,8 +833,23 @@ function init() {
     const overscroll = capPhysics.dragging ? capPhysics.overscroll : 0;
     const edgeFade = Math.min(CAP_EDGE_FADE_PX,
       Math.abs(overscroll) / CAP_OVERSCROLL_FADE_RANGE * CAP_EDGE_FADE_PX);
-    capTabsEl.style.setProperty('--ev-cap-fade-left', `${overscroll < 0 ? edgeFade : 0}px`);
-    capTabsEl.style.setProperty('--ev-cap-fade-right', `${overscroll > 0 ? edgeFade : 0}px`);
+    const leftFade = overscroll < 0 ? edgeFade : 0;
+    const rightFade = overscroll > 0 ? edgeFade : 0;
+    capTabsEl.style.setProperty('--ev-cap-fade-left', `${leftFade}px`);
+    capTabsEl.style.setProperty('--ev-cap-fade-right', `${rightFade}px`);
+    if (capPhysics.dragging) {
+      clearTimeout(capLeftFadeTimer);
+      capLeftFadeTimer = 0;
+      capTabsEl.classList.toggle('is-left-fade', leftFade > 0);
+    } else if (leftFade > 0) {
+      capTabsEl.classList.add('is-left-fade');
+    } else if (capTabsEl.classList.contains('is-left-fade') && !capLeftFadeTimer) {
+      // Keep the capsule-shaped mask while the fade width transitions back to zero.
+      capLeftFadeTimer = setTimeout(() => {
+        capLeftFadeTimer = 0;
+        capTabsEl.classList.remove('is-left-fade');
+      }, 240);
+    }
   };
 
   const snapCapsuleImmediate = (targetIdx) => {
@@ -900,6 +916,7 @@ function init() {
     capPhysics.index = clamped;
     capPhysics.dragging = false;
     capPhysics.overscroll = 0;
+    capTabsEl.classList.remove('is-dragging');
     setCapsuleHighlight(clamped);
     closeCapsulePop();
 
@@ -1001,6 +1018,9 @@ function init() {
   const enterDragMode = (clientX) => {
     if (capPhysics.dragging) return;
     capPhysics.dragging = true;
+    clearTimeout(capLeftFadeTimer);
+    capLeftFadeTimer = 0;
+    capTabsEl.classList.add('is-dragging');
     if (activePointerId !== null) {
       try { capTabsEl.setPointerCapture(activePointerId); } catch (_) {}
     }

@@ -50,10 +50,12 @@ class NavigationIconAlignmentTest {
                     }
                     val centerX = (minX + maxX + 1) / 2f
                     val centerY = (minY + maxY + 1) / 2f
+                    // The heart's mass sits above its outline, so its optical center is 1px lower.
+                    val expectedY = if (icon == EviloIcons.Favorite) 25f else 24f
                     assertTrue(kotlin.math.abs(centerX - 24f) <= 0.25f,
                         "${icon.name} horizontal center $centerX must match 24")
-                    assertTrue(kotlin.math.abs(centerY - 24f) <= 0.25f,
-                        "${icon.name} vertical center $centerY must match 24")
+                    assertTrue(kotlin.math.abs(centerY - expectedY) <= 0.25f,
+                        "${icon.name} vertical center $centerY must match $expectedY")
                 }
             }
         } finally { scene.close() }

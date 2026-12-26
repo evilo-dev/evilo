@@ -336,8 +336,11 @@ semantics.
   or taps. The selection and controls share a 2dp inset. The first group can
   narrow to 48dp per control before it scrolls. Both tab-strip viewport edges
   fade clipped content or drag overscroll over up to 16dp in proportion to the
-  overflow; the fade layer is taller than the slot so the lifted pill and its
-  shadow are never clipped. The divider, More and Type stay in place.
+  overflow; the capsule outer edge fades along its rounded cap while the divider
+  edge uses a straight gradient. During drag the fade tracks the pointer, and
+  after release it settles over the 220ms component transition. The fade layer
+  is taller than the slot so the lifted pill and its shadow are never clipped.
+  The divider, More and Type stay in place.
   Underdamped spring physics (`CapsuleLead`, `CapsuleFollow`, `CapsuleLift`, `CapsuleSquish`)
   drive the selection pill with elastic overshoot, trailing liquid stretch (up to 32%), and a
   subtle jelly settle; rapid reversals settle on the latest destination. Holding for 140ms or

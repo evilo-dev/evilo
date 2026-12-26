@@ -4,8 +4,11 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -673,9 +676,24 @@ private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestinatio
         rtl = rtl,
         fadePx = edgeFadePx,
     )
+    // Track the finger directly while dragging; settle like a button after release.
+    val fadeSpec: FiniteAnimationSpec<Dp> = if (dragState.dragging) snap() else EviloMotion.componentSpec()
+    val leftFade by animateDpAsState(
+        targetValue = with(density) { leftFadePx.toDp() },
+        animationSpec = fadeSpec,
+        label = "capsule-left-fade",
+    )
+    val rightFade by animateDpAsState(
+        targetValue = with(density) { rightFadePx.toDp() },
+        animationSpec = fadeSpec,
+        label = "capsule-right-fade",
+    )
     val edgeFade = Modifier.eviloHorizontalEdgeFade(
-        left = with(density) { leftFadePx.toDp() },
-        right = with(density) { rightFadePx.toDp() },
+        left = leftFade,
+        right = rightFade,
+        roundedLeft = !rtl,
+        roundedRight = rtl,
+        roundedInset = CapsulePadding,
     )
     // Keep mask-layer bounds taller than the slot so the lifted pill and its shadow never clip.
     Box(modifier.height(HomeCapsuleHeight).then(edgeFade).then(viewport).then(dragGesture),
