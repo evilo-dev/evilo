@@ -2,8 +2,8 @@
 
 ## 1. Color System & Palettes (`EviloPalette.kt` ↔ `design-h5/scripts/palettes.js`)
 
-- **13 portable presets**: `Default` (Monochrome, fresh-install default), `Teal` (curated M3 baseline), `Green Apple`, `Lavender`, `Midnight Dusk`, `Ocean`, `Rose`, `Sunset`, `Forest`, `Amber`, `Arctic`, `Plum`, `Sand`, plus **Custom RGB** (3 accent seeds: Primary / Secondary / Tertiary).
-- **Independent Light & Dark tones**: Neutral surfaces carry a `3.5%` primary tint (`0%` achromatic for `Default`), and every accent runs a 20-step contrast solver to guarantee **WCAG ≥ 4.5:1** against foreground ink and all surface containers.
+- **13 portable presets**: `Default` (blue-gray, fresh-install default), `Teal` (curated M3 baseline), `Green Apple`, `Lavender`, `Midnight Dusk`, `Ocean`, `Rose`, `Sunset`, `Forest`, `Amber`, `Arctic`, `Plum`, `Sand`, plus **Custom RGB** (3 accent seeds: Primary / Secondary / Tertiary).
+- **Independent Light & Dark tones**: `Default` uses explicit role tables from `docs/design-system.md`, with gray-white light surfaces and layered charcoal-blue dark surfaces. Its historical `MONOCHROME`, `BLACK`, and `WHITE` keys resolve to the same Default scheme. Other portable presets retain the `3.5%` primary neutral tint and 20-step contrast solver; retain readable text and semantic error roles in both modes.
 - **Role discipline**: Never hardcode literal hex colors in UI components; always consume `MaterialTheme.colorScheme` (or `--ev-*` in `design-h5`), `eviloAppBarColor(colors)` (`surface` mixed 8% toward `primary`), and `EviloStatusColors`.
 
 ## 2. Typography (`EviloTheme.kt` ↔ `design-h5/styles/tokens.css`)

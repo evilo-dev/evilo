@@ -1,7 +1,8 @@
 /* ==========================================================================
    evilo Color Engine — Exact port of EviloPalette.kt & EviloTheme.kt
    13 portable presets + Custom 3-seed RGB, independent Light & Dark schemes,
-   3.5% neutral tint (0% for Monochrome Default), 20-step WCAG >= 4.5:1 solver.
+   Explicit blue-gray Default roles; other color presets retain the 3.5% neutral
+   tint and 20-step WCAG >= 4.5:1 solver.
    ========================================================================== */
 
 export const BASE_LIGHT = {
@@ -17,10 +18,11 @@ export const BASE_LIGHT = {
   surfaceContainerLowest: '#FFFFFF', surfaceContainerLow: '#F0F5F3',
   surfaceContainer: '#E9F0EE', surfaceContainerHigh: '#E2EAE7',
   surfaceContainerHighest: '#DCE4E1',
+  surfaceBright: '#FFFFFF', surfaceDim: '#DCE4E1', surfaceTint: '#006A6B',
   outline: '#74847D', outlineVariant: '#D6DFD9',
   inverseSurface: '#293632', inverseOnSurface: '#F0F5F3', inversePrimary: '#78D6CF',
   error: '#BA1A1A', onError: '#FFFFFF',
-  errorContainer: '#FFDAD6', onErrorContainer: '#410002',
+  errorContainer: '#FFDAD6', onErrorContainer: '#410002', scrim: '#000000',
 };
 
 export const BASE_DARK = {
@@ -36,14 +38,54 @@ export const BASE_DARK = {
   surfaceContainerLowest: '#0C1210', surfaceContainerLow: '#19231F',
   surfaceContainer: '#1E2924', surfaceContainerHigh: '#28342E',
   surfaceContainerHighest: '#334039',
+  surfaceBright: '#334039', surfaceDim: '#101716', surfaceTint: '#78D6CF',
   outline: '#7F9288', outlineVariant: '#344A40',
   inverseSurface: '#E1ECE7', inverseOnSurface: '#293632', inversePrimary: '#006A6B',
   error: '#FFB4AB', onError: '#690005',
-  errorContainer: '#93000A', onErrorContainer: '#FFDAD6',
+  errorContainer: '#93000A', onErrorContainer: '#FFDAD6', scrim: '#000000',
+};
+
+// The historical monochrome ID selects Default. Copies retain baseline error and scrim roles.
+const DEFAULT_LIGHT = {
+  ...BASE_LIGHT,
+  primary: '#3E5F8A', onPrimary: '#FFFFFF',
+  primaryContainer: '#DBE7FB', onPrimaryContainer: '#1C3555',
+  secondary: '#546377', onSecondary: '#FFFFFF',
+  secondaryContainer: '#DFE6F1', onSecondaryContainer: '#2A3546',
+  tertiary: '#6B5C78', onTertiary: '#FFFFFF',
+  tertiaryContainer: '#EBDDFA', onTertiaryContainer: '#3E2E4B',
+  background: '#F4F6FA', onBackground: '#202833',
+  surface: '#FBFCFF', onSurface: '#202833',
+  surfaceVariant: '#E2E8F0', onSurfaceVariant: '#5B6574',
+  surfaceContainerLowest: '#FFFFFF', surfaceContainerLow: '#EEF2F8',
+  surfaceContainer: '#E8EDF4', surfaceContainerHigh: '#E2E8F0',
+  surfaceContainerHighest: '#DCE3EC',
+  surfaceBright: '#FBFCFF', surfaceDim: '#D4DDE8', surfaceTint: '#3E5F8A',
+  outline: '#768294', outlineVariant: '#D0D8E4',
+  inverseSurface: '#2C3441', inverseOnSurface: '#EFF3FA', inversePrimary: '#B2C7E6',
+};
+
+const DEFAULT_DARK = {
+  ...BASE_DARK,
+  primary: '#B2C7E6', onPrimary: '#19304C',
+  primaryContainer: '#2C4565', onPrimaryContainer: '#D8E6FF',
+  secondary: '#BFC8D7', onSecondary: '#293343',
+  secondaryContainer: '#3D4655', onSecondaryContainer: '#DFE5F0',
+  tertiary: '#D1BEDC', onTertiary: '#3A2C44',
+  tertiaryContainer: '#51435B', onTertiaryContainer: '#EEDFF6',
+  background: '#11151C', onBackground: '#E2E8F2',
+  surface: '#171C24', onSurface: '#E2E8F2',
+  surfaceVariant: '#2A3240', onSurfaceVariant: '#B2BDCC',
+  surfaceContainerLowest: '#0D1117', surfaceContainerLow: '#1D232E',
+  surfaceContainer: '#232A36', surfaceContainerHigh: '#2A3240',
+  surfaceContainerHighest: '#333C4B',
+  surfaceBright: '#333C4B', surfaceDim: '#11151C', surfaceTint: '#B2C7E6',
+  outline: '#8492A6', outlineVariant: '#3A4658',
+  inverseSurface: '#E2E8F2', inverseOnSurface: '#26313F', inversePrimary: '#3E5F8A',
 };
 
 export const PALETTE_PRESETS = [
-  { id: 'monochrome', zh: '默认单色', en: 'Default', seeds: [0x505050, 0x5E5E5E, 0x666666], achromatic: true },
+  { id: 'monochrome', zh: '默认', en: 'Default', seeds: [0x3E5F8A, 0x546377, 0x6B5C78] },
   { id: 'teal', zh: '青绿', en: 'Teal', seeds: [0x006A6B, 0x4B6462, 0x795A30], curated: true },
   { id: 'green_apple', zh: '青苹果', en: 'Green Apple', seeds: [0x386A20, 0x53643D, 0x166B70] },
   { id: 'lavender', zh: '薰衣草', en: 'Lavender', seeds: [0x6750A4, 0x775582, 0x9A405D] },
@@ -153,9 +195,13 @@ function themeAccent(seedInt, dark, base) {
 
 export function computeEviloScheme(paletteId, dark, customSeeds = DEFAULT_CUSTOM_SEEDS) {
   const fallback = dark ? BASE_DARK : BASE_LIGHT;
+  if (paletteId === 'monochrome' || paletteId === 'black' || paletteId === 'white') {
+    return { ...(dark ? DEFAULT_DARK : DEFAULT_LIGHT) };
+  }
   if (paletteId === 'teal') return { ...fallback };
   const preset = PALETTE_PRESETS.find((p) => p.id === paletteId);
-  const seeds = paletteId === 'custom' ? customSeeds : (preset ? preset.seeds : PALETTE_PRESETS[0].seeds);
+  // Unknown IDs retain their legacy fallback; Default no longer uses the seed generator.
+  const seeds = paletteId === 'custom' ? customSeeds : (preset ? preset.seeds : [0x505050, 0x5E5E5E, 0x666666]);
   const achromatic = Boolean(preset && preset.achromatic);
   const base = paletteId === 'custom'
     ? { ...fallback }
@@ -176,6 +222,9 @@ export function computeEviloScheme(paletteId, dark, customSeeds = DEFAULT_CUSTOM
     secondaryContainer: rgbToHex(secondaryContainer), onSecondaryContainer: themeForeground(secondaryContainer),
     tertiary: rgbToHex(tertiary), onTertiary: themeForeground(tertiary),
     tertiaryContainer: rgbToHex(tertiaryContainer), onTertiaryContainer: themeForeground(tertiaryContainer),
+    surfaceBright: dark ? base.surfaceContainerHighest : base.surface,
+    surfaceDim: dark ? base.background : base.surfaceContainerHighest,
+    surfaceTint: rgbToHex(primary),
     inversePrimary: rgbToHex(inversePrimary),
   };
 }
@@ -195,11 +244,13 @@ export const SCHEME_TO_CSS_VAR = {
   surfaceContainer: '--ev-surface-container',
   surfaceContainerHigh: '--ev-surface-container-high',
   surfaceContainerHighest: '--ev-surface-container-highest',
+  surfaceBright: '--ev-surface-bright', surfaceDim: '--ev-surface-dim', surfaceTint: '--ev-surface-tint',
   outline: '--ev-outline', outlineVariant: '--ev-outline-variant',
   inverseSurface: '--ev-inverse-surface', inverseOnSurface: '--ev-inverse-on-surface',
   inversePrimary: '--ev-inverse-primary',
   error: '--ev-error', onError: '--ev-on-error',
   errorContainer: '--ev-error-container', onErrorContainer: '--ev-on-error-container',
+  scrim: '--ev-scrim',
 };
 
 export function applySchemeToRoot(scheme) {

@@ -45,8 +45,8 @@ internal fun AppearanceSettingsSection() {
     var sheetPreset by remember { mutableStateOf<ThemePreset?>(null) }
     val pageActive = LocalEviloPageActive.current
     val interactive = state.initialized && !state.saving && !reveal.running && pageActive && sheetPreset == null
-    // Saves, reveals and page exits block input without flashing disabled colors.
-    val enabled = state.initialized
+    // Show the same disabled state as the actions; the persistent app-bar Back remains available.
+    val enabled = interactive
     val custom = state.settings.customColors
     var primary by rememberSaveable(custom.primary) { mutableStateOf(custom.primary) }
     var secondary by rememberSaveable(custom.secondary) { mutableStateOf(custom.secondary) }

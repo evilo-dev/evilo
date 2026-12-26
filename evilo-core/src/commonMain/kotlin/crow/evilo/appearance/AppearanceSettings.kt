@@ -46,7 +46,7 @@ interface AppearanceSettingsRepository {
     suspend fun updateAppearanceSettings(update: (AppearanceSettings) -> AppearanceSettings): AppearanceSettings
 }
 
-/** Retain historical enum indices, but present one Default black/white theme. */
+/** Retain historical enum indices, but present one Default blue-gray palette. */
 fun ThemePreset.currentPreset(): ThemePreset = when (this) {
     ThemePreset.BLACK, ThemePreset.WHITE -> ThemePreset.MONOCHROME
     else -> this

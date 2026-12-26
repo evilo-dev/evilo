@@ -20,13 +20,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.backhandler.PredictiveBackHandler
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
@@ -410,10 +409,7 @@ internal fun EviloFullTextTooltip(
             latestDismiss()
         }
     }
-    if (!LocalInspectionMode.current) PredictiveBackHandler(enabled = visible && active) { progress ->
-        progress.collect { }
-        latestDismiss()
-    }
+    if (!LocalInspectionMode.current) BackHandler(enabled = visible && active) { latestDismiss() }
     LaunchedEffect(active) { if (!active && visible) latestDismiss() }
     var previousWindow by remember { mutableStateOf(windowSize) }
     LaunchedEffect(windowSize) {

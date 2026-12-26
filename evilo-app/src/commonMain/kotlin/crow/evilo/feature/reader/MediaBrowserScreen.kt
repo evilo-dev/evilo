@@ -89,7 +89,7 @@ import crow.evilo.ui.EviloLoadingState
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.eviloOrdinaryAppBarSpace
 import crow.evilo.ui.EviloPageTransition
-import crow.evilo.ui.EviloPredictiveBackHandler
+import crow.evilo.ui.EviloBackHandler
 import crow.evilo.ui.EviloRetryState
 import crow.evilo.ui.eviloTransitionInput
 import crow.evilo.ui.LocalEviloAnimatedVisibilityScope
@@ -98,8 +98,6 @@ import crow.evilo.ui.LocalEviloToastState
 import crow.evilo.ui.rememberEviloBackAction
 import crow.evilo.ui.rememberEviloBackTransition
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -320,10 +318,10 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     val latestConnectedFlow by rememberUpdatedState(connectedFlow)
     val latestOnClose by rememberUpdatedState(onClose)
     if (!androidx.compose.ui.platform.LocalInspectionMode.current) {
-        androidx.compose.ui.backhandler.PredictiveBackHandler(
+        androidx.compose.ui.backhandler.BackHandler(
             enabled = browserBackEnabled,
             onBack = remember {
-                { progress ->
+                {
                     val startedKey = latestBrowserKey
                     val startedOwnership = latestOwnership
                     val startedController = latestController
@@ -339,18 +337,13 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                             live?.accountGeneration == startedMedia?.accountGeneration &&
                             live?.let(::mediaPageKey) == startedMedia?.let(::mediaPageKey)
                     }
-                    if (owner != null) owner.predictiveBack(
-                        progress.map { crow.evilo.ui.EviloBackEvent(it.progress, it.touchY, it.swipeEdge == 1) }, isOwner = ::current,
-                    ) else {
-                        progress.collect { }
-                        if (current()) latestOnClose()
-                    }
+                    if (current()) (owner?.back ?: latestOnClose)()
                 }
             })
     }
-    EviloPredictiveBackHandler(pageActive && nestedBack && !overlayOpen,
+    EviloBackHandler(pageActive && nestedBack && !overlayOpen,
         backTransition, state, navigationKey = session to currentMediaKey, onBack = performBack,
-        previewDestination = { controller?.state?.value?.backDestination() }, canHandle = nestedStillCurrent)
+        canHandle = nestedStillCurrent)
     LaunchedEffect(controller, state.page, pageActive, overlayOpen) {
         if (pageActive && !overlayOpen && state.page != MediaBrowserPage.SEARCH && !imeVisible) focus.requestFocus()
     }
@@ -631,8 +624,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
         if (!previewRetained && !coverTransitions.isTransitionActive) previewTarget = null
     }
     if (!androidx.compose.ui.platform.LocalInspectionMode.current) {
-        androidx.compose.ui.backhandler.PredictiveBackHandler(enabled = pageActive && previewRetained) { progress ->
-            progress.collect { }
+        androidx.compose.ui.backhandler.BackHandler(enabled = pageActive && previewRetained) {
             previewOpen = false
         }
     }

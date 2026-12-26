@@ -33,5 +33,6 @@ Every visual change in `evilo-app` and `design-h5/index.html` must transition sm
 
 - **Pointer drag**: Update track fill, thumb position, and floating value tooltip synchronously on every pointer move (`setPointerCapture` in H5; `MutableInteractionSource` + continuous state in Compose); morph thumb smoothly on press/release.
 - **Exit animation retention**: Popovers, dialogs, modal sheets, and long-press tooltips must remain mounted until their exit transition completes (`MutableTransitionState` in Compose; `.is-open` opacity/transform transitions in H5 without premature `hidden`).
+- **Ordinary Back**: Commit the current route immediately and let the body transition retarget. Application page previews are disabled; Back does not wait for animation idle. Theme reveal is drawing-only and ends on navigation without dropping an accepted appearance action.
 - **Shadow bleed safety**: Reserve outer shadow padding (`24dp`) inside any animated container carrying `dropShadow`, and isolate `graphicsLayer { shape; clip = true }` from `dropShadow` so Android HWUI never clips shadows into rectangles while `alpha < 1f`.
 - **Reduced motion**: Honor `MotionDurationScale == 0f` in Compose and `prefers-reduced-motion: reduce` (plus the interactive simulator toggle in `design-h5/index.html`) by committing state and theme changes immediately without animation.

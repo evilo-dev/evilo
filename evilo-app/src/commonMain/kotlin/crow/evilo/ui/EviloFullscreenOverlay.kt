@@ -31,7 +31,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
-import androidx.compose.ui.backhandler.PredictiveBackHandler
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -41,7 +41,6 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 
 internal class EviloFullscreenOverlayState {
@@ -131,10 +130,9 @@ internal fun EviloFullscreenOverlayHost(content: @Composable () -> Unit) {
                     if (!entry.closing) entry.visibility.targetState = true
                 }
                 val latestState by rememberUpdatedState(state)
-                if (!LocalInspectionMode.current) PredictiveBackHandler(enabled = true,
+                if (!LocalInspectionMode.current) BackHandler(enabled = true,
                     onBack = remember(entry) {
-                        { progress ->
-                            progress.collect { }
+                        {
                             if (latestState.entry === entry && !entry.closing) latestState.dismiss()
                         }
                     })

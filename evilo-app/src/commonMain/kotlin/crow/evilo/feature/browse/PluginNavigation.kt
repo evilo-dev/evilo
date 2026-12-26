@@ -287,7 +287,6 @@ private fun CapsuleIcon(selected: Boolean, interactions: MutableInteractionSourc
     Box(Modifier.size(if (selected) 26.dp else 24.dp).graphicsLayer {
         scaleX = scale / restingScale
         scaleY = scaleX
-        translationY = -(scale - 1f).coerceAtLeast(0f) / 0.08f * 1.dp.roundToPx()
     }, propagateMinConstraints = true) {
         CompositionLocalProvider(LocalContentColor provides tint, content = icon)
     }

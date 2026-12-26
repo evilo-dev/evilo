@@ -39,6 +39,7 @@ import crow.evilo.appearance.AppearanceSettings
 import crow.evilo.appearance.ThemePreset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -58,6 +59,10 @@ internal class EviloThemeRevealState {
     var running by mutableStateOf(false)
         internal set
     internal var request: ((Offset?, () -> Unit) -> Unit)? = null
+    internal var finishRequest: (() -> Unit)? = null
+
+    /** Navigation skips the visual reveal, but still applies the accepted appearance action once. */
+    fun finishForNavigation() { finishRequest?.invoke() }
 
     fun change(origin: Offset? = null, action: () -> Unit) {
         if (running) return
@@ -177,7 +182,30 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
                 if (pixels !in 1..ThemeRevealMaxPixels || scale == 0f) action()
                 else {
                     state.running = true
-                    scope.launch {
+                    var applied = false
+                    fun applyOnce() {
+                        if (!applied) { applied = true; action() }
+                    }
+                    fun clearReveal() {
+                        frameRequest = null
+                        drawRequest = null
+                        frozenLayer = null
+                        frozenFrame = null
+                        frozenSize = IntSize.Zero
+                        state.finishRequest = null
+                        state.running = false
+                    }
+                    var job: Job? = null
+                    lateinit var finish: () -> Unit
+                    finish = {
+                        try { applyOnce() }
+                        finally {
+                            job?.cancel()
+                            if (state.finishRequest === finish) clearReveal()
+                        }
+                    }
+                    state.finishRequest = finish
+                    job = scope.launch {
                         try {
                             val before = latestAppearance
                             val beforeDark = latestDark
@@ -187,7 +215,7 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
                             val drawnSize = withTimeoutOrNull(1_000) { frame.completion.await() }
                             frameRequest = null
                             if (drawnSize == null || drawnSize != viewport) {
-                                action()
+                                applyOnce()
                                 return@launch
                             }
                             frozenFrame = try {
@@ -195,7 +223,7 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
                             } catch (cancelled: CancellationException) { throw cancelled }
                             catch (_: Exception) { null }
                             if (drawnSize != viewport) {
-                                action()
+                                applyOnce()
                                 return@launch
                             }
                             center = themeRevealOrigin(requestedOrigin,
@@ -205,7 +233,7 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
                             frozenSize = drawnSize
                             frozenLayer = liveLayer
                             useFirstLayer = !useFirstLayer
-                            action()
+                            applyOnce()
                             val completed = withTimeoutOrNull(5_000) {
                                 snapshotFlow { latestRevision to latestSaving }
                                     .first { (number, busy) -> number != beforeRevision && !busy }
@@ -223,22 +251,22 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
                                 }
                             }
                         } finally {
-                            frameRequest = null
-                            drawRequest = null
-                            frozenLayer = null
-                            frozenFrame = null
-                            frozenSize = IntSize.Zero
-                            state.running = false
+                            // A canceled old request cannot clear a newer reveal's drawing or input state.
+                            if (state.finishRequest === finish) clearReveal()
                         }
                     }
                 }
             }
         }
     }
-    DisposableEffect(state) { onDispose { state.request = null } }
+    DisposableEffect(state) { onDispose {
+        state.request = null
+        state.finishRequest = null
+        state.running = false
+    } }
     CompositionLocalProvider(LocalEviloThemeReveal provides state) {
+        // The old-theme frame is drawing-only. Ordinary Back must remain reachable during capture or saving.
         Box(Modifier.fillMaxSize().onSizeChanged { viewport = it }
-            .eviloTransitionInput(!state.running)
             .drawWithContent {
                 liveLayer.record { this@drawWithContent.drawContent() }
                 drawLayer(liveLayer)

@@ -50,7 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.backhandler.PredictiveBackHandler
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.isAltPressed
@@ -294,10 +294,7 @@ internal fun AnimePlayerScreen(
 
     // Back exits fullscreen first.
     if (!LocalInspectionMode.current) {
-        PredictiveBackHandler(enabled = active && fullscreen) { progress ->
-            progress.collect { }
-            fullscreen = false
-        }
+        BackHandler(enabled = active && fullscreen) { fullscreen = false }
     }
 
     val colors = MaterialTheme.colorScheme

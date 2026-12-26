@@ -4,9 +4,10 @@
 
 Evilo uses one restrained Material Design 3 design system for Android, desktop,
 web, and iOS. Page implementations stay in `evilo-app`; platform launchers do not
-duplicate them. The fresh-install palette is black/white/neutral gray; preset
-accents identify selection and primary actions, neutral surfaces separate groups,
-and content supplies most of the visual detail. Do not mix
+duplicate them. The fresh-install Default palette pairs restrained blue-gray
+accents with layered cool-neutral surfaces. Preset accents identify selection and
+primary actions, neutral surfaces separate groups, and content supplies most of
+the visual detail. Do not mix
 neumorphic shadows, promotional gradients, and unrelated component libraries.
 The theme grid's Back control and floating catalogue controls use translucent
 Material surfaces with a soft highlight. Works metadata stays on the page
@@ -48,49 +49,70 @@ Implementation owners:
 ## Colors
 
 Use `MaterialTheme.colorScheme` roles in pages, not literal colors. The tables below
-record the explicit Teal preset as a color-role example, not the fresh-install
-default. Appearance offers thirteen portable presets: Default (black/white), teal,
-Green Apple, Lavender, Midnight Dusk, Ocean, Rose, Sunset, Forest, Amber, Arctic,
-Plum, and Sand, plus three custom RGB accents. Default is the new-install choice.
-Historical Black/White enum slots remain decodable and render/select as Default;
-other saved selections remain unchanged, including missing-field Teal decoding.
-Only Android 12+ shows the dynamic-color option. Unsupported saved dynamic
-preferences retain their deterministic teal fallback. Portable presets use subtle
-neutral tints or achromatic surfaces, retain error roles, and adjust accents for contrast.
+record Default's explicit blue-gray light/dark schemes. Appearance offers thirteen
+portable presets: Default, Teal, Green Apple, Lavender, Midnight Dusk, Ocean, Rose,
+Sunset, Forest, Amber, Arctic, Plum, and Sand, plus three custom RGB accents.
+Default is the new-install choice and keeps the serialized `MONOCHROME` enum slot.
+Historical `BLACK`/`WHITE` slots remain decodable and render/select as the same
+Default palette; no enum indices or stored preferences change. Other saved
+selections remain unchanged, including missing-field Teal decoding. Only Android
+12+ shows the dynamic-color option. Unsupported saved dynamic preferences retain
+their deterministic teal fallback.
+
+Default caches one explicit `ColorScheme` per mode and copies the curated baseline's
+semantic error and scrim roles unchanged. Its preview seeds are `#3E5F8A`, `#546377`,
+and `#6B5C78`; they do not generate its role schemes or change the custom RGB defaults.
+Other color presets retain their 3.5% neutral tint and existing contrast solver;
+Teal, Custom, and Dynamic behavior is unchanged. `design-h5/scripts/palettes.js`
+and the light/dark startup roles in `design-h5/styles/tokens.css` use the same
+Default values. Text uses readable role pairs, while labels, checks, and selection
+semantics convey state in addition to color.
 
 | Role | Light | Dark |
 | --- | --- | --- |
-| `primary` | `#006A6B` | `#78D6CF` |
-| `onPrimary` | `#FFFFFF` | `#003735` |
-| `primaryContainer` | `#B5F0EC` | `#00514E` |
-| `onPrimaryContainer` | `#003E3F` | `#A4F0E9` |
-| `secondary` | `#4B6462` | `#B4CDC4` |
-| `onSecondary` | `#FFFFFF` | `#20352E` |
-| `secondaryContainer` | `#D6E7E3` | `#374B43` |
-| `onSecondaryContainer` | `#233B37` | `#D6E7E3` |
-| `tertiary` | `#795A30` | `#E8C188` |
-| `onTertiary` | `#FFFFFF` | `#432C0B` |
-| `tertiaryContainer` | `#F7DEB2` | `#5D431F` |
-| `onTertiaryContainer` | `#48330F` | `#F7DEB2` |
-| `background` | `#F7FAF9` | `#101716` |
-| `surface` | `#FFFFFF` | `#131B19` |
-| `onSurface` / `onBackground` | `#192522` | `#E1ECE7` |
-| `onSurfaceVariant` | `#51625C` | `#B6C8BF` |
-| `outline` | `#74847D` | `#7F9288` |
-| `outlineVariant` | `#D6DFD9` | `#344A40` |
+| `primary` | `#3E5F8A` | `#B2C7E6` |
+| `onPrimary` | `#FFFFFF` | `#19304C` |
+| `primaryContainer` | `#DBE7FB` | `#2C4565` |
+| `onPrimaryContainer` | `#1C3555` | `#D8E6FF` |
+| `secondary` | `#546377` | `#BFC8D7` |
+| `onSecondary` | `#FFFFFF` | `#293343` |
+| `secondaryContainer` | `#DFE6F1` | `#3D4655` |
+| `onSecondaryContainer` | `#2A3546` | `#DFE5F0` |
+| `tertiary` | `#6B5C78` | `#D1BEDC` |
+| `onTertiary` | `#FFFFFF` | `#3A2C44` |
+| `tertiaryContainer` | `#EBDDFA` | `#51435B` |
+| `onTertiaryContainer` | `#3E2E4B` | `#EEDFF6` |
+| `background` | `#F4F6FA` | `#11151C` |
+| `surface` | `#FBFCFF` | `#171C24` |
+| `onSurface` / `onBackground` | `#202833` | `#E2E8F2` |
+| `surfaceVariant` | `#E2E8F0` | `#2A3240` |
+| `onSurfaceVariant` | `#5B6574` | `#B2BDCC` |
+| `surfaceBright` | `#FBFCFF` | `#333C4B` |
+| `surfaceDim` | `#D4DDE8` | `#11151C` |
+| `surfaceTint` | `#3E5F8A` | `#B2C7E6` |
+| `outline` | `#768294` | `#8492A6` |
+| `outlineVariant` | `#D0D8E4` | `#3A4658` |
+| `inverseSurface` | `#2C3441` | `#E2E8F2` |
+| `inverseOnSurface` | `#EFF3FA` | `#26313F` |
+| `inversePrimary` | `#B2C7E6` | `#3E5F8A` |
 | `error` | `#BA1A1A` | `#FFB4AB` |
+| `onError` | `#FFFFFF` | `#690005` |
 | `errorContainer` | `#FFDAD6` | `#93000A` |
 | `onErrorContainer` | `#410002` | `#FFDAD6` |
+| `scrim` | `#000000` | `#000000` |
 
-Surface levels provide hierarchy without stacking shadows:
+Surface levels provide hierarchy without stacking shadows. `surfaceVariant`
+uses `surfaceContainerHigh`; dark `surfaceBright` uses the highest container and
+`surfaceDim` uses the background. Light `surfaceBright` uses the surface, with a
+separate dim tone:
 
 | Role | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `surfaceContainerLowest` | `#FFFFFF` | `#0C1210` | Lowest neutral level |
-| `surfaceContainerLow` | `#F0F5F3` | `#19231F` | Search fields, settings details |
-| `surfaceContainer` | `#E9F0EE` | `#1E2924` | App bars, neutral badges |
-| `surfaceContainerHigh` | `#E2EAE7` | `#28342E` | Higher neutral level |
-| `surfaceContainerHighest` | `#DCE4E1` | `#334039` | Image placeholders |
+| `surfaceContainerLowest` | `#FFFFFF` | `#0D1117` | Lowest neutral level |
+| `surfaceContainerLow` | `#EEF2F8` | `#1D232E` | Search fields, settings details |
+| `surfaceContainer` | `#E8EDF4` | `#232A36` | App bars, neutral badges |
+| `surfaceContainerHigh` | `#E2E8F0` | `#2A3240` | Higher neutral level |
+| `surfaceContainerHighest` | `#DCE3EC` | `#333C4B` | Image placeholders |
 
 Use primary roles for selection and enabled primary actions. Use
 `onSurfaceVariant` for authors, dates, counts, and descriptions. Use error roles
@@ -148,7 +170,10 @@ Capture waits for an actual old-theme draw; two alternating display-list layers
 prevent recording over the retained old drawing. The immutable bitmap preserves
 nested child drawings, with a display-list mask fallback if readback is
 unavailable. Resize/disposal releases retained drawing data. Theme-reveal
-progress changes drawing, not a second page/session tree.
+progress changes drawing, not a second page/session tree. Its drawing layer does
+not intercept Back. Navigation ends a pending capture or reveal immediately,
+applies the accepted appearance action at most once, and removes the old frame.
+Canceled old requests cannot clear a newer request's drawing or input state.
 
 ## Typography
 
@@ -318,7 +343,8 @@ semantics.
   snaps to the nearest tab with velocity-scaled overshoot on release. Zero motion scale skips
   spring overshoot and intermediate jelly deformation.
   Touch presses shrink the icon to 88% over 80ms. On release the selected icon
-  springs to 26dp and rises 1dp. The hit area stays fixed. Keyboard navigation
+  springs to 26dp while staying centered in its selector. The hit area stays fixed.
+  Keyboard navigation
   keeps the platform focus indication. More and Type fade and scale their fills
   in place.
   The bar has a bright upper edge, a softer lower reflection and a translucent
@@ -585,7 +611,7 @@ still requires approval.
   actions. Close removes only that
   term without selecting it or changing focus. A term deterministically retains one
   subdued capsule-color slot with its matching readable on-container color.
-  Capsule palettes remain colorful even under Monochrome, using stable subdued
+  Capsule palettes remain colorful under Default, using stable subdued
   light/dark containers with matching readable content; no stroke is drawn.
   Full-term pick/delete descriptions and explicit delete accessibility actions remain.
   Long-press deletion and its instructional label are not required. One section-opacity
@@ -714,10 +740,10 @@ still requires approval.
   selected hero or compact 2:3 detail cover with rounded overlay clipping; requests remain approved through
   the normal Coil path. Placeholder/error differences crossfade inside those bounds.
   Changed URLs or missing/offscreen counterparts fall back to ordinary transitions.
-  Details-to-catalog predictive Back can show the previous body and shared cover
-  bounds before navigation commits. Canceling restores the original body without
-  changing the route or the ordinary AppBar. Toolbar Back and Escape start the
-  same slide/crossfade without a drag preview. Cover errors
+  Details-to-catalog Back commits the route before starting the ordinary shared
+  cover and body transition. Toolbar Back, Escape and completed system Back use
+  the same non-predictive action; gesture progress never reveals another page.
+  Cover errors
   show a compact category and individual actions, with Details retaining retry
   when two 48 targets do not fit. A narrow cover prioritizes Retry over Info.
   Transient typed cover network/HTTP 408/5xx failures may automatically retry twice
@@ -786,8 +812,9 @@ still requires approval.
   opposite direction, the incoming opacity changes over 200ms after 32ms, and the
   outgoing over 150ms after 48ms. Changes between root destinations of the same
   type use their visible slot order. Type changes use a 220ms fade without a slide.
-  The bar's title follows the committed page. Predictive Back seeks
-  within the same body transition. Same-route data updates do not restart navigation.
+  The bar's title follows the committed page. Back commits navigation immediately
+  and retargets the ordinary body transition; it never waits for animation idle.
+  Same-route data updates do not restart navigation.
   Keep the root shell key stable and save each list under its type and destination key.
   `design-h5/` serves as the cross-platform visual standard (Android, iOS, Windows,
   Linux, macOS, and Web) documenting adaptive breakpoints, shared tokens, themes,
@@ -801,20 +828,22 @@ still requires approval.
   Outgoing pages must not receive pointer, keyboard, or Back actions. Clip slides
   to the content bounds. Keep the home focus target outside animated page copies;
   keep focus requests on active pages, not retained outgoing copies.
-- `EviloPageTransition` can mount the preceding body during predictive Back. The
-  published route, ordinary AppBar and input ownership stay with the current
-  page; the previous page uses its own insets and cannot receive input. Normal
-  flow completion commits one return and finishes the body transition from the
-  held fraction. Canceling restores the original body. When returning would
-  require a fresh saved-work session, the previous route is resolved only after
-  commit. AppBar Back and Escape use the same return action without a preview.
-  Reader and details own nested media returns; direct saved launches, catalog,
-  disconnected Back and browser Close use the home transition. The parent
-  disables its own platform callback while the browser registers the appropriate
-  handler. Session, page and overlay checks reject callbacks whose origin changed.
-  Back during an unfinished enter waits for it to settle before returning; a
-  canceled request leaves the enter intact. Concurrent requests cannot return
-  the same route twice.
+- Application navigation uses ordinary `BackHandler`; predictive page previews
+  are disabled, and Android's manifest opts out of predictive system animations.
+  `EviloPageTransition` retains outgoing bodies only for ordinary route animation.
+  Published routes, the ordinary AppBar and input ownership change immediately.
+  AppBar Back and Escape never wait for an enter or prior return to settle.
+  Toolbar and system Back share a 100ms duplicate-click window per navigation key;
+  a new route is available immediately, and completion or cancellation releases the
+  old token. A rejected return cannot leave the route permanently locked.
+  When returning requires a fresh saved-work session, resolve it after the return
+  action is accepted. Reader and details own nested media returns; direct saved
+  launches, catalog, disconnected Back and browser Close use the home transition.
+  The parent disables its own platform callback while the browser registers the
+  appropriate handler. Session, page, overlay and callback identity checks reject
+  callbacks whose origin changed. Toolbars use the same enablement as their Back
+  actions. A theme reveal remains interruptible by Back and cannot cover the new
+  route after navigation.
   Preserve saveable page keys and sessions until the ordinary outgoing page leaves.
   `AppPluginController.retainSession()` gives each mounted browser a closeable session
   lease. Navigation detaches the original active session immediately, while its approved

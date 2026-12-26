@@ -798,7 +798,7 @@ html[data-tone="dark"] .ev-capsule-pill::after {
 }
 
 .ev-capsule-btn:is(.is-active, .is-edge-open) .ev-icon {
-  transform: translateY(-1px) scale(1.08);
+  transform: scale(1.08);
 }
 
 .ev-capsule-btn:active .ev-icon {

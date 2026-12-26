@@ -5,35 +5,38 @@
    ========================================================================== */
 
 :root {
-  /* Active MD3 Color Roles (populated dynamically by scripts/palettes.js) */
-  --ev-primary: #505050;
+  /* Default Light MD3 roles before scripts/palettes.js applies the selected palette. */
+  --ev-primary: #3e5f8a;
   --ev-on-primary: #ffffff;
-  --ev-primary-container: #dcdcdc;
-  --ev-on-primary-container: #000000;
-  --ev-secondary: #5e5e5e;
+  --ev-primary-container: #dbe7fb;
+  --ev-on-primary-container: #1c3555;
+  --ev-secondary: #546377;
   --ev-on-secondary: #ffffff;
-  --ev-secondary-container: #dfdfdf;
-  --ev-on-secondary-container: #000000;
-  --ev-tertiary: #666666;
+  --ev-secondary-container: #dfe6f1;
+  --ev-on-secondary-container: #2a3546;
+  --ev-tertiary: #6b5c78;
   --ev-on-tertiary: #ffffff;
-  --ev-tertiary-container: #e0e0e0;
-  --ev-on-tertiary-container: #000000;
-  --ev-background: #fafafa;
-  --ev-on-background: #1f1f1f;
-  --ev-surface: #ffffff;
-  --ev-on-surface: #1f1f1f;
-  --ev-surface-variant: #e6e6e6;
-  --ev-on-surface-variant: #575757;
+  --ev-tertiary-container: #ebddfa;
+  --ev-on-tertiary-container: #3e2e4b;
+  --ev-background: #f4f6fa;
+  --ev-on-background: #202833;
+  --ev-surface: #fbfcff;
+  --ev-on-surface: #202833;
+  --ev-surface-variant: #e2e8f0;
+  --ev-on-surface-variant: #5b6574;
   --ev-surface-container-lowest: #ffffff;
-  --ev-surface-container-low: #f5f5f5;
-  --ev-surface-container: #ededed;
-  --ev-surface-container-high: #e6e6e6;
-  --ev-surface-container-highest: #dedede;
-  --ev-outline: #757575;
-  --ev-outline-variant: #d4d4d4;
-  --ev-inverse-surface: #2e2e2e;
-  --ev-inverse-on-surface: #f5f5f5;
-  --ev-inverse-primary: #b8b8b8;
+  --ev-surface-container-low: #eef2f8;
+  --ev-surface-container: #e8edf4;
+  --ev-surface-container-high: #e2e8f0;
+  --ev-surface-container-highest: #dce3ec;
+  --ev-surface-bright: #fbfcff;
+  --ev-surface-dim: #d4dde8;
+  --ev-surface-tint: #3e5f8a;
+  --ev-outline: #768294;
+  --ev-outline-variant: #d0d8e4;
+  --ev-inverse-surface: #2c3441;
+  --ev-inverse-on-surface: #eff3fa;
+  --ev-inverse-primary: #b2c7e6;
   --ev-error: #ba1a1a;
   --ev-on-error: #ffffff;
   --ev-error-container: #ffdad6;
@@ -123,6 +126,43 @@
 
 :root[data-tone="dark"] {
   color-scheme: dark;
+  /* Default Dark roles before the selected palette is applied. */
+  --ev-primary: #b2c7e6;
+  --ev-on-primary: #19304c;
+  --ev-primary-container: #2c4565;
+  --ev-on-primary-container: #d8e6ff;
+  --ev-secondary: #bfc8d7;
+  --ev-on-secondary: #293343;
+  --ev-secondary-container: #3d4655;
+  --ev-on-secondary-container: #dfe5f0;
+  --ev-tertiary: #d1bedc;
+  --ev-on-tertiary: #3a2c44;
+  --ev-tertiary-container: #51435b;
+  --ev-on-tertiary-container: #eedff6;
+  --ev-background: #11151c;
+  --ev-on-background: #e2e8f2;
+  --ev-surface: #171c24;
+  --ev-on-surface: #e2e8f2;
+  --ev-surface-variant: #2a3240;
+  --ev-on-surface-variant: #b2bdcc;
+  --ev-surface-container-lowest: #0d1117;
+  --ev-surface-container-low: #1d232e;
+  --ev-surface-container: #232a36;
+  --ev-surface-container-high: #2a3240;
+  --ev-surface-container-highest: #333c4b;
+  --ev-surface-bright: #333c4b;
+  --ev-surface-dim: #11151c;
+  --ev-surface-tint: #b2c7e6;
+  --ev-outline: #8492a6;
+  --ev-outline-variant: #3a4658;
+  --ev-inverse-surface: #e2e8f2;
+  --ev-inverse-on-surface: #26313f;
+  --ev-inverse-primary: #3e5f8a;
+  --ev-error: #ffb4ab;
+  --ev-on-error: #690005;
+  --ev-error-container: #93000a;
+  --ev-on-error-container: #ffdad6;
+  --ev-scrim: #000000;
   --ev-installed-bg: #163d24;
   --ev-installed-fg: #b9ebc4;
   --ev-glass-top: color-mix(in srgb, var(--ev-surface-container-high) 82%, rgba(255, 255, 255, 0.08));

@@ -217,7 +217,7 @@ class EviloPredictiveBackSceneTest {
     }
 
     @Test
-    fun immediateBackWaitsForEnterWithoutDroppingItsOutgoingPayload() = runTest {
+    fun immediateBackRetargetsEnterWithoutWaitingOrReplaying() = runTest {
         var page by mutableStateOf("catalog")
         val state = EviloBackTransitionState(page) { it }
         val catalog = state.target(page)
@@ -233,14 +233,12 @@ class EviloPredictiveBackSceneTest {
             frame(scene)
             page = "details"
             framesUntil(scene) { state.ordinaryTransitionRunning }
-            val entered = state.target(page)
+            state.target(page)
             back()
             runCurrent()
-            assertEquals(0, returns)
-            assertSame(catalog, state.transition.currentState)
-            assertSame(entered, state.transition.targetState)
-            back()
-            framesUntil(scene) { returns == 1 }
+            assertEquals(1, returns)
+            assertEquals("catalog", page)
+            framesUntil(scene) { state.transition.targetState.key == "catalog" }
             framesUntil(scene) { !state.ordinaryTransitionRunning && state.transition.currentState.key == "catalog" }
             assertEquals(1, returns)
             assertSame(catalog, state.transition.currentState)
@@ -320,20 +318,17 @@ class EviloPredictiveBackSceneTest {
     }
 
     @Test
-    fun successiveNestedSettingsBackKeepsTheOutgoingPageAnimating() = runTest {
+    fun successiveNestedSettingsBackRetargetsWithoutWaitingForPriorReturn() = runTest {
         var page by mutableStateOf("settings")
         val depth: (String) -> Int = { when (it) { "settings" -> 1; "appearance" -> 2; else -> 3 } }
         val state = EviloBackTransitionState(page) { it }
-        val positions = mutableMapOf<String, Float>()
         lateinit var back: () -> Unit
         val scene = ImageComposeScene(400, 800, coroutineContext = backgroundScope.coroutineContext) {
             back = rememberEviloBackAction(state, page, page) {
                 page = if (page == "fonts") "appearance" else "settings"
             }
-            EviloPageTransition(page, { it }, depth, backState = state) { route ->
-                Box(Modifier.fillMaxSize().background(Color.White).onGloballyPositioned {
-                    positions[route] = it.positionInRoot().x
-                })
+            EviloPageTransition(page, { it }, depth, backState = state) {
+                Box(Modifier.fillMaxSize().background(Color.White))
             }
         }
         try {
@@ -343,12 +338,12 @@ class EviloPredictiveBackSceneTest {
             page = "fonts"
             framesUntil(scene) { state.transition.currentState.key == page && !state.ordinaryTransitionRunning }
             back()
-            framesUntil(scene) { page == "appearance" && state.ordinaryTransitionRunning }
+            assertEquals("appearance", page)
+            framesUntil(scene) { state.transition.targetState.key == "appearance" && state.ordinaryTransitionRunning }
             back()
-            framesUntil(scene) { page == "settings" && state.ordinaryTransitionRunning }
-            framesUntil(scene) { (positions["appearance"] ?: 0f) > 1f }
-            assertEquals("appearance", state.transition.currentState.key)
-            assertEquals("settings", state.transition.targetState.key)
+            assertEquals("settings", page, "The next visible route must return without waiting for the prior animation.")
+            framesUntil(scene) { state.transition.targetState.key == "settings" }
+            assertFalse(state.previewing)
             framesUntil(scene) { state.transition.currentState.key == "settings" && !state.ordinaryTransitionRunning }
         } finally {
             scene.close()

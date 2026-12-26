@@ -138,7 +138,7 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloPageTransition
-import crow.evilo.ui.EviloPredictiveBackHandler
+import crow.evilo.ui.EviloBackHandler
 import crow.evilo.ui.rememberEviloBackTransition
 import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSpacing
@@ -172,7 +172,8 @@ internal fun PluginHome() {
 private fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host: HostDescriptor, dispatch: (PluginHomeIntent) -> Unit) {
     val page = state.page
     val active = (page as? HomePage.PluginBrowser)?.let { state.activeBrowser(it) }
-    val themeRevealing = crow.evilo.ui.LocalEviloThemeReveal.current.running
+    val themeReveal = crow.evilo.ui.LocalEviloThemeReveal.current
+    val themeRevealing = themeReveal.running
     val fullscreenOverlay = crow.evilo.ui.LocalEviloFullscreenOverlay.current
     val backEnabled = page != null || state.overlay != null
     val focus = remember { FocusRequester() }
@@ -196,7 +197,7 @@ private fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host: 
         keyboard?.hide()
     }
     val performBack: () -> Unit = {
-        if (shellInput) {
+        if (!fullscreenOverlay.active) {
             if (capsuleOverlay != null) dispatch(PluginHomeIntent.DismissExpectedOverlay(capsuleOverlay))
             else {
                 releaseSearchFocus()
@@ -205,18 +206,15 @@ private fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host: 
         }
     }
     val back = crow.evilo.ui.rememberEviloBackAction(backTransition, state, navigationKey,
-        backEnabled && !themeRevealing && !fullscreenOverlay.active, onBack = performBack)
+        backEnabled && !fullscreenOverlay.active, onBack = performBack)
     val closeBrowser = crow.evilo.ui.rememberEviloBackAction(backTransition, state, navigationKey,
-        page is HomePage.PluginBrowser && !themeRevealing && !fullscreenOverlay.active) {
+        page is HomePage.PluginBrowser && !fullscreenOverlay.active) {
         releaseSearchFocus()
         dispatch(PluginHomeIntent.ClosePlugin)
     }
-    val browserPredictiveBack = crow.evilo.ui.rememberEviloPredictiveBackAction(
-        page is HomePage.PluginBrowser && state.overlay == null && !themeRevealing && !fullscreenOverlay.active,
-        backTransition, state, navigationKey, onBack = performBack, previewDestination = { homeBackPreview(state) })
     val latestHomeState by rememberUpdatedState(state)
-    val browserBackOwner = remember(back, browserPredictiveBack, closeBrowser) {
-        crow.evilo.ui.EviloBrowserBackOwner(back, browserPredictiveBack, closeBrowser,
+    val browserBackOwner = remember(back, closeBrowser) {
+        crow.evilo.ui.EviloBrowserBackOwner(back, closeBrowser,
             canHandle = { key ->
                 latestHomeState.page is HomePage.PluginBrowser && latestHomeState.overlay == null &&
                     homeTransitionKey(latestHomeState) == key
@@ -224,9 +222,14 @@ private fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host: 
     }
     val rootBack = crow.evilo.ui.rememberEviloRootBackAction(page == null && state.overlay == null,
         navigationKey, imeVisible,
-        enabled = !themeRevealing && !fullscreenOverlay.active)
+        enabled = !fullscreenOverlay.active)
     val pageDispatch: (PluginHomeIntent) -> Unit = { intent ->
-        if (intent == PluginHomeIntent.Back) back() else dispatch(intent)
+        if (intent == PluginHomeIntent.Back) back()
+        else {
+            // A page action must not navigate underneath a retained old-theme frame.
+            themeReveal.finishForNavigation()
+            dispatch(intent)
+        }
     }
     val toasts = LocalEviloToastState.current
     val latestState by rememberUpdatedState(state)
@@ -264,9 +267,9 @@ private fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host: 
     // The parent must not remain a fallback that can close a nested media route.
     // Android's IME consumes the first system Back. Keep the page callback enabled
     // beneath it so a second Back cannot fall through during IME inset updates.
-    EviloPredictiveBackHandler(backEnabled && (page !is HomePage.PluginBrowser || state.overlay != null) &&
-        !themeRevealing && !fullscreenOverlay.active, backTransition, state,
-        navigationKey = navigationKey, onBack = performBack, previewDestination = { homeBackPreview(state) })
+    EviloBackHandler(backEnabled && (page !is HomePage.PluginBrowser || state.overlay != null) &&
+        !fullscreenOverlay.active, backTransition, state,
+        navigationKey = navigationKey, onBack = performBack)
     val barHost = remember { MediaBrowserBarHost() }
     // One shared layout spans both mounted settings pages, not one layout per endpoint.
     SharedTransitionLayout {
@@ -299,7 +302,7 @@ private fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host: 
                         modifier = Modifier.fillMaxSize(),
                         containerColor = Color.Transparent,
                         contentWindowInsets = homeBodyWindowInsets(page),
-                        topBar = { HomeShellAppBar(state, barHost, pageDispatch) },
+                        topBar = { HomeShellAppBar(state, barHost, pageDispatch, enabled = !fullscreenOverlay.active) },
                     ) { padding ->
                         var contentBounds by remember { mutableStateOf<Rect?>(null) }
                         var capsuleBounds by remember { mutableStateOf<Rect?>(null) }
@@ -629,18 +632,9 @@ internal fun homeRootDirection(from: PluginHomeState, to: PluginHomeState): Int 
 
 private fun homePageKey(state: PluginHomeState): String = if (state.page == null) homeRootKey(state) else homeTransitionKey(state)
 
-private fun homeBackPreview(state: PluginHomeState): PluginHomeState? {
-    if (state.overlay != null || state.pages.isEmpty()) return null
-    val previous = state.pages.dropLast(1)
-    // Returning from recovery to a saved work must resolve and reopen it only after commit.
-    if (previous.lastOrNull() is HomePage.PluginBrowser) return null
-    return state.copy(pages = previous, connection = crow.evilo.app.PluginConnectionState(),
-        actionError = null, settingsSearchTarget = null, libraryIssue = null)
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeShellAppBar(state: PluginHomeState, barHost: MediaBrowserBarHost, dispatch: (PluginHomeIntent) -> Unit) {
+private fun HomeShellAppBar(state: PluginHomeState, barHost: MediaBrowserBarHost, dispatch: (PluginHomeIntent) -> Unit, enabled: Boolean) {
     val browser = if (state.page is HomePage.PluginBrowser || state.page is HomePage.OfflineBrowser) barHost.entry(homeTransitionKey(state)) else null
     val browserSpec = browser?.spec
     // Immersive details, fullscreen cover preview and reading paint their own status area.
@@ -650,7 +644,7 @@ private fun HomeShellAppBar(state: PluginHomeState, barHost: MediaBrowserBarHost
     val title = browserSpec?.title ?: pageTitle(state)
     val subtitle = if (browserSpec != null) browserSpec.subtitle
         else (page as? HomePage.Settings)?.section?.let { crow.evilo.feature.settings.settingsSectionPath(it) }
-    val backEnabled = browserSpec?.backEnabled ?: hasBack
+    val backEnabled = enabled && (browserSpec?.backEnabled ?: hasBack)
     val onBack: () -> Unit = browserSpec?.onBack ?: { dispatch(PluginHomeIntent.Back) }
     Surface(color = crow.evilo.ui.eviloAppBarColor(MaterialTheme.colorScheme), shadowElevation = EviloElevation.AppBar) {
         Box(Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)) {

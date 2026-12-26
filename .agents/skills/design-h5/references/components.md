@@ -11,7 +11,7 @@
 ## 2. Floating Navigation Capsule & Anchored Glass Popover (`PluginNavigation.kt`, `EviloNavigationGlass.kt`)
 - `68dp` tall, `34dp` ends (`CircleShape`), `8dp` shell padding, `4dp` gaps, `52dp` slots with circular selection (`2dp` inset), `0.5 × 24dp` hairline divider separating root tabs (`Browse`, `History`, `Updates`, `Favorites`) from fixed end controls (`More`, `MediaKind`).
 - `HomeDestination.UPDATES` uses `EviloIcons.Updates` (bell), never `EviloIcons.Refresh`.
-- Selection indicator stretches by up to `30%` as lead/follow curves converge over `300ms`. Icons press to `88%` (`80ms`), spring back on release (`108%` selected / `100%` resting), and selected icons lift by `1dp`.
+- Selection indicator stretches by up to `30%` as lead/follow curves converge over `300ms`. Icons press to `88%` (`80ms`), spring back on release (`108%` selected / `100%` resting), and stay centered in their selector.
 - Anchored glass popover (`224dp` wide, `26dp` radius) scales from the active trigger center inside a `24dp` shadow-safe padding box.
 
 ## 3. Updates Feed Pattern (`MyUpdates` in `LibraryScreen.kt`, `PluginUpdatesScreen.kt`)

@@ -11,14 +11,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.backhandler.PredictiveBackHandler
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalWindowInfo
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.navigation_back_again_exit
 import crow.evilo.app.resources.navigation_close_window
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collect
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -80,10 +79,12 @@ internal fun rememberEviloRootBackAction(atRoot: Boolean, navigationKey: Any?, i
     val latestActive by rememberUpdatedState(active)
     val latestAgain by rememberUpdatedState(again)
     val latestCloseWindow by rememberUpdatedState(closeWindow)
+    val latestReveal by rememberUpdatedState(LocalEviloThemeReveal.current)
     var toastId by remember { mutableStateOf<Long?>(null) }
     val action: () -> Unit = remember(delegate, state, toasts) {
         {
             if (latestActive) {
+                latestReveal.finishForNavigation()
                 if (state.back()) {
                     toastId?.let { toasts.dismiss(it, notify = false) }
                     toastId = if (delegate.exit()) null else toasts.show(latestCloseWindow)
@@ -112,17 +113,12 @@ internal fun rememberEviloRootBackAction(atRoot: Boolean, navigationKey: Any?, i
         }
     }
     // Android intercepts only the first Back. Once armed, no application callback
-    // competes with the OS root predictive back-to-home animation on the second.
+    // competes with the native return-to-home action on the second.
     SideEffect { delegate.rootBack(active && !state.armed, action) }
     DisposableEffect(delegate) { onDispose { delegate.clearRootBack() } }
     val latestAction by rememberUpdatedState(action)
     if (!LocalInspectionMode.current && !delegate.handlesRootBack) {
-        PredictiveBackHandler(enabled = active, onBack = remember(action) {
-            { progress ->
-                progress.collect { }
-                latestAction()
-            }
-        })
+        BackHandler(enabled = active, onBack = { latestAction() })
     }
     return action
 }
