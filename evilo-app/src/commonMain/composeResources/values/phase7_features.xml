@@ -104,6 +104,7 @@
     <string name="downloads_title">Downloads</string>
     <string name="downloads_summary">Manage downloaded manga and novel chapters for offline reading</string>
     <string name="downloads_storage_summary">%1$d works · %2$s</string>
+    <string name="downloads_storage_size">Storage %1$s</string>
     <string name="downloads_active_count">%1$d downloading</string>
     <string name="downloads_empty">No downloaded chapters yet. Open a manga or novel detail page to download chapters.</string>
     <string name="downloads_queue_title">Download queue</string>

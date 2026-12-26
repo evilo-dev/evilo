@@ -43,7 +43,7 @@
 
 ## 8. Work Cards, Downloads, Reading Stats & Media Readers
 - **Cover Grid vs. Coverless Dynamic-Tag Rows (`MediaCatalogCard.kt`)**: `4:5` portrait covers (`16:9` video, `16dp` radius) with transparent caption below; coverless rows use `24dp` cards with `FlowRow` metadata/tag pills. Mode switches crossfade smoothly without snapping.
-- **Downloads (`DownloadsScreen.kt`)**: Centered responsive `LazyColumn`, `AnimatedContent` between empty state and active list, `animateFloatAsState` task progress bars, `EviloChangingText` page counters, and `Modifier.animateItem()`.
+- **Downloads (`DownloadsScreen.kt`)**: Centered responsive `LazyColumn`, `AnimatedContent` between empty state and active list, `EviloSectionHeader` blocks with count pills, storage subtitles and compact actions that stack under the title on narrow or large-text layouts, `animateFloatAsState` task progress bars, `EviloChangingText` page counters, and `Modifier.animateItem()`.
 - **Reading Stats (`ReadingStatsScreen.kt`)**: Centered responsive layout, single-weight KPI cards (`EviloAnimatedText`, no `FontWeight` overrides), and `animateDpAsState` 14-day activity bars.
 - **Readers & Anime Player**: Media-type-specific chrome (`16:9` edge-to-edge video stage + Episodes/Comments smooth tab switch; typography-first novel bar; thumbnail-strip manga scrubber).
 

@@ -15,16 +15,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -43,7 +48,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.PluginHomeIntent
 import crow.evilo.feature.browse.mediaKindLabel
@@ -57,6 +64,7 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSearchField
+import crow.evilo.ui.EviloSectionHeader
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloToastState
 import kotlinx.coroutines.CancellationException
@@ -123,36 +131,51 @@ internal fun DownloadsScreen(
                 ) {
                     if (queue.tasks.isNotEmpty()) {
                         item(key = "downloads-queue-header") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().animateItem(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(stringResource(Res.string.downloads_queue_title), style = MaterialTheme.typography.titleMedium)
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
-                                ) {
-                                    AnimatedVisibility(
-                                        visible = queue.activeCount > 1,
-                                        enter = fadeIn(EviloMotion.componentSpec()),
-                                        exit = fadeOut(EviloMotion.exitSpec()),
-                                    ) {
-                                        TextButton(enabled = enabled, onClick = { manager.cancelAll() }) {
-                                            Text(stringResource(Res.string.downloads_cancel_all))
+                            val hasQueueActions = queue.activeCount > 1 || queue.tasks.any { !it.isActive }
+                            DownloadSectionHeader(
+                                title = stringResource(Res.string.downloads_queue_title),
+                                count = queue.tasks.size.toString(),
+                                subtitle = if (queue.activeCount > 0) {
+                                    stringResource(Res.string.downloads_active_count, queue.activeCount)
+                                } else null,
+                                modifier = Modifier.animateItem(),
+                                actions = if (!hasQueueActions) null else {
+                                    {
+                                        AnimatedVisibility(
+                                            visible = queue.activeCount > 1,
+                                            enter = fadeIn(EviloMotion.componentSpec()),
+                                            exit = fadeOut(EviloMotion.exitSpec()),
+                                        ) {
+                                            FilledTonalButton(
+                                                onClick = { manager.cancelAll() },
+                                                enabled = enabled,
+                                                contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
+                                                modifier = Modifier.heightIn(min = 40.dp),
+                                            ) {
+                                                Icon(EviloIcons.Close, null, Modifier.size(16.dp))
+                                                Text(stringResource(Res.string.downloads_cancel_all),
+                                                    Modifier.padding(start = 6.dp),
+                                                    style = MaterialTheme.typography.labelMedium)
+                                            }
+                                        }
+                                        AnimatedVisibility(
+                                            visible = queue.tasks.any { !it.isActive },
+                                            enter = fadeIn(EviloMotion.componentSpec()),
+                                            exit = fadeOut(EviloMotion.exitSpec()),
+                                        ) {
+                                            OutlinedButton(
+                                                onClick = { manager.clearFinished() },
+                                                enabled = enabled,
+                                                contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
+                                                modifier = Modifier.heightIn(min = 40.dp),
+                                            ) {
+                                                Text(stringResource(Res.string.downloads_clear_finished),
+                                                    style = MaterialTheme.typography.labelMedium)
+                                            }
                                         }
                                     }
-                                    AnimatedVisibility(
-                                        visible = queue.tasks.any { !it.isActive },
-                                        enter = fadeIn(EviloMotion.componentSpec()),
-                                        exit = fadeOut(EviloMotion.exitSpec()),
-                                    ) {
-                                        TextButton(enabled = enabled, onClick = { manager.clearFinished() }) {
-                                            Text(stringResource(Res.string.downloads_clear_finished))
-                                        }
-                                    }
-                                }
-                            }
+                                },
+                            )
                         }
                         items(queue.tasks, key = { "task:${it.taskId}" }) { task ->
                             DownloadTaskCard(
@@ -171,26 +194,29 @@ internal fun DownloadsScreen(
 
                     if (works.isNotEmpty()) {
                         item(key = "downloads-saved-header") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().animateItem(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
-                                ) {
-                                    Text(stringResource(Res.string.downloads_saved_title), style = MaterialTheme.typography.titleMedium)
-                                    Text(
-                                        text = stringResource(Res.string.downloads_storage_summary, works.size, formatDownloadBytes(totalBytes)),
-                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                        color = colors.onSurfaceVariant,
-                                    )
-                                }
-                                TextButton(enabled = enabled && !busy, onClick = { confirmClearAll = true }) {
-                                    Text(stringResource(Res.string.downloads_clear_all))
-                                }
-                            }
+                            DownloadSectionHeader(
+                                title = stringResource(Res.string.downloads_saved_title),
+                                count = works.size.toString(),
+                                subtitle = stringResource(Res.string.downloads_storage_size, formatDownloadBytes(totalBytes)),
+                                modifier = Modifier.animateItem(),
+                                actions = {
+                                    FilledTonalButton(
+                                        onClick = { confirmClearAll = true },
+                                        enabled = enabled && !busy,
+                                        colors = ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = colors.errorContainer,
+                                            contentColor = colors.onErrorContainer,
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
+                                        modifier = Modifier.heightIn(min = 40.dp),
+                                    ) {
+                                        Icon(EviloIcons.Delete, null, Modifier.size(16.dp))
+                                        Text(stringResource(Res.string.downloads_clear_all),
+                                            Modifier.padding(start = 6.dp),
+                                            style = MaterialTheme.typography.labelMedium)
+                                    }
+                                },
+                            )
                         }
                         if (works.size >= DOWNLOADS_FILTER_THRESHOLD || filterQuery.isNotBlank()) {
                             item(key = "downloads-saved-filter") {
@@ -334,6 +360,46 @@ internal fun DownloadsScreen(
     }
 }
 
+/** Section head that stacks its actions under the title when the row cannot fit. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DownloadSectionHeader(
+    title: String,
+    count: String,
+    subtitle: String?,
+    modifier: Modifier = Modifier,
+    actions: (@Composable () -> Unit)? = null,
+) {
+    if (actions == null) {
+        EviloSectionHeader(title = title, subtitle = subtitle, count = count, modifier = modifier)
+        return
+    }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 560.dp || LocalDensity.current.fontScale > 1.3f
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                EviloSectionHeader(title = title, subtitle = subtitle, count = count)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+                ) { actions() }
+            }
+        } else {
+            EviloSectionHeader(
+                title = title,
+                subtitle = subtitle,
+                count = count,
+                trailing = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                    ) { actions() }
+                },
+            )
+        }
+    }
+}
+
 @Composable
 private fun DownloadTaskCard(
     task: OfflineDownloadTask,
@@ -446,38 +512,88 @@ private fun DownloadedWorkCard(
         color = colors.surface,
         border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = enabled, onClick = onOpenOffline)
-                .padding(EviloSpacing.Medium),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
-        ) {
-            Icon(EviloIcons.kind(work.kind), null, tint = colors.primary)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                Text(
-                    text = "${mediaKindLabel(work.kind)} · ${work.pluginName}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
-                )
-                Text(
-                    text = work.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = stringResource(Res.string.downloads_chapter_count, work.chapterCount, formatDownloadBytes(work.totalBytes)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stacked = maxWidth < 320.dp || LocalDensity.current.fontScale > 1.3f
+            val openLabel: @Composable () -> Unit = {
+                OutlinedButton(enabled = enabled, onClick = onOpenOffline) {
+                    Text(stringResource(Res.string.downloads_open_offline))
+                }
             }
-            OutlinedButton(enabled = enabled, onClick = onOpenOffline) {
-                Text(stringResource(Res.string.downloads_open_offline))
+            val deleteButton: @Composable () -> Unit = {
+                IconButton(enabled = enabled, onClick = onDelete) {
+                    Icon(EviloIcons.Delete, stringResource(Res.string.downloads_delete_work))
+                }
             }
-            IconButton(enabled = enabled, onClick = onDelete) {
-                Icon(EviloIcons.Delete, stringResource(Res.string.downloads_delete_work))
+            if (stacked) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(EviloSpacing.Medium),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                    ) {
+                        Icon(EviloIcons.kind(work.kind), null, tint = colors.primary)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                            Text(
+                                text = "${mediaKindLabel(work.kind)} · ${work.pluginName}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                            Text(
+                                text = work.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = stringResource(Res.string.downloads_chapter_count, work.chapterCount, formatDownloadBytes(work.totalBytes)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        openLabel()
+                        deleteButton()
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = enabled, onClick = onOpenOffline)
+                        .padding(EviloSpacing.Medium),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                ) {
+                    Icon(EviloIcons.kind(work.kind), null, tint = colors.primary)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                        Text(
+                            text = "${mediaKindLabel(work.kind)} · ${work.pluginName}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                        Text(
+                            text = work.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = stringResource(Res.string.downloads_chapter_count, work.chapterCount, formatDownloadBytes(work.totalBytes)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                    openLabel()
+                    deleteButton()
+                }
             }
         }
     }
