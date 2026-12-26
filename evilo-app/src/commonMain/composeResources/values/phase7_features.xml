@@ -19,7 +19,7 @@
     <string name="category_show_all">Show all</string>
     <string name="library_filter_hint">Filter by title or author</string>
     <string name="library_filter_empty_title">No matching titles</string>
-    <string name="library_filter_empty_description">No loaded items match "%1$s".</string>
+    <string name="library_filter_empty_description">No items match "%1$s".</string>
     <string name="library_filter_count">Matching %1$d of %2$d</string>
 
     <!-- Data settings: Backup & restore + Statistics -->

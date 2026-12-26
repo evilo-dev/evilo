@@ -12,6 +12,7 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import crow.evilo.feature.library.BackupRestoreMode
 import crow.evilo.feature.library.DailyReadingStat
+import crow.evilo.feature.library.LibraryMatchWindow
 import crow.evilo.feature.library.ReadingStatsReset
 import crow.evilo.feature.library.MEDIA_LIBRARY_MAX_SAFE_INTEGER
 import crow.evilo.feature.library.MediaLibraryBookmark
@@ -27,6 +28,9 @@ import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryUpdate
 import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.feature.library.MediaLibraryWorkSnapshot
+import crow.evilo.feature.library.libraryBookmarkMatchesFilter
+import crow.evilo.feature.library.libraryUpdateMatchesFilter
+import crow.evilo.feature.library.libraryWorkMatchesFilter
 import crow.evilo.feature.library.mediaLibraryCategoryName
 import crow.evilo.feature.library.mediaLibraryDayKey
 import crow.evilo.feature.library.mediaLibraryEpochMillis
@@ -550,6 +554,16 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
         return bookmarksRows(kind, limit, 0)
     }
 
+    override fun bookmarksWindowMatching(kind: MediaKind, query: String, limit: Int): Flow<LibraryMatchWindow<MediaLibraryBookmark>> {
+        require(limit > 0)
+        if (!kind.supportsLibraryBookmarks()) return flowOf(LibraryMatchWindow(emptyList(), 0))
+        val needle = query.trim()
+        return bookmarkPage(kind.name, Int.MAX_VALUE, 0).map { rows ->
+            val matched = rows.map { it.bookmark() }.filter { libraryBookmarkMatchesFilter(it, needle) }
+            LibraryMatchWindow(matched.take(limit), matched.size)
+        }.distinctUntilChanged()
+    }
+
     private fun bookmarksRows(kind: MediaKind, limit: Int, offset: Int): Flow<List<MediaLibraryBookmark>> {
         if (!kind.supportsLibraryBookmarks()) return flowOf(emptyList())
         return bookmarkPage(kind.name, limit, offset).map { rows -> rows.map { it.bookmark() } }.distinctUntilChanged()
@@ -575,6 +589,20 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
         return favoritesRowsInCategory(kind, categoryId, limit, 0)
     }
 
+    override fun favoritesWindowMatching(
+        kind: MediaKind?,
+        categoryId: Long?,
+        query: String,
+        limit: Int,
+    ): Flow<LibraryMatchWindow<MediaLibraryFavorite>> {
+        require(limit > 0)
+        val needle = query.trim()
+        return favoritePageInCategory(kind?.name, categoryId, Int.MAX_VALUE, 0).map { rows ->
+            val matched = rows.map { it.favorite() }.filter { libraryWorkMatchesFilter(it.work, needle) }
+            LibraryMatchWindow(matched.take(limit), matched.size)
+        }.distinctUntilChanged()
+    }
+
     private fun favoritesRows(kind: MediaKind?, limit: Int, offset: Int): Flow<List<MediaLibraryFavorite>> {
         return favoritePage(kind?.name, limit, offset).map { rows -> rows.map { it.favorite() } }.distinctUntilChanged()
     }
@@ -595,6 +623,15 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
         return historyRows(kind, limit, 0)
     }
 
+    override fun historyWindowMatching(kind: MediaKind?, query: String, limit: Int): Flow<LibraryMatchWindow<MediaLibraryHistoryEntry>> {
+        require(limit > 0)
+        val needle = query.trim()
+        return historyPage(kind?.name, Int.MAX_VALUE, 0).map { rows ->
+            val matched = rows.map { it.entry() }.filter { libraryWorkMatchesFilter(it.work, needle) }
+            LibraryMatchWindow(matched.take(limit), matched.size)
+        }.distinctUntilChanged()
+    }
+
     private fun historyRows(kind: MediaKind?, limit: Int, offset: Int): Flow<List<MediaLibraryHistoryEntry>> {
         return historyPage(kind?.name, limit, offset).map { rows -> rows.map { it.entry() } }.distinctUntilChanged()
     }
@@ -607,6 +644,15 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
     override fun updatesWindow(kind: MediaKind?, limit: Int): Flow<List<MediaLibraryUpdate>> {
         require(limit > 0)
         return updatesRows(kind, limit, 0)
+    }
+
+    override fun updatesWindowMatching(kind: MediaKind?, query: String, limit: Int): Flow<LibraryMatchWindow<MediaLibraryUpdate>> {
+        require(limit > 0)
+        val needle = query.trim()
+        return updatePage(kind?.name, Int.MAX_VALUE, 0).map { rows ->
+            val matched = rows.map { it.update() }.filter { libraryUpdateMatchesFilter(it, needle) }
+            LibraryMatchWindow(matched.take(limit), matched.size)
+        }.distinctUntilChanged()
     }
 
     private fun updatesRows(kind: MediaKind?, limit: Int, offset: Int): Flow<List<MediaLibraryUpdate>> {

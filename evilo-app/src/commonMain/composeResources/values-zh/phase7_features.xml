@@ -19,7 +19,7 @@
     <string name="category_show_all">查看全部</string>
     <string name="library_filter_hint">按标题或作者筛选</string>
     <string name="library_filter_empty_title">没有匹配的作品</string>
-    <string name="library_filter_empty_description">当前已加载记录中没有匹配「%1$s」的作品。</string>
+    <string name="library_filter_empty_description">没有匹配「%1$s」的作品。</string>
     <string name="library_filter_count">匹配 %1$d / %2$d 项</string>
 
     <!-- Data settings: Backup & restore + Statistics -->

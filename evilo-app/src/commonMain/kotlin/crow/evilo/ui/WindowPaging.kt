@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import crow.evilo.feature.library.LibraryMatchWindow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -47,15 +48,20 @@ internal class WindowQuery<T>(paging: WindowPaging) {
         private set
     var attempt by mutableIntStateOf(0)
         private set
+    /** Exact matching total for a filtered query; null for ordinary unfiltered windows. */
+    var total by mutableStateOf<Int?>(null)
+        private set
 
     fun begin() {
         failed = false
         loading = true
+        total = null
     }
 
-    fun accept(values: List<T>, windowSize: Int) {
+    fun accept(values: List<T>, windowSize: Int, total: Int? = null) {
         loadedLimit = windowSize - 1
         window = values
+        this.total = total
         failed = false
         loading = false
     }
@@ -84,6 +90,31 @@ internal fun <T> rememberWindowQuery(owner: Any, key: Any, paging: WindowPaging,
             // Decode snapshots and map Room rows off the composition dispatcher.
             read(windowSize).flowOn(Dispatchers.Default).collect { values ->
                 query.accept(values, windowSize)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            query.fail()
+        }
+    }
+    return query
+}
+
+/** Same window contract for store-side filtered queries that also report the exact match total. */
+@Composable
+internal fun <T> rememberMatchWindowQuery(
+    owner: Any,
+    key: Any,
+    paging: WindowPaging,
+    read: (Int) -> Flow<LibraryMatchWindow<T>>,
+): WindowQuery<T> {
+    val query = remember(owner, key, paging) { WindowQuery<T>(paging) }
+    val windowSize = pagingWindowSize(paging.limit, paging.pageSize)
+    LaunchedEffect(query, windowSize, query.attempt) {
+        query.begin()
+        try {
+            read(windowSize).flowOn(Dispatchers.Default).collect { window ->
+                query.accept(window.rows, windowSize, window.total)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

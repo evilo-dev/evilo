@@ -2,6 +2,7 @@ package crow.evilo.storage
 
 import crow.evilo.feature.library.BackupRestoreMode
 import crow.evilo.feature.library.DailyReadingStat
+import crow.evilo.feature.library.LibraryMatchWindow
 import crow.evilo.feature.library.ReadingStatsReset
 import crow.evilo.feature.library.MEDIA_LIBRARY_MAX_SAFE_INTEGER
 import crow.evilo.feature.library.MediaLibraryBookmark
@@ -16,6 +17,9 @@ import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryUpdate
 import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.feature.library.MediaLibraryWorkSnapshot
+import crow.evilo.feature.library.libraryBookmarkMatchesFilter
+import crow.evilo.feature.library.libraryUpdateMatchesFilter
+import crow.evilo.feature.library.libraryWorkMatchesFilter
 import crow.evilo.feature.library.mediaLibraryCategoryName
 import crow.evilo.feature.library.mediaLibraryDayKey
 import crow.evilo.feature.library.mediaLibraryEpochMillis
@@ -103,6 +107,24 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
         return bookmarksRows(kind, limit, 0)
     }
 
+    override fun bookmarksWindowMatching(kind: MediaKind, query: String, limit: Int): Flow<LibraryMatchWindow<MediaLibraryBookmark>> {
+        require(limit > 0)
+        if (!kind.supportsLibraryBookmarks()) return flowOf(LibraryMatchWindow(emptyList(), 0))
+        val needle = query.trim()
+        return observe { current ->
+            val matched = current.bookmarks.asSequence()
+                .filter { it.key.mediaId.kind == kind }
+                .flatMap { (key, chapters) -> chapters.values.asSequence().map {
+                    MediaLibraryBookmark(current.works.getValue(key).snapshot, it.chapter, it.addedAt)
+                } }
+                .filter { libraryBookmarkMatchesFilter(it, needle) }
+                .sortedWith(compareByDescending<MediaLibraryBookmark> { it.addedAtEpochMillis }
+                    .thenBy { it.work.key.storageKey() }.thenBy { it.chapter.id })
+                .toList()
+            LibraryMatchWindow(matched.take(limit), matched.size)
+        }
+    }
+
     private fun bookmarksRows(kind: MediaKind, limit: Int, offset: Int): Flow<List<MediaLibraryBookmark>> {
         if (!kind.supportsLibraryBookmarks()) return flowOf(emptyList())
         return observe { current -> current.bookmarks.asSequence()
@@ -136,6 +158,22 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
         return favoritesRows(kind, categoryId, limit, 0)
     }
 
+    override fun favoritesWindowMatching(
+        kind: MediaKind?,
+        categoryId: Long?,
+        query: String,
+        limit: Int,
+    ): Flow<LibraryMatchWindow<MediaLibraryFavorite>> {
+        require(limit > 0)
+        val needle = query.trim()
+        return observe { current ->
+            val matched = current.favoriteRows(kind, categoryId)
+                .filter { libraryWorkMatchesFilter(it.work, needle) }
+                .toList()
+            LibraryMatchWindow(matched.take(limit), matched.size)
+        }
+    }
+
     private fun favoritesRows(kind: MediaKind?, categoryId: Long?, limit: Int, offset: Int): Flow<List<MediaLibraryFavorite>> {
         return observe { it.favoriteRows(kind, categoryId).drop(offset).take(limit).toList() }
     }
@@ -152,6 +190,23 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
     override fun historyWindow(kind: MediaKind?, limit: Int): Flow<List<MediaLibraryHistoryEntry>> {
         require(limit > 0)
         return historyRows(kind, limit, 0)
+    }
+
+    override fun historyWindowMatching(kind: MediaKind?, query: String, limit: Int): Flow<LibraryMatchWindow<MediaLibraryHistoryEntry>> {
+        require(limit > 0)
+        val needle = query.trim()
+        return observe { current ->
+            val matched = current.history.asSequence()
+                .filter { kind == null || it.key.mediaId.kind == kind }
+                .map { (key, readAt) ->
+                    MediaLibraryHistoryEntry(current.works.getValue(key).snapshot, readAt, current.positions.getValue(key))
+                }
+                .filter { libraryWorkMatchesFilter(it.work, needle) }
+                .sortedWith(compareByDescending<MediaLibraryHistoryEntry> { it.readAtEpochMillis }
+                    .thenBy { it.work.key.storageKey() })
+                .toList()
+            LibraryMatchWindow(matched.take(limit), matched.size)
+        }
     }
 
     private fun historyRows(kind: MediaKind?, limit: Int, offset: Int): Flow<List<MediaLibraryHistoryEntry>> {
@@ -172,6 +227,23 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
     override fun updatesWindow(kind: MediaKind?, limit: Int): Flow<List<MediaLibraryUpdate>> {
         require(limit > 0)
         return updatesRows(kind, limit, 0)
+    }
+
+    override fun updatesWindowMatching(kind: MediaKind?, query: String, limit: Int): Flow<LibraryMatchWindow<MediaLibraryUpdate>> {
+        require(limit > 0)
+        val needle = query.trim()
+        return observe { current ->
+            val matched = current.changes.asSequence()
+                .filter { kind == null || it.key.mediaId.kind == kind }
+                .flatMap { (key, changes) -> changes.asSequence().map { (chapter, discoveredAt) ->
+                    MediaLibraryUpdate(current.works.getValue(key).snapshot, chapter, discoveredAt)
+                } }
+                .filter { libraryUpdateMatchesFilter(it, needle) }
+                .sortedWith(compareByDescending<MediaLibraryUpdate> { it.discoveredAtEpochMillis }
+                    .thenBy { it.work.key.storageKey() }.thenBy { it.chapter.id })
+                .toList()
+            LibraryMatchWindow(matched.take(limit), matched.size)
+        }
     }
 
     private fun updatesRows(kind: MediaKind?, limit: Int, offset: Int): Flow<List<MediaLibraryUpdate>> {

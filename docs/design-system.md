@@ -443,7 +443,9 @@ in an external player leaves the saved progress unchanged. Manga and novel Favor
 and Chapters (independent chapter bookmarks). Work details has a separate bookmark button beside each supported chapter. Video Favorites lists works only.
 Details, Resume, and exact chapter/episode are distinct row actions. A direct
 Resume or chapter launch returns to the originating list; opening a reader from
-details returns to details first. Updates checks favorited works of the current
+details returns to details first. Library search fields filter the complete persisted
+store (title, author and chapter terms) and show the exact matching total instead of
+only the currently loaded prefix. Updates checks favorited works of the current
 type via pull-to-refresh (`PullToRefreshBox`), displaying progress, summary, and
 expandable failures inside an animated `MyUpdatesStatusBanner` rather than a
 stranded top-left button in the list body; discovered updates are grouped by

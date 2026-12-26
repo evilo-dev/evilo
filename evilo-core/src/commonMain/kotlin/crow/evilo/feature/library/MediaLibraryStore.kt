@@ -9,6 +9,7 @@ import crow.evilo.network.ktor.PluginUrlPolicy
 import kotlin.jvm.JvmInline
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /** [publisherId] is the lowercase SHA-256 fingerprint of the verified publisher key. */
 data class MediaLibraryWorkKey(val sourceId: String, val mediaId: MediaId, val publisherId: String) {
@@ -166,6 +167,13 @@ data class MediaLibraryImportResult(
     val statsImported: Int = 0,
 )
 
+/** One filtered prefix and the optional exact matching total across the whole store. */
+data class LibraryMatchWindow<T>(val rows: List<T>, val total: Int? = null) {
+    init {
+        require(total == null || (total >= rows.size && total >= 0)) { "Invalid library match window." }
+    }
+}
+
 /** Writes return after commit. Flows observe committed state only; they do not start provider requests. */
 interface MediaLibraryStore {
     fun snapshot(key: MediaLibraryWorkKey): Flow<MediaLibraryWorkSnapshot?>
@@ -182,6 +190,48 @@ interface MediaLibraryStore {
     fun favoritesWindow(kind: MediaKind?, limit: Int): Flow<List<MediaLibraryFavorite>>
     fun historyWindow(kind: MediaKind?, limit: Int): Flow<List<MediaLibraryHistoryEntry>>
     fun updatesWindow(kind: MediaKind?, limit: Int): Flow<List<MediaLibraryUpdate>>
+
+    /** Search the complete persisted set, returning one prefix plus the exact matching total. */
+    fun favoritesWindowMatching(
+        kind: MediaKind?,
+        categoryId: Long?,
+        query: String,
+        limit: Int,
+    ): Flow<LibraryMatchWindow<MediaLibraryFavorite>> {
+        require(limit > 0)
+        val needle = query.trim()
+        return favoritesWindowInCategory(kind, categoryId, limit).map { rows ->
+            val matched = rows.filter { libraryWorkMatchesFilter(it.work, needle) }
+            LibraryMatchWindow(matched, matched.size)
+        }
+    }
+
+    fun bookmarksWindowMatching(kind: MediaKind, query: String, limit: Int): Flow<LibraryMatchWindow<MediaLibraryBookmark>> {
+        require(limit > 0)
+        val needle = query.trim()
+        return bookmarksWindow(kind, limit).map { rows ->
+            val matched = rows.filter { libraryBookmarkMatchesFilter(it, needle) }
+            LibraryMatchWindow(matched, matched.size)
+        }
+    }
+
+    fun historyWindowMatching(kind: MediaKind?, query: String, limit: Int): Flow<LibraryMatchWindow<MediaLibraryHistoryEntry>> {
+        require(limit > 0)
+        val needle = query.trim()
+        return historyWindow(kind, limit).map { rows ->
+            val matched = rows.filter { libraryWorkMatchesFilter(it.work, needle) }
+            LibraryMatchWindow(matched, matched.size)
+        }
+    }
+
+    fun updatesWindowMatching(kind: MediaKind?, query: String, limit: Int): Flow<LibraryMatchWindow<MediaLibraryUpdate>> {
+        require(limit > 0)
+        val needle = query.trim()
+        return updatesWindow(kind, limit).map { rows ->
+            val matched = rows.filter { libraryUpdateMatchesFilter(it, needle) }
+            LibraryMatchWindow(matched, matched.size)
+        }
+    }
 
     /** Capture the current favorite generations once at the start of a manual check. */
     suspend fun favoritesForRefresh(): List<MediaLibraryFavorite>

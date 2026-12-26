@@ -99,14 +99,15 @@ import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.pageFooterState
 import crow.evilo.ui.PageFooterState
+import crow.evilo.ui.rememberMatchWindowQuery
 import crow.evilo.ui.rememberWindowPaging
-import crow.evilo.ui.rememberWindowQuery
 import crow.evilo.ui.WindowPage
 import crow.evilo.ui.WindowQuery
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -168,28 +169,14 @@ internal fun historyVideoCaption(position: MediaLibraryPosition, completedLabel:
     return formatVideoTime(positionMs) + duration
 }
 
-internal fun matchesLibraryFilter(work: MediaLibraryWorkSnapshot, rawQuery: String): Boolean {
-    val needle = rawQuery.trim()
-    if (needle.isEmpty()) return true
-    return work.title.contains(needle, ignoreCase = true) ||
-        work.authors.any { it.contains(needle, ignoreCase = true) }
-}
+internal fun matchesLibraryFilter(work: MediaLibraryWorkSnapshot, rawQuery: String): Boolean =
+    libraryWorkMatchesFilter(work, rawQuery)
 
-internal fun matchesBookmarkFilter(entry: MediaLibraryBookmark, rawQuery: String): Boolean {
-    val needle = rawQuery.trim()
-    if (needle.isEmpty()) return true
-    return matchesLibraryFilter(entry.work, needle) ||
-        entry.chapter.title.contains(needle, ignoreCase = true) ||
-        entry.chapter.id.contains(needle, ignoreCase = true)
-}
+internal fun matchesBookmarkFilter(entry: MediaLibraryBookmark, rawQuery: String): Boolean =
+    libraryBookmarkMatchesFilter(entry, rawQuery)
 
-internal fun matchesUpdateFilter(entry: MediaLibraryUpdate, rawQuery: String): Boolean {
-    val needle = rawQuery.trim()
-    if (needle.isEmpty()) return true
-    return matchesLibraryFilter(entry.work, needle) ||
-        entry.chapter.title.contains(needle, ignoreCase = true) ||
-        entry.chapter.id.contains(needle, ignoreCase = true)
-}
+internal fun matchesUpdateFilter(entry: MediaLibraryUpdate, rawQuery: String): Boolean =
+    libraryUpdateMatchesFilter(entry, rawQuery)
 
 @Composable
 private fun MyHistory(
@@ -199,17 +186,17 @@ private fun MyHistory(
     enabled: Boolean,
     modifier: Modifier,
 ) {
-    val paging = rememberWindowPaging()
-    val query = rememberWindowQuery(library, kind, paging) { limit ->
-        library.historyWindow(kind, limit)
-    }
     var filterQuery by rememberSaveable(kind) { mutableStateOf("") }
-    val rows = query.page?.rows.orEmpty()
-    val filteredRows = remember(rows, filterQuery) {
-        if (filterQuery.isBlank()) rows else rows.filter { matchesLibraryFilter(it.work, filterQuery) }
+    val needle = filterQuery.trim()
+    val paging = rememberWindowPaging()
+    val query = rememberMatchWindowQuery(library, kind to needle, paging) { limit ->
+        if (needle.isEmpty()) library.historyWindow(kind, limit).map { LibraryMatchWindow(it) }
+        else library.historyWindowMatching(kind, needle, limit)
     }
+    val rows = query.page?.rows.orEmpty()
+    val totalCount = query.total ?: rows.size
     val zone = TimeZone.currentSystemDefault()
-    val groups = remember(filteredRows, zone) { filteredRows.groupBy { it.readAtEpochMillis.libraryDay(zone) } }
+    val groups = remember(rows, zone) { rows.groupBy { it.readAtEpochMillis.libraryDay(zone) } }
     val removal = remember(library) { MyRemovalState() }
     MyLibraryList(modifier, paging.list, query.initialLoad, enabled, removal) {
         if (rows.isNotEmpty() || filterQuery.isNotEmpty()) item("history-filter") {
@@ -224,13 +211,10 @@ private fun MyHistory(
         }
         if (rows.isNotEmpty()) item("history-controls") {
             val colors = MaterialTheme.colorScheme
-            val filtering = filterQuery.isNotBlank()
             EviloSectionHeader(
                 title = stringResource(Res.string.my_history_section_title),
-                subtitle = if (filtering) {
-                    stringResource(Res.string.library_filter_count, filteredRows.size, rows.size)
-                } else null,
-                count = (if (filtering) filteredRows.size else rows.size).toString(),
+                subtitle = null,
+                count = totalCount.toString(),
                 trailing = {
                     FilledTonalButton(
                         onClick = { removal.request = MyRemoval.ClearHistory(kind) },
@@ -250,18 +234,20 @@ private fun MyHistory(
             )
         }
         if (rows.isEmpty() && !query.loading && !query.failed) item("history-empty") {
-            EviloEmptyState(EviloIcons.History,
-                stringResource(if (kind in ReadingKinds) Res.string.my_history_empty else Res.string.my_video_history_empty),
-                stringResource(if (kind in ReadingKinds) Res.string.my_history_empty_description else Res.string.my_video_history_description))
-        } else if (rows.isNotEmpty() && filteredRows.isEmpty()) item("history-filter-empty") {
-            EviloEmptyState(
-                icon = EviloIcons.Search,
-                title = stringResource(Res.string.library_filter_empty_title),
-                description = stringResource(Res.string.library_filter_empty_description, filterQuery.trim()),
-            ) {
-                OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
-                    Text(stringResource(Res.string.home_clear_filters))
+            if (filterQuery.isNotBlank()) {
+                EviloEmptyState(
+                    icon = EviloIcons.Search,
+                    title = stringResource(Res.string.library_filter_empty_title),
+                    description = stringResource(Res.string.library_filter_empty_description, filterQuery.trim()),
+                ) {
+                    OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
+                        Text(stringResource(Res.string.home_clear_filters))
+                    }
                 }
+            } else {
+                EviloEmptyState(EviloIcons.History,
+                    stringResource(if (kind in ReadingKinds) Res.string.my_history_empty else Res.string.my_video_history_empty),
+                    stringResource(if (kind in ReadingKinds) Res.string.my_history_empty_description else Res.string.my_video_history_description))
             }
         }
         groups.forEach { (day, entries) ->
@@ -354,13 +340,15 @@ private fun MyFavoriteWorks(
     var assignCategoriesWork by remember { mutableStateOf<MediaLibraryWorkSnapshot?>(null) }
 
     val paging = rememberWindowPaging()
-    val query = rememberWindowQuery(library, kind to effectiveCategoryId, paging) { limit ->
-        library.favoritesWindowInCategory(kind, effectiveCategoryId, limit)
+    val needle = filterQuery.trim()
+    val query = rememberMatchWindowQuery(library, Triple(kind, effectiveCategoryId, needle), paging) { limit ->
+        if (needle.isEmpty()) {
+            library.favoritesWindowInCategory(kind, effectiveCategoryId, limit).map { LibraryMatchWindow(it) }
+        } else {
+            library.favoritesWindowMatching(kind, effectiveCategoryId, needle, limit)
+        }
     }
     val rows = query.page?.rows.orEmpty()
-    val filteredRows = remember(rows, filterQuery) {
-        if (filterQuery.isBlank()) rows else rows.filter { matchesLibraryFilter(it.work, filterQuery) }
-    }
     val removal = remember(library) { MyRemovalState() }
     Column(modifier.fillMaxSize()) {
         MyCategoryChips(
@@ -381,15 +369,19 @@ private fun MyFavoriteWorks(
                     showHistory = false,
                 )
             }
-            if (filterQuery.isNotBlank() && rows.isNotEmpty()) {
-                item("favorites-filter-count") {
-                    MyCaption(stringResource(Res.string.library_filter_count, filteredRows.size, rows.size))
-                }
-            } else {
-                myCount("favorites", query.page)
-            }
+            myCount("favorites", query.page, query.total)
             if (rows.isEmpty() && !query.loading && !query.failed) item("favorites-empty") {
-                if (selectedCategory != null) {
+                if (filterQuery.isNotBlank()) {
+                    EviloEmptyState(
+                        icon = EviloIcons.Search,
+                        title = stringResource(Res.string.library_filter_empty_title),
+                        description = stringResource(Res.string.library_filter_empty_description, filterQuery.trim()),
+                    ) {
+                        OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
+                            Text(stringResource(Res.string.home_clear_filters))
+                        }
+                    }
+                } else if (selectedCategory != null) {
                     EviloEmptyState(
                         icon = EviloIcons.Folder,
                         title = stringResource(Res.string.category_empty_title, selectedCategory.name),
@@ -404,18 +396,8 @@ private fun MyFavoriteWorks(
                         stringResource(if (shelf) Res.string.my_shelf_empty else Res.string.my_favorites_empty),
                         stringResource(Res.string.my_favorites_empty_description))
                 }
-            } else if (rows.isNotEmpty() && filteredRows.isEmpty()) item("favorites-filter-empty") {
-                EviloEmptyState(
-                    icon = EviloIcons.Search,
-                    title = stringResource(Res.string.library_filter_empty_title),
-                    description = stringResource(Res.string.library_filter_empty_description, filterQuery.trim()),
-                ) {
-                    OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
-                        Text(stringResource(Res.string.home_clear_filters))
-                    }
-                }
             }
-            items(filteredRows, key = { "favorite:${it.work.key.savedKey()}" }) { entry ->
+            items(rows, key = { "favorite:${it.work.key.savedKey()}" }) { entry ->
                 MyFavoriteRow(
                     library = library,
                     work = entry.work,
@@ -496,15 +478,14 @@ internal fun MyChapterBookmarks(
     enabled: Boolean,
     modifier: Modifier,
 ) {
-    val paging = rememberWindowPaging()
-    val query = rememberWindowQuery(library, kind, paging) { limit ->
-        library.bookmarksWindow(kind, limit)
-    }
     var filterQuery by rememberSaveable(kind) { mutableStateOf("") }
-    val rows = query.page?.rows.orEmpty()
-    val filteredRows = remember(rows, filterQuery) {
-        if (filterQuery.isBlank()) rows else rows.filter { matchesBookmarkFilter(it, filterQuery) }
+    val needle = filterQuery.trim()
+    val paging = rememberWindowPaging()
+    val query = rememberMatchWindowQuery(library, kind to needle, paging) { limit ->
+        if (needle.isEmpty()) library.bookmarksWindow(kind, limit).map { LibraryMatchWindow(it) }
+        else library.bookmarksWindowMatching(kind, needle, limit)
     }
+    val rows = query.page?.rows.orEmpty()
     val removal = remember(library) { MyRemovalState() }
     MyLibraryList(modifier, paging.list, query.initialLoad, enabled, removal) {
         if (rows.isNotEmpty() || filterQuery.isNotEmpty()) item("bookmarks-filter") {
@@ -517,26 +498,24 @@ internal fun MyChapterBookmarks(
                 showHistory = false,
             )
         }
-        if (filterQuery.isNotBlank() && rows.isNotEmpty()) item("bookmarks-filter-count") {
-            MyCaption(stringResource(Res.string.library_filter_count, filteredRows.size, rows.size))
-        } else {
-            myCount("bookmarks", query.page)
-        }
+        myCount("bookmarks", query.page, query.total)
         if (rows.isEmpty() && !query.loading && !query.failed) item("bookmarks-empty") {
-            EviloEmptyState(EviloIcons.Bookmark, stringResource(Res.string.my_chapter_bookmarks_empty),
-                stringResource(Res.string.my_chapter_bookmarks_hint))
-        } else if (rows.isNotEmpty() && filteredRows.isEmpty()) item("bookmarks-filter-empty") {
-            EviloEmptyState(
-                icon = EviloIcons.Search,
-                title = stringResource(Res.string.library_filter_empty_title),
-                description = stringResource(Res.string.library_filter_empty_description, filterQuery.trim()),
-            ) {
-                OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
-                    Text(stringResource(Res.string.home_clear_filters))
+            if (filterQuery.isNotBlank()) {
+                EviloEmptyState(
+                    icon = EviloIcons.Search,
+                    title = stringResource(Res.string.library_filter_empty_title),
+                    description = stringResource(Res.string.library_filter_empty_description, filterQuery.trim()),
+                ) {
+                    OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
+                        Text(stringResource(Res.string.home_clear_filters))
+                    }
                 }
+            } else {
+                EviloEmptyState(EviloIcons.Bookmark, stringResource(Res.string.my_chapter_bookmarks_empty),
+                    stringResource(Res.string.my_chapter_bookmarks_hint))
             }
         }
-        items(filteredRows, key = { "bookmark:${it.work.key.savedKey()}:${it.chapter.id}" }) { entry ->
+        items(rows, key = { "bookmark:${it.work.key.savedKey()}:${it.chapter.id}" }) { entry ->
             val chapterTitle = entry.displayChapterTitle()
             MyWorkCard(entry.work, onClick = { onOpen(entry.work, MediaLibraryOpenTarget.Chapter(entry.chapter.id)) },
                 actionLabel = stringResource(Res.string.my_chapter_bookmark_open), enabled = enabled,
@@ -561,17 +540,16 @@ private fun MyUpdates(
     enabled: Boolean,
     modifier: Modifier,
 ) {
-    val paging = rememberWindowPaging()
-    val query = rememberWindowQuery(library, kind, paging) { limit ->
-        library.updatesWindow(kind, limit)
-    }
     var filterQuery by rememberSaveable(kind) { mutableStateOf("") }
-    val rows = query.page?.rows.orEmpty()
-    val filteredRows = remember(rows, filterQuery) {
-        if (filterQuery.isBlank()) rows else rows.filter { matchesUpdateFilter(it, filterQuery) }
+    val needle = filterQuery.trim()
+    val paging = rememberWindowPaging()
+    val query = rememberMatchWindowQuery(library, kind to needle, paging) { limit ->
+        if (needle.isEmpty()) library.updatesWindow(kind, limit).map { LibraryMatchWindow(it) }
+        else library.updatesWindowMatching(kind, needle, limit)
     }
+    val rows = query.page?.rows.orEmpty()
     val zone = TimeZone.currentSystemDefault()
-    val groups = remember(filteredRows, zone) { filteredRows.groupBy { it.discoveredAtEpochMillis.libraryDay(zone) } }
+    val groups = remember(rows, zone) { rows.groupBy { it.discoveredAtEpochMillis.libraryDay(zone) } }
     var showFailures by rememberSaveable { mutableStateOf(false) }
     val hasStatusBanner = refresh.running || refresh.otherCheckRunning ||
         refresh.newChapterCount != null || refresh.failureCount != null ||
@@ -603,37 +581,35 @@ private fun MyUpdates(
                     showHistory = false,
                 )
             }
-            if (filterQuery.isNotBlank() && rows.isNotEmpty()) item("updates-filter-count") {
-                MyCaption(stringResource(Res.string.library_filter_count, filteredRows.size, rows.size))
-            } else {
-                myCount("updates", query.page)
-            }
+            myCount("updates", query.page, query.total)
             if (rows.isEmpty() && !query.loading && !query.failed && !refresh.running) item("updates-empty") {
-                EviloEmptyState(
-                    icon = EviloIcons.Updates,
-                    title = stringResource(Res.string.my_updates_empty),
-                    description = stringResource(Res.string.my_updates_empty_description),
-                    action = {
-                        if (onRefresh != null) {
-                            FilledTonalButton(
-                                onClick = onRefresh,
-                                enabled = enabled && !refresh.otherCheckRunning,
-                            ) {
-                                Icon(EviloIcons.Refresh, null, Modifier.size(EviloLayout.InlineIconSize))
-                                Text(stringResource(Res.string.my_updates_refresh), Modifier.padding(start = EviloSpacing.Small))
-                            }
+                if (filterQuery.isNotBlank()) {
+                    EviloEmptyState(
+                        icon = EviloIcons.Search,
+                        title = stringResource(Res.string.library_filter_empty_title),
+                        description = stringResource(Res.string.library_filter_empty_description, filterQuery.trim()),
+                    ) {
+                        OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
+                            Text(stringResource(Res.string.home_clear_filters))
                         }
-                    },
-                )
-            } else if (rows.isNotEmpty() && filteredRows.isEmpty()) item("updates-filter-empty") {
-                EviloEmptyState(
-                    icon = EviloIcons.Search,
-                    title = stringResource(Res.string.library_filter_empty_title),
-                    description = stringResource(Res.string.library_filter_empty_description, filterQuery.trim()),
-                ) {
-                    OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
-                        Text(stringResource(Res.string.home_clear_filters))
                     }
+                } else {
+                    EviloEmptyState(
+                        icon = EviloIcons.Updates,
+                        title = stringResource(Res.string.my_updates_empty),
+                        description = stringResource(Res.string.my_updates_empty_description),
+                        action = {
+                            if (onRefresh != null) {
+                            FilledTonalButton(
+                                    onClick = onRefresh,
+                                    enabled = enabled && !refresh.otherCheckRunning,
+                                ) {
+                                    Icon(EviloIcons.Refresh, null, Modifier.size(EviloLayout.InlineIconSize))
+                                    Text(stringResource(Res.string.my_updates_refresh), Modifier.padding(start = EviloSpacing.Small))
+                                }
+                            }
+                        },
+                    )
                 }
             }
             groups.forEach { (day, entries) ->
@@ -843,9 +819,9 @@ private fun MyLibraryList(
     }
 }
 
-private fun LazyListScope.myCount(id: String, page: WindowPage<*>?) {
+private fun LazyListScope.myCount(id: String, page: WindowPage<*>?, total: Int? = null) {
     if (page != null && page.rows.isNotEmpty()) item("$id-count") {
-        EviloCountBadge(page.rows.size.toString())
+        EviloCountBadge((total ?: page.rows.size).toString())
     }
 }
 
