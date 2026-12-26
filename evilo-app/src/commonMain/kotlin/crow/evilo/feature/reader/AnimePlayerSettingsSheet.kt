@@ -1,7 +1,10 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,31 +16,28 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaStream
@@ -45,12 +45,13 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSheetAppearance
+import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.eviloSheetProperties
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloDarkTheme
 import org.jetbrains.compose.resources.stringResource
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun AnimePlayerSettingsSheet(
     controller: AnimeVideoController,
@@ -93,23 +94,33 @@ internal fun AnimePlayerSettingsSheet(
             ) {
                 val canResetPlayback = kotlin.math.abs(controller.playbackSpeed - 1.0f) >= 0.01f ||
                     controller.scaleMode != VideoScaleMode.FIT
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.anime_player_settings),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    TextButton(
-                        enabled = canResetPlayback,
-                        onClick = {
-                            controller.setSpeed(1.0f)
-                            controller.setScaleMode(VideoScaleMode.FIT)
-                        },
-                    ) {
-                        Text(stringResource(Res.string.settings_plan_reader_reset_defaults))
+                val resetLabel = stringResource(Res.string.settings_plan_reader_reset_defaults)
+                val resetPlayback: () -> Unit = {
+                    controller.setSpeed(1.0f)
+                    controller.setScaleMode(VideoScaleMode.FIT)
+                }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val stacked = maxWidth < 420.dp || LocalDensity.current.fontScale > 1.3f
+                    if (stacked) {
+                        Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                            Text(
+                                text = stringResource(Res.string.anime_player_settings),
+                                style = MaterialTheme.typography.titleLarge,
+                            )
+                            TextButton(enabled = canResetPlayback, onClick = resetPlayback) { Text(resetLabel) }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.anime_player_settings),
+                                style = MaterialTheme.typography.titleLarge,
+                            )
+                            TextButton(enabled = canResetPlayback, onClick = resetPlayback) { Text(resetLabel) }
+                        }
                     }
                 }
 
@@ -134,13 +145,10 @@ internal fun AnimePlayerSettingsSheet(
                         ) {
                             speeds.forEach { speed ->
                                 val selected = kotlin.math.abs(controller.playbackSpeed - speed) < 0.01f
-                                FilterChip(
+                                AnimeChoicePill(
+                                    label = "${speed}x",
                                     selected = selected,
                                     onClick = { controller.setSpeed(speed) },
-                                    label = { Text("${speed}x") },
-                                    leadingIcon = if (selected) {
-                                        { Icon(EviloIcons.Check, null, Modifier.size(EviloLayout.InlineIconSize)) }
-                                    } else null,
                                 )
                             }
                         }
@@ -156,18 +164,13 @@ internal fun AnimePlayerSettingsSheet(
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            scaleOptions.forEachIndexed { idx, (mode, labelRes) ->
-                                SegmentedButton(
-                                    selected = controller.scaleMode == mode,
-                                    onClick = { controller.setScaleMode(mode) },
-                                    shape = SegmentedButtonDefaults.itemShape(idx, scaleOptions.size),
-                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                ) {
-                                    Text(stringResource(labelRes), textAlign = TextAlign.Center)
-                                }
-                            }
-                        }
+                        EviloSingleChoice(
+                            title = stringResource(Res.string.anime_video_scale),
+                            current = controller.scaleMode,
+                            choices = scaleOptions.map { (mode, labelRes) -> mode to stringResource(labelRes) },
+                            enabled = true,
+                            onSelect = { controller.setScaleMode(it) },
+                        )
                     }
                 }
 
@@ -192,14 +195,10 @@ internal fun AnimePlayerSettingsSheet(
                                 modifier = Modifier.fillMaxWidth().selectableGroup(),
                             ) {
                                 streams.forEachIndexed { idx, stream ->
-                                    val selected = idx == activeStreamIndex
-                                    FilterChip(
-                                        selected = selected,
+                                    AnimeChoicePill(
+                                        label = stream.title,
+                                        selected = idx == activeStreamIndex,
                                         onClick = { onSelectStream(idx) },
-                                        label = { Text(stream.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                        leadingIcon = if (selected) {
-                                            { Icon(EviloIcons.Check, null, Modifier.size(EviloLayout.InlineIconSize)) }
-                                        } else null,
                                     )
                                 }
                             }
@@ -271,6 +270,49 @@ internal fun AnimePlayerSettingsSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AnimeChoicePill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val container by animateColorAsState(
+        if (selected) colors.secondaryContainer else colors.surface,
+        EviloMotion.componentSpec(),
+        label = "anime-choice-container",
+    )
+    val content by animateColorAsState(
+        if (selected) colors.onSecondaryContainer else colors.onSurface,
+        EviloMotion.componentSpec(),
+        label = "anime-choice-content",
+    )
+    val borderColor by animateColorAsState(
+        if (selected) colors.primary else colors.outlineVariant,
+        EviloMotion.componentSpec(),
+        label = "anime-choice-border",
+    )
+    Surface(
+        modifier = modifier.heightIn(min = 40.dp).selectable(
+            selected = selected,
+            role = Role.RadioButton,
+            onClick = onClick,
+        ),
+        shape = CircleShape,
+        color = container,
+        contentColor = content,
+        border = BorderStroke(EviloLayout.BorderWidth, borderColor),
+    ) {
+        Row(
+            modifier = Modifier.heightIn(min = 40.dp).padding(horizontal = EviloSpacing.Medium),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
