@@ -447,6 +447,8 @@ still requires approval.
   become full-width radio rows with complete labels and the same minimum height,
   calculated from the tallest label. Both forms expose single-choice semantics,
   retain selection while disabled, and ignore a repeated tap on the current value.
+  Selected fill, label and outline colors (including disabled changes) interpolate
+  over the 220ms component transition instead of snapping.
   Background, spread, layout, fit, crop and platform-orientation controls share this
   primitive; direction retains its existing dropdown. The H5 reference demonstrates
   the same component using native radios, content-aware sizing, visible keyboard
@@ -548,7 +550,11 @@ still requires approval.
   Source Settings app-bar action, not a media-type selector. Its All plugins /
   Installed scope uses the connected `EviloSingleChoice` segmented control:
   beside search from the 600dp rail breakpoint, full-width beneath it on
-  compact widths, and radio rows when large text cannot fit the segments. Media catalog, search, and compact details
+  compact widths, and radio rows when large text cannot fit the segments. Switching
+  scope keeps the search field and segmented control mounted: catalog entries and
+  load/empty/failure states animate in place through `animateItem`, while the result
+  count row (with `EviloChangingText`) and hidden-NSFW notice expand and collapse
+  through `EviloBarTransition` instead of crossfading the whole screen. Media catalog, search, and compact details
   supply the shared bar's title and actions; full-width details, the reader, and
   fullscreen cover preview draw their own controls. The ordinary bar paints the
   status inset with `surface` and casts a 3dp shadow.
@@ -821,10 +827,12 @@ still requires approval.
   to 1 and the outgoing receding from 1 to 0.95 over 500ms with `(0.55, 0.55, 0, 1)`,
   and both fading over 300ms with `(0.4, 0.4, 0.17, 0.9)`. Back reverses the slide;
   RTL mirrors it. The AppBar stays mounted and morphs its own title. In-screen content
-  swaps (root destinations of the same type, catalog filters, loading states) keep the
+  swaps (root destinations of the same type, loading states, favorites sections) keep the
   local 380ms slide: the incoming content travels 56dp and the outgoing 28dp in the
   opposite direction, the incoming opacity changes over 200ms after 32ms, and the
-  outgoing over 150ms after 48ms. Changes between root destinations of the same
+  outgoing over 150ms after 48ms. Filter and scope switches are not whole-screen swaps:
+  their controls stay mounted, list items and state entries animate in place, and
+  appearing count/notice rows reveal through the shared bar transition. Changes between root destinations of the same
   type use their visible slot order. Type changes use a 220ms fade without a slide.
   The bar's title follows the committed page. Back commits navigation immediately
   and retargets the ordinary body transition; it never waits for animation idle.

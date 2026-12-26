@@ -23,7 +23,7 @@
 
 ## 4. Buttons, Segmented Controls & Filter Chips
 - **Hierarchy**: Primary (`primary` / `onPrimary`), Tonal (`secondaryContainer` / `onSecondaryContainer`), Outlined (`outline` stroke), Text, Destructive (`errorContainer` / `onErrorContainer`), and `48dp` rounded-square IconButton (`16dp` radius).
-- **Segmented Controls & Filter Chips**: Pill-shaped single-choice rows (`40–48dp` touch targets) and MD3 `FilterChip` with animated leading check.
+- **Segmented Controls & Filter Chips**: `EviloSingleChoice` renders equal-width pill segments when every label fits and full-width radio rows otherwise, matching H5 `.ev-seg` / `.ev-choice-options`. Selected fill (`secondaryContainer`), label and outline colors interpolate over the `220ms` component transition; MD3 `FilterChip` animates its leading check. Scope/filter switches keep their search field and segmented control mounted — animate catalog items in place and reveal count or notice rows instead of crossfading the screen.
 
 ## 5. MD3 Expressive Sliders & Color Sliders (`AppearanceColorPicker.kt`, `ReaderProgressScrubber.kt`, `AnimeStreamPlayer.kt`)
 - Thick rounded pill track (`16–20dp` tall, pill outer ends, `4dp` inner corners facing the thumb), separated from the handle by a `6dp` gap on each side.

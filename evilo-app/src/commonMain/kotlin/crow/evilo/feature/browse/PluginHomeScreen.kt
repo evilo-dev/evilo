@@ -795,13 +795,11 @@ private fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, disp
                         enabled = enabled,
                         onClear = { dispatch(PluginHomeIntent.SelectBrowseSource(null)) },
                     )
-                    if (state.browse.hiddenNsfw > 0) {
-                        HiddenPluginsNotice(
-                            count = state.browse.hiddenNsfw,
-                            enabled = enabled,
-                            onAdjust = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) },
-                        )
-                    }
+                    AnimatedHiddenPluginsNotice(
+                        count = state.browse.hiddenNsfw,
+                        enabled = enabled,
+                        onAdjust = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) },
+                    )
                 }
             }
             if (state.browse.count > 0) item(key = "installed-heading", span = { GridItemSpan(maxLineSpan) }) {
@@ -964,6 +962,8 @@ private fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages, 
                     count = projection.hiddenNsfw,
                     enabled = LocalEviloPageActive.current,
                     onAdjust = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) },
+                    modifier = Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
                 )
             }
             projection.groups.forEach { group ->

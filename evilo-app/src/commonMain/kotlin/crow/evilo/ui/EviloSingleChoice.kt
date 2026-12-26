@@ -59,13 +59,47 @@ internal fun <T> EviloSingleChoice(
         }
         val requiredWidth = with(density) { widestLabel.toDp() } + horizontalPadding * 2 + EviloLayout.BorderWidth * 2
         if (requiredWidth <= maxWidth / choices.size) {
+            val scheme = MaterialTheme.colorScheme
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 choices.forEachIndexed { index, (value, label) ->
+                    val selected = current == value
+                    // SegmentedButton reads one static color for its state; feed every slot the
+                    // same animated value so the selected fill, label and outline ease instead of snapping.
+                    val containerColor by animateColorAsState(
+                        if (selected) scheme.secondaryContainer else scheme.secondaryContainer.copy(alpha = 0f),
+                        EviloMotion.componentSpec(), label = "single-choice-segment-container",
+                    )
+                    val contentColor by animateColorAsState(
+                        when {
+                            !enabled -> scheme.onSurface.copy(alpha = 0.38f)
+                            selected -> scheme.onSecondaryContainer
+                            else -> scheme.onSurface
+                        },
+                        EviloMotion.componentSpec(), label = "single-choice-segment-content",
+                    )
+                    val borderColor by animateColorAsState(
+                        if (enabled) scheme.outline else scheme.outline.copy(alpha = 0.12f),
+                        EviloMotion.componentSpec(), label = "single-choice-segment-border",
+                    )
                     SegmentedButton(
-                        selected = current == value,
+                        selected = selected,
                         onClick = { if (enabled && current != value) onSelect(value) },
                         enabled = enabled,
                         shape = SegmentedButtonDefaults.itemShape(index, choices.size),
+                        colors = SegmentedButtonDefaults.colors(
+                            activeContainerColor = containerColor,
+                            activeContentColor = contentColor,
+                            activeBorderColor = borderColor,
+                            inactiveContainerColor = containerColor,
+                            inactiveContentColor = contentColor,
+                            inactiveBorderColor = borderColor,
+                            disabledActiveContainerColor = containerColor,
+                            disabledActiveContentColor = contentColor,
+                            disabledActiveBorderColor = borderColor,
+                            disabledInactiveContainerColor = containerColor,
+                            disabledInactiveContentColor = contentColor,
+                            disabledInactiveBorderColor = borderColor,
+                        ),
                         contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
                         // A check appearing beside a long label changes its available width and alignment.
                         icon = {},

@@ -37,7 +37,8 @@ import crow.evilo.app.EviloImages
 import crow.evilo.app.resources.*
 import crow.evilo.plugin.catalog.CatalogSnapshot
 import crow.evilo.plugin.catalog.SourceCheckState
-import crow.evilo.ui.EviloContentTransition
+import crow.evilo.ui.EviloBarTransition
+import crow.evilo.ui.EviloChangingText
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
@@ -51,8 +52,10 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun SourceCatalogScreen(state: PluginHomeState, id: String, images: EviloImages, dispatch: (PluginHomeIntent) -> Unit) {
-    EviloContentTransition(state, Modifier.fillMaxSize(), contentKey = { it.sourceFilters[id] ?: CatalogFilter.ALL },
-        label = "source-catalog-filter") { displayed -> SourceCatalogContent(displayed, id, images, dispatch) }
+    // Filtering keeps the search field, segmented control, and notices mounted; only
+    // the catalog content and state items animate. A whole-screen content swap would
+    // crossfade the controls the user just interacted with.
+    SourceCatalogContent(state, id, images, dispatch)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -109,6 +112,8 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                         EviloSingleChoice(filterTitle, currentFilter, filterLabels, pageActive,
                             { dispatch(PluginHomeIntent.FilterSource(id, it)) }, modifier)
                     }
+                    var resultCount by remember { mutableStateOf(projection.entries.size) }
+                    if (projection.entries.isNotEmpty()) resultCount = projection.entries.size
                     Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
                         if (filtersInline) {
                             Row(Modifier.fillMaxWidth(),
@@ -125,21 +130,22 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                                 historyScope = crow.evilo.search.SearchHistoryScope.SourceCatalog(id))
                             filterControl(Modifier.fillMaxWidth())
                         }
-                        if (activeFilter && projection.entries.isNotEmpty()) {
+                        EviloBarTransition(visible = activeFilter && projection.entries.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text(
-                                    stringResource(Res.string.home_result_count, projection.entries.size),
-                                    style = MaterialTheme.typography.labelMedium,
+                                EviloChangingText(
+                                    stringResource(Res.string.home_result_count, resultCount),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium,
                                 )
                                 TextButton(onClick = {
                                     dispatch(PluginHomeIntent.SearchSource(id, ""))
                                     dispatch(PluginHomeIntent.FilterSource(id, CatalogFilter.ALL))
-                                }) {
+                                }, enabled = pageActive) {
                                     Text(stringResource(Res.string.home_clear_filters))
                                 }
                             }
@@ -157,33 +163,37 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                                 Text(stringResource(Res.string.source_enable))
                             }
                         }
-                        if (projection.hiddenNsfw > 0) {
-                            HiddenPluginsNotice(
-                                count = projection.hiddenNsfw,
-                                enabled = LocalEviloPageActive.current,
-                                onAdjust = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) },
-                            )
-                        }
+                        AnimatedHiddenPluginsNotice(
+                            count = projection.hiddenNsfw,
+                            enabled = pageActive,
+                            onAdjust = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) },
+                        )
                     }
                 }
                 val visiblePresentation = if (checking && projection.entries.isEmpty() && error == null)
                     SourceCatalogPresentation.LOADING else presentation
                 when (visiblePresentation) {
                     SourceCatalogPresentation.LOADING -> if (!showPullProgress) item(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
-                        Box(Modifier.fillMaxWidth().padding(EviloSpacing.ExtraLarge), contentAlignment = Alignment.Center) {
+                        Box(Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                            placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())
+                            .fillMaxWidth().padding(EviloSpacing.ExtraLarge), contentAlignment = Alignment.Center) {
                             SourceCheckIndicator(true)
                         }
                     }
                     SourceCatalogPresentation.FAILURE -> item(key = "failure", span = { GridItemSpan(maxLineSpan) }) {
+                        val motion = Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                            placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())
                         if (source.enabled) EviloRetryState(
                             stringResource(Res.string.source_check_failed), stringResource(Res.string.source_check_retry_hint),
-                            onRetry = { dispatch(PluginHomeIntent.RefreshSource(id)) })
+                            onRetry = { dispatch(PluginHomeIntent.RefreshSource(id)) }, modifier = motion)
                         else EviloEmptyState(EviloIcons.Link, stringResource(Res.string.source_check_failed),
-                            stringResource(Res.string.source_check_retry_hint), Modifier.fillMaxWidth()) {}
+                            stringResource(Res.string.source_check_retry_hint), Modifier.fillMaxWidth().then(motion)) {}
                     }
                     SourceCatalogPresentation.EMPTY -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                         EviloEmptyState(EviloIcons.Link, stringResource(Res.string.source_catalog_empty), stringResource(Res.string.source_catalog_empty_hint),
-                            Modifier.fillMaxWidth()) {
+                            Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                                placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())
+                                .fillMaxWidth()) {
                             if (activeFilter) {
                                 TextButton(onClick = {
                                     dispatch(PluginHomeIntent.SearchSource(id, ""))
