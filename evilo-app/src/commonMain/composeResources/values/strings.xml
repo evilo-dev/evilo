@@ -19,6 +19,7 @@
     <string name="home_installed_stat">%1$d installed</string>
     <string name="home_filter_all">All plugins</string>
     <string name="home_filter_installed">Installed</string>
+    <string name="source_filter_scope">Plugin filter scope</string>
     <string name="home_result_count">%1$d matching plugins</string>
     <string name="home_no_matches">No matching installed plugins</string>
     <string name="home_no_matches_description">Try another plugin name, source name or label, or clear the current filter.</string>

@@ -545,7 +545,10 @@ still requires approval.
   Plugin Management lists installed copies, checks their enabled sources for new
   releases through pull-to-refresh, and links to Plugin Sources. App bars do not
   carry duplicate refresh buttons. A source catalog uses pull-to-refresh and a
-  Source Settings app-bar action, not a media-type selector. Media catalog, search, and compact details
+  Source Settings app-bar action, not a media-type selector. Its All plugins /
+  Installed scope uses the connected `EviloSingleChoice` segmented control:
+  beside search from the 600dp rail breakpoint, full-width beneath it on
+  compact widths, and radio rows when large text cannot fit the segments. Media catalog, search, and compact details
   supply the shared bar's title and actions; full-width details, the reader, and
   fullscreen cover preview draw their own controls. The ordinary bar paints the
   status inset with `surface` and casts a 3dp shadow.

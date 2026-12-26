@@ -10,15 +10,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import crow.evilo.app.EviloImages
 import crow.evilo.app.resources.*
 import crow.evilo.plugin.catalog.CatalogSnapshot
@@ -44,6 +44,7 @@ import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloRetryState
 import crow.evilo.ui.EviloSearchField
+import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import org.jetbrains.compose.resources.stringResource
@@ -91,21 +92,38 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
         }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+            val filtersInline = maxWidth >= EviloLayout.RailBreakpoint
             val activeFilter = hasActiveCatalogFilter(state.sourceQueries[id], state.sourceFilters[id])
             LazyVerticalGrid(columns = GridCells.Adaptive(EviloLayout.PluginCardMinWidth), modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(padding), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
                 item(key = "filters", span = { GridItemSpan(maxLineSpan) }) {
+                    val currentFilter = state.sourceFilters[id] ?: CatalogFilter.ALL
+                    val filterLabels = CatalogFilter.entries.map { filter ->
+                        filter to stringResource(if (filter == CatalogFilter.ALL) Res.string.home_filter_all
+                        else Res.string.home_filter_installed)
+                    }
+                    val pageActive = LocalEviloPageActive.current
+                    val filterTitle = stringResource(Res.string.source_filter_scope)
+                    val filterControl: @Composable (Modifier) -> Unit = { modifier ->
+                        EviloSingleChoice(filterTitle, currentFilter, filterLabels, pageActive,
+                            { dispatch(PluginHomeIntent.FilterSource(id, it)) }, modifier)
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-                        EviloSearchField(state.sourceQueries[id].orEmpty(), { dispatch(PluginHomeIntent.SearchSource(id, it)) },
-                            stringResource(Res.string.browse_search_source), Modifier.fillMaxWidth(),
-                            historyScope = crow.evilo.search.SearchHistoryScope.SourceCatalog(id))
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                            CatalogFilter.entries.forEach { filter ->
-                                FilterChip(selected = (state.sourceFilters[id] ?: CatalogFilter.ALL) == filter,
-                                    onClick = { dispatch(PluginHomeIntent.FilterSource(id, filter)) },
-                                    label = { Text(stringResource(if (filter == CatalogFilter.ALL) Res.string.home_filter_all else Res.string.home_filter_installed)) })
+                        if (filtersInline) {
+                            Row(Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                EviloSearchField(state.sourceQueries[id].orEmpty(), { dispatch(PluginHomeIntent.SearchSource(id, it)) },
+                                    stringResource(Res.string.browse_search_source), Modifier.weight(1f),
+                                    historyScope = crow.evilo.search.SearchHistoryScope.SourceCatalog(id))
+                                filterControl(Modifier.width(248.dp))
                             }
+                        } else {
+                            EviloSearchField(state.sourceQueries[id].orEmpty(), { dispatch(PluginHomeIntent.SearchSource(id, it)) },
+                                stringResource(Res.string.browse_search_source), Modifier.fillMaxWidth(),
+                                historyScope = crow.evilo.search.SearchHistoryScope.SourceCatalog(id))
+                            filterControl(Modifier.fillMaxWidth())
                         }
                         if (activeFilter && projection.entries.isNotEmpty()) {
                             Row(
