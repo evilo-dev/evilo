@@ -8,17 +8,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -42,12 +38,13 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSettingContent
 import crow.evilo.ui.EviloSettingsGroup
 import crow.evilo.ui.EviloSheetAppearance
+import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloDarkTheme
 import crow.evilo.ui.eviloSheetProperties
 import org.jetbrains.compose.resources.stringResource
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, installationKey: String,
     onIntent: (CatalogDisplaySettingsIntent) -> Unit, onDismiss: () -> Unit, detailsOnly: Boolean = false,
@@ -102,12 +99,17 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                     if (!detailsOnly) {
                         EviloSettingsGroup(stringResource(Res.string.catalog_display_layout), color = EviloSheetAppearance.groupColor) {
                             CatalogSettingsChoices {
-                                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                    CatalogLayout.entries.forEach { layout ->
-                                        FilterChip(settings.layout == layout, { update(settings.copy(layout = layout)) }, enabled = enabled,
-                                            label = { Text(stringResource(if (layout == CatalogLayout.GRID) Res.string.catalog_display_grid else Res.string.catalog_display_list)) })
-                                    }
-                                }
+                                EviloSingleChoice(
+                                    title = stringResource(Res.string.catalog_display_layout),
+                                    current = settings.layout,
+                                    choices = CatalogLayout.entries.map { layout ->
+                                        layout to stringResource(if (layout == CatalogLayout.GRID) {
+                                            Res.string.catalog_display_grid
+                                        } else Res.string.catalog_display_list)
+                                    },
+                                    enabled = enabled,
+                                    onSelect = { update(settings.copy(layout = it)) },
+                                )
                             }
                             AnimatedVisibility(
                                 visible = settings.layout == CatalogLayout.GRID,
@@ -118,13 +120,15 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                                     HorizontalDivider(Modifier.padding(horizontal = EviloSpacing.Large), color = MaterialTheme.colorScheme.outlineVariant)
                                     CatalogSettingsChoices {
                                         Text(stringResource(Res.string.catalog_display_columns), style = MaterialTheme.typography.titleSmall)
-                                        FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                            listOf(2, 3).forEach { count ->
-                                                FilterChip(settings.columns == count, { update(settings.copy(columns = count)) },
-                                                    enabled = enabled && settings.layout == CatalogLayout.GRID,
-                                                    label = { Text(stringResource(Res.string.catalog_display_column_count, count)) })
-                                            }
-                                        }
+                                        EviloSingleChoice(
+                                            title = stringResource(Res.string.catalog_display_columns),
+                                            current = settings.columns,
+                                            choices = listOf(2, 3).map { count ->
+                                                count to stringResource(Res.string.catalog_display_column_count, count)
+                                            },
+                                            enabled = enabled && settings.layout == CatalogLayout.GRID,
+                                            onSelect = { update(settings.copy(columns = it)) },
+                                        )
                                     }
                                 }
                             }
@@ -133,13 +137,16 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                             CatalogSettingsChoices {
                                 Text(stringResource(Res.string.catalog_display_preload_hint), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                    listOf(0, 2, 4).forEach { count ->
-                                        FilterChip(settings.preloadCovers == count, { update(settings.copy(preloadCovers = count)) }, enabled = enabled,
-                                            label = { Text(if (count == 0) stringResource(Res.string.catalog_display_preload_off)
-                                                else stringResource(Res.string.catalog_display_preload_count, count)) })
-                                    }
-                                }
+                                EviloSingleChoice(
+                                    title = stringResource(Res.string.catalog_display_preload),
+                                    current = settings.preloadCovers,
+                                    choices = listOf(0, 2, 4).map { count ->
+                                        count to if (count == 0) stringResource(Res.string.catalog_display_preload_off)
+                                        else stringResource(Res.string.catalog_display_preload_count, count)
+                                    },
+                                    enabled = enabled,
+                                    onSelect = { update(settings.copy(preloadCovers = it)) },
+                                )
                             }
                         }
                     }
@@ -147,13 +154,17 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                         CatalogSettingsChoices {
                             Text(stringResource(Res.string.detail_settings_header_hint), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                DetailHeaderMode.entries.forEach { mode ->
-                                    FilterChip(settings.detailHeaderMode == mode, { update(settings.copy(detailHeaderMode = mode)) }, enabled = enabled,
-                                        label = { Text(stringResource(if (mode == DetailHeaderMode.FULL_WIDTH)
-                                            Res.string.detail_settings_full_width else Res.string.detail_settings_compact)) })
-                                }
-                            }
+                            EviloSingleChoice(
+                                title = stringResource(Res.string.detail_settings_header),
+                                current = settings.detailHeaderMode,
+                                choices = DetailHeaderMode.entries.map { mode ->
+                                    mode to stringResource(if (mode == DetailHeaderMode.FULL_WIDTH) {
+                                        Res.string.detail_settings_full_width
+                                    } else Res.string.detail_settings_compact)
+                                },
+                                enabled = enabled,
+                                onSelect = { update(settings.copy(detailHeaderMode = it)) },
+                            )
                         }
                     }
                 }

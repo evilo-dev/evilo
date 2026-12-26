@@ -11,10 +11,14 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.datastore.core.DataStore
 import crow.evilo.app.resources.*
 import crow.evilo.storage.EviloPreferences
@@ -194,6 +198,72 @@ class MediaCatalogSettingsSavingSceneTest {
         } finally { blank.close() }
     }
 
+    @Test
+    fun selectorGroupsUseRadioSegmentsAndIgnoreRepeatedSelection() = runTest {
+        for ((width, dark) in listOf(360 to false, 640 to true)) {
+            val fixture = Fixture(this, width = width, dark = dark)
+            try {
+                fixture.store.initialize()
+                settle(fixture.scene)
+                val radios = fixture.controls().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
+                assertEquals(9, radios.size, "Every catalog option group must use the shared single-choice control.")
+                assertEquals(10, fixture.controls().size)
+                assertTrue(fixture.grid().config.getOrNull(SemanticsProperties.Selected) == true)
+                assertTrue(fixture.list().config.getOrNull(SemanticsProperties.Selected) != true)
+                assertTrue(fixture.control("2 columns").config.getOrNull(SemanticsProperties.Selected) == true)
+                assertTrue(fixture.control("Off").config.getOrNull(SemanticsProperties.Selected) == true)
+                assertTrue(fixture.control("Full-width cover").config.getOrNull(SemanticsProperties.Selected) == true)
+                assertTrue(radios.all { it.boundsInRoot.height >= 48f - 1f })
+
+                tap(fixture.scene, fixture.grid())
+                settle(fixture.scene)
+                assertTrue(fixture.intents.isEmpty(), "Tapping the current choice must not write again.")
+                tap(fixture.scene, bringIntoView(fixture) { fixture.list() })
+                settle(fixture.scene)
+                assertTrue(fixture.store.state.value.saving)
+                fixture.data.gate.release.complete(Unit)
+                settle(fixture.scene)
+                assertEquals(listOf<CatalogDisplaySettingsIntent>(
+                    CatalogDisplaySettingsIntent.Update(KEY, CatalogDisplaySettings(layout = CatalogLayout.LIST)),
+                ), fixture.intents)
+                assertTrue(fixture.list().config.getOrNull(SemanticsProperties.Selected) == true)
+                fixture.assertControlsEnabled(true)
+                capture(fixture.scene, "catalog-selectors-$width-$dark")
+            } finally { fixture.close() }
+        }
+    }
+
+    @Test
+    fun largeTextSelectorsRemainReadableWithoutClipping() = runTest {
+        val fixture = Fixture(this, width = 360, fontScale = 2f)
+        try {
+            fixture.store.initialize()
+            settle(fixture.scene)
+            assertEquals(10, fixture.controls().size)
+            val labels = setOf("Grid", "List", "2 columns", "3 columns", "Off", "2 covers", "4 covers",
+                "Full-width cover", "Compact cover")
+            val layouts = fixture.textLayouts().filter { it.layoutInput.text.text in labels }
+            assertEquals(labels.size, layouts.size)
+            assertTrue(layouts.none { layout ->
+                layout.multiParagraph.didExceedMaxLines || layout.isLineEllipsized(0) ||
+                    (0 until layout.lineCount).any { line ->
+                        layout.getLineLeft(line) < -1f || layout.getLineRight(line) > layout.size.width + 1f
+                    }
+            }, "Shared selectors must keep every label readable at large text.")
+            val identities = fixture.controls().map { it.textIdentity() }
+            assertEquals(identities.size, identities.distinct().size)
+            for (identity in identities) {
+                val visible = bringIntoView(fixture) {
+                    fixture.controls().single { it.textIdentity() == identity }
+                }
+                assertTrue(visible.boundsInRoot.left >= 0f && visible.boundsInRoot.right <= 361f)
+                assertTrue(visible.boundsInRoot.height >= 47f,
+                    "Controls must keep 48dp touch height: $identity=${visible.boundsInRoot}")
+            }
+            capture(fixture.scene, "catalog-selectors-360-2x")
+        } finally { fixture.close() }
+    }
+
     private class WriteGate {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
@@ -218,7 +288,8 @@ class MediaCatalogSettingsSavingSceneTest {
         }
     }
     private class Fixture(scope: TestScope, width: Int = 360, dark: Boolean = false,
-        val detailsOnly: Boolean = false, val coverless: Boolean = false, installationKey: String = KEY) {
+        val detailsOnly: Boolean = false, val coverless: Boolean = false, installationKey: String = KEY,
+        fontScale: Float = 1f) {
         val data = GatedDataStore()
         val store = CatalogDisplaySettingsStore(EviloPreferencesRepository(data), scope)
         val intents = mutableListOf<CatalogDisplaySettingsIntent>()
@@ -238,7 +309,8 @@ class MediaCatalogSettingsSavingSceneTest {
             val retry = stringResource(Res.string.source_retry)
             val noCover = stringResource(Res.string.catalog_display_coverless_note)
             SideEffect { gridLabel = grid; listLabel = list; compactLabel = compact; threeColumnsLabel = columns; retryLabel = retry; coverlessLabel = noCover }
-            CompositionLocalProvider(LocalEviloToastState provides toasts) {
+            CompositionLocalProvider(LocalEviloToastState provides toasts,
+                LocalDensity provides Density(1f, fontScale)) {
                 EviloTheme(darkTheme = dark) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         MediaCatalogSettingsSheet(current, installationKey,
@@ -252,6 +324,14 @@ class MediaCatalogSettingsSavingSceneTest {
         fun controls(): List<SemanticsNode> = actions().filterNot { it.hasText(retryLabel) }
         fun grid(): SemanticsNode = controls().single { it.hasText(gridLabel) }
         fun list(): SemanticsNode = controls().single { it.hasText(listLabel) }
+        fun control(label: String): SemanticsNode = controls().single { it.hasText(label) }
+        fun textLayouts(): List<TextLayoutResult> {
+            val layouts = mutableListOf<TextLayoutResult>()
+            allNodes(scene).forEach { node ->
+                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            }
+            return layouts
+        }
         fun compact(): SemanticsNode = controls().single { it.hasText(compactLabel) }
         fun scopeSwitch(): SemanticsNode = controls().single { it.config.getOrNull(SemanticsProperties.ToggleableState) != null }
         fun retry(): SemanticsNode = actions().single { it.hasText(retryLabel) }
