@@ -695,11 +695,11 @@
 
 .ev-capsule-tabs.is-left-fade {
   -webkit-mask-image:
-    radial-gradient(circle 34px at 26px 50%, #000 calc(34px - var(--ev-cap-fade-left)), transparent 34px),
-    linear-gradient(to right, transparent 0 26px, #000 26px);
+    radial-gradient(circle 34px at 34px 50%, #000 calc(34px - var(--ev-cap-fade-left)), transparent 34px),
+    linear-gradient(to right, transparent 0 34px, #000 34px);
   mask-image:
-    radial-gradient(circle 34px at 26px 50%, #000 calc(34px - var(--ev-cap-fade-left)), transparent 34px),
-    linear-gradient(to right, transparent 0 26px, #000 26px);
+    radial-gradient(circle 34px at 34px 50%, #000 calc(34px - var(--ev-cap-fade-left)), transparent 34px),
+    linear-gradient(to right, transparent 0 34px, #000 34px);
   -webkit-mask-composite: source-over;
   mask-composite: add;
 }

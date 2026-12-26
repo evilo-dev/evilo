@@ -688,12 +688,13 @@ private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestinatio
         animationSpec = fadeSpec,
         label = "capsule-right-fade",
     )
+    // The rounded mask cap starts at the tab viewport edge, so the fade reaches full
+    // transparency inside the visible strip instead of hiding under the capsule padding.
     val edgeFade = Modifier.eviloHorizontalEdgeFade(
         left = leftFade,
         right = rightFade,
         roundedLeft = !rtl,
         roundedRight = rtl,
-        roundedInset = CapsulePadding,
     )
     // Keep mask-layer bounds taller than the slot so the lifted pill and its shadow never clip.
     Box(modifier.height(HomeCapsuleHeight).then(edgeFade).then(viewport).then(dragGesture),
