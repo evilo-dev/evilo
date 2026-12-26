@@ -672,16 +672,19 @@
 
 .ev-capsule-tabs {
   --ev-cap-fade-left: 0px;
+  --ev-cap-fade-right: 0px;
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding-block: 4px;
+  /* Grow the mask painting box past the slot while keeping the 60px layout footprint. */
+  padding-block: 8px;
+  margin-block: -4px;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--ev-cap-fade-left), #000 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 var(--ev-cap-fade-left), #000 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--ev-cap-fade-left), #000 calc(100% - var(--ev-cap-fade-right)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--ev-cap-fade-left), #000 calc(100% - var(--ev-cap-fade-right)), transparent 100%);
 }
 
 @property --ev-cap-lead {
@@ -701,7 +704,7 @@
   --stride: 56px;
   --ev-cap-lift: 0;
   position: absolute;
-  top: 6px;
+  top: 10px;
   left: 2px;
   width: 48px;
   height: 48px;

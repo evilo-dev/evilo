@@ -131,32 +131,26 @@ class HomeNavigationMotionTest {
         assertEquals(initial.shift(-112), frame(2, release))
     }
 
-    @Test fun tabEdgeFadeFollowsScrollAndOuterDragOnly() {
-        assertEquals(0f, capsuleTabEdgeFade(0, 0f, false, 16f))
-        assertEquals(0f, capsuleTabEdgeFade(0, 0.3f, false, 16f))
-        assertEquals(4f, capsuleTabEdgeFade(4, 0f, false, 16f))
-        assertEquals(16f, capsuleTabEdgeFade(20, 0f, false, 16f))
+    @Test fun tabEdgeFadesFollowScrollAndBothOverscrollEdges() {
+        assertEquals(0f to 0f, capsuleTabEdgeFades(0, 0, 0f, false, false, 16f))
+        assertEquals(0f to 1f, capsuleTabEdgeFades(0, 1, 0f, false, false, 16f))
+        assertEquals(4f to 0f, capsuleTabEdgeFades(4, 4, 0f, false, false, 16f))
+        assertEquals(16f to 16f, capsuleTabEdgeFades(20, 40, 0f, false, false, 16f))
 
-        assertEquals(8f, capsuleTabEdgeFade(0, -0.16f, dragging = true, fadePx = 16f), 0.01f)
-        assertEquals(12f, capsuleTabEdgeFade(12, -0.16f, dragging = true, fadePx = 16f))
-        assertEquals(0f, capsuleTabEdgeFade(0, 0.16f, dragging = true, fadePx = 16f))
-    }
+        val leftDrag = capsuleTabEdgeFades(0, 0, -0.16f, dragging = true, rtl = false, fadePx = 16f)
+        assertEquals(8f, leftDrag.first, 0.01f)
+        assertEquals(0f, leftDrag.second)
+        val rightDrag = capsuleTabEdgeFades(0, 0, 0.16f, dragging = true, rtl = false, fadePx = 16f)
+        assertEquals(0f, rightDrag.first)
+        assertEquals(8f, rightDrag.second, 0.01f)
+        assertEquals(0f to 0f, capsuleTabEdgeFades(0, 0, 0.3f, dragging = false, rtl = false, fadePx = 16f))
 
-    @Test fun liftedIndicatorStaysInsideDividerEdgeWhileOuterOverscrollMayClip() {
-        // Resting last tab keeps its existing 2dp inset on every density.
-        assertEquals(168f, capsuleIndicatorTranslation(3f, 48f, 2f, 1f, 56, 0, 220, rtl = false))
-        // Lifted and edge-stretched overflow at the divider is pulled back inside the inset.
-        val right = capsuleIndicatorTranslation(3.2f, 48f, 2f, 1.2f, 56, 0, 220, rtl = false)
-        val rightEdge = 2f + right + 48f / 2f + 48f * 1.2f / 2f
-        assertTrue(rightEdge <= 218f + 0.001f, "rightEdge=$rightEdge")
-        // Scrolled viewport clamps against its own end, not the content end.
-        assertEquals(168f, capsuleIndicatorTranslation(3f, 48f, 2f, 1f, 56, 20, 200, rtl = false))
-        // RTL mirrors the same clamp at the physical left divider edge.
-        val rtl = capsuleIndicatorTranslation(3.2f, 48f, 2f, 1.2f, 56, 0, 220, rtl = true)
-        val rtlLeftEdge = 168f + 2f + 24f + rtl - 48f * 1.2f / 2f
-        assertTrue(rtlLeftEdge >= 2f - 0.001f, "rtlLeftEdge=$rtlLeftEdge")
-        // No measured viewport yet: keep the unclamped travel until the first frame.
-        assertEquals(112f, capsuleIndicatorTranslation(2f, 48f, 2f, 1f, 56, 0, 0, rtl = false))
+        val rtlScroll = capsuleTabEdgeFades(0, 40, 0f, dragging = false, rtl = true, fadePx = 16f)
+        assertEquals(16f, rtlScroll.first)
+        assertEquals(0f, rtlScroll.second)
+        val rtlDrag = capsuleTabEdgeFades(0, 0, -0.16f, dragging = true, rtl = true, fadePx = 16f)
+        assertEquals(0f, rtlDrag.first)
+        assertEquals(8f, rtlDrag.second, 0.01f)
     }
 
     private fun IntRange.shift(dx: Int) = (first + dx)..(last + dx)

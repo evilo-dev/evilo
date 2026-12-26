@@ -334,10 +334,10 @@ semantics.
   controls, 8dp shell padding, and 4dp gaps. It sits 12dp above the safe drawing
   inset. The 0.5 × 24dp hairline divider is decorative and does not accept focus
   or taps. The selection and controls share a 2dp inset. The first group can
-  narrow to 48dp per control before it scrolls. Scrolled-out tabs and drag
-  overscroll fade at the capsule's outer tab edge over up to 16dp in proportion
-  to the clipped distance; the divider edge never dims or clips the lifted pill.
-  The divider, More and Type stay in place.
+  narrow to 48dp per control before it scrolls. Both tab-strip viewport edges
+  fade clipped content or drag overscroll over up to 16dp in proportion to the
+  overflow; the fade layer is taller than the slot so the lifted pill and its
+  shadow are never clipped. The divider, More and Type stay in place.
   Underdamped spring physics (`CapsuleLead`, `CapsuleFollow`, `CapsuleLift`, `CapsuleSquish`)
   drive the selection pill with elastic overshoot, trailing liquid stretch (up to 32%), and a
   subtle jelly settle; rapid reversals settle on the latest destination. Holding for 140ms or
@@ -349,7 +349,8 @@ semantics.
   springs to 26dp while staying centered in its selector. The hit area stays fixed.
   Keyboard navigation
   keeps the platform focus indication. More and Type fade and scale their fills
-  in place.
+  in place; their animated selection container reserves shadow padding and isolates
+  its clipped interior from the shadow so edges are never cut during alpha/scale.
   The bar has a bright upper edge, a softer lower reflection and a translucent
   center. The selected fill retains its solid tone if transparency would reduce
   icon contrast below 4.5:1. Anchored panels retain a denser tint. The type

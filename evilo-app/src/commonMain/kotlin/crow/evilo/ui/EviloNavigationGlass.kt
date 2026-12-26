@@ -147,6 +147,7 @@ internal fun Modifier.eviloNavigationSelection(shape: Shape, panel: Boolean = fa
     val bottom = lifted.takeIf { themeContrast(it, foreground) >= 4.5 } ?: base
     val top = highlight.takeIf { themeContrast(it, foreground) >= 4.5 } ?: bottom
     if (panel) return dropShadow(shape, Shadow(4.dp, color = Color.Black.copy(alpha = 0.23f), offset = DpOffset(0.dp, 1.dp)))
+        .graphicsLayer { this.shape = shape; clip = true }
         .background(Brush.verticalGradient(listOf(top, bottom)), shape)
         .border(1.dp, foreground.copy(alpha = 0.14f), shape)
     val fill = remember(top, bottom, foreground) {
@@ -160,6 +161,7 @@ internal fun Modifier.eviloNavigationSelection(shape: Shape, panel: Boolean = fa
         foreground.copy(alpha = 0.04f),
     ))
     return dropShadow(shape, Shadow(3.dp, color = Color.Black.copy(alpha = 0.13f), offset = DpOffset(0.dp, 1.dp)))
+        .graphicsLayer { this.shape = shape; clip = true }
         .background(fill, shape)
         .border(1.dp, rim, shape)
 }

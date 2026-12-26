@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -243,10 +244,17 @@ private fun HomeCapsuleEdge(
     }
     Box(Modifier.size(CapsuleSlot), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxSize().padding(CapsuleItemInset), contentAlignment = Alignment.Center) {
+            // Reserve outer shadow padding inside the animated container so the
+            // scaled/faded selection is never clipped on Android HWUI.
+            val selectionContainer = CapsuleSlot + CapsuleItemInset * 4
+            val selectionShadowPad = CapsuleItemInset * 3
             AnimatedVisibility(open,
+                modifier = Modifier.requiredSize(selectionContainer),
                 enter = fadeIn(EviloMotion.componentSpec()) + scaleIn(EviloMotion.componentSpec(), initialScale = 0.78f),
                 exit = fadeOut(EviloMotion.exitSpec()) + scaleOut(EviloMotion.exitSpec(), targetScale = 0.78f)) {
-                Box(Modifier.fillMaxSize().eviloNavigationSelection(CircleShape))
+                Box(Modifier.fillMaxSize().padding(selectionShadowPad)) {
+                    Box(Modifier.fillMaxSize().eviloNavigationSelection(CircleShape))
+                }
             }
             val action = if (interactive) Modifier.fillMaxSize().clip(CircleShape)
                 .focusRequester(triggerFocus)
@@ -471,43 +479,30 @@ internal fun capsuleOverscroll(rawPosition: Float, maxIndex: Int): Float {
 private const val CapsuleOverscrollFadeRange = 0.32f
 
 /**
- * Returns the fade width for the capsule's outer tab edge. Scroll clipping fades by
- * the hidden distance, so a sub-pixel overflow does not dim a full edge; dragging
- * past the first tab fades in smoothly. The divider side never dims.
+ * Returns physical left/right fade widths. Scroll clipping fades by the hidden distance,
+ * so a sub-pixel overflow does not dim a full edge; drag overscroll fades in smoothly.
  */
-internal fun capsuleTabEdgeFade(
+internal fun capsuleTabEdgeFades(
     scrollValue: Int,
+    maxScroll: Int,
     overscroll: Float,
     dragging: Boolean,
+    rtl: Boolean,
     fadePx: Float,
-): Float {
-    if (fadePx <= 0f) return 0f
+): Pair<Float, Float> {
+    if (fadePx <= 0f) return 0f to 0f
     val dragFade = if (dragging) {
         (abs(overscroll) / CapsuleOverscrollFadeRange).coerceIn(0f, 1f) * fadePx
     } else 0f
-    return maxOf(
+    val logicalStart = maxOf(
         scrollValue.coerceAtLeast(0).toFloat(),
         if (dragging && overscroll < 0f) dragFade else 0f,
     ).coerceIn(0f, fadePx)
-}
-
-/** Clamp the stretched pill against the divider-side edge so it never clips there. */
-internal fun capsuleIndicatorTranslation(
-    averageIndex: Float,
-    layerWidthPx: Float,
-    insetPx: Float,
-    scaleX: Float,
-    stridePx: Int,
-    scrollValue: Int,
-    viewportSize: Int,
-    rtl: Boolean,
-): Float {
-    val baseCenter = insetPx + layerWidthPx * 0.5f
-    val desiredCenter = baseCenter + averageIndex * stridePx
-    val center = if (viewportSize > 0) {
-        minOf(desiredCenter, scrollValue + viewportSize - insetPx - layerWidthPx * scaleX * 0.5f)
-    } else desiredCenter
-    return (if (rtl) -1f else 1f) * (center - baseCenter)
+    val logicalEnd = maxOf(
+        (maxScroll.coerceAtLeast(0) - scrollValue.coerceAtLeast(0)).toFloat(),
+        if (dragging && overscroll > 0f) dragFade else 0f,
+    ).coerceIn(0f, fadePx)
+    return if (rtl) logicalEnd to logicalStart else logicalStart to logicalEnd
 }
 
 @Composable
@@ -668,22 +663,25 @@ private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestinatio
     val activeIndex = dragHoveredIndex ?: index
     val viewport = if (enabled) Modifier.horizontalScroll(scroll) else Modifier.clipToBounds()
         .wrapContentWidth(Alignment.Start, unbounded = true).offset { IntOffset(-scroll.value, 0) }
+    val maxScroll = scroll.maxValue.takeIf { it != Int.MAX_VALUE }?.coerceAtLeast(0) ?: 0
     val edgeFadePx = with(density) { CapsuleTabsEdgeFade.toPx() }
-    val logicalStartFadePx = capsuleTabEdgeFade(
+    val (leftFadePx, rightFadePx) = capsuleTabEdgeFades(
         scrollValue = scroll.value,
+        maxScroll = maxScroll,
         overscroll = dragState.overscroll,
         dragging = dragState.dragging,
+        rtl = rtl,
         fadePx = edgeFadePx,
     )
     val edgeFade = Modifier.eviloHorizontalEdgeFade(
-        left = with(density) { (if (rtl) 0f else logicalStartFadePx).toDp() },
-        right = with(density) { (if (rtl) logicalStartFadePx else 0f).toDp() },
+        left = with(density) { leftFadePx.toDp() },
+        right = with(density) { rightFadePx.toDp() },
     )
     // Keep mask-layer bounds taller than the slot so the lifted pill and its shadow never clip.
     Box(modifier.height(HomeCapsuleHeight).then(edgeFade).then(viewport).then(dragGesture),
         contentAlignment = Alignment.CenterStart) {
         if (index >= 0) {
-            CapsuleIndicator(index, tabWidth, stridePx, dragState, scroll)
+            CapsuleIndicator(index, tabWidth, stridePx, dragState)
         }
         Row(if (enabled) Modifier.selectableGroup() else Modifier, horizontalArrangement = Arrangement.spacedBy(CapsuleGap)) {
             tabs.forEachIndexed { tabIndex, tab -> key(tab) {
@@ -711,7 +709,6 @@ internal fun CapsuleIndicator(
     tabWidth: Dp,
     stridePx: Int,
     drag: CapsuleDragState = CapsuleDragState(),
-    scroll: ScrollState? = null,
 ) {
     val lead = remember { Animatable(index.toFloat()) }
     val follow = remember { Animatable(index.toFloat()) }
@@ -723,8 +720,6 @@ internal fun CapsuleIndicator(
 
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val scrollValue = scroll?.value ?: 0
-    val viewportSize = scroll?.viewportSize ?: 0
 
     LaunchedEffect(drag.dragging) {
         val motionScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
@@ -813,21 +808,9 @@ internal fun CapsuleIndicator(
             val stretch = (travelStretch + edgeStretch).coerceAtMost(0.32f)
             val liftScale = 1f + lift.value * 0.12f
             val jelly = squish.value.coerceIn(-0.14f, 0.16f)
-            val sx = (1f + stretch + jelly) * liftScale
-            scaleX = sx
+            translationX = direction * (lead.value + follow.value) * 0.5f * stridePx
+            scaleX = (1f + stretch + jelly) * liftScale
             scaleY = (1f - stretch * 0.27f - jelly * 0.72f) * liftScale
-            val inset = CapsuleItemInset.toPx()
-            // Keep the pill inside the divider-side edge; the outer edge fades instead.
-            translationX = capsuleIndicatorTranslation(
-                averageIndex = (lead.value + follow.value) * 0.5f,
-                layerWidthPx = size.width,
-                insetPx = inset,
-                scaleX = sx,
-                stridePx = stridePx,
-                scrollValue = scrollValue,
-                viewportSize = viewportSize,
-                rtl = direction < 0f,
-            )
         }
         .eviloNavigationSelection(CircleShape)
         .drawWithContent {
