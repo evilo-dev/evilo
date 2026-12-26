@@ -437,7 +437,7 @@ leaves the root capsule behind for catalog, search, work details, and reading.
 History, Updates, and Favorites show only the current type. History uses the shared
 section head with a count badge and a compact error-tonal Clear history action;
 date groups use localized Today/Yesterday or month-day labels with a hairline
-instead of raw ISO date headings. Clearing History removes that type's history and retains reading and playback positions. Anime and
+instead of raw ISO date headings. Clearing History removes that type's history and retains reading and playback positions. Reading Statistics uses the same compact, left-aligned error-tonal pill action (delete icon, `labelMedium`, 40dp minimum height) for Clear statistics, keeping its confirmation dialog and clearing/error flow unchanged; disabled and busy states dim the action. Anime and
 legacy film/TV history shows readable position/duration or Watched captions reported by the inline player, never raw source chapter IDs. Opening a link
 in an external player leaves the saved progress unchanged. Manga and novel Favorites switch between Bookshelf (favorite works)
 and Chapters (independent chapter bookmarks). Work details has a separate bookmark button beside each supported chapter. Video Favorites lists works only.

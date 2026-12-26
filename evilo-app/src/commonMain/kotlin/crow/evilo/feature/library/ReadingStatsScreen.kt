@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -31,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -353,12 +355,24 @@ internal fun ReadingStatsScreen(
                     }
 
                     item(key = "stats-clear") {
-                        OutlinedButton(
-                            enabled = enabled && !clearing,
-                            onClick = { confirmClear = true },
-                        ) {
-                            Icon(EviloIcons.Delete, null)
-                            Text(stringResource(Res.string.stats_clear), Modifier.padding(start = EviloSpacing.Small))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                            FilledTonalButton(
+                                onClick = { confirmClear = true },
+                                enabled = enabled && !clearing,
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = colors.errorContainer,
+                                    contentColor = colors.onErrorContainer,
+                                ),
+                                contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
+                                modifier = Modifier.heightIn(min = 40.dp),
+                            ) {
+                                Icon(EviloIcons.Delete, null, Modifier.size(16.dp))
+                                Text(
+                                    stringResource(Res.string.stats_clear),
+                                    Modifier.padding(start = 6.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
                         }
                     }
                 }

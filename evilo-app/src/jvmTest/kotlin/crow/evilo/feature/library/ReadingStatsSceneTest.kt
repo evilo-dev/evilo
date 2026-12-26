@@ -28,6 +28,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -258,6 +259,82 @@ class ReadingStatsSceneTest {
             disabled.close()
         }
     }
+
+    @Test
+    fun clearActionUsesCompactDangerTonalButtonAndKeepsConfirmationFlow() = runTest {
+        for ((width, dark) in listOf(360 to false, 640 to true)) {
+            val store = MemoryMediaLibraryStore()
+            store.recordReadingActivity(
+                day = "2026-12-25",
+                kind = MediaKind.MANGA,
+                durationDeltaMillis = 20 * 60_000L,
+                chaptersDelta = 2,
+                sessionsDelta = 1,
+                updatedAtEpochMillis = 1_700_000_000_000L,
+            )
+            val toasts = EviloToastState()
+            val scene = ImageComposeScene(width, 960, coroutineContext = backgroundScope.coroutineContext) {
+                CompositionLocalProvider(LocalEviloToastState provides toasts) {
+                    EviloTheme(darkTheme = dark) {
+                        ReadingStatsScreen(library = store, todayProvider = { "2026-12-25" })
+                    }
+                }
+            }
+            try {
+                renderSignature(scene)
+                val trigger = clearItems(scene).single()
+                assertTrue(trigger.boundsInRoot.height >= 39f && trigger.boundsInRoot.height <= 49f)
+                capture(scene, "stats-clear-action-$width-$dark")
+                val triggerBounds = trigger.boundsInRoot
+                tap(scene, trigger.boundsInRoot.center)
+                renderSignature(scene)
+                assertTrue(store.readingStats(90).first().isNotEmpty(), "Opening confirmation must not clear yet.")
+                val confirm = clearItems(scene).first { it.boundsInRoot != triggerBounds }
+                tap(scene, confirm.boundsInRoot.center)
+                renderSignature(scene)
+                assertTrue(store.readingStats(90).first().isEmpty())
+                assertNotNull(toasts.current)
+            } finally {
+                scene.close()
+            }
+        }
+
+        val store = MemoryMediaLibraryStore()
+        store.recordReadingActivity(
+            day = "2026-12-25",
+            kind = MediaKind.MANGA,
+            durationDeltaMillis = 20 * 60_000L,
+            chaptersDelta = 2,
+            sessionsDelta = 1,
+            updatedAtEpochMillis = 1_700_000_000_000L,
+        )
+        val toasts = EviloToastState()
+        val scene = ImageComposeScene(360, 960, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloToastState provides toasts) {
+                EviloTheme(darkTheme = false) {
+                    ReadingStatsScreen(library = store, enabled = false, todayProvider = { "2026-12-25" })
+                }
+            }
+        }
+        try {
+            renderSignature(scene)
+            val disabled = clearItems(scene).single()
+            assertTrue(disabled.config.getOrNull(SemanticsProperties.Disabled) != null)
+            tap(scene, disabled.boundsInRoot.center)
+            renderSignature(scene)
+            assertTrue(clearItems(scene).size == 1, "Disabled clear must not open the confirmation dialog.")
+            assertTrue(store.readingStats(90).first().isNotEmpty())
+            capture(scene, "stats-clear-action-disabled-360")
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun clearItems(scene: ImageComposeScene): List<SemanticsNode> =
+        allNodes(scene).filter { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Clear statistics" } == true
+        }
 
     private suspend fun populatedStatsStore(): MemoryMediaLibraryStore {
         val store = MemoryMediaLibraryStore()
