@@ -12,6 +12,7 @@
 - `68dp` tall, `34dp` ends (`CircleShape`), `8dp` shell padding, `4dp` gaps, `52dp` slots with circular selection (`2dp` inset), `0.5 × 24dp` hairline divider separating root tabs (`Browse`, `History`, `Updates`, `Favorites`) from fixed end controls (`More`, `MediaKind`).
 - `HomeDestination.UPDATES` uses `EviloIcons.Updates` (bell), never `EviloIcons.Refresh`.
 - Selection indicator stretches by up to `30%` as lead/follow curves converge over `300ms`. Icons press to `88%` (`80ms`), spring back on release (`108%` selected / `100%` resting), and stay centered in their selector.
+- Tab groups clipped at either edge fade content over up to `16dp` by actual scroll distance or drag overscroll; short overflows stay opaque. The fade is a `DstIn` mask in Compose and `mask-image` in H5, keeping the glass surface intact behind it.
 - Anchored glass popover (`224dp` wide, `26dp` radius) scales from the active trigger center inside a `24dp` shadow-safe padding box.
 
 ## 3. Updates Feed Pattern (`MyUpdates` in `LibraryScreen.kt`, `PluginUpdatesScreen.kt`)

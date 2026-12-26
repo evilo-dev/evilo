@@ -781,6 +781,8 @@ function init() {
   const CAP_GAP_PX = 4;
   const CAP_STRIDE_PX = CAP_SLOT_PX + CAP_GAP_PX;
   const CAP_PILL_WIDTH = 48;
+  const CAP_EDGE_FADE_PX = 16;
+  const CAP_OVERSCROLL_FADE_RANGE = 0.32;
   const CAP_HOLD_LIFT_MS = 140;
   const CAP_MAX_INDEX = Math.max(0, capBtns.length - 1);
 
@@ -827,6 +829,11 @@ function init() {
     const sy = (1 - stretch * 0.27 - jelly * 0.72) * liftScale;
     capPill.style.transform = `translate3d(${tx.toFixed(2)}px, 0, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
     capPill.style.setProperty('--ev-cap-lift', Math.max(0, Math.min(1, capPhysics.lift)).toFixed(3));
+    const overscroll = capPhysics.dragging ? capPhysics.overscroll : 0;
+    const edgeFade = Math.min(CAP_EDGE_FADE_PX,
+      Math.abs(overscroll) / CAP_OVERSCROLL_FADE_RANGE * CAP_EDGE_FADE_PX);
+    capTabsEl.style.setProperty('--ev-cap-fade-left', `${overscroll < 0 ? edgeFade : 0}px`);
+    capTabsEl.style.setProperty('--ev-cap-fade-right', `${overscroll > 0 ? edgeFade : 0}px`);
   };
 
   const snapCapsuleImmediate = (targetIdx) => {

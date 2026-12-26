@@ -122,6 +122,7 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloNavigationBackdrop
+import crow.evilo.ui.eviloHorizontalEdgeFade
 import crow.evilo.ui.eviloNavigationGlass
 import crow.evilo.ui.eviloNavigationSelection
 import kotlin.math.PI
@@ -139,6 +140,7 @@ private val CapsuleGap = 4.dp
 private val CapsuleDividerWidth = 0.5.dp
 private val CapsuleDividerHeight = 24.dp
 private val CapsulePadding = 8.dp
+private val CapsuleTabsEdgeFade = 16.dp
 // One inset for the selection fill, the icon and its ripple, on every side.
 private val CapsuleItemInset = 2.dp
 private val CapsuleMenuGap = 10.dp
@@ -466,6 +468,35 @@ internal fun capsuleOverscroll(rawPosition: Float, maxIndex: Int): Float {
     return if (overflow == 0f) 0f else overflow / (1f + abs(overflow) * 2.8f)
 }
 
+private const val CapsuleOverscrollFadeRange = 0.32f
+
+/**
+ * Returns physical left/right fade widths. Scroll clipping fades by the hidden distance,
+ * so a sub-pixel overflow does not dim a full edge; drag overscroll fades in smoothly.
+ */
+internal fun capsuleTabEdgeFades(
+    scrollValue: Int,
+    maxScroll: Int,
+    overscroll: Float,
+    dragging: Boolean,
+    rtl: Boolean,
+    fadePx: Float,
+): Pair<Float, Float> {
+    if (fadePx <= 0f) return 0f to 0f
+    val dragFade = if (dragging) {
+        (abs(overscroll) / CapsuleOverscrollFadeRange).coerceIn(0f, 1f) * fadePx
+    } else 0f
+    val logicalStart = maxOf(
+        scrollValue.coerceAtLeast(0).toFloat(),
+        if (dragging && overscroll < 0f) dragFade else 0f,
+    ).coerceIn(0f, fadePx)
+    val logicalEnd = maxOf(
+        (maxScroll.coerceAtLeast(0) - scrollValue.coerceAtLeast(0)).toFloat(),
+        if (dragging && overscroll > 0f) dragFade else 0f,
+    ).coerceIn(0f, fadePx)
+    return if (rtl) logicalEnd to logicalStart else logicalStart to logicalEnd
+}
+
 @Composable
 private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestination, tabWidth: Dp, scroll: ScrollState,
     enabled: Boolean, modifier: Modifier, dispatch: (PluginHomeIntent) -> Unit) {
@@ -624,7 +655,21 @@ private fun HomeCapsuleTabs(tabs: List<HomeDestination>, current: HomeDestinatio
     val activeIndex = dragHoveredIndex ?: index
     val viewport = if (enabled) Modifier.horizontalScroll(scroll) else Modifier.clipToBounds()
         .wrapContentWidth(Alignment.Start, unbounded = true).offset { IntOffset(-scroll.value, 0) }
-    Box(modifier.height(CapsuleSlot).then(viewport).then(dragGesture), contentAlignment = Alignment.TopStart) {
+    val maxScroll = scroll.maxValue.takeIf { it != Int.MAX_VALUE }?.coerceAtLeast(0) ?: 0
+    val edgeFadePx = with(density) { CapsuleTabsEdgeFade.toPx() }
+    val (leftFadePx, rightFadePx) = capsuleTabEdgeFades(
+        scrollValue = scroll.value,
+        maxScroll = maxScroll,
+        overscroll = dragState.overscroll,
+        dragging = dragState.dragging,
+        rtl = rtl,
+        fadePx = edgeFadePx,
+    )
+    val edgeFade = Modifier.eviloHorizontalEdgeFade(
+        left = with(density) { leftFadePx.toDp() },
+        right = with(density) { rightFadePx.toDp() },
+    )
+    Box(modifier.height(CapsuleSlot).then(edgeFade).then(viewport).then(dragGesture), contentAlignment = Alignment.TopStart) {
         if (index >= 0) {
             CapsuleIndicator(index, tabWidth, stridePx, dragState)
         }

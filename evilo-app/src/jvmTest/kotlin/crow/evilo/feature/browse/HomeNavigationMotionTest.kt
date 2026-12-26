@@ -131,6 +131,28 @@ class HomeNavigationMotionTest {
         assertEquals(initial.shift(-112), frame(2, release))
     }
 
+    @Test fun tabEdgeFadesFollowScrollAndOverscrollWithoutDimmingSmallOverflows() {
+        assertEquals(0f to 0f, capsuleTabEdgeFades(0, 0, 0f, false, false, 16f))
+        assertEquals(0f to 1f, capsuleTabEdgeFades(0, 1, 0f, false, false, 16f))
+        assertEquals(4f to 0f, capsuleTabEdgeFades(4, 4, 0f, false, false, 16f))
+        assertEquals(16f to 16f, capsuleTabEdgeFades(20, 40, 0f, false, false, 16f))
+
+        val leftDrag = capsuleTabEdgeFades(0, 0, -0.16f, dragging = true, rtl = false, fadePx = 16f)
+        assertEquals(8f, leftDrag.first, 0.01f)
+        assertEquals(0f, leftDrag.second)
+        val rightDrag = capsuleTabEdgeFades(0, 0, 0.16f, dragging = true, rtl = false, fadePx = 16f)
+        assertEquals(0f, rightDrag.first)
+        assertEquals(8f, rightDrag.second, 0.01f)
+        assertEquals(0f to 0f, capsuleTabEdgeFades(0, 0, 0.3f, dragging = false, rtl = false, fadePx = 16f))
+
+        val rtlScroll = capsuleTabEdgeFades(0, 40, 0f, dragging = false, rtl = true, fadePx = 16f)
+        assertEquals(16f, rtlScroll.first)
+        assertEquals(0f, rtlScroll.second)
+        val rtlDrag = capsuleTabEdgeFades(0, 0, -0.16f, dragging = true, rtl = true, fadePx = 16f)
+        assertEquals(0f, rtlDrag.first)
+        assertEquals(8f, rtlDrag.second, 0.01f)
+    }
+
     private fun IntRange.shift(dx: Int) = (first + dx)..(last + dx)
 
     private fun checkMotion(
