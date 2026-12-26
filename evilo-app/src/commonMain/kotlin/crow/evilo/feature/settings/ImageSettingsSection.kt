@@ -41,9 +41,8 @@ internal fun ImageSettingsSection() {
         animationSpec = EviloMotion.componentSpec(),
         label = "image-cache-fraction",
     )
-    // Neither a short save nor an outgoing page repaints controls as disabled: the stores
-    // drop intents while saving and the page transition blocks an inactive page's input.
-    val enabled = state.initialized && !state.storageError
+    // Disable only the preferences owned by the store that is currently saving.
+    val enabled = state.initialized && !state.storageError && !state.saving
     LaunchedEffect(images, active) { if (active) images.refreshCacheUsage() }
     Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
         AnimatedVisibility(
@@ -76,7 +75,7 @@ internal fun ImageSettingsSection() {
                 ImageChoiceRow(stringResource(Res.string.images_default_fit)) {
                     ReaderFit.entries.forEach { fit -> FilterChip(selected = readerState.settings.fit == fit,
                         onClick = { reader.dispatch(ReaderSettingsIntent.Fit(fit)) },
-                        enabled = readerState.initialized && !readerState.storageError,
+                        enabled = readerState.initialized && !readerState.storageError && !readerState.saving,
                         label = { Text(stringResource(if (fit == ReaderFit.PAGE) Res.string.images_fit_page else Res.string.images_fit_width)) }) }
                 }
             }
