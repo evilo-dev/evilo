@@ -54,6 +54,7 @@ class ReaderExperienceStore(
     private val guideRepository: ReaderGuideRepository = repository as? ReaderGuideRepository
         ?: error("Reader guide persistence is unavailable."),
     private val library: MediaLibraryStore? = null,
+    private val timeZone: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) {
     private class LibraryReading(val work: MediaLibraryWorkSnapshot, val position: MediaLibraryPosition)
     private data class ActivityCursor(val timestamp: Long, val chapterId: String, val restartStats: Boolean = false)
@@ -151,12 +152,24 @@ class ReaderExperienceStore(
         })
     }
 
+    private fun readingDurationByDay(startEpochMillis: Long, endEpochMillis: Long, zone: TimeZone): Map<String, Long> = buildMap {
+        var cursor = startEpochMillis
+        // Valid activity spans at most 120 seconds. Whole-second boundaries also handle
+        // midnight offset changes, repeated dates and skipped dates, without rounding durations.
+        while (cursor < endEpochMillis) {
+            val day = Instant.fromEpochMilliseconds(cursor).toLocalDateTime(zone).date.toString()
+            val next = minOf(endEpochMillis, (cursor / 1_000L + 1L) * 1_000L)
+            put(day, (get(day) ?: 0L) + next - cursor)
+            cursor = next
+        }
+    }
+
     private fun enqueue(work: MediaLibraryWorkSnapshot, position: MediaLibraryPosition) {
         val reset = library?.readingStatsReset ?: return
         val readAtEpochMillis = position.updatedAtEpochMillis
         val reading = LibraryReading(work, position)
-        val day = Instant.fromEpochMilliseconds(readAtEpochMillis)
-            .toLocalDateTime(TimeZone.currentSystemDefault()).date.toString()
+        val zone = timeZone()
+        val day = Instant.fromEpochMilliseconds(readAtEpochMillis).toLocalDateTime(zone).date.toString()
         libraryQueue.update { queued ->
             val queue = queued.withStatsReset(reset)
             val key = work.key
@@ -183,14 +196,20 @@ class ReaderExperienceStore(
                     nextCursors = if (cursors.size <= ReaderProgressLimits.MAX_ENTRIES) cursors else
                         cursors - cursors.minBy { it.value.timestamp }.key
                     nextStats = if (durationDelta > 0L || sessionDelta > 0 || chapterDelta > 0) {
-                        val statKey = day to key.mediaId.kind
-                        val currentStat = queue.stats[statKey] ?: StatDelta()
-                        queue.stats + (statKey to StatDelta(
-                            durationMillis = currentStat.durationMillis + durationDelta,
-                            chaptersCompleted = currentStat.chaptersCompleted + chapterDelta,
-                            sessionsCount = currentStat.sessionsCount + sessionDelta,
-                            updatedAtEpochMillis = maxOf(currentStat.updatedAtEpochMillis, readAtEpochMillis),
-                        ))
+                        val durations = readingDurationByDay(readAtEpochMillis - durationDelta, readAtEpochMillis, zone)
+                        val days = durations.keys + if (sessionDelta > 0 || chapterDelta > 0) setOf(day) else emptySet()
+                        queue.stats.toMutableMap().apply {
+                            for (statDay in days) {
+                                val statKey = statDay to key.mediaId.kind
+                                val currentStat = get(statKey) ?: StatDelta()
+                                put(statKey, StatDelta(
+                                    durationMillis = currentStat.durationMillis + (durations[statDay] ?: 0L),
+                                    chaptersCompleted = currentStat.chaptersCompleted + if (statDay == day) chapterDelta else 0,
+                                    sessionsCount = currentStat.sessionsCount + if (statDay == day) sessionDelta else 0,
+                                    updatedAtEpochMillis = maxOf(currentStat.updatedAtEpochMillis, readAtEpochMillis),
+                                ))
+                            }
+                        }
                     } else {
                         queue.stats
                     }
