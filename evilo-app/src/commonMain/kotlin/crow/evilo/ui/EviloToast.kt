@@ -159,7 +159,10 @@ internal fun EviloToastHost(state: EviloToastState, expanded: Boolean, bottomCle
                         (enter togetherWith exit).using(null)
                     },
                 ) { displayed ->
-                    if (displayed != null) ToastContent(displayed, state, onPausedChange = { paused = it })
+                    if (displayed != null) ToastContent(displayed, state, onPausedChange = { isPaused ->
+                        // Retained outgoing contents cannot release the current notification's pause.
+                        if (state.current?.id == displayed.id) paused = isPaused
+                    })
                 }
             }
         }

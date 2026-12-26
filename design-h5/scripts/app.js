@@ -13,6 +13,7 @@ import {
   themeForeground,
 } from './palettes.js';
 import { EVILO_ICONS, iconSvg } from './icons.js';
+import { createToastController } from './toast.js';
 import {
   MOTION_SPECS,
   prefersReducedMotion,
@@ -58,33 +59,13 @@ const $ = (id) => document.getElementById(id);
 /* ==========================================================================
    Toast (EviloToast — 5s auto-dismiss with smooth countdown bar)
    ========================================================================== */
-let toastTimer = 0;
-let toastRaf = 0;
-
-function hideToast() {
-  clearTimeout(toastTimer);
-  cancelAnimationFrame(toastRaf);
-  $('ev-toast').classList.remove('is-open');
-}
+const toastController = createToastController({
+  toast: $('ev-toast'), text: $('ev-toast-text'),
+  bar: $('ev-toast-bar'), close: $('ev-toast-close'),
+});
 
 function showToast(message) {
-  const toast = $('ev-toast');
-  const bar = $('ev-toast-bar');
-  $('ev-toast-text').textContent = message;
-  toast.classList.add('is-open');
-  clearTimeout(toastTimer);
-  cancelAnimationFrame(toastRaf);
-  const start = performance.now();
-  const duration = 5000;
-  const tick = (now) => {
-    const remain = Math.max(0, 1 - (now - start) / duration);
-    bar.style.transform = `scaleX(${remain})`;
-    if (remain > 0 && toast.classList.contains('is-open')) {
-      toastRaf = requestAnimationFrame(tick);
-    }
-  };
-  toastRaf = requestAnimationFrame(tick);
-  toastTimer = setTimeout(hideToast, duration);
+  return toastController.show(message);
 }
 
 async function copyText(value) {
@@ -1177,9 +1158,8 @@ function init() {
   $('demo-sheet').addEventListener('click', (e) => { if (e.target === $('demo-sheet')) setBackdropOpen($('demo-sheet'), false); });
 
   $('open-toast-btn').addEventListener('click', () => {
-    showToast(state.locale === 'zh' ? 'EviloToast：5 秒倒计时自动收起，支持手动关闭' : 'EviloToast: auto-dismisses after 5s with progress bar');
+    showToast(state.locale === 'zh' ? 'EviloToast：悬停、按住或聚焦时暂停，释放后继续剩余倒计时' : 'EviloToast: hover, hold or focus pauses the countdown; release resumes the remaining time');
   });
-  $('ev-toast-close').addEventListener('click', hideToast);
 
   let ringBusy = false;
   $('demo-ring-btn').addEventListener('click', () => {

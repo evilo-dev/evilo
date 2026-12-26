@@ -736,8 +736,12 @@ still requires approval.
   surface, floating elevation, a localized Close action, and optional Browse/Retry.
   Showing or dismissing a notification must not change page padding or list position.
 - A notification starts closing after 5 seconds. New notifications replace the old
-  one and receive a fresh timeout, including repeated identical messages. Dismissal
-  is keyed to the displayed notification so an old timeout cannot close a new one.
+  one and receive a fresh timeout, including repeated identical messages. Hovering,
+  holding or dragging pauses only the active notification and release resumes its
+  remaining time. Retained outgoing content cannot update a replacement's pause.
+  The H5 primitive also pauses while a control inside it has keyboard focus; its
+  countdown and progress callbacks belong to one notification and one running timer.
+  Dismissal is keyed to the displayed notification so an old timeout cannot close a new one.
   `DismissTransientError` clears only the matching action/connection error; it
   does not clear source-check diagnostics or a plugin-browser connection failure.
   Popup focus and Back/Escape interception stay disabled. Source-check errors,
