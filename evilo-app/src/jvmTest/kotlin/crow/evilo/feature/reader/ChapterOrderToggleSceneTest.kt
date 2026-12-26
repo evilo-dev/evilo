@@ -1,0 +1,268 @@
+package crow.evilo.feature.reader
+
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
+import coil3.PlatformContext
+import crow.evilo.app.EviloImages
+import crow.evilo.feature.downloads.OfflineDownloadManager
+import crow.evilo.feature.library.MediaLibraryWorkKey
+import crow.evilo.feature.library.MediaLibraryWorkSnapshot
+import crow.evilo.model.MediaChapter
+import crow.evilo.model.MediaId
+import crow.evilo.model.MediaItem
+import crow.evilo.model.MediaKind
+import crow.evilo.model.MediaStream
+import crow.evilo.network.ktor.BoundedHttpTransport
+import crow.evilo.plugin.api.MediaSource
+import crow.evilo.plugin.api.PluginConfiguration
+import crow.evilo.plugin.api.PluginDescriptor
+import crow.evilo.plugin.api.PluginOperation
+import crow.evilo.plugin.api.PluginResult
+import crow.evilo.plugin.api.SourceRequest
+import crow.evilo.storage.MemoryMediaLibraryStore
+import crow.evilo.storage.MemoryOfflineDownloadStore
+import crow.evilo.ui.EviloTheme
+import crow.evilo.ui.EviloToastState
+import crow.evilo.ui.LocalEviloToastState
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.jetbrains.skia.EncodedImageFormat
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class, ExperimentalSharedTransitionApi::class)
+class ChapterOrderToggleSceneTest {
+    @Test
+    fun chapterPickerToggleMatchesCompactActionHeightAndReversesChapters() = runTest {
+        val itemId = MediaId("demo.plugin", MediaKind.NOVEL, "book-1")
+        val item = MediaItem(itemId, "Starlight Novel", "https://example.invalid/book-1")
+        val chapters = sampleChapters(itemId)
+        val state = MediaBrowserState(
+            kind = MediaKind.NOVEL,
+            page = MediaBrowserPage.DETAILS,
+            selectedItem = item,
+            chapters = chapters,
+            chapterIndex = 0,
+        )
+        val scene = ImageComposeScene(360, 820, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    ReaderChapterPicker(state, onSelect = {}, onDismiss = {})
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val toggle = button(scene, "Oldest first")
+            val cancel = button(scene, "Cancel")
+            assertTrue(toggle.boundsInRoot.height >= 39f && toggle.boundsInRoot.height <= 41f)
+            assertTrue(cancel.boundsInRoot.height >= 39f)
+            assertTrue(kotlin.math.abs(toggle.boundsInRoot.top - cancel.boundsInRoot.top) <= 1.5f,
+                "Order toggle and Cancel must align vertically.")
+            assertTrue(kotlin.math.abs(toggle.boundsInRoot.height - cancel.boundsInRoot.height) <= 1.5f,
+                "Order toggle and Cancel must share the compact 40dp height.")
+            assertTrue(hasText(scene, "First") && hasText(scene, "Third"))
+            assertTrue(textTop(scene, "First") < textTop(scene, "Third"))
+            capture(scene, "chapter-picker-asc-360")
+
+            tap(scene, toggle)
+            settle(scene)
+            assertNotNull(buttonOrNull(scene, "Newest first"))
+            assertTrue(textTop(scene, "Third") < textTop(scene, "First"),
+                "Reversing order must reverse the visible chapter list.")
+            capture(scene, "chapter-picker-desc-360")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun mediaDetailsToggleAlignsWithDownloadActionAndDisablesWhileBusy() = runTest {
+        val itemId = MediaId("demo.plugin", MediaKind.MANGA, "work-1")
+        val item = MediaItem(itemId, "Starlight Manga", "https://example.invalid/work-1")
+        val chapters = sampleChapters(itemId)
+        val pub = "a".repeat(64)
+        val workKey = MediaLibraryWorkKey("src", itemId, pub)
+        val work = MediaLibraryWorkSnapshot(workKey, "Starlight Manga", listOf("Hana Sato"))
+        val store = MemoryMediaLibraryStore()
+        val transport = BoundedHttpTransport(HttpClient(MockEngine {
+            error("This scene must not request images or network.")
+        }) { followRedirects = false }, requestTimeoutMillis = 0)
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        val session = FakeSession(pub)
+        val sessionImages = images.sessionImages(session)
+        val downloadManager = OfflineDownloadManager(MemoryOfflineDownloadStore(), backgroundScope)
+        val toasts = EviloToastState()
+        var state by mutableStateOf(
+            MediaBrowserState(
+                kind = MediaKind.MANGA,
+                page = MediaBrowserPage.DETAILS,
+                selectedItem = item,
+                chapters = chapters,
+                chapterIndex = 0,
+                detailsLoaded = true,
+            )
+        )
+        val scene = ImageComposeScene(360, 1000, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloToastState provides toasts) {
+                EviloTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        SharedTransitionLayout {
+                            MediaDetails(
+                                state = state,
+                                images = sessionImages,
+                                onChapter = {},
+                                pagePadding = 16.dp,
+                                onPluginDetails = null,
+                                onRetry = {},
+                                coverTransitions = this,
+                                shareCovers = false,
+                                configuration = PluginConfiguration(),
+                                onAccess = {},
+                                onAccessInteraction = { _, _ -> },
+                                onInteraction = {},
+                                onResume = {},
+                                library = store,
+                                work = work,
+                                sourceName = "Demo source",
+                                downloadSession = session,
+                                downloadManager = downloadManager,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val toggle = button(scene, "Oldest first")
+            val downloadAll = button(scene, "Download all")
+            val selectChapters = button(scene, "Select chapters")
+            assertTrue(toggle.boundsInRoot.height >= 39f && toggle.boundsInRoot.height <= 41f)
+            assertTrue(downloadAll.boundsInRoot.height >= 39f)
+            assertTrue(selectChapters.boundsInRoot.height >= 39f)
+            assertTrue(kotlin.math.abs(toggle.boundsInRoot.top - downloadAll.boundsInRoot.top) <= 1.5f,
+                "Order toggle and Download all must sit on the same aligned row.")
+            assertTrue(kotlin.math.abs(toggle.boundsInRoot.height - downloadAll.boundsInRoot.height) <= 1.5f,
+                "Order toggle and Download all must share the compact height.")
+            assertTrue(textTop(scene, "First") < textTop(scene, "Third"))
+            capture(scene, "detail-order-asc-360")
+
+            tap(scene, toggle)
+            settle(scene)
+            assertNotNull(buttonOrNull(scene, "Newest first"))
+            assertTrue(textTop(scene, "Third") < textTop(scene, "First"))
+            capture(scene, "detail-order-desc-360")
+
+            state = state.copy(busy = true)
+            settle(scene)
+            val disabledToggle = button(scene, "Newest first")
+            assertTrue(disabledToggle.config.getOrNull(SemanticsProperties.Disabled) != null)
+            assertTrue(button(scene, "Download all").config.getOrNull(SemanticsProperties.Disabled) != null)
+            tap(scene, disabledToggle)
+            settle(scene)
+            assertNotNull(buttonOrNull(scene, "Newest first"))
+            assertTrue(textTop(scene, "Third") < textTop(scene, "First"),
+                "Disabled busy toggle must not reverse back.")
+            capture(scene, "detail-order-disabled-360")
+        } finally {
+            scene.close()
+            downloadManager.close()
+            sessionImages.close()
+            images.close()
+            transport.close()
+        }
+    }
+
+    private fun sampleChapters(itemId: MediaId) = listOf(
+        MediaChapter(itemId, "ch-1", "First", "https://example.invalid/1", number = 1.0),
+        MediaChapter(itemId, "ch-2", "Second", "https://example.invalid/2", number = 2.0),
+        MediaChapter(itemId, "ch-3", "Third", "https://example.invalid/3", number = 3.0),
+    )
+
+    private class FakeSession(private val pub: String) : MediaSourceSession {
+        override val verifiedPublisherId: String = pub
+        override val source: MediaSource = object : MediaSource {
+            override val descriptor = PluginDescriptor("demo.plugin", "Demo", "1.0", 1L,
+                setOf(MediaKind.MANGA, MediaKind.NOVEL), listOf("en"))
+            override suspend fun execute(operation: PluginOperation): PluginResult = PluginResult()
+            override suspend fun close() = Unit
+        }
+        override fun approveImageRequest(url: String, headers: Map<String, String>) = SourceRequest(url, headers = headers)
+        override suspend fun imageBytes(url: String, headers: Map<String, String>) = ByteArray(0)
+        override fun externalStreamUrl(stream: MediaStream) = stream.url
+        override suspend fun close() = Unit
+    }
+
+    private fun nodes(scene: ImageComposeScene): List<SemanticsNode> = buildList {
+        fun visit(node: SemanticsNode) { add(node); node.children.forEach(::visit) }
+        scene.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+    }
+
+    private fun buttonOrNull(scene: ImageComposeScene, label: String): SemanticsNode? = nodes(scene).firstOrNull { node ->
+        node.config.getOrNull(SemanticsActions.OnClick) != null &&
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains(label) } == true
+    }
+
+    private fun button(scene: ImageComposeScene, label: String): SemanticsNode =
+        assertNotNull(buttonOrNull(scene, label), "Expected button containing \"$label\".")
+
+    private fun hasText(scene: ImageComposeScene, text: String): Boolean = nodes(scene).any { node ->
+        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
+    }
+
+    private fun textTop(scene: ImageComposeScene, text: String): Float =
+        nodes(scene).first { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
+        }.boundsInRoot.top
+
+    private fun TestScope.tap(scene: ImageComposeScene, node: SemanticsNode) {
+        assertTrue(node.boundsInRoot.height > 0f)
+        scene.sendPointerEvent(PointerEventType.Press, node.boundsInRoot.center)
+        advanceTimeBy(20)
+        runCurrent()
+        scene.render(testScheduler.currentTime * 1_000_000L).close()
+        scene.sendPointerEvent(PointerEventType.Release, node.boundsInRoot.center)
+    }
+
+    private fun TestScope.settle(scene: ImageComposeScene) {
+        repeat(24) {
+            runCurrent()
+            scene.render(testScheduler.currentTime * 1_000_000L).close()
+            advanceTimeBy(24)
+        }
+        runCurrent()
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data -> File(directory, "$name.png").writeBytes(data.bytes) }
+        }
+    }
+}

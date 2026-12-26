@@ -3,7 +3,6 @@ package crow.evilo.feature.reader
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -36,7 +35,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -60,7 +58,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.layout
@@ -86,6 +83,7 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloInlineRetry
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
+import crow.evilo.ui.EviloOrderToggle
 import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.eviloTransitionInput
@@ -213,11 +211,6 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             useDisplayTitle = effectiveGroup != null,
         )
     }
-    val orderChevronRotation by animateFloatAsState(
-        targetValue = if (chaptersReversed) 180f else 0f,
-        animationSpec = EviloMotion.componentSpec(),
-        label = "detail-chapter-order-chevron",
-    )
     val headerKey = Triple(item.id, state.listOrigin, LocalMediaCoverTransitionContext.current?.sourceKey)
     // Compact controls live in the fixed AppBar; the cover and its controls stay here.
     val effectiveHeaderMode = if (item.coverUrl.isNullOrBlank()) DetailHeaderMode.COMPACT else headerMode
@@ -375,25 +368,10 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                 ) {
                     if (chapters.size > 1) {
-                        FilterChip(
-                            selected = chaptersReversed,
+                        EviloOrderToggle(
+                            reversed = chaptersReversed,
                             enabled = active && !state.busy,
-                            onClick = { chaptersReversed = !chaptersReversed },
-                            label = {
-                                Text(
-                                    stringResource(
-                                        if (chaptersReversed) Res.string.reader_chapter_order_desc
-                                        else Res.string.reader_chapter_order_asc,
-                                    ),
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    EviloIcons.Down,
-                                    null,
-                                    Modifier.size(EviloLayout.InlineIconSize).graphicsLayer { rotationZ = orderChevronRotation },
-                                )
-                            },
+                            onToggle = { chaptersReversed = !chaptersReversed },
                         )
                     }
                     if (canBatchDownload) {
