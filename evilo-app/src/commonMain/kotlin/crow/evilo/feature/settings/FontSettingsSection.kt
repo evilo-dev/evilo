@@ -22,6 +22,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -123,26 +124,20 @@ internal fun FontSettingsSection() {
     LaunchedEffect(store, active) { if (active) store.dispatch(FontSettingsIntent.Refresh) }
     Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
         state.catalogError?.let { error ->
-            SettingsDetailGroup {
-                Column(Modifier.padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    Text(state.catalogDownloadFailure?.let { fontDownloadDiagnostic(it) }
-                        ?: stringResource(Res.string.fonts_update_refresh_failed, error),
-                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { store.dispatch(FontSettingsIntent.Refresh) }, enabled = !state.refreshing) {
-                        Text(stringResource(Res.string.app_retry))
-                    }
-                }
-            }
+            val message = state.catalogDownloadFailure?.let { fontDownloadDiagnostic(it) }
+                ?: stringResource(Res.string.fonts_update_refresh_failed, error)
+            SettingsErrorBanner(
+                message = message,
+                onRetry = { store.dispatch(FontSettingsIntent.Refresh) },
+                enabled = active && !state.refreshing,
+            )
         }
         state.storageError?.let { error ->
-            SettingsDetailGroup {
-                Column(Modifier.padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { store.dispatch(FontSettingsIntent.Refresh) }, enabled = !state.refreshing) {
-                        Text(stringResource(Res.string.app_retry))
-                    }
-                }
-            }
+            SettingsErrorBanner(
+                message = error,
+                onRetry = { store.dispatch(FontSettingsIntent.Refresh) },
+                enabled = active && !state.refreshing,
+            )
         }
         SettingsDetailGroup {
             OutlinedTextField(
@@ -218,8 +213,17 @@ internal fun FontSettingsSection() {
                             exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
                         ) {
                             rowError?.let { error ->
-                                Text(state.downloadFailures[font.id]?.let { fontDownloadDiagnostic(it) } ?: error,
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                Surface(
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.errorContainer,
+                                ) {
+                                    Text(
+                                        state.downloadFailures[font.id]?.let { fontDownloadDiagnostic(it) } ?: error,
+                                        Modifier.fillMaxWidth().padding(EviloSpacing.Medium),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                    )
+                                }
                             }
                         }
                         // Keep the verified saved revision usable while offering a separate update download.
