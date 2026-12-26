@@ -335,8 +335,9 @@ semantics.
   inset. The 0.5 × 24dp hairline divider is decorative and does not accept focus
   or taps. The selection and controls share a 2dp inset. The first group can
   narrow to 48dp per control before it scrolls. Scrolled-out tabs and drag
-  overscroll fade at either edge over up to 16dp in proportion to the clipped
-  distance instead of hard clipping. The divider, More and Type stay in place.
+  overscroll fade at the capsule's outer tab edge over up to 16dp in proportion
+  to the clipped distance; the divider edge never dims or clips the lifted pill.
+  The divider, More and Type stay in place.
   Underdamped spring physics (`CapsuleLead`, `CapsuleFollow`, `CapsuleLift`, `CapsuleSquish`)
   drive the selection pill with elastic overshoot, trailing liquid stretch (up to 32%), and a
   subtle jelly settle; rapid reversals settle on the latest destination. Holding for 140ms or

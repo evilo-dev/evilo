@@ -824,16 +824,23 @@ function init() {
     const stretch = Math.min(0.32, travelStretch + edgeStretch);
     const liftScale = 1 + capPhysics.lift * 0.12;
     const jelly = Math.max(-0.14, Math.min(0.16, capPhysics.squish));
-    const tx = (capPhysics.lead + capPhysics.follow) * 0.5 * CAP_STRIDE_PX;
     const sx = (1 + stretch + jelly) * liftScale;
     const sy = (1 - stretch * 0.27 - jelly * 0.72) * liftScale;
+    const pulse = (capPhysics.lead + capPhysics.follow) * 0.5;
+    const baseCenter = 2 + CAP_PILL_WIDTH / 2;
+    const desiredCenter = baseCenter + pulse * CAP_STRIDE_PX;
+    const tabsWidth = capTabsEl.clientWidth;
+    const center = tabsWidth > 0
+      ? Math.min(desiredCenter, tabsWidth - 2 - CAP_PILL_WIDTH * sx / 2)
+      : desiredCenter;
+    const tx = center - baseCenter;
     capPill.style.transform = `translate3d(${tx.toFixed(2)}px, 0, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
     capPill.style.setProperty('--ev-cap-lift', Math.max(0, Math.min(1, capPhysics.lift)).toFixed(3));
     const overscroll = capPhysics.dragging ? capPhysics.overscroll : 0;
-    const edgeFade = Math.min(CAP_EDGE_FADE_PX,
-      Math.abs(overscroll) / CAP_OVERSCROLL_FADE_RANGE * CAP_EDGE_FADE_PX);
-    capTabsEl.style.setProperty('--ev-cap-fade-left', `${overscroll < 0 ? edgeFade : 0}px`);
-    capTabsEl.style.setProperty('--ev-cap-fade-right', `${overscroll > 0 ? edgeFade : 0}px`);
+    const edgeFade = overscroll < 0
+      ? Math.min(CAP_EDGE_FADE_PX, Math.abs(overscroll) / CAP_OVERSCROLL_FADE_RANGE * CAP_EDGE_FADE_PX)
+      : 0;
+    capTabsEl.style.setProperty('--ev-cap-fade-left', `${edgeFade}px`);
   };
 
   const snapCapsuleImmediate = (targetIdx) => {

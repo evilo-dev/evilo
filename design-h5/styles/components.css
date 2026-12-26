@@ -672,7 +672,6 @@
 
 .ev-capsule-tabs {
   --ev-cap-fade-left: 0px;
-  --ev-cap-fade-right: 0px;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -681,8 +680,8 @@
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--ev-cap-fade-left), #000 calc(100% - var(--ev-cap-fade-right)), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 var(--ev-cap-fade-left), #000 calc(100% - var(--ev-cap-fade-right)), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--ev-cap-fade-left), #000 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--ev-cap-fade-left), #000 100%);
 }
 
 @property --ev-cap-lead {
