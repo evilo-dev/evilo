@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -81,6 +82,22 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+
+@Stable
+internal class CatalogJumpState {
+    var jumping by mutableStateOf(false)
+        private set
+
+    fun begin(active: Boolean, hasVisibleItems: Boolean): Boolean {
+        if (!active || !hasVisibleItems || jumping) return false
+        jumping = true
+        return true
+    }
+
+    fun finish() {
+        jumping = false
+    }
+}
 
 private data class CatalogProjection(val source: List<MediaItem>, val visible: List<MediaItem>)
 
@@ -159,7 +176,8 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var savedIndex by rememberSaveable { mutableStateOf(-1) }
     var savedOffset by rememberSaveable { mutableStateOf(0) }
-    var jumping by remember { mutableStateOf(false) }
+    val jumpState = remember { CatalogJumpState() }
+    val jumping = jumpState.jumping
     var jumpJob by remember { mutableStateOf<Job?>(null) }
     val density = LocalDensity.current
     var controlsHeight by remember { mutableStateOf(EviloLayout.MinimumTouchTarget + EviloSpacing.Small) }
@@ -218,8 +236,8 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
         }
     }
     val jump: () -> Unit = {
-        if (active && visibleItems.isNotEmpty() && !jumping) jumpJob = scope.launch {
-            jumping = true; controlsVisible = true
+        if (jumpState.begin(active, visibleItems.isNotEmpty())) jumpJob = scope.launch {
+            controlsVisible = true
             try {
                 if (savedIndex >= 0) {
                     val index = savedIndex.coerceAtMost(visibleItems.lastIndex)
@@ -231,7 +249,7 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                     savedOffset = gridState.firstVisibleItemScrollOffset
                     gridState.catalogScrollTo(0)
                 }
-            } finally { jumping = false }
+            } finally { jumpState.finish() }
         }
     }
     if (filterOpen && active) PluginFilterSheet(configuration, state.filters, sort, author, keyword,
