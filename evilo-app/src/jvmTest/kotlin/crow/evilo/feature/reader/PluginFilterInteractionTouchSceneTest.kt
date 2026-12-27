@@ -14,7 +14,13 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
+import crow.evilo.plugin.api.PluginAccessAction
+import crow.evilo.plugin.api.PluginAccessActionKind
+import crow.evilo.plugin.api.PluginAccessKind
+import crow.evilo.plugin.api.PluginAccessRequirement
 import crow.evilo.plugin.api.PluginConfiguration
+import crow.evilo.plugin.api.PluginCredentialGrant
 import crow.evilo.plugin.api.PluginFilterControl
 import crow.evilo.plugin.api.PluginFilterField
 import crow.evilo.plugin.api.PluginFilterGroup
@@ -175,6 +181,88 @@ class PluginFilterInteractionTouchSceneTest {
             assertTrue(nodes(scene).any { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "History" } == true
             }, "Successful retry must display loaded options.")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun accessCredentialActionsMeet48dpAndActOnce() = runTest {
+        var revokes = 0
+        var retries = 0
+        var saves = 0
+        val configuration = PluginConfiguration(
+            access = listOf(
+                PluginAccessRequirement("account", PluginLabel("Account"), PluginAccessKind.TOKEN,
+                    actionId = "token-account"),
+            ),
+            actions = listOf(
+                PluginAccessAction("token-account", PluginLabel("Save token"), "account",
+                    PluginAccessActionKind.SESSION_TOKEN,
+                    grants = listOf(PluginCredentialGrant("https://api.example.invalid", pathPrefix = "/api/"))),
+            ),
+        )
+        val scene = ImageComposeScene(360, 800, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                PluginFilterSheet(
+                    configuration = configuration,
+                    committed = emptyMap(),
+                    sort = MediaCatalogSort.SOURCE,
+                    author = "",
+                    keyword = "",
+                    onApply = { _, _, _, _ -> },
+                    onCredential = { _, _, _ -> saves++ },
+                    onDismiss = {},
+                    authorizedRequirements = setOf("account"),
+                    onRevoke = { revokes++ },
+                    onRetryAccess = { retries++ },
+                    accessOnly = true,
+                )
+            }
+        }
+        try {
+            settle(scene, frames = 40)
+            val revoke = sheetSceneTextButton(scene, "Clear this session token")
+            val retry = sheetSceneTextButton(scene, "Retry")
+            val save = sheetSceneTextButton(scene, "Save token")
+            listOf("Clear this session token" to revoke, "Retry" to retry, "Save token" to save).forEach { (label, node) ->
+                val bounds = node.boundsInRoot
+                assertTrue(bounds.height >= 47.5f, "$label needs a 48dp touch target: $bounds")
+                assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "$label outside 360dp: $bounds")
+            }
+            for (first in listOf(revoke, retry, save).indices) for (second in first + 1 until 3) {
+                val a = listOf(revoke, retry, save)[first].boundsInRoot
+                val b = listOf(revoke, retry, save)[second].boundsInRoot
+                assertTrue(
+                    a.right <= b.left + 0.5f || b.right <= a.left + 0.5f ||
+                        a.bottom <= b.top + 0.5f || b.bottom <= a.top + 0.5f,
+                    "Access actions must not overlap: $a / $b",
+                )
+            }
+            capture(scene, "plugin-filter-access-actions-360")
+
+            tap(scene, revoke.boundsInRoot.center)
+            settle(scene, frames = 12)
+            assertEquals(1, revokes, "Revoke must fire once.")
+
+            val fields = textFields(scene)
+            assertEquals(2, fields.size, "The access credential panel must expose account and token fields.")
+            fields.forEachIndexed { index, field ->
+                assertTrue(field.config.getOrNull(SemanticsActions.SetText)?.action
+                    ?.invoke(AnnotatedString(if (index == 0) "alice" else "token-value")) == true,
+                    "Credential field $index must accept input.")
+            }
+            settle(scene, frames = 12)
+            tap(scene, sheetSceneTextButton(scene, "Save token").boundsInRoot.center)
+            settle(scene, frames = 12)
+            assertEquals(1, saves, "Save token must fire once.")
+            assertTrue(textFields(scene).all {
+                it.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty().isEmpty()
+            }, "Saving credentials must clear the local fields.")
+
+            tap(scene, sheetSceneTextButton(scene, "Retry").boundsInRoot.center)
+            settle(scene, frames = 60)
+            assertEquals(1, retries, "Retry access must fire once.")
         } finally {
             scene.close()
         }

@@ -482,25 +482,37 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
                                 if (requirement.id in authorizedRequirements) {
                                     Text(stringResource(Res.string.plan_access_granted), style = MaterialTheme.typography.bodySmall)
                                     Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                        TextButton(enabled = enabled, onClick = { onRevoke(requirement.id); secret = ""; account = "" }) {
+                                        TextButton(
+                                            enabled = enabled,
+                                            onClick = { onRevoke(requirement.id); secret = ""; account = "" },
+                                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                        ) {
                                             Text(stringResource(Res.string.plan_access_revoke))
                                         }
-                                        TextButton(enabled = enabled, onClick = {
-                                            closing = true
-                                            scope.launch {
-                                                try {
-                                                    sheet.hide()
-                                                    if (!sheet.isVisible && latestPageActive) { onDismiss(); onRetryAccess() }
-                                                } finally { closing = false }
-                                            }
-                                        }) { Text(stringResource(Res.string.source_retry)) }
+                                        TextButton(
+                                            enabled = enabled,
+                                            onClick = {
+                                                closing = true
+                                                scope.launch {
+                                                    try {
+                                                        sheet.hide()
+                                                        if (!sheet.isVisible && latestPageActive) { onDismiss(); onRetryAccess() }
+                                                    } finally { closing = false }
+                                                }
+                                            },
+                                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                        ) { Text(stringResource(Res.string.source_retry)) }
                                     }
                                 }
-                                TextButton(enabled = enabled && account.isNotBlank() && secret.isNotBlank(), onClick = {
-                                    try { onCredential(action.id, account, secret); secret = ""; account = ""; error = null }
-                                    catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                                    catch (_: Exception) { secret = ""; error = accessError }
-                                }) { Text(action.label.text()) }
+                                TextButton(
+                                    enabled = enabled && account.isNotBlank() && secret.isNotBlank(),
+                                    onClick = {
+                                        try { onCredential(action.id, account, secret); secret = ""; account = ""; error = null }
+                                        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                                        catch (_: Exception) { secret = ""; error = accessError }
+                                    },
+                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                ) { Text(action.label.text()) }
                             } else Text(stringResource(Res.string.plan_access_unsupported), style = MaterialTheme.typography.bodySmall)
                         }
                     }
