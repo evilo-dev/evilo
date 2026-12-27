@@ -15,12 +15,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import crow.evilo.app.SessionImages
+import crow.evilo.app.resources.Res
+import crow.evilo.app.resources.media_cover_preview
 import crow.evilo.model.MediaItem
 import crow.evilo.ui.EviloAsyncImage
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.LocalEviloPageActive
+import org.jetbrains.compose.resources.stringResource
 
 /** A media page, not a child loading/search visibility transition, owns both endpoints. */
 internal data class MediaCoverTransitionContext(val visibility: AnimatedVisibilityScope?,
@@ -50,15 +54,30 @@ internal fun MediaCover(item: MediaItem, images: SessionImages, transitions: Sha
     var decoded by remember(coverKey) { mutableStateOf<coil3.Image?>(null) }
     val previewEligible = onPreview != null && header != null && coverKey != null
     val shared = mediaCoverSharedModifier(coverKey, transitions, enabled, shape, previewEligible)
+    val previewLabel = stringResource(Res.string.media_cover_preview)
+    val previewModifier = mediaCoverPreviewModifier(
+        previewAvailable = previewEligible,
+        active = LocalEviloPageActive.current && header?.retained != true,
+        label = previewLabel,
+    ) {
+        val target = header ?: return@mediaCoverPreviewModifier
+        val key = coverKey ?: return@mediaCoverPreviewModifier
+        onPreview?.invoke(MediaCoverPreviewTarget(item, key, target.mode, decoded))
+    }
     // Size the endpoint first; the image then draws inside the animated bounds.
     MediaImage(item.coverUrl, emptyMap(), images, item.title,
-        modifier.then(shared).clip(shape)
-            .then(if (onPreview != null && header != null && coverKey != null) Modifier.clickable(
-                enabled = LocalEviloPageActive.current && !header.retained) {
-                onPreview(MediaCoverPreviewTarget(item, coverKey, header.mode, decoded))
-            } else Modifier),
+        modifier.then(shared).clip(shape).then(previewModifier),
         onPluginDetails = onPluginDetails, onDecodedImage = if (previewEligible) ({ decoded = it }) else null)
 }
+
+internal fun mediaCoverPreviewModifier(
+    previewAvailable: Boolean,
+    active: Boolean,
+    label: String,
+    onClick: () -> Unit,
+): Modifier = if (previewAvailable && active) {
+    Modifier.clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+} else Modifier
 
 /** Page, header-layout and preview transitions keep separate, stable registrations. */
 @Composable

@@ -3,6 +3,7 @@
     <string name="reader_show_controls">Show reader controls</string>
     <string name="reader_toggle_controls">Show or hide reader controls</string>
     <string name="reader_image_actions">Open page actions</string>
+    <string name="media_cover_preview">Preview cover</string>
     <string name="reader_settings_scope">Applies to reading on this device. Reading progress is not saved.</string>
     <string name="reader_settings_storage_error">Reader settings could not be loaded or saved. Reload before changing them.</string>
     <string name="reader_group_reading">Reading</string>
