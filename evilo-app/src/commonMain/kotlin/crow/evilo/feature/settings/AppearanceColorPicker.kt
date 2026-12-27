@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -161,7 +162,11 @@ internal fun AppearanceCustomColorsEditor(
             enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
             exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
         ) {
-            TextButton(onClick = { editing = true }, enabled = enabled) {
+            TextButton(
+                onClick = { editing = true },
+                enabled = enabled,
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+            ) {
                 Text(stringResource(Res.string.appearance_edit_colors))
             }
         }
@@ -178,7 +183,9 @@ internal fun AppearanceCustomColorsEditor(
             exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
         ) {
             TextButton(
-                onClick = { onReset(); editing = false }, enabled = enabled,
+                onClick = { onReset(); editing = false },
+                enabled = enabled,
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
             ) {
                 Text(stringResource(Res.string.home_cancel))
             }

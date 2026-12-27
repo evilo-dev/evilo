@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -19,6 +20,7 @@ import crow.evilo.appearance.AppearanceSettings
 import crow.evilo.appearance.CustomThemeColors
 import crow.evilo.appearance.ThemePreset
 import crow.evilo.ui.EviloTheme
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -28,6 +30,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class AppearanceColorPickerSceneTest {
@@ -89,6 +92,96 @@ class AppearanceColorPickerSceneTest {
             assertNotEquals(midExpand, expanded, "Expansion should animate smoothly across frames")
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun editColorsAndCancelButtonsMeet48dpAndToggleOnce() = runTest {
+        val saved = CustomThemeColors()
+        var settings by mutableStateOf(AppearanceSettings(preset = ThemePreset.CUSTOM, customColors = saved))
+        var resets = 0
+        val scene = ImageComposeScene(360, 1200, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState())) {
+                    AppearanceCustomColorsEditor(
+                        settings = settings,
+                        savedColors = saved,
+                        enabled = true,
+                        canApply = true,
+                        onColorChange = { _, _ -> },
+                        onReset = { resets++; settings = settings.copy(customColors = saved) },
+                        onApply = {},
+                    )
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val edit = textAction(scene, "Edit colors")
+            val apply = textAction(scene, "Apply custom colors")
+            val editBounds = edit.boundsInRoot
+            assertTrue(editBounds.height >= 47.5f, "Edit colors needs a 48dp touch target: $editBounds")
+            assertTrue(editBounds.left >= -0.5f && editBounds.right <= 360.5f, "Edit colors outside 360dp: $editBounds")
+            assertDisjoint(edit, apply, "Edit colors / Apply custom colors")
+            capture(scene, "appearance-color-collapsed-360")
+            edit.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(scene)
+            val cancel = textAction(scene, "Cancel")
+            val cancelBounds = cancel.boundsInRoot
+            assertTrue(cancelBounds.height >= 47.5f, "Cancel needs a 48dp touch target: $cancelBounds")
+            assertTrue(cancelBounds.left >= -0.5f && cancelBounds.right <= 360.5f, "Cancel outside 360dp: $cancelBounds")
+            assertDisjoint(cancel, textAction(scene, "Apply custom colors"), "Cancel / Apply custom colors")
+            capture(scene, "appearance-color-cancel-360")
+            cancel.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(scene)
+            assertEquals(1, resets, "Cancel must reset colors once.")
+            assertEquals("Edit colors", textAction(scene, "Edit colors").config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text)
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun textAction(scene: ImageComposeScene, label: String): SemanticsNode = nodes(scene).single { node ->
+        node.config.getOrNull(SemanticsActions.OnClick) != null &&
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+    }
+
+    private fun assertDisjoint(first: SemanticsNode, second: SemanticsNode, labels: String) {
+        val a = first.boundsInRoot
+        val b = second.boundsInRoot
+        assertTrue(
+            a.right <= b.left + 0.5f || b.right <= a.left + 0.5f ||
+                a.bottom <= b.top + 0.5f || b.bottom <= a.top + 0.5f,
+            "$labels must not overlap: $a / $b",
+        )
+    }
+
+    private fun nodes(scene: ImageComposeScene): List<SemanticsNode> {
+        val list = mutableListOf<SemanticsNode>()
+        fun walk(node: SemanticsNode) {
+            list += node
+            node.children.forEach(::walk)
+        }
+        scene.semanticsOwners.forEach { walk(it.rootSemanticsNode) }
+        return list
+    }
+
+    private fun TestScope.settle(scene: ImageComposeScene) {
+        repeat(20) {
+            runCurrent()
+            scene.render(testScheduler.currentTime * 1_000_000L).close()
+            runCurrent()
+            advanceTimeBy(32)
+        }
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
         }
     }
 
