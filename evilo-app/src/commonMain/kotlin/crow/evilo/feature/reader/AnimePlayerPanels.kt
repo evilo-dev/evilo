@@ -72,7 +72,7 @@ internal fun parseAnimeComments(raw: String?): List<AnimeCommentItem> {
             val obj = item as? JsonObject ?: return@mapNotNull null
             val content = obj["content"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
             if (content.isEmpty()) return@mapNotNull null
-            val author = obj["author"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty().ifEmpty { "Anonymous" }
+            val author = obj["author"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
             val date = obj["date"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
             AnimeCommentItem(author = author, content = content, date = date)
         }
@@ -280,13 +280,16 @@ internal fun AnimeCommentsPanel(
                         modifier = Modifier.padding(EviloSpacing.Medium),
                         verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
                     ) {
+                        val authorName = comment.author.ifBlank {
+                            stringResource(Res.string.anime_comment_anonymous)
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = comment.author,
+                                text = authorName,
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = colors.primary,

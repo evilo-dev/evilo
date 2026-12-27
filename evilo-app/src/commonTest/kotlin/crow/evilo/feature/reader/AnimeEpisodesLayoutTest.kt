@@ -28,7 +28,7 @@ class AnimeEpisodesLayoutTest {
         assertEquals(
             listOf(
                 AnimeCommentItem("Alice", "Great episode!", "2026-12-20"),
-                AnimeCommentItem("Anonymous", "Nice art", ""),
+                AnimeCommentItem("", "Nice art", ""),
             ),
             parsed,
         )

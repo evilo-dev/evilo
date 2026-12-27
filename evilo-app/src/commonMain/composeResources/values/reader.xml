@@ -58,6 +58,7 @@
     <string name="anime_unmute">Unmute</string>
     <string name="anime_fullscreen_enter">Enter fullscreen</string>
     <string name="anime_fullscreen_exit">Exit fullscreen</string>
+    <string name="anime_comment_anonymous">Anonymous</string>
     <string name="anime_comments_empty">No comments yet.</string>
     <string name="anime_comments_unavailable">Comments are supported by this source, but none were provided for this episode.</string>
     <string name="anime_playback_error">Playback failed</string>

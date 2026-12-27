@@ -58,6 +58,7 @@
     <string name="anime_unmute">取消静音</string>
     <string name="anime_fullscreen_enter">全屏播放</string>
     <string name="anime_fullscreen_exit">退出全屏</string>
+    <string name="anime_comment_anonymous">匿名用户</string>
     <string name="anime_comments_empty">暂无评论</string>
     <string name="anime_comments_unavailable">该源支持评论功能，但当前剧集未返回评论数据。</string>
     <string name="anime_playback_error">播放失败</string>

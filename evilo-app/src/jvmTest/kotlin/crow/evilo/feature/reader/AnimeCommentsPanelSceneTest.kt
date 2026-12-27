@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import crow.evilo.ui.EviloTheme
 import java.io.File
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -59,6 +60,40 @@ class AnimeCommentsPanelSceneTest {
             assertTrue(author.boundsInRoot.width > 0f && date.boundsInRoot.width > 0f)
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun blankAuthorUsesLocalizedFallback() = runTest {
+        for ((locale, expected) in listOf(
+            Locale.US to "Anonymous",
+            Locale.SIMPLIFIED_CHINESE to "匿名用户",
+        )) {
+            val previous = Locale.getDefault()
+            Locale.setDefault(locale)
+            val scene = ImageComposeScene(360, 240, coroutineContext = backgroundScope.coroutineContext) {
+                EviloTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        AnimeCommentsPanel(
+                            comments = listOf(AnimeCommentItem("", "Nice art", "")),
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+            try {
+                settle(scene)
+                val fallback = textNode(scene, expected)
+                assertTrue(fallback.boundsInRoot.width > 0f, "Missing author should show $expected")
+                if (locale != Locale.US) {
+                    assertTrue(nodes(scene).none { node ->
+                        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Anonymous" } == true
+                    }, "Localized fallback must not stay English")
+                }
+            } finally {
+                scene.close()
+                Locale.setDefault(previous)
+            }
         }
     }
 
