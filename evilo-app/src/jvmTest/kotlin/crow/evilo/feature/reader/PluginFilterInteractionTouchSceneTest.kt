@@ -115,6 +115,7 @@ class PluginFilterInteractionTouchSceneTest {
         }
 
         val submitted = mutableListOf<Triple<Long, String, Map<String, PluginFormValue>>>()
+        var dismissed = 0
         val page = PluginInteractionPage(
             "page",
             PluginLabel("Preview"),
@@ -137,7 +138,7 @@ class PluginFilterInteractionTouchSceneTest {
                 PluginInteractionSheet(
                     state = state,
                     ownerLabel = "Demo Plugin",
-                    onDismiss = {},
+                    onDismiss = { dismissed++ },
                     onRetryOpen = {},
                     onSubmit = { revision, action, values -> submitted += Triple(revision, action, values) },
                 )
@@ -154,10 +155,25 @@ class PluginFilterInteractionTouchSceneTest {
                 "Interaction sheet clear button must empty the text field.")
             assertTrue(controls(sheetScene, "Clear search").isEmpty())
             assertTrue(submitted.isEmpty(), "Clearing the field must not submit the form.")
+            val cancel = sheetSceneTextButton(sheetScene, "Cancel")
+            val confirm = sheetSceneTextButton(sheetScene, "Confirm")
+            assertTouchTarget(cancel, "Cancel")
+            assertDisjoint(cancel, confirm, "Cancel / Confirm")
+            capture(sheetScene, "plugin-interaction-sheet-cancel-360")
+            tap(sheetScene, cancel.boundsInRoot.center)
+            settle(sheetScene, frames = 12)
+            assertEquals(1, dismissed, "Cancel must dismiss once.")
+            assertTrue(submitted.isEmpty(), "Cancel must not submit the form.")
         } finally {
             sheetScene.close()
         }
     }
+
+    private fun sheetSceneTextButton(scene: ImageComposeScene, label: String): SemanticsNode =
+        nodes(scene).single { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+        }
 
     private fun assertTouchTarget(node: SemanticsNode, label: String) {
         val bounds = node.boundsInRoot

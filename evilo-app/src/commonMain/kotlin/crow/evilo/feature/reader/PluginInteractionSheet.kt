@@ -236,7 +236,11 @@ internal fun PluginInteractionSheet(state: PluginInteractionScreenState, ownerLa
                 }
                 HorizontalDivider()
                 FlowRow(Modifier.fillMaxWidth().padding(EviloSpacing.Large), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    TextButton(onClick = onDismiss, enabled = !submitting) { Text(stringResource(Res.string.plan_cancel)) }
+                    TextButton(
+                        onClick = onDismiss,
+                        enabled = !submitting,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) { Text(stringResource(Res.string.plan_cancel)) }
                     if (page == null && state.failure == PluginInteractionFailure.REQUEST)
                         Button(onClick = onRetryOpen, enabled = enabled) { Text(stringResource(Res.string.source_retry)) }
                     page?.actions?.forEach { action ->
