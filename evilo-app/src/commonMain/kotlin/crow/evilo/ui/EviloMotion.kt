@@ -145,20 +145,23 @@ internal fun eviloOrdinaryPageTransform(change: Int, targetDepth: Int, layoutDir
     style: PageTransitionStyle = PageTransitionStyle.SLIDE_FADE): ContentTransform {
     val direction = change.coerceIn(-1, 1) * layoutDirection
     val zIndex = eviloPageZIndex(targetDepth)
+    // Push raises the incoming page above the outgoing stack; Back keeps the
+    // outgoing page above so its slide-away is visible over the destination.
+    val targetZIndex = if (change > 0) zIndex else zIndex - 1f
     if (style == PageTransitionStyle.NONE) {
         return ContentTransform(EnterTransition.None, ExitTransition.None,
-            targetContentZIndex = zIndex, sizeTransform = null)
+            targetContentZIndex = targetZIndex, sizeTransform = null)
     }
     if (style == PageTransitionStyle.FADE) {
         return ContentTransform(fadeIn(EviloMotion.pageFadeSpec()), fadeOut(EviloMotion.pageFadeSpec()) + holdExit,
-            targetContentZIndex = zIndex, sizeTransform = null)
+            targetContentZIndex = targetZIndex, sizeTransform = null)
     }
     if (style == PageTransitionStyle.SLIDE) {
         val enter = if (direction == 0) EnterTransition.None else
             slideInHorizontally(EviloMotion.pageSlideSpec()) { direction * it }
         val exit = if (direction == 0) ExitTransition.None else
             slideOutHorizontally(EviloMotion.pageSlideSpec()) { -direction * it }
-        return ContentTransform(enter, exit + holdExit, targetContentZIndex = zIndex, sizeTransform = null)
+        return ContentTransform(enter, exit + holdExit, targetContentZIndex = targetZIndex, sizeTransform = null)
     }
     // The new page travels a full width with a slight overshoot and settles from 1.15;
     // the page underneath fades early and recedes to 0.95.
@@ -171,7 +174,7 @@ internal fun eviloOrdinaryPageTransform(change: Int, targetDepth: Int, layoutDir
             slideOutHorizontally(EviloMotion.pageSlideSpec()) { -direction * it }) +
         scaleOut(EviloMotion.pageScaleSpec(), targetScale = 0.95f)
     return ContentTransform(enter, exit + holdExit,
-        targetContentZIndex = zIndex, sizeTransform = null)
+        targetContentZIndex = targetZIndex, sizeTransform = null)
 }
 
 /** In-screen swaps (bottom destinations, filters, load states) keep their local slide. */

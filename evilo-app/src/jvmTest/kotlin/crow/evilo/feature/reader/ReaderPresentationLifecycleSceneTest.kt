@@ -11,6 +11,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import crow.evilo.ui.EviloBackTransitionState
 import crow.evilo.ui.EviloPageTransition
+import crow.evilo.ui.eviloOrdinaryPageTransform
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -52,6 +53,18 @@ class ReaderPresentationLifecycleSceneTest {
             repeat(40) { frame(scene) }
             assertEquals("details", state.transition.currentState.key)
         } finally { scene.close() }
+    }
+
+    @Test
+    fun backPageTransitionKeepsOutgoingAboveIncomingDestination() {
+        val forward = eviloOrdinaryPageTransform(1, 2, layoutDirection = 1,
+            style = crow.evilo.appearance.PageTransitionStyle.SLIDE_FADE)
+        assertEquals(2f, forward.targetContentZIndex,
+            "Push must place the deeper destination above the outgoing page.")
+        val backward = eviloOrdinaryPageTransform(-1, 0, layoutDirection = 1,
+            style = crow.evilo.appearance.PageTransitionStyle.SLIDE_FADE)
+        assertEquals(-1f, backward.targetContentZIndex,
+            "Back must place the destination beneath the outgoing page so the slide is visible.")
     }
 
     @Test
