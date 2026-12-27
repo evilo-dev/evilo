@@ -107,7 +107,11 @@ internal fun AnimePlayerSettingsSheet(
                                 text = stringResource(Res.string.anime_player_settings),
                                 style = MaterialTheme.typography.titleLarge,
                             )
-                            TextButton(enabled = canResetPlayback, onClick = resetPlayback) { Text(resetLabel) }
+                            TextButton(
+                                enabled = canResetPlayback,
+                                onClick = resetPlayback,
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                            ) { Text(resetLabel) }
                         }
                     } else {
                         Row(
@@ -119,7 +123,11 @@ internal fun AnimePlayerSettingsSheet(
                                 text = stringResource(Res.string.anime_player_settings),
                                 style = MaterialTheme.typography.titleLarge,
                             )
-                            TextButton(enabled = canResetPlayback, onClick = resetPlayback) { Text(resetLabel) }
+                            TextButton(
+                                enabled = canResetPlayback,
+                                onClick = resetPlayback,
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                            ) { Text(resetLabel) }
                         }
                     }
                 }

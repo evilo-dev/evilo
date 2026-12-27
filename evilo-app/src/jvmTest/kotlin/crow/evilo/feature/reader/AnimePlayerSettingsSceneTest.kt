@@ -105,6 +105,11 @@ class AnimePlayerSettingsSceneTest {
             assertEquals(VideoScaleMode.FILL, fixture.controller.scaleMode)
             assertTrue(fixture.radio("Fill").config.getOrNull(SemanticsProperties.Selected) == true)
             assertTrue(fixture.button("Reset defaults").config.getOrNull(SemanticsProperties.Disabled) == null)
+            val reset = fixture.button("Reset defaults")
+            val resetBounds = reset.boundsInRoot
+            assertTrue(resetBounds.height >= 47.5f, "Reset defaults needs a 48dp touch target: $resetBounds")
+            assertTrue(resetBounds.left >= -0.5f && resetBounds.right <= 360.5f, "Reset defaults outside 360dp: $resetBounds")
+            capture(fixture.scene, "anime-settings-reset-360")
 
             val streamBounds = fixture.radio("Backup").boundsInRoot
             tap(fixture.scene, fixture.radio("Backup"))
@@ -113,7 +118,7 @@ class AnimePlayerSettingsSceneTest {
             assertTrue(fixture.radio("Backup").config.getOrNull(SemanticsProperties.Selected) == true)
             assertEquals(streamBounds, fixture.radio("Backup").boundsInRoot)
 
-            tap(fixture.scene, fixture.button("Reset defaults"))
+            tap(fixture.scene, reset)
             settle(fixture.scene)
             assertEquals(1.0f, fixture.controller.playbackSpeed)
             assertEquals(VideoScaleMode.FIT, fixture.controller.scaleMode)
