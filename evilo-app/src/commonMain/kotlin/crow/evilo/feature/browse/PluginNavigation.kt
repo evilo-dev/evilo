@@ -110,6 +110,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
@@ -418,7 +419,7 @@ private fun CapsuleMenuPanel(menu: HomeOverlay, state: PluginHomeState, maxHeigh
 }
 
 @Composable
-private fun HomeCapsuleMenuItem(label: String, icon: ImageVector, onClick: () -> Unit, selected: Boolean = false,
+internal fun HomeCapsuleMenuItem(label: String, icon: ImageVector, onClick: () -> Unit, selected: Boolean = false,
     count: Int? = null, enabled: Boolean = true, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
@@ -426,6 +427,7 @@ private fun HomeCapsuleMenuItem(label: String, icon: ImageVector, onClick: () ->
     DropdownMenuItem(
         text = { Text(label) }, onClick = onClick, enabled = enabled,
         modifier = modifier.fillMaxWidth().heightIn(min = CapsuleMenuRowHeight)
+            .semantics { this.selected = selected }
             .then(if (selected) Modifier.eviloNavigationSelection(shape, panel = true) else Modifier).clip(shape),
         colors = MenuDefaults.itemColors(textColor = foreground, leadingIconColor = foreground,
             trailingIconColor = if (selected) foreground else colors.onSurfaceVariant),
