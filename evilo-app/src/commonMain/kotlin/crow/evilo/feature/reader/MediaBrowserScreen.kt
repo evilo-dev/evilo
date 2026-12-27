@@ -765,7 +765,11 @@ internal fun SavedWorkUnavailable(work: MediaLibraryWorkSnapshot, issue: Library
         if (issue == null) EviloLoadingState(stringResource(Res.string.source_loading_content))
         else EviloEmptyState(EviloIcons.kind(work.key.mediaId.kind), stringResource(Res.string.library_unavailable), libraryIssueLabel(issue)) {
             val retry = issue.reason in setOf(LibraryFailure.REQUEST_FAILED, LibraryFailure.SOURCE_CHANGED, LibraryFailure.STORAGE_FAILED)
-            if (retry) OutlinedButton(onClick = onRetry, enabled = active) { Text(stringResource(Res.string.source_retry)) }
+            if (retry) OutlinedButton(
+                onClick = onRetry,
+                enabled = active,
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+            ) { Text(stringResource(Res.string.source_retry)) }
             libraryRecoveryLabel(issue)?.let { label ->
                 TextButton(
                     onClick = { onRecovery(issue) },
