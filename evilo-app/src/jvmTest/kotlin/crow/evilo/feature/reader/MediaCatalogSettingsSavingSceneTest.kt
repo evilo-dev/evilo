@@ -164,6 +164,9 @@ class MediaCatalogSettingsSavingSceneTest {
             assertEquals(1, fixture.intents.size)
             val retry = bringIntoView(fixture) { fixture.retry() }
             assertTrue(retry.config.getOrNull(SemanticsProperties.Disabled) == null)
+            val retryBounds = retry.boundsInRoot
+            assertTrue(retryBounds.height >= 47.5f, "Retry needs a 48dp touch target: $retryBounds")
+            assertTrue(retryBounds.left >= -0.5f && retryBounds.right <= 360.5f, "Retry outside 360dp: $retryBounds")
             capture(fixture.scene, "catalog-settings-save-failure")
             tap(fixture.scene, retry)
             settle(fixture.scene)

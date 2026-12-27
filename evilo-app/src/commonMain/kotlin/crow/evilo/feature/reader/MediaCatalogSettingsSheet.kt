@@ -9,6 +9,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -179,7 +180,11 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                         Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
                             Column(Modifier.fillMaxWidth().padding(EviloSpacing.Medium)) {
                                 Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
-                                TextButton(onClick = { onIntent(CatalogDisplaySettingsIntent.Reload) }, enabled = !state.saving) {
+                                TextButton(
+                                    onClick = { onIntent(CatalogDisplaySettingsIntent.Reload) },
+                                    enabled = !state.saving,
+                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                ) {
                                     Text(stringResource(Res.string.source_retry))
                                 }
                             }
