@@ -32,6 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
@@ -113,6 +116,8 @@ internal fun NovelReaderControls(
         (target?.let { kotlin.math.round(it).toInt() } ?: position.value).coerceIn(0, count - 1) + 1
     } else 0
     val percent = if (count > 0) (displayPage * 100) / count.coerceAtLeast(1) else 0
+    val progressLabel = stringResource(Res.string.reader_experience_seek)
+    val progressState = stringResource(Res.string.reader_page_position, displayPage, count) + " · $percent%"
 
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Surface(
@@ -162,7 +167,7 @@ internal fun NovelReaderControls(
                 if (count > 1) {
                     androidx.compose.material3.Slider(
                         value = target ?: position.value.toFloat(),
-                        onValueChange = { target = it },
+                        onValueChange = { if (enabled) target = it },
                         onValueChangeFinished = {
                             if (enabled) target?.let { onPage(kotlin.math.round(it).toInt().coerceIn(0, count - 1)) }
                             target = null
@@ -170,7 +175,10 @@ internal fun NovelReaderControls(
                         valueRange = 0f..(count - 1).toFloat(),
                         enabled = enabled,
                         interactionSource = seekInteraction,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().semantics {
+                            contentDescription = progressLabel
+                            stateDescription = progressState
+                        },
                     )
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
