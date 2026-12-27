@@ -65,6 +65,38 @@ import crow.evilo.ui.EviloSpacing
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
+/** Batch update summary with a dismiss action; long text wraps beside the button. */
+@Composable
+internal fun PluginUpdatesProgressRow(
+    summary: String,
+    failed: Boolean,
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+    ) {
+        EviloAnimatedText(
+            text = summary,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (failed) colors.error else colors.primary,
+            label = "plugin-updates-summary",
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(
+            enabled = enabled,
+            onClick = onDismiss,
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+        ) {
+            Icon(EviloIcons.Close, stringResource(Res.string.home_dismiss))
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PluginUpdatesScreen(
@@ -173,25 +205,12 @@ internal fun PluginUpdatesScreen(
                                             } else {
                                                 stringResource(Res.string.plugin_updates_batch_done, progress.succeeded, progress.failed.size)
                                             }
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                                            ) {
-                                                EviloAnimatedText(
-                                                    text = summaryText,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = if (progress.failed.isEmpty()) colors.primary else colors.error,
-                                                    label = "plugin-updates-summary",
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                                IconButton(
-                                                    enabled = enabled,
-                                                    onClick = { store.dismissProgress() },
-                                                ) {
-                                                    Icon(EviloIcons.Close, stringResource(Res.string.home_dismiss))
-                                                }
-                                            }
+                                            PluginUpdatesProgressRow(
+                                                summary = summaryText,
+                                                failed = progress.failed.isNotEmpty(),
+                                                enabled = enabled,
+                                                onDismiss = { store.dismissProgress() },
+                                            )
                                         }
                                     }
                                 }
