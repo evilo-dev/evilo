@@ -584,6 +584,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                     IconButton(
                                         enabled = rowEnabled,
                                         onClick = { downloadManager.cancel(work.key, chapter.id) },
+                                        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                                     ) {
                                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                                     }
@@ -592,6 +593,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                     IconButton(
                                         enabled = rowEnabled && !deletingChapter,
                                         onClick = { pendingDeleteChapter = chapter },
+                                        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                                     ) {
                                         Icon(EviloIcons.Check, stringResource(Res.string.downloads_delete_chapter), tint = colors.primary)
                                     }
@@ -606,6 +608,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                             )
                                             if (added > 0) toasts.show(enqueuedOne)
                                         },
+                                        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                                     ) {
                                         Icon(EviloIcons.Download, stringResource(Res.string.downloads_download_chapter), tint = colors.onSurfaceVariant)
                                     }
@@ -722,12 +725,21 @@ private fun ChapterBookmarkButton(
     }
     val name = chapterTitle.ifBlank { stringResource(Res.string.my_untitled_chapter) }
     if (readFailed) {
-        IconButton(onClick = { readFailed = false; retry++ }, enabled = enabled && !saving) {
+        IconButton(
+            onClick = { readFailed = false; retry++ },
+            enabled = enabled && !saving,
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+        ) {
             Icon(EviloIcons.Refresh, stringResource(Res.string.my_chapter_bookmark_load_error))
         }
     } else {
         val selected = checked == true
-        IconToggleButton(checked = selected, onCheckedChange = onChange, enabled = enabled && !saving && checked != null) {
+        IconToggleButton(
+            checked = selected,
+            onCheckedChange = onChange,
+            enabled = enabled && !saving && checked != null,
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+        ) {
             Icon(if (selected) EviloIcons.BookmarkChecked else EviloIcons.Bookmark,
                 stringResource(if (selected) Res.string.my_chapter_bookmark_remove_named else Res.string.my_chapter_bookmark_add, name))
         }
