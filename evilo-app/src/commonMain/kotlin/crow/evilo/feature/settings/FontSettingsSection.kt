@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
@@ -232,10 +233,11 @@ internal fun FontSettingsSection() {
                         // Keep the verified saved revision usable while offering a separate update download.
                         if (updating && ready && action != FontRowAction.APPLIED && action != FontRowAction.APPLYING) {
                             val selected = state.selectedId == font.id && FontCatalog.sameRevision(state.selectedFont, preview)
-                            TextButton(onClick = { store.dispatch(FontSettingsIntent.Apply(font.id)) },
-                                enabled = state.initialized && !selected && state.applyingId == null) {
-                                Text(stringResource(if (selected) Res.string.font_applied else Res.string.font_apply))
-                            }
+                            FontUpdateApplyAction(
+                                selected = selected,
+                                enabled = state.initialized && !selected && state.applyingId == null,
+                                onApply = { store.dispatch(FontSettingsIntent.Apply(font.id)) },
+                            )
                         }
                     }
                 }
@@ -277,5 +279,16 @@ private fun FontActionButton(action: FontRowAction, state: FontSettingsState, id
             enabled = state.initialized && state.applyingId == null && action == FontRowAction.APPLY,
             shape = MaterialTheme.shapes.medium) { Text(label) }
         FontRowAction.NONE -> Unit
+    }
+}
+
+@Composable
+internal fun FontUpdateApplyAction(selected: Boolean, enabled: Boolean, onApply: () -> Unit) {
+    TextButton(
+        onClick = onApply,
+        enabled = enabled,
+        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+    ) {
+        Text(stringResource(if (selected) Res.string.font_applied else Res.string.font_apply))
     }
 }
