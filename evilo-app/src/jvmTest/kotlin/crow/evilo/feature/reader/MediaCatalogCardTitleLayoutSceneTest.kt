@@ -28,6 +28,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -117,6 +118,67 @@ class MediaCatalogCardTitleLayoutSceneTest {
                 }, "Below mode must keep authors visible.")
             } finally {
                 belowScene.close()
+            }
+        } finally {
+            sessionImages.close()
+            images.close()
+            transport.close()
+        }
+    }
+
+    @Test
+    fun listLayoutFollowsTitleLayoutForAuthorVisibility() = runTest {
+        val item = MediaItem(
+            MediaId("demo.plugin", MediaKind.MANGA, "work-list-1"),
+            "List Overlay Work",
+            "https://example.invalid/cover.png",
+            authors = listOf("Hana Sato"),
+        )
+        val transport = BoundedHttpTransport(HttpClient(MockEngine {
+            error("This scene must not request images or network.")
+        }) { followRedirects = false }, requestTimeoutMillis = 0)
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        val sessionImages = images.sessionImages(FakeSession("demo"))
+        try {
+            for ((layout, authorVisible) in listOf(
+                CatalogCardTitleLayout.OVERLAY to false,
+                CatalogCardTitleLayout.BELOW to true,
+            )) {
+                val scene = ImageComposeScene(360, 320, coroutineContext = backgroundScope.coroutineContext) {
+                    EviloTheme(darkTheme = false) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            SharedTransitionLayout {
+                                MediaCatalogCard(
+                                    item = item,
+                                    images = sessionImages,
+                                    transitions = this,
+                                    shareCovers = false,
+                                    listLayout = true,
+                                    onItem = {},
+                                    onTitle = {},
+                                    onAuthors = {},
+                                    onPluginDetails = null,
+                                    cardTitleLayout = layout,
+                                )
+                            }
+                        }
+                    }
+                }
+                try {
+                    settle(scene)
+                    val nodes = scene.semantics()
+                    assertTrue(nodes.any { node ->
+                        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "List Overlay Work" } == true
+                    }, "List layout must keep the title in ${layout.name}.")
+                    val hasAuthor = nodes.any { node ->
+                        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Hana Sato" } == true
+                    }
+                    assertEquals(authorVisible, hasAuthor,
+                        "List layout author pills must follow ${layout.name}.")
+                    capture(scene, "catalog-card-title-list-${layout.name.lowercase()}-360")
+                } finally {
+                    scene.close()
+                }
             }
         } finally {
             sessionImages.close()

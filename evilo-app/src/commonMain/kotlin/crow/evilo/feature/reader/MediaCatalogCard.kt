@@ -273,7 +273,12 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
         }
     }
     if (listLayout) {
-        val rowPills = remember(item) { listRowCatalogPills(item) }
+        val rowPills = remember(item, cardTitleLayout) {
+            val pills = listRowCatalogPills(item)
+            if (cardTitleLayout == CatalogCardTitleLayout.OVERLAY) {
+                pills.filterNot { it.tone == CoverlessTagTone.AUTHOR }
+            } else pills
+        }
         Surface(
             modifier = activation,
             shape = MaterialTheme.shapes.large,

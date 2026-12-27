@@ -655,6 +655,8 @@ that fit without overflow stay non-clickable.
   The display sheet offers grid/list,
   two/three columns, card title layout (on cover by default with authors hidden, or
   below cover as the classic card column), and cover lookahead off/two/four.
+  Vertical list cards keep their inline title row and follow the same setting by
+  hiding author pills in on-cover mode and showing them in below-cover mode.
   Lookahead defaults off, is sequential and bounded, cancels when inactive, and
   never loads remote pages.
 - Browse starts with a pill local-search field (short "Search plugins" hint, no duplicate
