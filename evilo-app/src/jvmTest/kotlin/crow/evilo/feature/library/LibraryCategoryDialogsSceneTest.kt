@@ -170,6 +170,73 @@ class LibraryCategoryDialogsSceneTest {
         }
     }
 
+    @Test
+    fun categoryManagementRenameButtonMeets48dpAndOpensRenameDialog() = runTest {
+        val store = MemoryMediaLibraryStore()
+        store.createCategory("Sci-Fi")
+        store.createCategory("Fantasy")
+        val scene = ImageComposeScene(360, 640, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                CategoryManagementDialog(library = store, onDismiss = {})
+            }
+        }
+        try {
+            settle(scene)
+            val renames = nodes(scene).filter { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Rename category" } == true
+            }.sortedBy { it.boundsInRoot.top }
+            assertEquals(2, renames.size, "Both categories should expose Rename category.")
+            renames.forEach { node ->
+                val bounds = node.boundsInRoot
+                assertTrue(bounds.height >= 47.5f, "Rename category needs a 48dp touch target: $bounds")
+                assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "Rename outside 360dp: $bounds")
+            }
+            capture(scene, "library-category-rename-360")
+            tap(scene, renames.first().boundsInRoot.center)
+            settle(scene)
+            assertTrue(nodes(scene).any { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Save" } == true
+            }, "Tapping Rename category must open the rename dialog once.")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun workCategoriesManageButtonMeets48dpAndFiresOnce() = runTest {
+        val store = MemoryMediaLibraryStore()
+        val key = MediaLibraryWorkKey("src", MediaId("demo", MediaKind.MANGA, "w-categories"), "d".repeat(64))
+        val work = MediaLibraryWorkSnapshot(key, "Category Work", listOf("Author"))
+        store.createCategory("Sci-Fi")
+        store.setFavorite(work, true)
+        var manageClicks = 0
+        val scene = ImageComposeScene(360, 640, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                WorkCategoriesDialog(
+                    library = store,
+                    work = work,
+                    onManageCategories = { manageClicks++ },
+                    onDismiss = {},
+                )
+            }
+        }
+        try {
+            settle(scene)
+            val manage = button(scene, "Categories")
+            val bounds = manage.boundsInRoot
+            assertTrue(bounds.height >= 47.5f, "Categories needs a 48dp touch target: $bounds")
+            assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "Categories outside 360dp: $bounds")
+            capture(scene, "library-categories-manage-360")
+            tap(scene, bounds.center)
+            settle(scene)
+            assertEquals(1, manageClicks, "Manage categories must fire once.")
+        } finally {
+            scene.close()
+        }
+    }
+
     private fun TestScope.roleScene(
         library: MediaLibraryStore,
         work: MediaLibraryWorkSnapshot,

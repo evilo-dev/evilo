@@ -170,6 +170,7 @@ internal fun CategoryManagementDialog(
                                     renameText = category.name
                                     errorMessage = null
                                 },
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                             ) {
                                 Text(stringResource(Res.string.category_rename))
                             }
@@ -373,7 +374,11 @@ internal fun WorkCategoriesDialog(
                     }
                 }
             }
-            TextButton(enabled = !busy, onClick = onManageCategories) {
+            TextButton(
+                enabled = !busy,
+                onClick = onManageCategories,
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+            ) {
                 Icon(EviloIcons.Settings, null, Modifier.size(16.dp))
                 Text(stringResource(Res.string.category_manage), Modifier.padding(start = EviloSpacing.Small))
             }
