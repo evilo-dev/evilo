@@ -1,6 +1,7 @@
 package crow.evilo.feature.settings
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.fillMaxWidth
 import crow.evilo.ui.LocalEviloPageActive
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
@@ -199,10 +201,14 @@ private fun SettingsHome(dispatch: (PluginHomeIntent) -> Unit) {
             contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
             settingsHomeSections.forEach { section -> item(key = section.name) {
-                Surface(onClick = { if (active) dispatch(PluginHomeIntent.ShowSettings(section)) },
+                val shape = MaterialTheme.shapes.large
+                val label = settingsSectionTitle(section)
+                Surface(
                     modifier = Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
-                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
-                    shape = MaterialTheme.shapes.large,
+                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())
+                        .clip(shape)
+                        .clickable(role = Role.Button, onClickLabel = label) { if (active) dispatch(PluginHomeIntent.ShowSettings(section)) },
+                    shape = shape,
                     color = MaterialTheme.colorScheme.surface, border = BorderStroke(EviloLayout.BorderWidth, MaterialTheme.colorScheme.outlineVariant)) {
                     EviloSettingContent(sectionIcon(section), settingsSectionTitle(section), sectionDescription(section),
                         descriptionMaxLines = 1) {
@@ -217,7 +223,8 @@ private fun SettingsHome(dispatch: (PluginHomeIntent) -> Unit) {
 @Composable
 internal fun SettingLink(icon: ImageVector, title: String, description: String, enabled: Boolean = true,
     modifier: Modifier = Modifier, descriptionMaxLines: Int = 1, onClick: () -> Unit) {
-    Surface(onClick = onClick, enabled = enabled, modifier = modifier, color = Color.Transparent) {
+    Surface(modifier = modifier.clickable(enabled = enabled, role = Role.Button, onClickLabel = title, onClick = onClick),
+        color = Color.Transparent) {
         EviloSettingContent(icon, title, description, descriptionMaxLines = descriptionMaxLines) {
             Icon(EviloIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

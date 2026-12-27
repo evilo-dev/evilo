@@ -5,6 +5,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -26,6 +27,7 @@ import java.io.File
 import org.jetbrains.skia.EncodedImageFormat
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -146,12 +148,16 @@ class AboutLibrariesFilterTest {
                 node.config.getOrNull(SemanticsActions.OnClick) != null &&
                     node.config.getOrNull(SemanticsProperties.StateDescription) == "License text collapsed"
             }
+            assertEquals(Role.Button, collapsed.config.getOrNull(SemanticsProperties.Role))
+            assertEquals("Show license text", collapsed.config.getOrNull(SemanticsActions.OnClick)?.label)
             tap(scene, collapsed.boundsInRoot.center)
             repeat(40) { frame(scene) }
             val expanded = allNodes(scene).first { node ->
                 node.config.getOrNull(SemanticsActions.OnClick) != null &&
                     node.config.getOrNull(SemanticsProperties.StateDescription) == "License text expanded"
             }
+            assertEquals(Role.Button, expanded.config.getOrNull(SemanticsProperties.Role))
+            assertEquals("Hide license text", expanded.config.getOrNull(SemanticsActions.OnClick)?.label)
             capture(scene, "about-libraries-expanded-360")
             tap(scene, expanded.boundsInRoot.center)
             repeat(40) { frame(scene) }

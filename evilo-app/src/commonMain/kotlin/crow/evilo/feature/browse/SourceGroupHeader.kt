@@ -1,6 +1,7 @@
 package crow.evilo.feature.browse
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,9 +17,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import crow.evilo.app.resources.*
@@ -51,9 +55,12 @@ internal fun SourceAvatar(name: String, modifier: Modifier = Modifier) {
 internal fun SourceGroupHeader(name: String, count: Int, expanded: Boolean, enabled: Boolean, onToggle: () -> Unit) {
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, EviloMotion.componentSpec(), label = "source-group-arrow")
     val description = stringResource(if (expanded) Res.string.source_group_expanded else Res.string.source_group_collapsed)
-    Surface(onClick = onToggle, enabled = enabled, shape = MaterialTheme.shapes.large,
+    val shape = MaterialTheme.shapes.large
+    Surface(shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().semantics { stateDescription = description }) {
+        modifier = Modifier.fillMaxWidth().clip(shape)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = description, onClick = onToggle)
+            .semantics { stateDescription = description }) {
         Row(Modifier.fillMaxWidth().padding(EviloSpacing.Medium), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
             SourceAvatar(name)

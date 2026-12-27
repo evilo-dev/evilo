@@ -91,6 +91,12 @@ class ChapterOrderToggleSceneTest {
                 "Order toggle and Cancel must share the compact 40dp height.")
             assertTrue(hasText(scene, "First") && hasText(scene, "Third"))
             assertTrue(textTop(scene, "First") < textTop(scene, "Third"))
+            val firstRow = nodes(scene).first { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "First" } == true
+            }
+            assertEquals(Role.Button, firstRow.config.getOrNull(SemanticsProperties.Role))
+            assertEquals("Open chapter", firstRow.config.getOrNull(SemanticsActions.OnClick)?.label)
             capture(scene, "chapter-picker-asc-360")
 
             tap(scene, toggle)

@@ -1,16 +1,19 @@
 package crow.evilo.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
 
 /** One tinted surface with an interior highlight; no transparent shadow layer over its own fill. */
 @Composable
@@ -18,6 +21,7 @@ internal fun EviloGlassSurface(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.large,
     onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
     softContent: Boolean = false,
     containerColor: Color = Color.Unspecified,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
@@ -44,7 +48,13 @@ internal fun EviloGlassSurface(
         Box(highlightModifier, propagateMinConstraints = true) { content() }
     }
     if (onClick != null) {
-        Surface(onClick = onClick, enabled = LocalEviloPageActive.current, modifier = modifier,
+        Surface(
+            modifier = modifier.clip(shape).clickable(
+                enabled = LocalEviloPageActive.current,
+                role = Role.Button,
+                onClickLabel = onClickLabel,
+                onClick = onClick,
+            ),
             shape = shape, color = background,
             contentColor = contentColor, border = border, shadowElevation = EviloElevation.Flat,
             content = body)

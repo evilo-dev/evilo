@@ -1,5 +1,6 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -167,22 +169,28 @@ internal fun ReaderChapterPicker(
                             val index = entry.sourceIndex
                             val chapter = entry.chapter
                             val current = index == state.chapterIndex
-                            Surface(onClick = {
-                                if (!selecting && !latestState.busy) {
-                                    selecting = true
-                                    scope.launch {
-                                        sheet.hide()
-                                        if (!latestState.busy && latestState.chapters.getOrNull(index)?.id == chapter.id &&
-                                            latestState.chapters.getOrNull(index)?.itemId == chapter.itemId) {
-                                            latestDismiss()
-                                            if (index != latestState.chapterIndex) latestSelect(index)
-                                        } else { selecting = false; latestDismiss() }
-                                    }
-                                }
-                            }, enabled = !state.busy && !selecting,
+                            Surface(
                                 color = if (current) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
                                     else androidx.compose.ui.graphics.Color.Transparent,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget).semantics { selected = current }) {
+                                modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget)
+                                    .clickable(
+                                        enabled = !state.busy && !selecting,
+                                        role = Role.Button,
+                                        onClickLabel = stringResource(Res.string.chapter_open_action),
+                                    ) {
+                                        if (!selecting && !latestState.busy) {
+                                            selecting = true
+                                            scope.launch {
+                                                sheet.hide()
+                                                if (!latestState.busy && latestState.chapters.getOrNull(index)?.id == chapter.id &&
+                                                    latestState.chapters.getOrNull(index)?.itemId == chapter.itemId) {
+                                                    latestDismiss()
+                                                    if (index != latestState.chapterIndex) latestSelect(index)
+                                                } else { selecting = false; latestDismiss() }
+                                            }
+                                        }
+                                    }
+                                    .semantics { selected = current }) {
                                 Row(Modifier.padding(horizontal = EviloSpacing.Large, vertical = EviloSpacing.Medium), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text(if (effectiveGroup == null) chapter.title else entry.displayTitle, style = MaterialTheme.typography.bodyLarge)
