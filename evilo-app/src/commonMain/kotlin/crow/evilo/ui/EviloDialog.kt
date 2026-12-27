@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import crow.evilo.app.resources.Res
@@ -146,11 +147,12 @@ internal fun EviloDialog(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.onSurface,
                                 maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             if (showClose) IconButton(
                                 onClick = { if (dismissEnabled) onDismissRequest() },
                                 enabled = dismissEnabled,
-                                modifier = Modifier.size(40.dp),
+                                modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                             ) {
                                 Icon(EviloIcons.Close, closeLabel, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
                             }

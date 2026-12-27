@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -22,6 +23,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class EviloDialogSceneTest {
@@ -50,8 +52,11 @@ class EviloDialogSceneTest {
             assertTrue(scene.hasText("Remove source?"))
             assertTrue(scene.hasText("This cannot be undone."))
             assertTrue(scene.hasContentDescription("Close dialog"))
+            val close = scene.nodeByDescription("Close dialog")
+            assertTrue(close.boundsInRoot.width >= 47.5f && close.boundsInRoot.height >= 47.5f,
+                "Dialog close button needs a 48dp touch target: ${close.boundsInRoot}")
 
-            tap(scene, scene.nodeByDescription("Close dialog"))
+            tap(scene, close)
             assertEquals(1, dismiss)
             tap(scene, scene.nodeByText("Cancel"))
             assertEquals(2, dismiss)
@@ -59,6 +64,37 @@ class EviloDialogSceneTest {
             assertEquals(1, confirm)
             tapAt(scene, Offset(8f, 8f))
             assertEquals(3, dismiss)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun closeButtonFitsNarrowDialogWithLongTitle() = runTest {
+        var dismiss = 0
+        val scene = ImageComposeScene(360, 640, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    EviloDialog(
+                        onDismissRequest = { dismiss++ },
+                        title = "Remove this source and all of its saved plugin metadata from this device?",
+                        icon = EviloIcons.Delete,
+                        tone = EviloDialogTone.DANGER,
+                        actions = {
+                            EviloDialogButton("Cancel", onClick = { dismiss++ }, primary = false)
+                        },
+                    ) { Text("This cannot be undone.") }
+                }
+            }
+        }
+        try {
+            settle(scene)
+            capture(scene, "dialog-close-narrow-360")
+            val close = scene.nodeByDescription("Close dialog")
+            assertTrue(close.boundsInRoot.width >= 47.5f && close.boundsInRoot.height >= 47.5f)
+            assertTrue(close.boundsInRoot.left >= 0f && close.boundsInRoot.right <= 360f)
+            tap(scene, close)
+            assertEquals(1, dismiss)
         } finally {
             scene.close()
         }
@@ -125,6 +161,16 @@ class EviloDialogSceneTest {
 
     private fun ImageComposeScene.hasText(text: String): Boolean = nodes().any { node ->
         node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
+        }
     }
 
     private fun ImageComposeScene.hasContentDescription(text: String): Boolean = nodes().any { node ->
