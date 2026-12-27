@@ -4,6 +4,7 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -195,6 +196,75 @@ class MediaCatalogCardTitleLayoutSceneTest {
             images.close()
             transport.close()
         }
+    }
+
+    @Test
+    fun sameCardTogglesOverlayAndBelowWithoutStaleScrimOrAuthors() = runTest {
+        val item = MediaItem(
+            MediaId("demo.plugin", MediaKind.MANGA, "work-toggle-1"),
+            "Toggle Work",
+            "https://example.invalid/cover.png",
+            authors = listOf("Hana Sato"),
+        )
+        val transport = BoundedHttpTransport(HttpClient(MockEngine {
+            error("This scene must not request images or network.")
+        }) { followRedirects = false }, requestTimeoutMillis = 0)
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        val sessionImages = images.sessionImages(FakeSession("demo"))
+        val layout = mutableStateOf(CatalogCardTitleLayout.OVERLAY)
+        val scene = ImageComposeScene(360, 420, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    SharedTransitionLayout {
+                        MediaCatalogCard(
+                            item = item,
+                            images = sessionImages,
+                            transitions = this,
+                            shareCovers = false,
+                            listLayout = false,
+                            onItem = {},
+                            onTitle = {},
+                            onAuthors = {},
+                            onPluginDetails = null,
+                            cardTitleLayout = layout.value,
+                        )
+                    }
+                }
+            }
+        }
+        try {
+            settle(scene)
+            assertTrue(scene.hasText("Toggle Work"))
+            assertFalse(scene.hasText("Hana Sato"), "Overlay must start with authors hidden.")
+            assertTrue(hasTitleScrim(scene), "Overlay must paint the bottom title scrim.")
+
+            layout.value = CatalogCardTitleLayout.BELOW
+            settle(scene)
+            assertTrue(scene.hasText("Toggle Work"))
+            assertTrue(scene.hasText("Hana Sato"), "Switching to BELOW must reveal authors on the same card.")
+            assertFalse(hasTitleScrim(scene), "Switching to BELOW must clear the scrim.")
+
+            layout.value = CatalogCardTitleLayout.OVERLAY
+            settle(scene)
+            assertTrue(scene.hasText("Toggle Work"))
+            assertFalse(scene.hasText("Hana Sato"), "Switching back to OVERLAY must hide authors again.")
+            assertTrue(hasTitleScrim(scene), "Switching back to OVERLAY must restore the scrim.")
+            capture(scene, "catalog-card-title-toggle-back-overlay-360")
+        } finally {
+            scene.close()
+            sessionImages.close()
+            images.close()
+            transport.close()
+        }
+    }
+
+    private fun ImageComposeScene.hasText(text: String): Boolean = semantics().any { node ->
+        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
+    }
+
+    private fun TestScope.hasTitleScrim(scene: ImageComposeScene): Boolean {
+        val pixels = pixels(scene)
+        return pixels[340, 410].green < pixels[340, 200].green - 0.3f
     }
 
     private fun ImageComposeScene.semantics(): List<SemanticsNode> = buildList {
