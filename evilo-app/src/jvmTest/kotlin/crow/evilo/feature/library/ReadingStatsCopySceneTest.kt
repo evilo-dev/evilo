@@ -47,6 +47,14 @@ class ReadingStatsCopySceneTest {
             sessionsDelta = 1,
             updatedAtEpochMillis = 1_700_000_000_000L,
         )
+        store.recordReadingActivity(
+            day = "2026-12-15",
+            kind = MediaKind.NOVEL,
+            durationDeltaMillis = 10 * 60_000L,
+            chaptersDelta = 1,
+            sessionsDelta = 1,
+            updatedAtEpochMillis = 1_700_000_000_000L,
+        )
         val toasts = EviloToastState()
         var copied: String? = null
         val clipboard = object : ClipboardManager {
@@ -79,20 +87,24 @@ class ReadingStatsCopySceneTest {
             settle(scene)
             val text = assertNotNull(copied, "Copy summary must write to the clipboard.")
             assertTrue(text.contains("Reading statistics"))
-            assertTrue(text.contains("Last 14 days"))
-            assertTrue(text.contains("Total time: 20m"))
-            assertTrue(text.contains("Chapters / episodes: 2"))
-            assertTrue(text.contains("Active days: 1"))
-            assertTrue(text.contains("Sessions: 1"))
+            assertTrue(text.contains("Total time: 30m"))
+            assertTrue(text.contains("Chapters / episodes: 3"))
+            assertTrue(text.contains("Active days: 2"))
+            assertTrue(text.contains("Sessions: 2"))
             assertTrue(text.contains("By media type"))
             assertTrue(text.contains("20m · Manga · 2 chapters · 1 sessions"))
+            assertTrue(text.contains("10m · Novels · 1 chapters · 1 sessions"))
+            assertTrue(text.contains("Last 14 days: 30m · 2 active days · 3 chapters"))
             assertEquals("Reading summary copied.", toasts.current?.message)
 
             tap(scene, option(scene, "7d").boundsInRoot.center)
             settle(scene)
             button(scene, "Copy summary").config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             settle(scene)
-            assertTrue(copied.orEmpty().contains("Last 7 days"), "Summary must follow the selected range.")
+            val weekly = copied.orEmpty()
+            assertTrue(weekly.contains("Last 7 days: 20m · 1 active days · 2 chapters"),
+                "Recent summary must follow the selected range: $weekly")
+            assertTrue(weekly.contains("Total time: 30m"), "Cumulative total must not change with the chart range.")
         } finally {
             scene.close()
         }

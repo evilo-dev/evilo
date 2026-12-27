@@ -51,6 +51,7 @@
     <string name="stats_by_kind">By media type</string>
     <string name="stats_recent_14_days">Last 14 days</string>
     <string name="stats_recent_days">Last %1$d days</string>
+    <string name="stats_recent_summary">Last %1$d days: %2$s · %3$d active days · %4$d chapters</string>
     <string name="stats_range_days">%1$dd</string>
     <string name="stats_range_title">Time range</string>
     <string name="stats_empty">No reading or watching activity recorded yet.</string>

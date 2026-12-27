@@ -51,6 +51,7 @@
     <string name="stats_by_kind">按内容类型</string>
     <string name="stats_recent_14_days">近 14 天</string>
     <string name="stats_recent_days">近 %1$d 天</string>
+    <string name="stats_recent_summary">近 %1$d 天：%2$s · %3$d 个活跃日 · %4$d 章</string>
     <string name="stats_range_days">%1$d 天</string>
     <string name="stats_range_title">时间范围</string>
     <string name="stats_empty">暂无阅读或观看统计记录。</string>

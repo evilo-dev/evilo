@@ -106,7 +106,16 @@ internal fun ReadingStatsScreen(
     val copySummaryLabel = stringResource(Res.string.stats_copy_summary)
     val copiedMessage = stringResource(Res.string.stats_copied)
     val statsTitle = stringResource(Res.string.stats_title)
-    val rangeSummary = stringResource(Res.string.stats_recent_days, recentDayCount)
+    val recentDuration = summary.recentDays.sumOf { it.durationMillis }
+    val recentActiveDays = summary.recentDays.count { it.durationMillis > 0L || it.chaptersCompleted > 0 }
+    val recentChapters = summary.recentDays.sumOf { it.chaptersCompleted }
+    val recentSummary = stringResource(
+        Res.string.stats_recent_summary,
+        recentDayCount,
+        formatStatDuration(recentDuration),
+        recentActiveDays,
+        recentChapters,
+    )
     val totalTimeLabel = stringResource(Res.string.stats_total_time)
     val chaptersLabel = stringResource(Res.string.stats_chapters_finished)
     val activeDaysLabel = stringResource(Res.string.stats_active_days)
@@ -117,15 +126,14 @@ internal fun ReadingStatsScreen(
             Res.string.stats_kind_detail, mediaKindLabel(item.kind), item.chaptersCompleted, item.sessionsCount,
         )
     }
-    val summaryText = (listOf(
+    val summaryText = listOf(
         statsTitle,
-        rangeSummary,
         "$totalTimeLabel: ${formatStatDuration(summary.totalDurationMillis)}",
         "$chaptersLabel: ${summary.totalChapters}",
         "$activeDaysLabel: ${summary.activeDays}",
         "$sessionsLabel: ${summary.totalSessions}",
         byKindLabel,
-    ) + kindLines).joinToString("\n")
+    ).plus(kindLines).plus(recentSummary).joinToString("\n")
     var confirmClear by remember { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
     var selectedDayKey by rememberSaveable { mutableStateOf<String?>(null) }
