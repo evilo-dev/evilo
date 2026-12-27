@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
@@ -212,7 +213,8 @@ internal fun NovelReaderControls(
                             androidx.compose.material3.TextButton(
                                 onClick = { adjacent.first?.let(onChapter) },
                                 enabled = prevEnabled,
-                                modifier = Modifier.weight(1f, fill = false),
+                                modifier = Modifier.weight(1f, fill = false)
+                                    .heightIn(min = EviloLayout.MinimumTouchTarget),
                                 contentPadding = PaddingValues(horizontal = EviloSpacing.Small),
                             ) {
                                 Icon(EviloIcons.PreviousChapter, null, Modifier.padding(end = 4.dp))
@@ -263,7 +265,8 @@ internal fun NovelReaderControls(
                             androidx.compose.material3.TextButton(
                                 onClick = { adjacent.second?.let(onChapter) },
                                 enabled = nextEnabled,
-                                modifier = Modifier.weight(1f, fill = false),
+                                modifier = Modifier.weight(1f, fill = false)
+                                    .heightIn(min = EviloLayout.MinimumTouchTarget),
                                 contentPadding = PaddingValues(horizontal = EviloSpacing.Small),
                             ) {
                                 Text(

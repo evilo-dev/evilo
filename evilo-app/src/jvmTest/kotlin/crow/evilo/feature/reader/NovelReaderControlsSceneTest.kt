@@ -6,6 +6,13 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import java.io.File
+import org.jetbrains.skia.EncodedImageFormat
+import kotlin.test.assertEquals
 import crow.evilo.model.MediaChapter
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaItem
@@ -84,6 +91,109 @@ class NovelReaderControlsSceneTest {
         } finally {
             narrow.close()
             wide.close()
+        }
+    }
+
+    @Test
+    fun wideChapterNavigationButtonsMeet48dpAndActOnce() = runTest {
+        val itemId = MediaId("novel.plugin", MediaKind.NOVEL, "book-2")
+        val item = MediaItem(itemId, "Wide Novel", "https://example.invalid/book-2")
+        val chapters = List(5) { idx ->
+            MediaChapter(itemId, "ch-${idx + 1}", "Chapter ${idx + 1}", "https://example.invalid/${idx + 1}")
+        }
+        val browserState = MediaBrowserState(
+            kind = MediaKind.NOVEL,
+            page = MediaBrowserPage.READER,
+            selectedItem = item,
+            chapters = chapters,
+            chapterIndex = 2,
+        )
+        val selected = mutableListOf<Int>()
+        val scene = ImageComposeScene(640, 220, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                val pos = remember { mutableIntStateOf(3) }
+                NovelReaderControls(
+                    state = browserState,
+                    chapterTitle = chapters[2].title,
+                    position = pos,
+                    count = 12,
+                    enabled = true,
+                    onPage = {},
+                    onChapter = { selected += it },
+                    onChapters = {},
+                    onSettings = {},
+                    ttsSupported = true,
+                    ttsActive = false,
+                    onToggleTts = {},
+                )
+            }
+        }
+        try {
+            settle(scene)
+            val prev = textAction(scene, "Previous")
+            val next = textAction(scene, "Next")
+            listOf("Previous" to prev, "Next" to next).forEach { (label, node) ->
+                val bounds = node.boundsInRoot
+                assertTrue(bounds.height >= 47.5f, "$label needs a 48dp touch target: $bounds")
+                assertTrue(bounds.left >= -0.5f && bounds.right <= 640.5f, "$label outside width: $bounds")
+            }
+            val iconActions = nodes(scene).filter { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)
+                        ?.any { it in setOf("Chapters", "Read aloud", "Appearance") } == true
+            }
+            assertEquals(3, iconActions.size)
+            val rowActions = listOf(prev, next) + iconActions
+            for (i in rowActions.indices) for (j in i + 1 until rowActions.size) {
+                val a = rowActions[i].boundsInRoot
+                val b = rowActions[j].boundsInRoot
+                assertTrue(
+                    a.right <= b.left + 0.5f || b.right <= a.left + 0.5f ||
+                        a.bottom <= b.top + 0.5f || b.bottom <= a.top + 0.5f,
+                    "Chapter navigation actions must not overlap: $a / $b",
+                )
+            }
+            capture(scene, "novel-reader-wide-chapter-actions-640")
+            prev.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            next.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(scene)
+            assertEquals(listOf(1, 3), selected, "Previous and Next must each fire once.")
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun textAction(scene: ImageComposeScene, label: String): SemanticsNode = nodes(scene).single { node ->
+        node.config.getOrNull(SemanticsActions.OnClick) != null &&
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+    }
+
+    private fun nodes(scene: ImageComposeScene): List<SemanticsNode> {
+        val list = mutableListOf<SemanticsNode>()
+        fun walk(node: SemanticsNode) {
+            list += node
+            node.children.forEach(::walk)
+        }
+        scene.semanticsOwners.forEach { walk(it.rootSemanticsNode) }
+        return list
+    }
+
+    private fun TestScope.settle(scene: ImageComposeScene) {
+        repeat(8) {
+            runCurrent()
+            scene.render(testScheduler.currentTime * 1_000_000L).close()
+            runCurrent()
+            advanceTimeBy(32)
+        }
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
         }
     }
 
