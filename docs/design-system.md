@@ -647,26 +647,29 @@ that fit without overflow stay non-clickable.
   page returning no new qualified IDs stops automatic append instead of draining
   duplicate pages. This is viewport-driven pagination using the existing controller,
   not an Android-only Paging dependency. Genuine errors retain prior results.
-  Works titles reserve two line heights with single/two-line text vertically and
-  horizontally centered; authors reserve one centered line, including empty authors.
-  Slots use a minimum height, not a hard clip, so taller downloaded/fallback glyph
-  metrics can grow; metadata has independent 4dp bottom padding. Both ellipsize and
-  expose full text on long press and through accessibility actions. One merged
+  Work titles reserve two line heights in the classic below-cover slot with single/two-line
+  text vertically and horizontally centered; authors reserve one centered line, including
+  empty authors. Slots use a minimum height, not a hard clip, so taller downloaded/fallback
+  glyph metrics can grow; metadata has independent 4dp bottom padding. Titles and authors
+  ellipsize and expose full text on long press and through accessibility actions. One merged
   work activation includes the cover, title, and author; image retry/details remain
-  independent actions. Portrait covers use a shorter 4:5 catalogue frame; video
-  covers use 16:9. Only the cover owns rounded clipping and shared bounds. No
-  enclosing Surface or glass card paints behind the title/author. Cover-to-title
-  and title-to-author gaps are 4dp, and both grid axes use 8dp gaps in two- and
-  three-column modes. Compact lists use the same unpainted metadata and 4dp gaps.
+  independent actions. Portrait covers use a shorter 4:5 catalogue frame; video covers use
+  16:9. Only the cover owns rounded clipping and shared bounds; the BELOW grid layout paints
+  no enclosing Surface behind the title/author. Cover-to-title and title-to-author gaps are
+  4dp, and both grid axes use 8dp gaps in two- and three-column modes.
+  Vertical list cards use a bordered rounded Surface row with a left-aligned inline title
+  and metadata pills instead of unpainted metadata.
   The display sheet offers grid/list,
   two/three columns (grid only), card title layout in both layouts (on cover by
   default with authors hidden, or below cover as the classic card column) with a
   short localized hint explaining the author visibility rule, and cover lookahead
   off/two/four.
   On-cover titles sit on a soft bottom gradient scrim from transparent to dark so
-  white text stays readable on light placeholders and bright artwork.
+  white text stays readable on light placeholders and bright artwork, including in
+  dark themes.
   Vertical list cards keep their inline title row and follow the same setting by
   hiding author pills in on-cover mode and showing them in below-cover mode.
+  Global search result cards reuse the same title-layout preference.
   Lookahead defaults off, is sequential and bounded, cancels when inactive, and
   never loads remote pages.
 - Browse starts with a pill local-search field (short "Search plugins" hint, no duplicate
