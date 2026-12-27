@@ -671,7 +671,8 @@ that fit without overflow stay non-clickable.
   Vertical list cards keep their inline title row and follow the same setting by
   hiding author pills in on-cover mode and showing them in below-cover mode.
   Global search result cards reuse the same title-layout preference. Its summary
-  and progress Clear actions use outlined 48dp pills with the Close icon.
+  and progress Clear actions use outlined 48dp pills with the Close icon. The Matches
+  only empty-state Show all plugins action is an outlined 48dp pill with the Browse icon.
   Lookahead defaults off, is sequential and bounded, cancels when inactive, and
   never loads remote pages.
 - Browse starts with a pill local-search field (short "Search plugins" hint, no duplicate

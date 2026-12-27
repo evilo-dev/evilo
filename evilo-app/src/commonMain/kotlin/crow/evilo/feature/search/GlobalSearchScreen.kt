@@ -282,8 +282,13 @@ internal fun GlobalSearchScreen(
                                 fadeOutSpec = EviloMotion.exitSpec(),
                             ),
                             action = {
-                                OutlinedButton(enabled = enabled, onClick = { onlyWithResults = false }) {
-                                    Text(stringResource(Res.string.global_search_show_all_plugins))
+                                OutlinedButton(
+                                    enabled = enabled,
+                                    onClick = { onlyWithResults = false },
+                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                ) {
+                                    Icon(EviloIcons.Browse, null, Modifier.size(18.dp))
+                                    Text(stringResource(Res.string.global_search_show_all_plugins), Modifier.padding(start = 6.dp))
                                 }
                             },
                         )

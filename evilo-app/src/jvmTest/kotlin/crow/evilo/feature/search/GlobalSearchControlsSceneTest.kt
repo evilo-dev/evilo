@@ -177,6 +177,8 @@ class GlobalSearchControlsSceneTest {
             assertFalse(fixture.hasText("Alpha"))
             assertFalse(fixture.hasText("Beta"))
             val showAll = fixture.button(fixture.showAllLabel)
+            assertTrue(showAll.boundsInRoot.height >= 47.5f,
+                "Show all plugins needs a 48dp touch target: ${showAll.boundsInRoot}")
             capture(fixture.scene, "global-search-filtered-empty")
             tap(fixture.scene, showAll)
             settle(fixture.scene)
