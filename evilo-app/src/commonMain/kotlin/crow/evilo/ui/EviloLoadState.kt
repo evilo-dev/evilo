@@ -57,7 +57,10 @@ internal fun EviloRetryState(title: String, description: String, onRetry: () -> 
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 Text(description, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             }
-            Button(onClick = onRetry) {
+            Button(
+                onClick = onRetry,
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+            ) {
                 Icon(EviloIcons.Refresh, null, Modifier.padding(end = EviloSpacing.Small).size(EviloLayout.InlineIconSize))
                 Text(retryLabel)
             }

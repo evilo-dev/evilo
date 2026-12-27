@@ -806,7 +806,7 @@ and the Installed Plugins updates banner entry is also 48dp.
 - Empty states and recoverable page failures use centered content on the open page
   surface, not a bordered card. `EviloEmptyState` uses a primary-container icon;
   `EviloRetryState` uses an error-container retry emblem, centered title/hint, and
-  a labeled Reload button. Keep content width at most 480dp and allow scrolling
+  a labeled Reload pill with a 48dp minimum touch target. Keep content width at most 480dp and allow scrolling
   for short windows/large text. Distinguish no installations, sources added without
   installation, disabled sources, unsupported media kind, search/source misses,
   and NSFW-hidden entries without exposing names. Hidden-NSFW notices use a compact
