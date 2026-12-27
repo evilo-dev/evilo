@@ -370,7 +370,7 @@ private fun PluginMetadata(text: String, icon: ImageVector? = null) {
 }
 
 @Composable
-private fun PluginSourceCopy(state: PluginHomeState, entry: PluginEntry, dispatch: (PluginHomeIntent) -> Unit) {
+internal fun PluginSourceCopy(state: PluginHomeState, entry: PluginEntry, dispatch: (PluginHomeIntent) -> Unit) {
     val installed = entry.installation
     val preferred = preferredInstallationKey(state.catalog, entry.plugin.id) == entry.key
     Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
@@ -382,7 +382,10 @@ private fun PluginSourceCopy(state: PluginHomeState, entry: PluginEntry, dispatc
                     else stringResource(Res.string.plugin_installed_version, installed.release.version), success = installed != null)
                 if (preferred && installed != null) PluginBadge(stringResource(Res.string.plugin_primary_source))
             }
-            if ((state.page as? HomePage.PluginDetail)?.key != entry.key) IconButton(onClick = { dispatch(PluginHomeIntent.ManagePlugin(entry.key)) }) {
+            if ((state.page as? HomePage.PluginDetail)?.key != entry.key) IconButton(
+                onClick = { dispatch(PluginHomeIntent.ManagePlugin(entry.key)) },
+                modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+            ) {
                 Icon(EviloIcons.ChevronRight, stringResource(Res.string.plugin_view_source_copy))
             }
         }

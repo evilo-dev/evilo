@@ -178,7 +178,10 @@ internal fun PluginSourcesScreen(state: PluginHomeState, dispatch: (PluginHomeIn
                                             modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)
                                                 .semantics { contentDescription = toggleDescription },
                                         )
-                                        IconButton(onClick = { dispatch(PluginHomeIntent.ShowSourceSettings(source.id)) }) {
+                                        IconButton(
+                                            onClick = { dispatch(PluginHomeIntent.ShowSourceSettings(source.id)) },
+                                            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                                        ) {
                                             Icon(EviloIcons.Settings, stringResource(Res.string.source_settings))
                                         }
                                     }
@@ -245,7 +248,10 @@ internal fun AddPluginSourceScreen(state: PluginHomeState, dispatch: (PluginHome
                     leadingIcon = { Icon(EviloIcons.Link, null) },
                     trailingIcon = if (url.isNotEmpty() && state.canMutate) {
                         {
-                            IconButton(onClick = { url = "" }) {
+                            IconButton(
+                                onClick = { url = "" },
+                                modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                            ) {
                                 Icon(EviloIcons.Close, stringResource(Res.string.source_clear_url))
                             }
                         }

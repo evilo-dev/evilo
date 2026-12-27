@@ -79,6 +79,9 @@ class PluginSourcesScreenActionsSceneTest {
 
             val toggle = toggle(scene)
             val settings = settingsButton(scene)
+            assertTrue(settings.boundsInRoot.width >= 47.5f && settings.boundsInRoot.height >= 47.5f,
+                "Source settings needs a 48dp touch target: ${settings.boundsInRoot}")
+            assertTrue(settings.boundsInRoot.left >= 0f && settings.boundsInRoot.right <= 360.5f)
             assertNoClickableAncestor(toggle, "Switch")
             assertNoClickableAncestor(settings, "Settings button")
 
