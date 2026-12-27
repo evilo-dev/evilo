@@ -155,23 +155,24 @@ internal fun CategoryManagementDialog(
                         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                     ) {
                         Icon(EviloIcons.Folder, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            text = category.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            enabled = !busy,
-                            onClick = {
-                                renaming = category
-                                renameText = category.name
-                                errorMessage = null
-                            },
-                        ) {
-                            Text(stringResource(Res.string.category_rename))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = category.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            TextButton(
+                                enabled = !busy,
+                                onClick = {
+                                    renaming = category
+                                    renameText = category.name
+                                    errorMessage = null
+                                },
+                            ) {
+                                Text(stringResource(Res.string.category_rename))
+                            }
                         }
                         IconButton(
                             enabled = !busy,

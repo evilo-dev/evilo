@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaKind
 import crow.evilo.storage.MemoryMediaLibraryStore
@@ -37,6 +38,8 @@ class LibraryIconActionsTouchSceneTest {
         val store = MemoryMediaLibraryStore()
         store.createCategory("Sci-Fi")
         store.createCategory("Fantasy")
+        val longCategory = "Science Fiction and Fantasy Collection for Long Name Testing"
+        store.createCategory(longCategory)
         val scene = ImageComposeScene(360, 640, coroutineContext = backgroundScope.coroutineContext) {
             EviloTheme(darkTheme = false) {
                 CategoryManagementDialog(library = store, onDismiss = {})
@@ -52,8 +55,10 @@ class LibraryIconActionsTouchSceneTest {
             assertTouchTarget(add, "New category")
             assertTouchTarget(clear, "Clear search")
             val deletes = controls(scene, "Delete category").sortedBy { it.boundsInRoot.top }
-            assertEquals(2, deletes.size)
+            assertEquals(3, deletes.size)
             deletes.forEach { assertTouchTarget(it, "Delete category") }
+            assertCategoryLabelReadable(scene, "Fantasy", ellipsized = false)
+            assertCategoryLabelReadable(scene, longCategory, ellipsized = true)
             capture(scene, "library-category-manage-360")
 
             tap(scene, clear.boundsInRoot.center)
@@ -69,10 +74,12 @@ class LibraryIconActionsTouchSceneTest {
             val created = store.categories().first()
             assertTrue(created.any { it.name == "Mystery" }, "New category must be created once.")
 
-            val firstDelete = controls(scene, "Delete category").minBy { it.boundsInRoot.top }
+            val firstDelete = controls(scene, "Delete category")
+                .filter { it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f }
+                .minBy { it.boundsInRoot.top }
+            val target = created.minBy { it.id }
             tap(scene, firstDelete.boundsInRoot.center)
             settle(scene)
-            val target = created.minBy { it.id }
             assertTrue(scene.hasText("Delete \"Sci-Fi\"? Works in this category will remain in Favorites."),
                 "Delete category must open its confirmation dialog.")
             val confirm = nodes(scene).first { node ->
@@ -81,7 +88,7 @@ class LibraryIconActionsTouchSceneTest {
             }
             tap(scene, confirm.boundsInRoot.center)
             settle(scene)
-            assertEquals(2, store.categories().first().size)
+            assertEquals(3, store.categories().first().size)
             assertTrue(store.categories().first().none { it.id == target.id }, "Confirmed delete must remove that category once.")
         } finally {
             scene.close()
@@ -130,6 +137,24 @@ class LibraryIconActionsTouchSceneTest {
             assertNotNull(store.favorite(key).first(), "Opening the dialog must not remove the favorite yet.")
         } finally {
             scene.close()
+        }
+    }
+
+    private fun assertCategoryLabelReadable(scene: ImageComposeScene, label: String, ellipsized: Boolean) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        nodes(scene).forEach { node ->
+            node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+        }
+        val layout = layouts.firstOrNull { it.layoutInput.text.text == label }
+        assertNotNull(layout, "Category label $label must be present.")
+        assertTrue(layout.layoutInput.maxLines == 2)
+        assertTrue(layout.lineCount <= 2)
+        if (ellipsized) {
+            assertTrue(layout.isLineEllipsized(layout.lineCount - 1) || layout.multiParagraph.didExceedMaxLines,
+                "Long category name should ellipsize within two lines.")
+        } else {
+            assertTrue(!layout.isLineEllipsized(0) && !layout.multiParagraph.didExceedMaxLines,
+                "Common category name $label should stay fully readable.")
         }
     }
 
