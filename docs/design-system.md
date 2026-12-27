@@ -684,8 +684,8 @@ that fit without overflow stay non-clickable.
   shared section head for Installed plugins shows a count badge and current type
   subtitle, then a flat adaptive plugin list. Source names appear as captions on cards,
   not collapsible parents around them. Source management retains rounded initial avatars.
-  Empty Browse and installed-plugin Clear search actions use outlined pills with the
-  Close icon and keep the 48dp touch height, matching source-catalog recovery actions.
+  Empty Browse, installed-plugin, and settings-search Clear search actions use outlined
+  pills with the Close icon and keep the 48dp touch height, matching source-catalog recovery actions.
   Browse has no All/Installed switch or statistics banner.
   The More menu exposes Settings, Plugin Sources, Installed Plugins, Plugin Updates,
   and Downloads so source management does not hide behind installed-plugin actions.

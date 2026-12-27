@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -28,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.PluginHomeIntent
 import crow.evilo.feature.browse.PluginHomeState
@@ -170,12 +173,13 @@ internal fun SettingsSearchEmptyState(
         description = stringResource(Res.string.settings_plan_search_empty_hint, query),
         modifier = modifier.fillMaxWidth(),
     ) {
-        TextButton(
+        OutlinedButton(
             onClick = onClear,
             enabled = enabled,
             modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
         ) {
-            Text(stringResource(Res.string.home_clear_search))
+            Icon(EviloIcons.Close, null, Modifier.size(18.dp))
+            Text(stringResource(Res.string.home_clear_search), Modifier.padding(start = 6.dp))
         }
     }
 }
