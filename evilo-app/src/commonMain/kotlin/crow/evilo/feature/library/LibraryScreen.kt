@@ -429,6 +429,9 @@ private fun MyFavoriteWorks(
     }
 }
 
+/** Keep user-authored category names on one compact filter pill. */
+private val CategoryFilterMaxWidth = 280.dp
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MyCategoryChips(
@@ -455,7 +458,10 @@ private fun MyCategoryChips(
                     selected = selectedCategoryId == category.id,
                     onClick = { onSelect(if (selectedCategoryId == category.id) null else category.id) },
                     enabled = enabled,
-                    label = { Text(category.name) },
+                    modifier = Modifier.widthIn(max = CategoryFilterMaxWidth),
+                    label = {
+                        Text(category.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
                     leadingIcon = { Icon(EviloIcons.Folder, null) },
                 )
             }

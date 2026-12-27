@@ -140,6 +140,58 @@ class LibraryIconActionsTouchSceneTest {
         }
     }
 
+    @Test
+    fun categoryFilterChipEllipsizesLongNameAndRemainsSelectable() = runTest {
+        val store = MemoryMediaLibraryStore()
+        val longName = "Science Fiction and Fantasy Collection for Long Name Testing"
+        val longCategory = store.createCategory(longName)
+        store.createCategory("Shelf")
+        val scene = ImageComposeScene(360, 700, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    MyLibraryScreen(
+                        section = MyLibrarySection.FAVORITES,
+                        kind = MediaKind.MANGA,
+                        library = store,
+                        onOpen = { _, _ -> },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val chip = nodes(scene).first { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == longName } == true
+            }
+            assertTrue(chip.boundsInRoot.width <= 280.5f,
+                "Long category filter chip must be width-capped: ${chip.boundsInRoot}")
+            assertTrue(chip.boundsInRoot.left >= -0.5f && chip.boundsInRoot.right <= 360.5f)
+            val layouts = mutableListOf<TextLayoutResult>()
+            nodes(scene).forEach { node ->
+                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            }
+            val layout = layouts.first { it.layoutInput.text.text == longName }
+            assertEquals(1, layout.lineCount)
+            assertTrue(layout.isLineEllipsized(0) || layout.multiParagraph.didExceedMaxLines,
+                "Long category filter label must ellipsize on one line.")
+            capture(scene, "library-category-filter-chip-360")
+
+            tap(scene, chip.boundsInRoot.center)
+            settle(scene)
+            val selected = nodes(scene).first { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == longName } == true
+            }
+            assertEquals(true, selected.config.getOrNull(SemanticsProperties.Selected))
+            assertTrue(selected.boundsInRoot.width <= 280.5f)
+            assertNotNull(longCategory.id)
+        } finally {
+            scene.close()
+        }
+    }
+
     private fun assertCategoryLabelReadable(scene: ImageComposeScene, label: String, ellipsized: Boolean) {
         val layouts = mutableListOf<TextLayoutResult>()
         nodes(scene).forEach { node ->
