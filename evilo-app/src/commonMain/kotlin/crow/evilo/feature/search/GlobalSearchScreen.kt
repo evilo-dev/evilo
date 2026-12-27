@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -186,7 +187,7 @@ internal fun GlobalSearchScreen(
                                             label = "global-search-summary",
                                             modifier = Modifier.weight(1f),
                                         )
-                                        TextButton(
+                                        OutlinedButton(
                                             enabled = enabled,
                                             onClick = {
                                                 onlyWithResults = false
@@ -194,7 +195,8 @@ internal fun GlobalSearchScreen(
                                             },
                                             modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                                         ) {
-                                            Text(stringResource(Res.string.global_search_clear))
+                                            Icon(EviloIcons.Close, null, Modifier.size(18.dp))
+                                            Text(stringResource(Res.string.global_search_clear), Modifier.padding(start = 6.dp))
                                         }
                                     }
                                 }
@@ -220,7 +222,7 @@ internal fun GlobalSearchScreen(
                                     modifier = Modifier.weight(1f),
                                 )
                                 if (showProgress) {
-                                    TextButton(
+                                    OutlinedButton(
                                         enabled = enabled,
                                         onClick = {
                                             onlyWithResults = false
@@ -228,7 +230,8 @@ internal fun GlobalSearchScreen(
                                         },
                                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                                     ) {
-                                        Text(stringResource(Res.string.global_search_clear))
+                                        Icon(EviloIcons.Close, null, Modifier.size(18.dp))
+                                        Text(stringResource(Res.string.global_search_clear), Modifier.padding(start = 6.dp))
                                     }
                                 }
                             }
