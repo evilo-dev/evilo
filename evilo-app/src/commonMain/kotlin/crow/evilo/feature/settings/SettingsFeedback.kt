@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.app_retry
+import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloSpacing
 import org.jetbrains.compose.resources.stringResource
 
@@ -44,6 +46,7 @@ internal fun SettingsErrorBanner(
             TextButton(
                 onClick = onRetry,
                 enabled = enabled,
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                 colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer),
                 contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
             ) {
