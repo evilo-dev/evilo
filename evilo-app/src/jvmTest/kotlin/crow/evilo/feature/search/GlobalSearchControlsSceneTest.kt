@@ -195,6 +195,39 @@ class GlobalSearchControlsSceneTest {
         } finally { fixture.close() }
     }
 
+    @Test
+    fun clearActionMeets48dpWithoutOverlappingSummaryAndClearsOnce() = runTest {
+        val fixture = Fixture(this, 360, false)
+        try {
+            fixture.initialize()
+            fixture.store.search(MediaKind.MANGA, "first")
+            fixture.store.awaitIdle()
+            settle(fixture.scene)
+            val clear = fixture.button("Clear")
+            val bounds = clear.boundsInRoot
+            assertTrue(bounds.height >= 47.5f, "Clear needs a 48dp touch target: $bounds")
+            assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "Clear outside 360dp: $bounds")
+            assertTrue(bounds.top >= -0.5f && bounds.bottom <= 960.5f, "Clear clipped: $bounds")
+            val summary = fixture.nodes().first { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains("plugins ·") } == true
+            }
+            assertTrue(summary.boundsInRoot.right <= bounds.left + 0.5f,
+                "Summary must not overlap Clear: ${summary.boundsInRoot} vs $bounds")
+            val matchesSwitch = fixture.matchesOnlySwitch()
+            assertTrue(
+                bounds.bottom <= matchesSwitch.boundsInRoot.top + 0.5f ||
+                    matchesSwitch.boundsInRoot.bottom <= bounds.top + 0.5f ||
+                    bounds.right <= matchesSwitch.boundsInRoot.left + 0.5f ||
+                    matchesSwitch.boundsInRoot.right <= bounds.left + 0.5f,
+                "Clear must not overlap Matches only: $bounds vs ${matchesSwitch.boundsInRoot}",
+            )
+            capture(fixture.scene, "global-search-clear-360")
+            clear.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(fixture.scene)
+            assertEquals("", fixture.store.state.value.submittedQuery, "Clear must reset the submitted query once.")
+        } finally { fixture.close() }
+    }
+
     private data class SearchCall(val pluginId: String, val kind: MediaKind, val query: String)
 
     private class FakeSession(override val source: MediaSource) : MediaSourceSession {
