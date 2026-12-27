@@ -2,6 +2,7 @@ package crow.evilo.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -98,12 +99,18 @@ internal fun EviloImageErrorDetails(failure: ImageFailure, onDismiss: () -> Unit
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
             SelectionContainer { Text(diagnostic, style = MaterialTheme.typography.bodyMedium) }
-            if (failure.canRetry && onRetry != null) TextButton(onClick = { onDismiss(); onRetry() }) {
+            if (failure.canRetry && onRetry != null) TextButton(
+                onClick = { onDismiss(); onRetry() },
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+            ) {
                 Text(stringResource(Res.string.source_retry))
             }
-            if (failure.kind == ImageFailureKind.PERMISSION && onPluginDetails != null) TextButton(onClick = {
-                onDismiss(); onPluginDetails()
-            }) { Text(stringResource(Res.string.plugin_details_action)) }
+            if (failure.kind == ImageFailureKind.PERMISSION && onPluginDetails != null) TextButton(
+                onClick = {
+                    onDismiss(); onPluginDetails()
+                },
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+            ) { Text(stringResource(Res.string.plugin_details_action)) }
         }
     }
 }

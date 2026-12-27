@@ -1,6 +1,9 @@
 package crow.evilo.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
@@ -13,6 +16,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import crow.evilo.feature.reader.ImageFailure
 import crow.evilo.feature.reader.ImageFailureKind
+import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -20,7 +24,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertNotNull
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.jetbrains.skia.EncodedImageFormat
 
 @Suppress("DEPRECATION")
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
@@ -70,6 +76,60 @@ class EviloImageErrorDetailsSceneTest {
             assertNotNull(toasts.current, "Clicking Copy must display a confirmation toast.")
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun retryAndPluginDetailsButtonsMeet48dpAndActOnce() = runTest {
+        val cases = listOf(
+            Triple(ImageFailure(ImageFailureKind.NETWORK, redactedAddress = "https://cdn.example.com/a.webp"), "Retry", 0),
+            Triple(ImageFailure(ImageFailureKind.PERMISSION, redactedAddress = "https://cdn.example.com/private.webp"), "Plugin details", 1),
+        )
+        for ((failure, label, actionKind) in cases) {
+            var dismissals = 0
+            var retries = 0
+            var pluginDetails = 0
+            val scene = ImageComposeScene(360, 640, coroutineContext = backgroundScope.coroutineContext) {
+                CompositionLocalProvider(LocalEviloToastState provides EviloToastState()) {
+                    EviloTheme(darkTheme = false) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            EviloImageErrorDetails(
+                                failure = failure,
+                                onDismiss = { dismissals++ },
+                                onPluginDetails = { pluginDetails++ },
+                                onRetry = { retries++ },
+                            )
+                        }
+                    }
+                }
+            }
+            try {
+                repeat(10) { frame(scene) }
+                val buttons = allNodes(scene).filter { it.config.getOrNull(SemanticsActions.OnClick) != null }
+                val action = buttons.first { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+                }
+                assertTrue(action.boundsInRoot.height >= 47.5f,
+                    "$label needs a 48dp touch target: ${action.boundsInRoot}")
+                assertTrue(action.boundsInRoot.left >= -0.5f && action.boundsInRoot.right <= 360.5f)
+                capture(scene, "image-error-details-${if (actionKind == 0) "retry" else "plugin"}-360")
+                action.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+                frame(scene)
+                if (actionKind == 0) assertEquals(1, retries, "Retry must fire once.") else assertEquals(1, pluginDetails, "Plugin details must fire once.")
+                assertEquals(1, dismissals, "$label must close details once.")
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
         }
     }
 
