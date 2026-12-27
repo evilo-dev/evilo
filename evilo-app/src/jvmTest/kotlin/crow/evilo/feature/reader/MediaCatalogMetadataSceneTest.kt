@@ -30,10 +30,10 @@ class MediaCatalogMetadataSceneTest {
                 MaterialTheme {
                     Column(Modifier.width(200.dp)) {
                         CatalogText("Title", MaterialTheme.typography.titleSmall.copy(lineHeight = 20.sp), 2,
-                            author = false, onClick = {}, modifier = Modifier.onGloballyPositioned { titleBounds = it.boundsInRoot() })
+                            author = false, modifier = Modifier.onGloballyPositioned { titleBounds = it.boundsInRoot() })
                         // Exercise the actual card slot, not the unused MediaCatalogMetadata helper.
                         CatalogText("作者", MaterialTheme.typography.bodySmall.copy(fontSize = 30.sp, lineHeight = 16.sp), 1,
-                            author = true, onClick = {}, modifier = Modifier.onGloballyPositioned { authorBounds = it.boundsInRoot() })
+                            author = true, modifier = Modifier.onGloballyPositioned { authorBounds = it.boundsInRoot() })
                     }
                 }
             }

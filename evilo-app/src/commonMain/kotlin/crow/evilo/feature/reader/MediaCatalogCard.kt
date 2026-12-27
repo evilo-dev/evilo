@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -38,6 +39,7 @@ import crow.evilo.app.SessionImages
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.media_catalog_full_authors
 import crow.evilo.app.resources.media_catalog_full_title
+import crow.evilo.app.resources.media_catalog_open_work
 import crow.evilo.model.MediaItem
 import crow.evilo.model.MediaKind
 import crow.evilo.ui.EviloEllipsisText
@@ -122,10 +124,13 @@ internal fun CoverlessMediaCatalogRow(
     val summary = remember(item.description) { item.description?.trim()?.takeIf(String::isNotEmpty) }
     val titleLabel = stringResource(Res.string.media_catalog_full_title)
     val authorLabel = stringResource(Res.string.media_catalog_full_authors)
+    val openLabel = stringResource(Res.string.media_catalog_open_work)
     val activation = modifier
         .fillMaxWidth()
         .combinedClickable(
             enabled = active,
+            onClickLabel = openLabel,
+            role = Role.Button,
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
             onClick = { if (active) onItem() },
@@ -161,7 +166,6 @@ internal fun CoverlessMediaCatalogRow(
                 textAlign = TextAlign.Start,
                 contentAlignment = Alignment.CenterStart,
                 identity = item.id,
-                onClick = onItem,
             )
             if (pills.isNotEmpty()) {
                 FlowRow(
@@ -250,7 +254,9 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
     val authors = item.authors.joinToString(", ")
     val titleLabel = stringResource(Res.string.media_catalog_full_title)
     val authorLabel = stringResource(Res.string.media_catalog_full_authors)
+    val openLabel = stringResource(Res.string.media_catalog_open_work)
     val activation = modifier.fillMaxWidth().combinedClickable(enabled = active,
+        onClickLabel = openLabel, role = Role.Button,
         interactionSource = remember { MutableInteractionSource() }, indication = null,
         onClick = { if (active) onItem() }).semantics(mergeDescendants = false) {
         customActions = buildList {
@@ -300,7 +306,6 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
                         textAlign = TextAlign.Start,
                         contentAlignment = Alignment.CenterStart,
                         identity = item.id,
-                        onClick = onItem,
                     )
                     if (rowPills.isNotEmpty()) {
                         FlowRow(
@@ -328,8 +333,8 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
             Column(Modifier.fillMaxWidth().padding(bottom = EviloSpacing.ExtraSmall),
                 verticalArrangement = Arrangement.spacedBy(EviloLayout.CatalogTitleAuthorGap),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                CatalogText(item.title, MaterialTheme.typography.titleSmall, 2, author = false, onClick = onItem)
-                CatalogText(authors, MaterialTheme.typography.bodySmall, 1, author = true, onClick = onItem)
+                CatalogText(item.title, MaterialTheme.typography.titleSmall, 2, author = false)
+                CatalogText(authors, MaterialTheme.typography.bodySmall, 1, author = true)
             }
         }
     }
@@ -345,7 +350,6 @@ internal fun CatalogText(
     textAlign: TextAlign = TextAlign.Center,
     contentAlignment: Alignment = Alignment.Center,
     identity: Any? = Unit,
-    onClick: () -> Unit,
 ) {
     val slotHeight = with(LocalDensity.current) { style.lineHeight.toDp() * lines }
     Box(modifier.fillMaxWidth().heightIn(min = slotHeight), contentAlignment = contentAlignment) {
@@ -353,6 +357,6 @@ internal fun CatalogText(
             alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.None,
             mode = LineHeightStyle.Mode.Minimum)),
             color = if (author) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            maxLines = lines, textAlign = textAlign, identity = identity, onClick = onClick)
+            maxLines = lines, textAlign = textAlign, identity = identity)
     }
 }

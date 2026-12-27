@@ -21,6 +21,7 @@
     <string name="media_catalog_top">Go to top</string>
     <string name="media_catalog_restore_position">Return to saved position</string>
     <string name="media_catalog_full_title">Full title</string>
+    <string name="media_catalog_open_work">Open work</string>
     <string name="media_catalog_full_authors">Full author list</string>
     <string name="media_catalog_copy">Copy</string>
     <string name="media_catalog_copied">Copied</string>
