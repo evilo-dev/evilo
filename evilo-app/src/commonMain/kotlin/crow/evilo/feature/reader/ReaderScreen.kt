@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
@@ -648,16 +649,14 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 onInteraction = onAccessInteraction)
             if (active && (libraryResume?.failed == true || verifiedKey != null && experience.libraryWriteError)) {
                 val loadFailed = libraryResume?.failed == true
-                Surface(Modifier.align(Alignment.Center).widthIn(max = EviloLayout.PageStateMaxWidth),
-                    shape = MaterialTheme.shapes.medium, color = scheme.errorContainer) {
-                    Column(Modifier.padding(EviloSpacing.Medium).verticalScroll(rememberScrollState())) {
-                        Text(stringResource(if (loadFailed) Res.string.library_position_load_failed else Res.string.reader_resume_failed))
-                        androidx.compose.material3.TextButton(onClick = {
-                            if (loadFailed) { libraryResume = null; resumeRetry++ }
-                            else experienceStore.flushLibraryWrites()
-                        }) { Text(stringResource(Res.string.source_retry)) }
-                    }
-                }
+                ReaderRecoveryNotice(
+                    loadFailed = loadFailed,
+                    onRetry = {
+                        if (loadFailed) { libraryResume = null; resumeRetry++ }
+                        else experienceStore.flushLibraryWrites()
+                    },
+                    modifier = Modifier.align(Alignment.Center).widthIn(max = EviloLayout.PageStateMaxWidth),
+                )
             }
             AnimatedVisibility(
                 chrome,
@@ -915,6 +914,20 @@ internal fun ReaderTtsFloatingBar(
             ) {
                 Icon(EviloIcons.Stop, stringResource(Res.string.tts_stop))
             }
+        }
+    }
+}
+
+/** Recovery notice for failed library position restore or persistence. */
+@Composable
+internal fun ReaderRecoveryNotice(loadFailed: Boolean, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer) {
+        Column(Modifier.padding(EviloSpacing.Medium).verticalScroll(rememberScrollState())) {
+            Text(stringResource(if (loadFailed) Res.string.library_position_load_failed else Res.string.reader_resume_failed))
+            androidx.compose.material3.TextButton(
+                onClick = onRetry,
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+            ) { Text(stringResource(Res.string.source_retry)) }
         }
     }
 }
