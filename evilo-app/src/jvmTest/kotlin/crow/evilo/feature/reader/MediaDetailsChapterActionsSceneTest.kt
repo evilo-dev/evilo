@@ -184,7 +184,7 @@ class MediaDetailsChapterActionsSceneTest {
 
             val select = sceneTextButton(scene, "Select chapters")
             val selectBounds = select.boundsInRoot
-            assertTrue(selectBounds.height >= 47.5f, "Select chapters needs a 48dp touch target: $selectBounds")
+            assertTrue(selectBounds.height >= 39.5f, "Select chapters must share the compact 40dp action height: $selectBounds")
             assertTrue(selectBounds.left >= -0.5f && selectBounds.right <= 360.5f, "Select chapters outside 360dp: $selectBounds")
             val downloadAll = sceneTextButton(scene, "Download all")
             val downloadBounds = downloadAll.boundsInRoot
@@ -198,7 +198,7 @@ class MediaDetailsChapterActionsSceneTest {
             settle(scene)
             val done = sceneTextButton(scene, "Done")
             val doneBounds = done.boundsInRoot
-            assertTrue(doneBounds.height >= 47.5f, "Done needs a 48dp touch target: $doneBounds")
+            assertTrue(doneBounds.height >= 39.5f, "Done must share the compact 40dp action height: $doneBounds")
             assertTrue(doneBounds.left >= -0.5f && doneBounds.right <= 360.5f, "Done outside 360dp: $doneBounds")
             capture(scene, "media-details-select-done-360")
             tap(scene, doneBounds.center)

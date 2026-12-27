@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -60,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.layout
@@ -392,17 +394,19 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             }
             if (work != null && resume != null && state.detailsLoaded && !needsAccess &&
                 state.resumePositionFailure == null && !state.savedChapterMissing && !state.savedChapterListIncomplete) item(key = "resume") {
-                OutlinedButton(onClick = { onResume(work.key) }, enabled = active && !state.busy,
-                    modifier = Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
-                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())) {
-                    Icon(if (video) EviloIcons.Play else EviloIcons.Book, null)
-                    Spacer(Modifier.width(EviloSpacing.Small))
-                    Text(stringResource(when {
+                MediaDetailActionButton(
+                    label = stringResource(when {
                         !video -> Res.string.reader_resume_action
                         resume?.videoCompleted == true -> Res.string.video_replay
                         else -> Res.string.video_resume
-                    }))
-                }
+                    }),
+                    icon = if (video) EviloIcons.Play else EviloIcons.Book,
+                    enabled = active && !state.busy,
+                    onClick = { onResume(work.key) },
+                    primary = true,
+                    modifier = Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
+                )
             }
             // Edge-to-edge row: its own content padding aligns the first choice with the page.
             if (chapterProjection.groups.size > 1) item(key = "chapter-groups") {
@@ -428,7 +432,9 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     }
                     if (canBatchDownload) {
                         if (!selectingDownloads) {
-                            OutlinedButton(
+                            MediaDetailActionButton(
+                                label = stringResource(Res.string.downloads_download_all),
+                                icon = EviloIcons.Download,
                                 enabled = active && !state.busy,
                                 onClick = {
                                     val missing = chapters
@@ -440,23 +446,20 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                     )
                                     if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
                                 },
-                            ) {
-                                Icon(EviloIcons.Download, null)
-                                Spacer(Modifier.width(EviloSpacing.Small))
-                                Text(stringResource(Res.string.downloads_download_all))
-                            }
-                            TextButton(
+                            )
+                            MediaDetailActionButton(
+                                label = stringResource(Res.string.downloads_select_mode),
+                                icon = EviloIcons.Check,
                                 enabled = active && !state.busy,
                                 onClick = {
                                     selectingDownloads = true
                                     selectedDownloadIds = emptySet()
                                 },
-                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                            ) {
-                                Text(stringResource(Res.string.downloads_select_mode))
-                            }
+                            )
                         } else {
-                            OutlinedButton(
+                            MediaDetailActionButton(
+                                label = stringResource(Res.string.downloads_download_selected, selectedDownloadIds.size),
+                                icon = EviloIcons.Download,
                                 enabled = active && !state.busy && selectedDownloadIds.isNotEmpty(),
                                 onClick = {
                                     val chosen = chapters
@@ -470,21 +473,16 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                     selectingDownloads = false
                                     selectedDownloadIds = emptySet()
                                 },
-                            ) {
-                                Icon(EviloIcons.Download, null)
-                                Spacer(Modifier.width(EviloSpacing.Small))
-                                Text(stringResource(Res.string.downloads_download_selected, selectedDownloadIds.size))
-                            }
-                            TextButton(
+                            )
+                            MediaDetailActionButton(
+                                label = stringResource(Res.string.downloads_select_done),
+                                icon = EviloIcons.Close,
                                 enabled = active,
                                 onClick = {
                                     selectingDownloads = false
                                     selectedDownloadIds = emptySet()
                                 },
-                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                            ) {
-                                Text(stringResource(Res.string.downloads_select_done))
-                            }
+                            )
                         }
                     }
                 }
@@ -858,3 +856,38 @@ private fun detailHeaderSharedBounds(transitions: SharedTransitionScope, work: A
         resizeMode = if (part == DetailHeaderPart.TITLE) SharedTransitionScope.ResizeMode.RemeasureToBounds
             else SharedTransitionScope.ResizeMode.scaleToBounds(), zIndexInOverlay = 2f)
 } else Modifier
+
+/** Compact pill actions keep details-page secondary actions visually matched to the order toggle. */
+@Composable
+internal fun MediaDetailActionButton(
+    label: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+) {
+    if (primary) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.heightIn(min = 40.dp),
+            contentPadding = PaddingValues(horizontal = EviloSpacing.Large),
+        ) {
+            Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize))
+            Spacer(Modifier.width(EviloSpacing.Small))
+            Text(label)
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.heightIn(min = 40.dp),
+            contentPadding = PaddingValues(horizontal = EviloSpacing.Large),
+        ) {
+            Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize))
+            Spacer(Modifier.width(EviloSpacing.Small))
+            Text(label)
+        }
+    }
+}
