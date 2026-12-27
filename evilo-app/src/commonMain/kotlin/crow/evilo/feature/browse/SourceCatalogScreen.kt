@@ -28,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -172,12 +171,13 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                         }
                         SourceCheckIndicator(checking && !showPullProgress && (projection.entries.isNotEmpty() || error != null))
                         SourceCheckStatus(state, id, showProgress = false)
-                        if (error != null && projection.entries.isNotEmpty() && source.enabled) TextButton(
+                        if (error != null && projection.entries.isNotEmpty() && source.enabled) OutlinedButton(
                             onClick = { dispatch(PluginHomeIntent.RefreshSource(id)) },
                             enabled = !state.catalog.refreshing,
                             modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                         ) {
-                            Text(stringResource(Res.string.source_retry))
+                            Icon(EviloIcons.Refresh, null, Modifier.size(18.dp))
+                            Text(stringResource(Res.string.source_retry), Modifier.padding(start = 6.dp))
                         }
                         if (!source.enabled) {
                             Text(stringResource(Res.string.source_disabled_catalog), style = MaterialTheme.typography.bodySmall,
@@ -232,11 +232,14 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                                     dispatch(PluginHomeIntent.FilterSource(id, CatalogFilter.ALL))
                                 }, LocalEviloPageActive.current)
                             } else if (source.enabled) {
-                                TextButton(
+                                OutlinedButton(
                                     onClick = { dispatch(PluginHomeIntent.RefreshSource(id)) },
                                     enabled = !state.catalog.refreshing,
                                     modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                ) { Text(stringResource(Res.string.home_refresh)) }
+                                ) {
+                                    Icon(EviloIcons.Refresh, null, Modifier.size(18.dp))
+                                    Text(stringResource(Res.string.home_refresh), Modifier.padding(start = 6.dp))
+                                }
                             }
                         }
                     }
