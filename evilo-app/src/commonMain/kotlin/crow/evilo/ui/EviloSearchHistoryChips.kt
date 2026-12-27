@@ -291,9 +291,9 @@ private fun HistoryLabel(term: String, onPick: (String) -> Unit, onRemove: (Stri
                 onTextLayout = { layout = it }, style = style,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, color = ink)
         }
-        Box(Modifier.width(closeTarget + 6.dp).fillMaxHeight()
+        Box(Modifier.width(maxOf(closeTarget + 6.dp, EviloLayout.MinimumTouchTarget)).fillMaxHeight()
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = removeLabel, onClick = remove)
-            .padding(start = EviloSpacing.ExtraSmall, end = 10.dp), contentAlignment = Alignment.Center) {
+            .padding(horizontal = EviloSpacing.Small), contentAlignment = Alignment.Center) {
             Icon(EviloIcons.Close, removeLabel, Modifier.size(glyphSize), tint = ink)
         }
     }

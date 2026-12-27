@@ -82,6 +82,44 @@ class SearchHistoryChipsTouchSceneTest {
     }
 
     @Test
+    fun historyChipDeleteTargetIsWideEnoughAndDisjointFromPick() = runTest {
+        var picked: String? = null
+        var removed: String? = null
+        val scene = ImageComposeScene(360, 600, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    EviloSearchHistoryChips(
+                        history = terms,
+                        onPick = { picked = it },
+                        onRemove = { removed = it },
+                        onClear = {},
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val pick = control(scene, "Search for alpha")
+            val remove = control(scene, "Remove alpha from history")
+            assertTrue(remove.boundsInRoot.width >= 47.5f,
+                "History delete needs a 48dp wide target: ${remove.boundsInRoot}")
+            assertTrue(remove.boundsInRoot.height >= 31.5f)
+            assertDisjoint(pick, remove)
+
+            tap(scene, pick.boundsInRoot.center)
+            settle(scene)
+            assertEquals("alpha", picked)
+
+            tap(scene, remove.boundsInRoot.center)
+            settle(scene)
+            assertEquals("alpha", removed)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun disabledHistoryHidesInteractiveControls() = runTest {
         val scene = ImageComposeScene(360, 600, coroutineContext = backgroundScope.coroutineContext) {
             EviloTheme(darkTheme = false) {
