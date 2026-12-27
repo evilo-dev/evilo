@@ -15,6 +15,12 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import crow.evilo.plugin.api.PluginConfiguration
+import crow.evilo.plugin.api.PluginFilterControl
+import crow.evilo.plugin.api.PluginFilterField
+import crow.evilo.plugin.api.PluginFilterGroup
+import crow.evilo.plugin.api.PluginFilterOption
+import crow.evilo.plugin.api.PluginFilterOptions
+import crow.evilo.plugin.api.PluginFilterValue
 import crow.evilo.plugin.api.PluginFormAction
 import crow.evilo.plugin.api.PluginFormControl
 import crow.evilo.plugin.api.PluginFormField
@@ -97,6 +103,78 @@ class PluginFilterInteractionTouchSceneTest {
             settle(scene, frames = 40)
             assertEquals(1, dismissed, "Cancel must dismiss once.")
             assertEquals(0, applied, "Cancel must not apply filters.")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun filterSheetFieldClearAndDynamicOptionActionsMeet48dp() = runTest {
+        var loadCalls = 0
+        val loader = PluginFilterOptionLoader { query, _ ->
+            loadCalls++
+            if (loadCalls == 1) error("Offline option fixture.")
+            PluginFilterOptions(query.fieldId, listOf(PluginFilterOption("history", PluginLabel("History"))))
+        }
+        val configuration = PluginConfiguration(
+            groups = listOf(
+                PluginFilterGroup(
+                    "catalog", PluginLabel("Catalog"),
+                    listOf(
+                        PluginFilterField(
+                            "genre", PluginLabel("Genre"),
+                            control = PluginFilterControl.CHOICE,
+                            options = listOf(PluginFilterOption("action", PluginLabel("Action"))),
+                        ),
+                        PluginFilterField(
+                            "topic", PluginLabel("Topic"),
+                            control = PluginFilterControl.CHOICE,
+                            dynamicOptions = true,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val scene = ImageComposeScene(360, 1100, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                PluginFilterSheet(
+                    configuration = configuration,
+                    committed = mapOf("genre" to PluginFilterValue(choiceIds = listOf("action"))),
+                    sort = MediaCatalogSort.SOURCE,
+                    author = "",
+                    keyword = "",
+                    onApply = { _, _, _, _ -> },
+                    onDismiss = {},
+                    onQueryOptions = loader,
+                )
+            }
+        }
+        try {
+            settle(scene, frames = 40)
+            val clear = scene.nodeWithText("Leave this value unset")
+            val show = scene.nodeWithText("Show options")
+            assertTouchTarget(clear, "Leave this value unset")
+            assertTouchTarget(show, "Show options")
+            capture(scene, "plugin-filter-sheet-options-360")
+
+            tap(scene, clear.boundsInRoot.center)
+            settle(scene, frames = 12)
+            assertTrue(nodes(scene).any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Not set; the provider default applies" } == true
+            }, "Leave this value unset must clear the field value.")
+
+            tap(scene, scene.nodeWithText("Show options").boundsInRoot.center)
+            settle(scene, frames = 60)
+            val retry = scene.nodeWithText("Retry")
+            assertTouchTarget(retry, "Retry")
+            capture(scene, "plugin-filter-sheet-options-retry-360")
+
+            tap(scene, retry.boundsInRoot.center)
+            settle(scene, frames = 30)
+            assertEquals(2, loadCalls, "Retry must trigger exactly one option reload.")
+            assertTrue(nodes(scene).any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "History" } == true
+            }, "Successful retry must display loaded options.")
         } finally {
             scene.close()
         }

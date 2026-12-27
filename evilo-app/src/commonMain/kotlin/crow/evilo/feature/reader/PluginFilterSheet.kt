@@ -114,7 +114,11 @@ private fun DynamicPluginFilterChoices(field: PluginFilterField, selected: List<
         }
     }
     if (!expanded) {
-        TextButton(onClick = { expanded = true }, enabled = enabled) { Text(stringResource(Res.string.plugin_filter_options_show)) }
+        TextButton(
+            onClick = { expanded = true },
+            enabled = enabled,
+            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+        ) { Text(stringResource(Res.string.plugin_filter_options_show)) }
         return
     }
     OutlinedTextField(term, { input -> term = input.filter { it >= ' ' && it != '\u007f' }.take(120) },
@@ -125,7 +129,10 @@ private fun DynamicPluginFilterChoices(field: PluginFilterField, selected: List<
     when {
         draft == null || result?.isFailure == true -> {
             Text(stringResource(Res.string.plugin_filter_options_failed), color = MaterialTheme.colorScheme.error)
-            if (draft != null) TextButton(onClick = { attempt++ }) { Text(stringResource(Res.string.source_retry)) }
+            if (draft != null) TextButton(
+                onClick = { attempt++ },
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+            ) { Text(stringResource(Res.string.source_retry)) }
         }
         options == null -> Text(stringResource(Res.string.plugin_filter_options_loading), style = MaterialTheme.typography.bodySmall)
         options.isEmpty() -> Text(stringResource(Res.string.plugin_filter_options_empty), style = MaterialTheme.typography.bodySmall)
@@ -395,7 +402,11 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
                             fun update(next: PluginFilterValue) = changeField(field.id, next)
                             if (!field.required && field.defaultValue == null) {
                                 if (field.id !in draft) Text(stringResource(Res.string.plan_filter_unset), style = MaterialTheme.typography.bodySmall)
-                                else TextButton(enabled = fieldEnabled, onClick = { changeField(field.id, null) }) {
+                                else TextButton(
+                                    enabled = fieldEnabled,
+                                    onClick = { changeField(field.id, null) },
+                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                ) {
                                     Text(stringResource(Res.string.plan_filter_clear))
                                 }
                             }
