@@ -515,7 +515,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                         // A failed details request leaves the chapter area empty too; name the
                         // request that actually failed instead of blaming the chapter list.
                         title = if (displayed.detailsLoaded) stringResource(Res.string.source_chapter_list_failed)
-                        else mediaFailureTitle(displayed.page))
+                        else mediaFailureTitle(displayed.page), compactAction = true)
                     else EviloEmptyState(EviloIcons.Book, stringResource(Res.string.source_no_chapters),
                         stringResource(Res.string.source_load_failed_hint)) {
                         MediaDetailActionButton(

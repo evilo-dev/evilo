@@ -443,8 +443,8 @@ in an external player leaves the saved progress unchanged. Manga and novel Favor
 and Chapters (independent chapter bookmarks). Work details has a separate bookmark button beside each supported chapter. Video Favorites lists works only.
 Details uses compact 40dp icon-and-text action pills: resume is primary, while
 favorite/category, plugin actions, download-all, multi-select entry,
-download-selected, done, saved-chapter retry, chapter-filter clear, and empty
-chapter-list reload share the same outlined height and optional-icon geometry so the details action rows read as one consistent surface. A direct
+download-selected, done, saved-chapter retry, chapter-filter clear, empty
+chapter-list reload, and chapter-list failure retry share the same outlined height and optional-icon geometry so the details action rows read as one consistent surface. A direct
 Resume or chapter launch returns to the originating list; opening a reader from
 details returns to details first. Library search fields filter the complete persisted
 store (title, author and chapter terms) and show the exact matching total instead of

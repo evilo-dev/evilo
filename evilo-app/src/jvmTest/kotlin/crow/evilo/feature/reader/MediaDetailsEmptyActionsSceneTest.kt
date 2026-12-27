@@ -163,6 +163,68 @@ class MediaDetailsEmptyActionsSceneTest {
         }
     }
 
+    @Test
+    fun chapterFailureRetrySharesCompactPillAndRetriesOnce() = runTest {
+        val itemId = MediaId("demo.plugin", MediaKind.MANGA, "failure-actions")
+        val item = MediaItem(itemId, "Failure Actions", "https://example.invalid/work")
+        val transport = BoundedHttpTransport(HttpClient(MockEngine {
+            error("This scene must not request images or network.")
+        }) { followRedirects = false }, requestTimeoutMillis = 0)
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        val sessionImages = images.sessionImages(FakeSession("f".repeat(64)))
+        val toasts = EviloToastState()
+        var retries = 0
+        val scene = ImageComposeScene(360, 900, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloToastState provides toasts) {
+                EviloTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        SharedTransitionLayout {
+                            MediaDetails(
+                                state = MediaBrowserState(
+                                    kind = MediaKind.MANGA,
+                                    page = MediaBrowserPage.DETAILS,
+                                    selectedItem = item,
+                                    chapters = emptyList(),
+                                    detailsLoaded = true,
+                                    error = "Fixture chapter failure",
+                                ),
+                                images = sessionImages,
+                                onChapter = {},
+                                pagePadding = 16.dp,
+                                onPluginDetails = null,
+                                onRetry = { retries++ },
+                                coverTransitions = this,
+                                shareCovers = false,
+                                configuration = PluginConfiguration(),
+                                onAccess = {},
+                                onAccessInteraction = { _, _ -> },
+                                onInteraction = {},
+                                onResume = {},
+                                library = MemoryMediaLibraryStore(),
+                                work = null,
+                                sourceName = "Demo source",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val retry = scene.action("Retry")
+            assertCompact(retry, "Retry")
+            capture(scene, "media-details-chapter-failure-retry-360")
+            retry.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(scene)
+            assertEquals(1, retries, "Chapter failure Retry must trigger its callback once.")
+        } finally {
+            scene.close()
+            sessionImages.close()
+            images.close()
+            transport.close()
+        }
+    }
+
     private fun assertCompact(node: SemanticsNode, label: String) {
         val bounds = node.boundsInRoot
         assertTrue(bounds.height >= 39.5f, "$label must share the compact 40dp action height: $bounds")

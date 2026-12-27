@@ -138,7 +138,7 @@ internal fun mediaContentEntrance(hasContent: Boolean): Modifier {
 
 @Composable
 internal fun MediaLoadFailure(state: MediaBrowserState, onRetry: () -> Unit, modifier: Modifier = Modifier,
-    title: String = mediaFailureTitle(state.page)) {
+    title: String = mediaFailureTitle(state.page), compactAction: Boolean = false) {
     val active = LocalEviloPageActive.current
     Column(modifier.widthIn(max = EviloLayout.PageStateMaxWidth).fillMaxWidth().padding(EviloSpacing.Large),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -156,7 +156,14 @@ internal fun MediaLoadFailure(state: MediaBrowserState, onRetry: () -> Unit, mod
                 }
             }
         }
-        OutlinedButton(
+        if (compactAction) {
+            MediaDetailActionButton(
+                label = stringResource(Res.string.source_retry),
+                icon = EviloIcons.Refresh,
+                enabled = active,
+                onClick = onRetry,
+            )
+        } else OutlinedButton(
             onClick = onRetry,
             enabled = active,
             modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
