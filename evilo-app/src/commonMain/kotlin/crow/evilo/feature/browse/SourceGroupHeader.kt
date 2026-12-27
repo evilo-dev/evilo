@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,11 +36,13 @@ internal fun sourceInitial(name: String): String {
 }
 
 @Composable
-internal fun SourceAvatar(name: String) {
-    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer,
+internal fun SourceAvatar(name: String, modifier: Modifier = Modifier) {
+    val lineHeight = with(LocalDensity.current) { MaterialTheme.typography.titleLarge.lineHeight.toDp() }
+    val avatarSize = maxOf(EviloLayout.AvatarSize, lineHeight + EviloSpacing.Small)
+    Surface(modifier = modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
-        Box(Modifier.size(EviloLayout.AvatarSize), contentAlignment = Alignment.Center) {
-            Text(sourceInitial(name), style = MaterialTheme.typography.titleLarge)
+        Box(Modifier.size(avatarSize), contentAlignment = Alignment.Center) {
+            Text(sourceInitial(name), style = MaterialTheme.typography.titleLarge, maxLines = 1)
         }
     }
 }
