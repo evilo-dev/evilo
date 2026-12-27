@@ -330,6 +330,86 @@ class ReadingStatsSceneTest {
         }
     }
 
+    @Test
+    fun dayBarsKeep48dpTouchTargetsActionLabelsAndScrollAcross30Days() = runTest {
+        val store = populatedStatsStore()
+        val scene = ImageComposeScene(360, 1200, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloToastState provides EviloToastState()) {
+                EviloTheme(darkTheme = false) {
+                    ReadingStatsScreen(library = store, todayProvider = { "2026-12-25" })
+                }
+            }
+        }
+        try {
+            renderSignature(scene)
+            val bars14 = chartBars(scene)
+            assertEquals(14, bars14.size)
+            assertTrue(bars14.all { it.size.width >= 48 && it.size.height >= 135 },
+                "Every day bar needs a 48dp wide touch target: ${bars14.map { it.size }}")
+            assertTrue(bars14.count { it.boundsInRoot.width >= 47.5f } >= 5,
+                "The visible chart slice should expose full-width day targets.")
+            assertTrue(chartBarsDisjoint(bars14), "Day bar touch targets must not overlap.")
+            bars14.forEach { node ->
+                val label = node.config.getOrNull(SemanticsActions.OnClick)?.label
+                assertTrue(label != null && label.startsWith("Show stats for "),
+                    "Day bar needs an explicit action label, got $label")
+            }
+            val today = assertNotNull(findDayBar(scene, "2026-12-25"))
+            assertTrue(today.boundsInRoot.left >= 0f && today.boundsInRoot.right <= 360.5f,
+                "The chart should initially show its latest day: ${today.boundsInRoot}")
+            capture(scene, "stats-day-bars-48-360-14")
+
+            // The painted column is narrower than the 48dp cell; tapping inside the cell
+            // edge still selects the day.
+            tap(scene, Offset(today.boundsInRoot.left + 2f, today.boundsInRoot.center.y))
+            renderSignature(scene)
+            assertEquals(true, findDayBar(scene, "2026-12-25")?.config?.getOrNull(SemanticsProperties.Selected))
+
+            val thirtyDayChip = assertNotNull(findRangeChip(scene, 30))
+            thirtyDayChip.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            renderSignature(scene)
+            val bars30 = chartBars(scene)
+            assertEquals(30, bars30.size)
+            assertTrue(bars30.all { it.size.width >= 48 && it.size.height >= 135 },
+                "30-day bars must stay at least 48dp wide: ${bars30.map { it.size }}")
+            assertTrue(bars30.count { it.boundsInRoot.width >= 47.5f } >= 5,
+                "The visible 30-day chart slice should expose full-width day targets.")
+            assertTrue(chartBarsDisjoint(bars30), "30-day bar touch targets must not overlap.")
+            assertTrue(bars30.all { it.config.getOrNull(SemanticsActions.OnClick)?.label?.startsWith("Show stats for ") == true })
+            val scrollNode = assertNotNull(allNodes(scene).firstOrNull {
+                it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
+            }, "30-day chart should expose horizontal scrolling.")
+            val scrollBy = assertNotNull(scrollNode.config.getOrNull(SemanticsActions.ScrollBy),
+                "Chart horizontal scroll should be actionable through semantics.")
+            scrollBy.action?.invoke(-100000f, 0f)
+            renderSignature(scene)
+            val oldest = assertNotNull(findDayBar(scene, "2026-11-26"))
+            assertTrue(oldest.boundsInRoot.left >= 0f && oldest.boundsInRoot.right <= 360.5f &&
+                oldest.boundsInRoot.width >= 47.5f,
+                "Scrolling should reveal the oldest day: ${oldest.boundsInRoot}")
+            capture(scene, "stats-day-bars-48-360-30")
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun chartBars(scene: ImageComposeScene): List<SemanticsNode> =
+        allNodes(scene).filter { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.startsWith("2026-") } == true
+        }.sortedBy { it.boundsInRoot.left }
+
+    private fun chartBarsDisjoint(bars: List<SemanticsNode>): Boolean =
+        bars.indices.all { first ->
+            (first + 1 until bars.size).all { second ->
+                val a = bars[first].boundsInRoot
+                val b = bars[second].boundsInRoot
+                a.right <= b.left + 0.5f || b.right <= a.left + 0.5f ||
+                    a.bottom <= b.top + 0.5f || b.bottom <= a.top + 0.5f
+            }
+        }
+
     private fun clearItems(scene: ImageComposeScene): List<SemanticsNode> =
         allNodes(scene).filter { node ->
             node.config.getOrNull(SemanticsActions.OnClick) != null &&

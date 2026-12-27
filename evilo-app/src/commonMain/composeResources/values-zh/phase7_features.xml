@@ -65,6 +65,7 @@
     <string name="stats_tap_bar_hint">点击柱条查看当日详情</string>
     <string name="stats_day_detail">%1$s · %2$s · %3$d 章/集</string>
     <string name="stats_day_empty">%1$s · 无记录</string>
+    <string name="stats_day_action">查看 %1$s 的统计</string>
     <string name="stats_cleared">阅读统计已清空。</string>
     <string name="stats_clear_failed">清空阅读统计失败。</string>
     <string name="stats_copy_summary">复制摘要</string>

@@ -12,6 +12,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -50,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -311,16 +315,33 @@ internal fun ReadingStatsScreen(
                                         onSelect = { recentDayCount = it },
                                         labelStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                                     )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().height(136.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(if (summary.recentDays.size > 14) 2.dp else 4.dp),
-                                        verticalAlignment = Alignment.Bottom,
-                                    ) {
+                                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                        val dayCount = summary.recentDays.size
+                                        val spacing = EviloSpacing.ExtraSmall
+                                        val fitWidth = (maxWidth - spacing * (dayCount - 1)) / dayCount
+                                        val cellWidth = maxOf(EviloLayout.MinimumTouchTarget, fitWidth)
+                                        val scrollState = rememberScrollState()
+                                        LaunchedEffect(dayCount, cellWidth) {
+                                            var applied = -1
+                                            snapshotFlow { scrollState.maxValue }.collect { max ->
+                                                if (max in 1 until Int.MAX_VALUE && max != applied) {
+                                                    applied = max
+                                                    scrollState.scrollTo(max)
+                                                }
+                                            }
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().height(136.dp)
+                                                .horizontalScroll(scrollState),
+                                            horizontalArrangement = Arrangement.spacedBy(spacing),
+                                            verticalAlignment = Alignment.Bottom,
+                                        ) {
                                         summary.recentDays.forEachIndexed { index, day ->
                                             val isSelected = selectedDay?.day == day.day
                                             val isToday = day.day == today
                                             val hasActivity = day.durationMillis > 0L || day.chaptersCompleted > 0
                                             val showDayLabel = shouldShowStatsDayLabel(index, summary.recentDays.size, isToday, isSelected)
+                                            val dayLabel = if (isToday) "${day.day} ($todayLabel)" else day.day
                                             val fraction = (day.durationMillis.toFloat() / maxDuration.toFloat()).coerceIn(0f, 1f)
                                             val targetHeight = if (barsRevealed && day.durationMillis > 0L) (fraction * 96f).coerceAtLeast(6f).dp else 2.dp
                                             val animatedHeight by animateDpAsState(
@@ -343,22 +364,23 @@ internal fun ReadingStatsScreen(
                                             val barDescription = if (hasActivity) {
                                                 stringResource(
                                                     Res.string.stats_day_detail,
-                                                    if (isToday) "${day.day} ($todayLabel)" else day.day,
+                                                    dayLabel,
                                                     formatStatDuration(day.durationMillis),
                                                     day.chaptersCompleted,
                                                 )
                                             } else {
-                                                stringResource(
-                                                    Res.string.stats_day_empty,
-                                                    if (isToday) "${day.day} ($todayLabel)" else day.day,
-                                                )
+                                                stringResource(Res.string.stats_day_empty, dayLabel)
                                             }
                                             Column(
                                                 modifier = Modifier
-                                                    .weight(1f)
+                                                    .width(cellWidth)
                                                     .fillMaxHeight()
                                                     .clip(MaterialTheme.shapes.small)
-                                                    .clickable(enabled = enabled, role = Role.Button) {
+                                                    .clickable(
+                                                        enabled = enabled,
+                                                        role = Role.Button,
+                                                        onClickLabel = stringResource(Res.string.stats_day_action, dayLabel),
+                                                    ) {
                                                         selectedDayKey = if (isSelected) null else day.day
                                                     }
                                                     .semantics {
@@ -394,6 +416,7 @@ internal fun ReadingStatsScreen(
                                                         ),
                                                 )
                                             }
+                                        }
                                         }
                                     }
                                 }
