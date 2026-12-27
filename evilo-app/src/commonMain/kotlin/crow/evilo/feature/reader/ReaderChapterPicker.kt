@@ -16,7 +16,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -162,9 +161,12 @@ internal fun ReaderChapterPicker(
                             title = stringResource(Res.string.reader_chapter_filter_empty),
                             description = stringResource(Res.string.reader_chapter_filter_empty_hint, filterQuery.trim()),
                         ) {
-                            OutlinedButton(enabled = !selecting, onClick = { filterQuery = "" }) {
-                                Text(stringResource(Res.string.home_clear_filters))
-                            }
+                            MediaDetailActionButton(
+                                label = stringResource(Res.string.home_clear_filters),
+                                icon = EviloIcons.Close,
+                                enabled = !selecting,
+                                onClick = { filterQuery = "" },
+                            )
                         }
                     }
                 } else {

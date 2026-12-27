@@ -114,6 +114,46 @@ class ChapterOrderToggleSceneTest {
     }
 
     @Test
+    fun chapterPickerFilterEmptyClearSharesCompactPillAndRestoresChapters() = runTest {
+        val itemId = MediaId("demo.plugin", MediaKind.NOVEL, "book-filter")
+        val item = MediaItem(itemId, "Filter Novel", "https://example.invalid/book-filter")
+        val state = MediaBrowserState(
+            kind = MediaKind.NOVEL,
+            page = MediaBrowserPage.DETAILS,
+            selectedItem = item,
+            chapters = sampleChapters(itemId),
+            chapterIndex = 0,
+        )
+        val scene = ImageComposeScene(360, 820, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    ReaderChapterPicker(state, onSelect = {}, onDismiss = {})
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val field = nodes(scene).first { it.config.getOrNull(SemanticsActions.SetText) != null }
+            assertTrue(field.config.getOrNull(SemanticsActions.SetText)?.action
+                ?.invoke(androidx.compose.ui.text.AnnotatedString("no-such-chapter")) == true)
+            settle(scene)
+            assertTrue(hasText(scene, "No matching chapters"))
+            val clear = button(scene, "Clear search and filters")
+            assertTrue(clear.boundsInRoot.height >= 39.5f,
+                "Chapter filter clear must share the compact 40dp action height: ${clear.boundsInRoot}")
+            assertTrue(clear.boundsInRoot.left >= -0.5f && clear.boundsInRoot.right <= 360.5f,
+                "Chapter filter clear outside 360dp: ${clear.boundsInRoot}")
+            capture(scene, "chapter-picker-filter-empty-360")
+            tap(scene, clear)
+            settle(scene)
+            assertTrue(hasText(scene, "First") && hasText(scene, "Third"),
+                "Clearing the chapter filter must restore the chapter list once.")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun mediaDetailsToggleAlignsWithDownloadActionAndDisablesWhileBusy() = runTest {
         val itemId = MediaId("demo.plugin", MediaKind.MANGA, "work-1")
         val item = MediaItem(itemId, "Starlight Manga", "https://example.invalid/work-1")
