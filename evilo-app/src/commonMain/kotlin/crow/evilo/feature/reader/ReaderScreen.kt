@@ -723,10 +723,12 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                     }
                 }
             }
-            if (!chrome && !imeVisible) IconButton(onClick = { chrome = true }, modifier = Modifier.align(Alignment.BottomEnd)
-                .windowInsetsPadding(viewportInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(EviloSpacing.Small)) {
-                Icon(EviloIcons.Tune, stringResource(Res.string.reader_show_controls), tint = scheme.onBackground)
-            }
+            if (!chrome && !imeVisible) ReaderShowControlsButton(
+                onClick = { chrome = true },
+                modifier = Modifier.align(Alignment.BottomEnd)
+                    .windowInsetsPadding(viewportInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                    .padding(EviloSpacing.Small),
+            )
             if (!chrome && !imeVisible && novel && ttsState != ReaderTtsState.OFF) {
                 Box(
                     modifier = Modifier
@@ -859,6 +861,17 @@ private fun ReaderPageImage(url: String?, headers: Map<String, String>, images: 
     }
     if (actions && active) ReaderImageActionsSheet(images, request, pageNumber, chapterTitle,
         onDismiss = { actions = false }, onReload = onReload)
+}
+
+/** Floating restore-chrome action while reader controls are hidden. */
+@Composable
+internal fun ReaderShowControlsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.size(EviloLayout.MinimumTouchTarget),
+    ) {
+        Icon(EviloIcons.Tune, stringResource(Res.string.reader_show_controls), tint = MaterialTheme.colorScheme.onBackground)
+    }
 }
 
 @Composable
