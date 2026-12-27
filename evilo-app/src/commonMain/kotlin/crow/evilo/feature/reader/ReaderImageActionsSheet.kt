@@ -160,23 +160,47 @@ internal fun ReaderImageActionsSheet(images: SessionImages, request: ImageReques
                 }
             }
             if (!service.capabilities.share) Text(stringResource(Res.string.image_actions_share_unavailable), style = MaterialTheme.typography.bodySmall)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
-            ) {
-                TextButton(onClick = { prepared = null; onReload(); onDismiss() }, enabled = connected && !busy) {
-                    Icon(EviloIcons.Refresh, null)
-                    Spacer(Modifier.width(EviloSpacing.Small))
-                    Text(stringResource(Res.string.image_actions_reload))
-                }
-                TextButton(onClick = { info = true }, enabled = !busy) {
-                    Icon(EviloIcons.Info, null)
-                    Spacer(Modifier.width(EviloSpacing.Small))
-                    Text(stringResource(Res.string.image_info_title))
-                }
-            }
+            ReaderImageSecondaryActions(
+                enabled = connected && !busy,
+                infoEnabled = !busy,
+                onReload = { prepared = null; onReload(); onDismiss() },
+                onInfo = { info = true },
+            )
         }
     }
     }
     if (info) ReaderImageInfoDialog(images, request, pageNumber, chapterTitle, onDismiss = { info = false })
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ReaderImageSecondaryActions(
+    enabled: Boolean,
+    infoEnabled: Boolean,
+    onReload: () -> Unit,
+    onInfo: () -> Unit,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+        verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+    ) {
+        TextButton(
+            onClick = onReload,
+            enabled = enabled,
+            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+        ) {
+            Icon(EviloIcons.Refresh, null)
+            Spacer(Modifier.width(EviloSpacing.Small))
+            Text(stringResource(Res.string.image_actions_reload))
+        }
+        TextButton(
+            onClick = onInfo,
+            enabled = infoEnabled,
+            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+        ) {
+            Icon(EviloIcons.Info, null)
+            Spacer(Modifier.width(EviloSpacing.Small))
+            Text(stringResource(Res.string.image_info_title))
+        }
+    }
 }
