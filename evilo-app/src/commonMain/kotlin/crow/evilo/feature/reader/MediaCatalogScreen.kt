@@ -318,7 +318,10 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                         onClick = onSearchOpen,
                                         enabled = active,
                                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                    ) { Text(stringResource(Res.string.source_search)) }
+                                    ) {
+                                        Icon(EviloIcons.Search, null, Modifier.size(18.dp))
+                                        Text(stringResource(Res.string.source_search), Modifier.padding(start = 6.dp))
+                                    }
                                 }
                                 searchOpen && !displayed.searchSubmitted -> EviloEmptyState(EviloIcons.Search,
                                     stringResource(Res.string.plan_search_title), stringResource(Res.string.plan_search_start)) { }
@@ -340,19 +343,28 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                                     onClick = onSearchOpen,
                                                     enabled = active,
                                                     modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                                ) { Text(stringResource(Res.string.source_search)) }
+                                                ) {
+                                                    Icon(EviloIcons.Search, null, Modifier.size(18.dp))
+                                                    Text(stringResource(Res.string.source_search), Modifier.padding(start = 6.dp))
+                                                }
                                                 if (canLoadNextPage) {
                                                     OutlinedButton(
                                                         onClick = { if (active) onRefresh() },
                                                         enabled = active,
                                                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                                    ) { Text(stringResource(Res.string.source_reload)) }
+                                                    ) {
+                                                        Icon(EviloIcons.Refresh, null, Modifier.size(18.dp))
+                                                        Text(stringResource(Res.string.source_reload), Modifier.padding(start = 6.dp))
+                                                    }
                                                 } else {
                                                     Button(
                                                         onClick = { if (active) onRefresh() },
                                                         enabled = active,
                                                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                                    ) { Text(stringResource(Res.string.source_reload)) }
+                                                    ) {
+                                                        Icon(EviloIcons.Refresh, null, Modifier.size(18.dp))
+                                                        Text(stringResource(Res.string.source_reload), Modifier.padding(start = 6.dp))
+                                                    }
                                                 }
                                             }
                                         }

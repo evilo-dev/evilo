@@ -637,8 +637,9 @@ that fit without overflow stay non-clickable.
   the first visible work's number in a small badge, without a source page number or
   loaded count. The card uses the grid's horizontal page padding, remains centered when
   capped at 480dp, and sits 12dp above the bottom of the content area. Search and supported
-  source filters sit on the right. In empty results, the Source filters entry is an
-  outlined 48dp pill with the Tune icon. Opening source filters shows only provider-scoped fields
+  source filters sit on the right. In empty/failure results, the Source filters entry is an
+  outlined 48dp pill with the Tune icon, and Search/Reload actions use 48dp pills with
+  Search/Refresh icons. Opening source filters shows only provider-scoped fields
   declared for the current surface; independent dynamic option fields auto-expand and
   load when the sheet opens, while dependent fields wait until their inputs are set.
   Dynamic option loaders remain attached after surface projection. A draggable rounded edge scrollbar (without tick marks) tracks
