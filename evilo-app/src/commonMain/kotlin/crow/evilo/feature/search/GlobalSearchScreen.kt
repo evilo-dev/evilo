@@ -264,8 +264,13 @@ internal fun GlobalSearchScreen(
                                 fadeOutSpec = EviloMotion.exitSpec(),
                             ),
                             action = {
-                                Button(enabled = enabled, onClick = { dispatch(PluginHomeIntent.ShowSources) }) {
-                                    Text(stringResource(Res.string.home_manage_sources))
+                                Button(
+                                    enabled = enabled,
+                                    onClick = { dispatch(PluginHomeIntent.ShowSources) },
+                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                ) {
+                                    Icon(EviloIcons.Link, null, Modifier.size(18.dp))
+                                    Text(stringResource(Res.string.home_manage_sources), Modifier.padding(start = 6.dp))
                                 }
                             },
                         )

@@ -299,6 +299,25 @@ class GlobalSearchControlsSceneTest {
         } finally { fixture.close() }
     }
 
+    @Test
+    fun noPluginsSourcesActionMeets48dpAndDispatchesOnce() = runTest {
+        val fixture = Fixture(this, 360, dark = false, installPlugins = false)
+        try {
+            fixture.initialize()
+            fixture.store.search(MediaKind.MANGA, "first")
+            fixture.store.awaitIdle()
+            settle(fixture.scene)
+            val sources = fixture.button("Sources")
+            val bounds = sources.boundsInRoot
+            assertTrue(bounds.height >= 47.5f, "Sources needs a 48dp touch target: $bounds")
+            assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "Sources outside 360dp: $bounds")
+            capture(fixture.scene, "global-search-no-plugins-sources-360")
+            sources.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(fixture.scene)
+            assertEquals(listOf<PluginHomeIntent>(PluginHomeIntent.ShowSources), fixture.intents, "Sources must dispatch once.")
+        } finally { fixture.close() }
+    }
+
     private data class SearchCall(val pluginId: String, val kind: MediaKind, val query: String)
 
     private class FakeSession(override val source: MediaSource) : MediaSourceSession {
@@ -314,6 +333,7 @@ class GlobalSearchControlsSceneTest {
         width: Int,
         dark: Boolean,
         fontScale: Float = 1f,
+        private val installPlugins: Boolean = true,
     ) {
         val searches = mutableListOf<SearchCall>()
         val intents = mutableListOf<PluginHomeIntent>()
@@ -375,7 +395,7 @@ class GlobalSearchControlsSceneTest {
             ))
             catalog.initialize()
             displayStore.initialize()
-            catalog.state.value.listings.forEach { listing ->
+            if (installPlugins) catalog.state.value.listings.forEach { listing ->
                 val release = listing.plugin.latestRelease
                 catalog.recordInstallation(listing, release,
                     PluginDescriptor(listing.plugin.id, listing.plugin.name, release.version, release.versionCode,
