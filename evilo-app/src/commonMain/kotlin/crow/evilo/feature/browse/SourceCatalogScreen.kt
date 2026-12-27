@@ -173,7 +173,10 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                         SourceCheckIndicator(checking && !showPullProgress && (projection.entries.isNotEmpty() || error != null))
                         SourceCheckStatus(state, id, showProgress = false)
                         if (error != null && projection.entries.isNotEmpty() && source.enabled) TextButton(
-                            onClick = { dispatch(PluginHomeIntent.RefreshSource(id)) }, enabled = !state.catalog.refreshing) {
+                            onClick = { dispatch(PluginHomeIntent.RefreshSource(id)) },
+                            enabled = !state.catalog.refreshing,
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) {
                             Text(stringResource(Res.string.source_retry))
                         }
                         if (!source.enabled) {
@@ -232,6 +235,7 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                                 TextButton(
                                     onClick = { dispatch(PluginHomeIntent.RefreshSource(id)) },
                                     enabled = !state.catalog.refreshing,
+                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                                 ) { Text(stringResource(Res.string.home_refresh)) }
                             }
                         }
