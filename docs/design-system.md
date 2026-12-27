@@ -701,7 +701,8 @@ that fit without overflow stay non-clickable.
   that differs from the installed one still requires review before installation.
   The action surface paints through the bottom system inset. Actions use equal
   widths and heights in a row, or full widths in a column on narrow windows and
-  at larger font scales.
+  at larger font scales. Copy source URL uses a full-width outlined 48dp pill with
+  the Link icon.
 - Compact `PluginRow` uses a 48 avatar, name, up to three compact labels, and one
   independent Info action. The rest of the row opens installed works directly or
   explains its blocking condition. Names can use two lines with enlarged fonts;

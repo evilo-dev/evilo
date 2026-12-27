@@ -116,7 +116,9 @@ class PluginDetailTextActionsSceneTest {
             val iconDetails = action(scene, "View icon error details")
             val copy = action(scene, "Copy ID")
             val diagnostics = action(scene, "Plugin startup timings (debug)")
-            listOf(iconDetails to "Icon details", copy to "Copy ID", diagnostics to "Diagnostics").forEach { (node, label) ->
+            val copyUrl = action(scene, "Copy source URL")
+            listOf(iconDetails to "Icon details", copy to "Copy ID", diagnostics to "Diagnostics",
+                copyUrl to "Copy source URL").forEach { (node, label) ->
                 val bounds = node.boundsInRoot
                 assertTrue(bounds.height >= 47.5f, "$label needs a 48dp touch target: $bounds")
                 assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "$label outside 360dp: $bounds")
@@ -139,6 +141,10 @@ class PluginDetailTextActionsSceneTest {
             assertEquals("demo.plugin", copied, "Copy ID must copy the plugin id once.")
             val toast = toasts.current
             assertNotNull(toast, "Copy ID must show a confirmation toast.")
+            copyUrl.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(scene)
+            assertEquals("https://plugins.example.invalid/catalog.json", copied,
+                "Copy source URL must copy the subscription URL once.")
             iconDetails.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             settle(scene)
             assertTrue(nodes(scene).any { node ->

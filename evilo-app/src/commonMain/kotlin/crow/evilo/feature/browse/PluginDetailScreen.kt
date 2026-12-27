@@ -215,9 +215,10 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
                                     clipboard.setText(AnnotatedString(sourceUrl))
                                     toasts.show(urlCopied)
                                 },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget),
                             ) {
-                                Text(stringResource(Res.string.source_copy_url))
+                                Icon(EviloIcons.Link, null, Modifier.size(EviloLayout.InlineIconSize))
+                                Text(stringResource(Res.string.source_copy_url), Modifier.padding(start = EviloSpacing.Small))
                             }
                         }
                         pluginBlockLabel(entry.openBlock)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
