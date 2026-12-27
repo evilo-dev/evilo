@@ -405,7 +405,10 @@ internal fun PluginSourceCopy(state: PluginHomeState, entry: PluginEntry, dispat
             Icon(EviloIcons.Check, null, Modifier.padding(end = EviloSpacing.Small).size(EviloLayout.InlineIconSize))
             Text(stringResource(Res.string.plugin_use_source))
         }
-        if ((state.page as? HomePage.PluginDetail)?.key != entry.key) TextButton(onClick = { dispatch(PluginHomeIntent.ManagePlugin(entry.key)) }, modifier = Modifier.fillMaxWidth()) {
+        if ((state.page as? HomePage.PluginDetail)?.key != entry.key) TextButton(
+            onClick = { dispatch(PluginHomeIntent.ManagePlugin(entry.key)) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget),
+        ) {
             Text(stringResource(Res.string.plugin_view_source_copy))
         }
     }
