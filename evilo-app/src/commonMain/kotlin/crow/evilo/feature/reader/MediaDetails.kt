@@ -66,8 +66,10 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
@@ -86,7 +88,6 @@ import crow.evilo.plugin.api.PluginInteractionLocation
 import crow.evilo.ui.EviloEllipsisText
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
-import crow.evilo.ui.EviloInlineRetry
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloOrderToggle
@@ -383,8 +384,16 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             }
             if (state.resumePositionFailure != null && !needsAccess) item(key = "resume-failure") {
                 Column(Modifier.padding(horizontal = pagePadding), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    EviloInlineRetry(stringResource(Res.string.library_resume_load_failed),
-                        stringResource(Res.string.source_retry), active && !state.busy, onRetry)
+                    Text(stringResource(Res.string.library_resume_load_failed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    MediaDetailActionButton(
+                        label = stringResource(Res.string.source_retry),
+                        icon = EviloIcons.Refresh,
+                        enabled = active && !state.busy,
+                        onClick = onRetry,
+                    )
                 }
             }
             if (work != null && resume != null && state.detailsLoaded && !needsAccess &&
