@@ -2,6 +2,7 @@ package crow.evilo.feature.reader
 
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -338,7 +340,13 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
             MediaCover(item, images, transitions, shareCovers,
                 Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 0.8f), onPluginDetails)
             Box(
-                Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(EviloSpacing.Medium),
+                Modifier.fillMaxWidth().align(Alignment.BottomStart)
+                    .background(Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.35f to Color.Black.copy(alpha = 0.55f),
+                        1f to Color.Black.copy(alpha = 0.82f),
+                    ))
+                    .padding(EviloSpacing.Medium),
             ) {
                 EviloEllipsisText(item.title, Modifier.fillMaxWidth(),
                     color = Color.White,
