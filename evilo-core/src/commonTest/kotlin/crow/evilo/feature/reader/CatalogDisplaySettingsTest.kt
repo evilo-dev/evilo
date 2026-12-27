@@ -18,6 +18,38 @@ class CatalogDisplaySettingsTest {
     fun defaultIsTwoColumnsWithoutLookahead() {
         assertEquals(CatalogDisplaySettings(CatalogLayout.GRID, 2, 0), CatalogDisplayPreferences().effective("source:one"))
         assertTrue(CatalogDisplayPreferences().usesGlobal("source:one"))
+        assertEquals(CatalogCardTitleLayout.OVERLAY, CatalogDisplaySettings().cardTitleLayout)
+    }
+
+    @Test
+    fun legacyPreferencesWithoutTitleLayoutDecodeToOnCoverDefault() {
+        val decoded = EviloPreferencesCodec.decode(byteArrayOf())
+        assertEquals(CatalogCardTitleLayout.OVERLAY, decoded.catalogDisplaySettings.cardTitleLayout,
+            "Older preferences without the card title field must upgrade to on-cover titles.")
+        assertEquals(CatalogCardTitleLayout.OVERLAY,
+            CatalogDisplayPreferences(decoded.catalogDisplaySettings, decoded.catalogDisplayOverrides)
+                .effective("source-a:one").cardTitleLayout)
+    }
+
+    @Test
+    fun cardTitleLayoutRoundTripsForGlobalAndSourceOverrides() {
+        val global = CatalogDisplaySettings(
+            layout = CatalogLayout.GRID,
+            columns = 3,
+            preloadCovers = 2,
+            detailHeaderMode = DetailHeaderMode.COMPACT,
+            cardTitleLayout = CatalogCardTitleLayout.BELOW,
+        )
+        val local = CatalogDisplaySettings(cardTitleLayout = CatalogCardTitleLayout.OVERLAY)
+        val stored = EviloPreferences(
+            catalogDisplaySettings = global,
+            catalogDisplayOverrides = mapOf("source-a:one" to local),
+        )
+        val restored = EviloPreferencesCodec.decode(EviloPreferencesCodec.encode(stored))
+        val preferences = CatalogDisplayPreferences(restored.catalogDisplaySettings, restored.catalogDisplayOverrides)
+        assertEquals(CatalogCardTitleLayout.BELOW, preferences.effective("source-b:one").cardTitleLayout)
+        assertEquals(CatalogCardTitleLayout.OVERLAY, preferences.effective("source-a:one").cardTitleLayout)
+        assertEquals(CatalogCardTitleLayout.BELOW, preferences.global.cardTitleLayout)
     }
 
     @Test
