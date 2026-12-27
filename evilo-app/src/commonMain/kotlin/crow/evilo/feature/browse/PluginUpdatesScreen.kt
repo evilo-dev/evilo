@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -376,7 +377,7 @@ internal fun PluginApprovalRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PluginUpdateCard(
+internal fun PluginUpdateCard(
     candidate: PluginUpdateCandidate,
     approvedThirdParty: Boolean,
     failureMessage: String?,
@@ -416,7 +417,11 @@ private fun PluginUpdateCard(
                     )
                 }
                 if (candidate.blocked) {
-                    TextButton(enabled = enabled, onClick = onManage) {
+                    TextButton(
+                        enabled = enabled,
+                        onClick = onManage,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
                         Text(stringResource(Res.string.more_installed))
                     }
                 } else {
