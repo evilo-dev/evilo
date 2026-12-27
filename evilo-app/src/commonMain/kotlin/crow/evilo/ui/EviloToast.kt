@@ -190,7 +190,11 @@ private fun ToastContent(
     LaunchedEffect(message.id, paused) { onPausedChange(paused) }
     DisposableEffect(message.id) { onDispose { onPausedChange(false) } }
 
-    val accessibility = if (active) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier.clearAndSetSemantics {}
+    val accessibility = if (active) {
+        Modifier.semantics { liveRegion = if (message.error) LiveRegionMode.Assertive else LiveRegionMode.Polite }
+    } else {
+        Modifier.clearAndSetSemantics {}
+    }
     val gestureModifier = if (active) {
         Modifier
             .hoverable(hoverInteractions, enabled = true)
