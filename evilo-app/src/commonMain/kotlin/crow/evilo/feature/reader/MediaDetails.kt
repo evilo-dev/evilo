@@ -563,6 +563,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                             Row(
                                 Modifier
                                     .weight(1f)
+                                    .semantics { contentDescription = rowTitle }
                                     .clickable(enabled = rowEnabled, role = Role.Button) { onChapter(entry.sourceIndex) }
                                     .heightIn(min = EviloLayout.MinimumTouchTarget)
                                     .padding(EviloSpacing.Large),

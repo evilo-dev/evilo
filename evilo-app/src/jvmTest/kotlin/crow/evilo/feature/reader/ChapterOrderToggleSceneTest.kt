@@ -302,7 +302,7 @@ class ChapterOrderToggleSceneTest {
             val normalFirst = nodes(scene).first { node ->
                 node.config.getOrNull(SemanticsActions.OnClick) != null &&
                     node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
-                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "01" } == true
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "First" } == true
             }
             tap(scene, normalFirst)
             settle(scene)
