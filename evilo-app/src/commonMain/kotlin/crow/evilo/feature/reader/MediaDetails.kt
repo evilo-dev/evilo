@@ -499,9 +499,12 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     description = stringResource(Res.string.reader_chapter_filter_empty_hint, chapterQuery.trim()),
                     modifier = Modifier.padding(horizontal = pagePadding),
                 ) {
-                    OutlinedButton(enabled = active, onClick = { chapterQuery = "" }) {
-                        Text(stringResource(Res.string.home_clear_filters))
-                    }
+                    MediaDetailActionButton(
+                        label = stringResource(Res.string.home_clear_filters),
+                        icon = null,
+                        enabled = active,
+                        onClick = { chapterQuery = "" },
+                    )
                 }
             }
             if (state.chapters.isEmpty() && !needsAccess && !state.savedChapterMissing && !state.savedChapterListIncomplete) item(key = "chapter-status") {
@@ -515,7 +518,12 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                         else mediaFailureTitle(displayed.page))
                     else EviloEmptyState(EviloIcons.Book, stringResource(Res.string.source_no_chapters),
                         stringResource(Res.string.source_load_failed_hint)) {
-                        OutlinedButton(onClick = onRetry) { Text(stringResource(Res.string.source_reload)) }
+                        MediaDetailActionButton(
+                            label = stringResource(Res.string.source_reload),
+                            icon = EviloIcons.Refresh,
+                            enabled = active,
+                            onClick = onRetry,
+                        )
                     }
                 }
             }
