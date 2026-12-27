@@ -39,6 +39,8 @@ import org.jetbrains.skia.EncodedImageFormat
 class PluginFilterInteractionTouchSceneTest {
     @Test
     fun pluginFilterSheetClearButtonsMeet48dpAndClearEachField() = runTest {
+        var applied = 0
+        var dismissed = 0
         val scene = ImageComposeScene(360, 800, coroutineContext = backgroundScope.coroutineContext) {
             EviloTheme(darkTheme = false) {
                 PluginFilterSheet(
@@ -47,8 +49,8 @@ class PluginFilterInteractionTouchSceneTest {
                     sort = MediaCatalogSort.SOURCE,
                     author = "Alice",
                     keyword = "Comic",
-                    onApply = { _, _, _, _ -> },
-                    onDismiss = {},
+                    onApply = { _, _, _, _ -> applied++ },
+                    onDismiss = { dismissed++ },
                 )
             }
         }
@@ -75,6 +77,26 @@ class PluginFilterInteractionTouchSceneTest {
             assertEquals(listOf("", ""), textFields(scene).sortedBy { it.boundsInRoot.top }
                 .map { it.config.getOrNull(SemanticsProperties.EditableText)?.text })
             assertTrue(controls(scene, "Clear search").isEmpty())
+
+            val reset = sheetSceneTextButton(scene, "Reset")
+            val cancel = sheetSceneTextButton(scene, "Cancel")
+            val apply = sheetSceneTextButton(scene, "Apply")
+            assertTouchTarget(reset, "Reset")
+            assertTouchTarget(cancel, "Cancel")
+            assertDisjoint(reset, cancel, "Reset / Cancel")
+            assertDisjoint(cancel, apply, "Cancel / Apply")
+            capture(scene, "plugin-filter-sheet-footer-360")
+
+            tap(scene, reset.boundsInRoot.center)
+            settle(scene, frames = 12)
+            assertEquals(2, textFields(scene).count { field ->
+                field.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty().isEmpty()
+            }, "Reset must clear author and keyword fields.")
+            assertTrue(applied == 0, "Reset must not apply filters.")
+            tap(scene, sheetSceneTextButton(scene, "Cancel").boundsInRoot.center)
+            settle(scene, frames = 40)
+            assertEquals(1, dismissed, "Cancel must dismiss once.")
+            assertEquals(0, applied, "Cancel must not apply filters.")
         } finally {
             scene.close()
         }

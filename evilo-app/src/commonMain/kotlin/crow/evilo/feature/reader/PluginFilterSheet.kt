@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -496,14 +497,22 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
                 }
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth().padding(EviloSpacing.Large), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    if (!accessOnly) TextButton(onClick = {
-                        draft = if (providerOnly) pluginProviderFilterReset(configuration, draft)
-                            else pluginFilterDraftValues(configuration, emptyMap())
-                        verifiedOptions = emptyMap()
-                        if (!providerOnly) { draftSort = MediaCatalogSort.SOURCE; draftAuthor = ""; draftKeyword = "" }
-                        error = null
-                    }, enabled = enabled) { Text(stringResource(Res.string.media_catalog_reset)) }
-                    TextButton(onClick = cancel, enabled = enabled) { Text(stringResource(Res.string.plan_cancel)) }
+                    if (!accessOnly) TextButton(
+                        onClick = {
+                            draft = if (providerOnly) pluginProviderFilterReset(configuration, draft)
+                                else pluginFilterDraftValues(configuration, emptyMap())
+                            verifiedOptions = emptyMap()
+                            if (!providerOnly) { draftSort = MediaCatalogSort.SOURCE; draftAuthor = ""; draftKeyword = "" }
+                            error = null
+                        },
+                        enabled = enabled,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) { Text(stringResource(Res.string.media_catalog_reset)) }
+                    TextButton(
+                        onClick = cancel,
+                        enabled = enabled,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) { Text(stringResource(Res.string.plan_cancel)) }
                     if (!accessOnly) Button(enabled = enabled && selectionsReady, modifier = Modifier.weight(1f), onClick = {
                         try {
                             val resolved = resolvePluginFilters(configuration, activeDraft)
