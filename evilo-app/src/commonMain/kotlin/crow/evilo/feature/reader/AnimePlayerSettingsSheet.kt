@@ -268,7 +268,7 @@ internal fun AnimePlayerSettingsSheet(
                             )
                             FilledTonalButton(
                                 onClick = onOpenExternal,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget),
                             ) {
                                 Icon(EviloIcons.Link, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))

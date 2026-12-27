@@ -133,6 +133,24 @@ class AnimePlayerSettingsSceneTest {
     }
 
     @Test
+    fun externalPlayerActionMeets48dpAndOpensOnce() = runTest {
+        val fixture = Fixture(this, 360, dark = false, fontScale = 1f)
+        try {
+            settle(fixture.scene)
+            val open = fixture.button("Open in external player")
+            val bounds = open.boundsInRoot
+            assertTrue(bounds.height >= 47.5f, "Open external player needs a 48dp touch target: $bounds")
+            assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "Open external player outside 360dp: $bounds")
+            capture(fixture.scene, "anime-settings-external-360")
+            open.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(fixture.scene)
+            assertEquals(1, fixture.externalOpened)
+        } finally {
+            fixture.scene.close()
+        }
+    }
+
+    @Test
     fun largeTextAndWideLayoutsKeepEveryChoiceReadable() = runTest {
         for ((width, dark, scale) in listOf(
             Triple(360, false, 2f),
