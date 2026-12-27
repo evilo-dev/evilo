@@ -463,7 +463,9 @@ that fit without overflow stay non-clickable.
 - Continuous reading uses lazy vertical/horizontal lists; paged reading uses vertical
   or horizontal pagers with no extra beyond-viewport pages. RTL changes movement,
   not source page order. Text, external streams, and images retain their source order.
-- Tap content to toggle toolbar and chapter/page controls. Keyboard arrows and
+- Reader starts in full-screen immersive mode: each chapter enters with controls
+  and system bars hidden. Tap content to toggle toolbar and chapter/page controls.
+  Keyboard arrows and
   Page Up/Down use the selected direction. Page jumps commit when slider dragging
   finishes, not on every pointer movement. A drag-only popup follows the slider
   thumb and composes only the selected unit: images use approved requests capped

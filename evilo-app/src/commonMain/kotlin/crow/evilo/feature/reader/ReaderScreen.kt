@@ -49,6 +49,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -176,7 +177,7 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
     ReaderPageSurface(settings.background) {
         val scheme = MaterialTheme.colorScheme
         val imeVisible = eviloImeVisible()
-        var chrome by rememberSaveable { mutableStateOf(true) }
+        var chrome by rememberReaderChrome(chapter.id)
         val active = LocalEviloPageActive.current
         val chapterContent = state.content
         val novel = state.kind == MediaKind.NOVEL && !chapterContent?.text.isNullOrEmpty()
@@ -917,6 +918,10 @@ internal fun ReaderTtsFloatingBar(
         }
     }
 }
+
+/** Each chapter starts full-screen: controls and system bars are hidden until the reader is tapped. */
+@Composable
+internal fun rememberReaderChrome(chapterId: String): MutableState<Boolean> = remember(chapterId) { mutableStateOf(false) }
 
 /** Recovery notice for failed library position restore or persistence. */
 @Composable
