@@ -138,6 +138,59 @@ class MediaCatalogCardTitleLayoutSceneTest {
     }
 
     @Test
+    fun darkThemeOverlayKeepsScrimContrastAndHidesAuthors() = runTest {
+        val item = MediaItem(
+            MediaId("demo.plugin", MediaKind.MANGA, "work-dark-overlay"),
+            "Dark Overlay Work",
+            "https://example.invalid/cover.png",
+            authors = listOf("Hana Sato"),
+        )
+        val transport = BoundedHttpTransport(HttpClient(MockEngine {
+            error("This scene must not request images or network.")
+        }) { followRedirects = false }, requestTimeoutMillis = 0)
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        val sessionImages = images.sessionImages(FakeSession("demo"))
+        val scene = ImageComposeScene(360, 420, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = true) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    SharedTransitionLayout {
+                        MediaCatalogCard(
+                            item = item,
+                            images = sessionImages,
+                            transitions = this,
+                            shareCovers = false,
+                            listLayout = false,
+                            onItem = {},
+                            onTitle = {},
+                            onAuthors = {},
+                            onPluginDetails = null,
+                            cardTitleLayout = CatalogCardTitleLayout.OVERLAY,
+                        )
+                    }
+                }
+            }
+        }
+        try {
+            settle(scene)
+            assertTrue(scene.hasText("Dark Overlay Work"))
+            assertFalse(scene.hasText("Hana Sato"))
+            val pixels = pixels(scene)
+            val cover = pixels[340, 200]
+            val scrim = pixels[340, 410]
+            assertTrue(scrim.green < cover.green - 0.1f,
+                "Dark theme overlay scrim must still darken the bottom: cover=$cover, scrim=$scrim")
+            assertTrue(scrim.green < cover.green,
+                "Dark theme overlay title backdrop must stay darker than the cover.")
+            capture(scene, "catalog-card-title-overlay-dark-360")
+        } finally {
+            scene.close()
+            sessionImages.close()
+            images.close()
+            transport.close()
+        }
+    }
+
+    @Test
     fun listLayoutFollowsTitleLayoutForAuthorVisibility() = runTest {
         val item = MediaItem(
             MediaId("demo.plugin", MediaKind.MANGA, "work-list-1"),
