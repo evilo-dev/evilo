@@ -357,6 +357,7 @@ private fun MyFavoriteWorks(
             enabled = enabled,
             onSelect = { selectedCategoryId = it },
             onManage = { manageCategoriesOpen = true },
+            modifier = if (shelf) Modifier else Modifier.padding(top = EviloSpacing.Medium),
         )
         MyLibraryList(Modifier.weight(1f), paging.list, query.initialLoad, enabled, removal) {
             if (rows.isNotEmpty() || filterQuery.isNotEmpty()) item("favorites-filter") {
@@ -440,8 +441,9 @@ private fun MyCategoryChips(
     enabled: Boolean,
     onSelect: (Long?) -> Unit,
     onManage: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
         FlowRow(
             Modifier.widthIn(max = EviloLayout.ContentMaxWidth).fillMaxWidth().padding(horizontal = padding),

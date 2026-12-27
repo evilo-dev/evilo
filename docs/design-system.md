@@ -455,7 +455,9 @@ stranded top-left button in the list body; discovered updates are grouped by
 day, and empty states embed a centered tonal refresh action. Favorites switches
 between Bookshelf and Chapters with `EviloContentTransition`; the two saved-list
 tabs use the shared `EviloSingleChoice` segmented control (stacking as full-width
-rows on narrow screens or large text). Plugin release
+rows on narrow screens or large text). Media types without chapter bookmarks keep
+the category filter as the first Favorites control with the same 12dp top breathing
+room below the app bar. Plugin release
 checks remain in More → Plugin Updates / Plugin Management and installation
 still requires approval. Expandable release notes expose one `Role.Button` target
 with expand/collapse action label and expanded/collapsed state description; notes

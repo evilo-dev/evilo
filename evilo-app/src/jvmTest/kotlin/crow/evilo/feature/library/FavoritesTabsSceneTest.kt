@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import crow.evilo.feature.browse.homeNavigation
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaKind
 import crow.evilo.storage.MemoryMediaLibraryStore
@@ -69,6 +70,21 @@ class FavoritesTabsSceneTest {
     }
 
     @Test
+    fun videoFavoritesCategoryFilterClearsStandaloneTopEdge() = runTest {
+        val fixture = Fixture(this, 360, dark = false, kind = MediaKind.ANIME)
+        try {
+            fixture.populate()
+            settle(fixture.scene)
+            assertTrue(fixture.tabs().isEmpty(), "Video favorites have no saved-list tabs.")
+            val allChip = fixture.action("All")
+            assertTrue(allChip.boundsInRoot.top >= 11.5f,
+                "Standalone favorites category filter needs top breathing room: ${allChip.boundsInRoot}")
+            assertTrue(fixture.hasText("Starlight Odyssey"))
+            capture(fixture.scene, "favorites-video-category-spacing-360")
+        } finally { fixture.close() }
+    }
+
+    @Test
     fun largeTextTabsStackWithoutClippingAndDisabledTabsIgnoreInput() = runTest {
         val large = Fixture(this, 320, dark = false, fontScale = 2f)
         try {
@@ -102,10 +118,11 @@ class FavoritesTabsSceneTest {
         dark: Boolean,
         fontScale: Float = 1f,
         enabled: Boolean = true,
+        private val kind: MediaKind = MediaKind.MANGA,
     ) {
         val store = MemoryMediaLibraryStore()
         private val pub = "a".repeat(64)
-        private val workKey = MediaLibraryWorkKey("src", MediaId("demo", MediaKind.MANGA, "w1"), pub)
+        private val workKey = MediaLibraryWorkKey("src", MediaId("demo", kind, "w1"), pub)
         private val work = MediaLibraryWorkSnapshot(workKey, "Starlight Odyssey", listOf("Hana Sato"))
         val scene = ImageComposeScene(width, 800, coroutineContext = scope.backgroundScope.coroutineContext) {
             CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
@@ -113,7 +130,7 @@ class FavoritesTabsSceneTest {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         MyLibraryScreen(
                             section = MyLibrarySection.FAVORITES,
-                            kind = MediaKind.MANGA,
+                            kind = kind,
                             library = store,
                             onOpen = { _, _ -> },
                             enabled = enabled,
@@ -126,7 +143,9 @@ class FavoritesTabsSceneTest {
 
         suspend fun populate() {
             store.setFavorite(work, true)
-            store.setBookmark(work, MediaLibraryChapter("ch-1", "Prologue"), true)
+            if (kind.homeNavigation.chapterBookmarks) {
+                store.setBookmark(work, MediaLibraryChapter("ch-1", "Prologue"), true)
+            }
         }
 
         fun nodes(): List<SemanticsNode> = buildList {
@@ -137,6 +156,11 @@ class FavoritesTabsSceneTest {
         fun tabs(): List<SemanticsNode> = nodes()
             .filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
             .sortedWith(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left }))
+
+        fun action(label: String): SemanticsNode = nodes().first { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+        }
 
         fun tab(label: String): SemanticsNode = tabs().first { label(it) == label }
 
