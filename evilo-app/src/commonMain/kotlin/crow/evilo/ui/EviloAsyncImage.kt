@@ -45,6 +45,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import crow.evilo.app.EviloImageData
@@ -205,15 +206,14 @@ internal fun EviloAsyncImage(
                     val label = if (presentation == ImagePresentation.COVER && failure.kind in setOf(ImageFailureKind.NETWORK, ImageFailureKind.HTTP, ImageFailureKind.UNKNOWN))
                         stringResource(Res.string.image_cover_failed) else imageFailureLabel(failure)
                     Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                        val hasRetry = failure.canRetry && manualRetry != null
-                        if (hasRetry) IconButton(onClick = { manualRetry() }) {
-                            Icon(EviloIcons.Refresh, stringResource(Res.string.image_retry_for, description))
-                        }
-                        // Never trade the only Retry action for Info on a narrow cover.
-                        if (!hasRetry || this@BoxWithConstraints.maxWidth >= EviloLayout.MinimumTouchTarget * 2 + EviloSpacing.Small + EviloSpacing.Medium * 2)
-                            IconButton(onClick = { showDetails = true }) { Icon(EviloIcons.Info, stringResource(Res.string.image_details)) }
-                    }
+                    val hasRetry = failure.canRetry && manualRetry != null
+                    ImageFailureActions(
+                        description = description,
+                        hasRetry = hasRetry,
+                        showDetails = imageFailureShowsDetails(hasRetry, this@BoxWithConstraints.maxWidth),
+                        onRetry = { manualRetry?.invoke() },
+                        onDetails = { showDetails = true },
+                    )
                     if (presentation == ImagePresentation.PAGE && failure.kind == ImageFailureKind.PERMISSION && onPluginDetails != null)
                         TextButton(onClick = onPluginDetails) { Text(stringResource(Res.string.plugin_details_action)) }
                 }
@@ -221,6 +221,34 @@ internal fun EviloAsyncImage(
         }
     }
     if (showDetails && failure != null) EviloImageErrorDetails(failure, onDismiss = { showDetails = false }, onPluginDetails = onPluginDetails, onRetry = manualRetry)
+}
+
+/** Keep Retry visible on narrow covers instead of splitting the row with Info. */
+internal fun imageFailureShowsDetails(hasRetry: Boolean, availableWidth: Dp): Boolean =
+    !hasRetry || availableWidth >= EviloLayout.MinimumTouchTarget * 2 + EviloSpacing.Small + EviloSpacing.Medium * 2
+
+@Composable
+internal fun ImageFailureActions(
+    description: String,
+    hasRetry: Boolean,
+    showDetails: Boolean,
+    onRetry: () -> Unit,
+    onDetails: () -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+        if (hasRetry) IconButton(
+            onClick = onRetry,
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+        ) {
+            Icon(EviloIcons.Refresh, stringResource(Res.string.image_retry_for, description))
+        }
+        if (showDetails) IconButton(
+            onClick = onDetails,
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+        ) {
+            Icon(EviloIcons.Info, stringResource(Res.string.image_details))
+        }
+    }
 }
 
 /** One fixed slot from unknown transfer size through byte completion and drawable readiness. */
