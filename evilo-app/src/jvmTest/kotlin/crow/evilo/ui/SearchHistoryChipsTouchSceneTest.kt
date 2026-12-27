@@ -104,7 +104,9 @@ class SearchHistoryChipsTouchSceneTest {
             val remove = control(scene, "Remove alpha from history")
             assertTrue(remove.boundsInRoot.width >= 47.5f,
                 "History delete needs a 48dp wide target: ${remove.boundsInRoot}")
-            assertTrue(remove.boundsInRoot.height >= 31.5f)
+            assertTrue(pick.boundsInRoot.height >= 47.5f && remove.boundsInRoot.height >= 47.5f,
+                "History chip controls need a 48dp tall target: ${pick.boundsInRoot} ${remove.boundsInRoot}")
+            assertEquals(pick.boundsInRoot.top, remove.boundsInRoot.top, 0.5f)
             assertDisjoint(pick, remove)
 
             tap(scene, pick.boundsInRoot.center)
@@ -114,6 +116,69 @@ class SearchHistoryChipsTouchSceneTest {
             tap(scene, remove.boundsInRoot.center)
             settle(scene)
             assertEquals("alpha", removed)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun historyChipTapsOutsideVisualCapsuleReachPickAndDeleteAcrossRows() = runTest {
+        var picked: String? = null
+        var pickCount = 0
+        var removed: String? = null
+        var removeCount = 0
+        val scene = ImageComposeScene(360, 600, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    EviloSearchHistoryChips(
+                        history = terms,
+                        onPick = { picked = it; pickCount++ },
+                        onRemove = { removed = it; removeCount++ },
+                        onClear = {},
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val pick = control(scene, "Search for alpha").boundsInRoot
+            val remove = control(scene, "Remove alpha from history").boundsInRoot
+            // The painted pill is 32dp centered in the 48dp row: 2dp inside the row edge is
+            // 6dp outside the pill and must still hit the matching control.
+            tap(scene, Offset(pick.center.x, pick.top + 2f))
+            settle(scene)
+            assertEquals("alpha", picked)
+            assertEquals(1, pickCount)
+            tap(scene, Offset(pick.center.x, pick.bottom - 2f))
+            settle(scene)
+            assertEquals(2, pickCount)
+            tap(scene, Offset(remove.center.x, remove.top + 2f))
+            settle(scene)
+            assertEquals("alpha", removed)
+            assertEquals(1, removeCount)
+            tap(scene, Offset(remove.center.x, remove.bottom - 2f))
+            settle(scene)
+            assertEquals(2, removeCount)
+
+            tap(scene, control(scene, "Show all history").boundsInRoot.center)
+            settle(scene)
+            val controls = terms.flatMap { term ->
+                listOf(
+                    "Search for $term" to control(scene, "Search for $term"),
+                    "Remove $term from history" to control(scene, "Remove $term from history"),
+                )
+            }
+            controls.forEach { (label, node) ->
+                assertTrue(node.boundsInRoot.height >= 47.5f,
+                    "$label needs a 48dp tall target: ${node.boundsInRoot}")
+            }
+            for (first in controls.indices) for (second in first + 1 until controls.size) {
+                assertDisjoint(controls[first].second, controls[second].second,
+                    "${controls[first].first} vs ${controls[second].first}")
+            }
+            val rowTops = controls.map { it.second.boundsInRoot.top }.distinct()
+            assertTrue(rowTops.size >= 2, "History terms should wrap onto multiple rows: $rowTops")
         } finally {
             scene.close()
         }
@@ -150,13 +215,13 @@ class SearchHistoryChipsTouchSceneTest {
                     node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == label } == true)
         }
 
-    private fun assertDisjoint(first: SemanticsNode, second: SemanticsNode) {
+    private fun assertDisjoint(first: SemanticsNode, second: SemanticsNode, detail: String = "") {
         val a = first.boundsInRoot
         val b = second.boundsInRoot
         assertTrue(
             a.right <= b.left + 0.5f || b.right <= a.left + 0.5f ||
                 a.bottom <= b.top + 0.5f || b.bottom <= a.top + 0.5f,
-            "History controls must not overlap: $a and $b",
+            "History controls must not overlap ($detail): $a and $b",
         )
     }
 

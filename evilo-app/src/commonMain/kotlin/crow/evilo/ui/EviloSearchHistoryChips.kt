@@ -35,6 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
@@ -44,6 +47,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -94,6 +99,17 @@ private val darkHistoryColors = listOf(
 
 /** A term keeps its palette slot when neighboring terms are removed or reordered. */
 internal fun historyContainerRole(term: String): Int = (term.hashCode() and Int.MAX_VALUE) % lightHistoryColors.size
+
+/** Clips painting to the 32dp pill without shrinking the 48dp pointer hit region. */
+private fun Modifier.historyCapsuleClip(): Modifier = drawWithCache {
+    val capsuleHeight = minOf(32.dp.toPx(), size.height)
+    val top = (size.height - capsuleHeight) / 2f
+    val radius = CornerRadius(capsuleHeight / 2f, capsuleHeight / 2f)
+    val path = Path().apply {
+        addRoundRect(RoundRect(Rect(0f, top, size.width, top + capsuleHeight), radius))
+    }
+    onDrawWithContent { clipPath(path) { this@onDrawWithContent.drawContent() } }
+}
 
 internal fun historyCapsuleColors(term: String, dark: Boolean): HistoryCapsuleColors =
     (if (dark) darkHistoryColors else lightHistoryColors)[historyContainerRole(term)]
@@ -206,7 +222,7 @@ private fun HistoryTermsLayout(
     } else Modifier
     Layout(content = { terms.forEach { term -> key(term) { label(term) } } },
         modifier = Modifier.fillMaxWidth().clipToBounds().then(fade)) { measurables, constraints ->
-        val gap = EviloSpacing.ExtraSmall.roundToPx()
+        val horizontalGap = EviloSpacing.ExtraSmall.roundToPx()
         val childConstraints = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
         val children = measurables.map { it.measure(childConstraints) }
         val positions = mutableListOf<Pair<Int, Int>>()
@@ -217,7 +233,8 @@ private fun HistoryTermsLayout(
         var collapsed = 0
         children.forEach { child ->
             if (x > 0 && x + child.width > constraints.maxWidth) {
-                y += rowHeight + gap
+                // Rows abut so each 48dp interaction band stays adjacent without overlapping.
+                y += rowHeight
                 x = 0
                 rowHeight = 0
                 row++
@@ -225,7 +242,7 @@ private fun HistoryTermsLayout(
             positions += x to y
             rowHeight = maxOf(rowHeight, child.height)
             if (row < 2) collapsed = y + rowHeight
-            x += child.width + gap
+            x += child.width + horizontalGap
         }
         val fullHeight = y + rowHeight
         onOverflow(fullHeight > collapsed)
@@ -271,11 +288,12 @@ private fun HistoryLabel(term: String, onPick: (String) -> Unit, onRemove: (Stri
         }
     }
     CompositionLocalProvider(LocalViewConfiguration provides compactConfiguration) {
-    // The capsule clips both action ripples to the same visible rounded boundary. The 48dp
-    // touch height comes from the view configuration, not from a taller painted capsule.
-    Row(Modifier.width(IntrinsicSize.Max).height(IntrinsicSize.Min).clip(CircleShape).background(container),
+    // The row spans 48dp for pointer input while the painted capsule and both ripples stay
+    // clipped to a centered 32dp pill, so vertical taps outside the pill still land on the chip.
+    Row(Modifier.width(IntrinsicSize.Max).height(EviloLayout.MinimumTouchTarget)
+        .historyCapsuleClip().background(container),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)
+        Box(Modifier.weight(1f).fillMaxHeight()
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = pickLabel) {
                 if (latestEnabled) {
                     val complete = { if (latestEnabled) latestPick(term) }
