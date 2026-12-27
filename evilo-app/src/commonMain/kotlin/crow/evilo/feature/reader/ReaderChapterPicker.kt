@@ -135,7 +135,11 @@ internal fun ReaderChapterPicker(
                     } else {
                         androidx.compose.foundation.layout.Spacer(Modifier.size(1.dp))
                     }
-                    TextButton(onClick = onDismiss, enabled = !selecting) { Text(stringResource(Res.string.home_cancel)) }
+                    TextButton(
+                        onClick = onDismiss,
+                        enabled = !selecting,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) { Text(stringResource(Res.string.home_cancel)) }
                 }
                 if (groupEntries.size > 1 || filterQuery.isNotEmpty()) {
                     EviloSearchField(

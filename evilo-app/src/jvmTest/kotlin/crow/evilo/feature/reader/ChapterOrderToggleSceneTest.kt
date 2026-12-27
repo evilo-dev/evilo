@@ -72,10 +72,11 @@ class ChapterOrderToggleSceneTest {
             chapters = chapters,
             chapterIndex = 0,
         )
+        var dismissed = 0
         val scene = ImageComposeScene(360, 820, coroutineContext = backgroundScope.coroutineContext) {
             EviloTheme(darkTheme = false) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    ReaderChapterPicker(state, onSelect = {}, onDismiss = {})
+                    ReaderChapterPicker(state, onSelect = {}, onDismiss = { dismissed++ })
                 }
             }
         }
@@ -84,11 +85,10 @@ class ChapterOrderToggleSceneTest {
             val toggle = button(scene, "Oldest first")
             val cancel = button(scene, "Cancel")
             assertTrue(toggle.boundsInRoot.height >= 39f && toggle.boundsInRoot.height <= 41f)
-            assertTrue(cancel.boundsInRoot.height >= 39f)
-            assertTrue(kotlin.math.abs(toggle.boundsInRoot.top - cancel.boundsInRoot.top) <= 1.5f,
-                "Order toggle and Cancel must align vertically.")
-            assertTrue(kotlin.math.abs(toggle.boundsInRoot.height - cancel.boundsInRoot.height) <= 1.5f,
-                "Order toggle and Cancel must share the compact 40dp height.")
+            assertTrue(cancel.boundsInRoot.height >= 47.5f, "Cancel needs a 48dp touch target: ${cancel.boundsInRoot}")
+            assertTrue(cancel.boundsInRoot.left >= -0.5f && cancel.boundsInRoot.right <= 360.5f)
+            assertTrue(kotlin.math.abs(toggle.boundsInRoot.center.y - cancel.boundsInRoot.center.y) <= 1.5f,
+                "Order toggle and Cancel must stay vertically centered in the header row.")
             assertTrue(hasText(scene, "First") && hasText(scene, "Third"))
             assertTrue(textTop(scene, "First") < textTop(scene, "Third"))
             val firstRow = nodes(scene).first { node ->
@@ -105,6 +105,9 @@ class ChapterOrderToggleSceneTest {
             assertTrue(textTop(scene, "Third") < textTop(scene, "First"),
                 "Reversing order must reverse the visible chapter list.")
             capture(scene, "chapter-picker-desc-360")
+            tap(scene, button(scene, "Cancel"))
+            settle(scene)
+            assertEquals(1, dismissed, "Cancel must dismiss once.")
         } finally {
             scene.close()
         }
