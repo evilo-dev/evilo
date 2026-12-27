@@ -174,6 +174,40 @@ class PluginSourceTouchSceneTest {
         }
     }
 
+    @Test
+    fun addSourceSubmitMeets48dpAndDispatchesOnce() = runTest {
+        val dispatched = mutableListOf<PluginHomeIntent>()
+        val scene = ImageComposeScene(360, 480, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloToastState provides EviloToastState()) {
+                EviloTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        AddPluginSourceScreen(PluginHomeState(), dispatch = { dispatched += it })
+                    }
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val field = textField(scene)
+            assertEquals(true, field.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(
+                AnnotatedString("https://plugins.example.com/catalog.json"),
+            ))
+            settle(scene)
+            val subscribe = scene.textButton("Subscribe")
+            val bounds = subscribe.boundsInRoot
+            assertTrue(bounds.height >= 47.5f, "Subscribe needs a 48dp touch target: $bounds")
+            assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "Subscribe outside 360dp: $bounds")
+            capture(scene, "plugin-add-source-submit-360")
+            tap(scene, bounds.center)
+            settle(scene)
+            assertEquals(listOf<PluginHomeIntent>(
+                PluginHomeIntent.AddSource("https://plugins.example.com/catalog.json", false),
+            ), dispatched, "Subscribe must dispatch AddSource once.")
+        } finally {
+            scene.close()
+        }
+    }
+
     private fun ImageComposeScene.textButton(label: String): SemanticsNode =
         nodes(this).single { node ->
             node.config.getOrNull(SemanticsActions.OnClick) != null &&

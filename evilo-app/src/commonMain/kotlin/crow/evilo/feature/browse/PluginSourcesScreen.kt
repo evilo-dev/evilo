@@ -85,7 +85,10 @@ internal fun PluginSourcesScreen(state: PluginHomeState, dispatch: (PluginHomeIn
                     title = stringResource(Res.string.source_empty_title),
                     description = stringResource(Res.string.source_description),
                 ) {
-                    Button(onClick = { dispatch(PluginHomeIntent.ShowAddSource) }) {
+                    Button(
+                        onClick = { dispatch(PluginHomeIntent.ShowAddSource) },
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
                         Icon(EviloIcons.Add, null, Modifier.size(EviloLayout.InlineIconSize))
                         Text(stringResource(Res.string.source_add_title), Modifier.padding(start = EviloSpacing.Small))
                     }
@@ -196,7 +199,10 @@ internal fun PluginSourcesScreen(state: PluginHomeState, dispatch: (PluginHomeIn
                         }
                     }
                     item(key = "sources-add") {
-                        OutlinedButton(onClick = { dispatch(PluginHomeIntent.ShowAddSource) }, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { dispatch(PluginHomeIntent.ShowAddSource) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) {
                             Icon(EviloIcons.Add, null, Modifier.size(EviloLayout.InlineIconSize))
                             Text(stringResource(Res.string.source_add_title), Modifier.padding(start = EviloSpacing.Small))
                         }
@@ -269,7 +275,11 @@ internal fun AddPluginSourceScreen(state: PluginHomeState, dispatch: (PluginHome
                 )
             }
             item {
-                Button(onClick = submit, modifier = Modifier.fillMaxWidth(), enabled = canSubmit) {
+                Button(
+                    onClick = submit,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget),
+                    enabled = canSubmit,
+                ) {
                     Text(stringResource(Res.string.source_add))
                 }
             }

@@ -103,6 +103,17 @@ class PluginSourcesScreenActionsSceneTest {
             settle(scene)
             assertEquals(3, dispatched.size)
             assertEquals(1, dispatched.count { it == PluginHomeIntent.ShowSourceCatalog("demo-source") })
+
+            val addSource = nodes(scene).first { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Add plugin source" } == true
+            }
+            assertTrue(addSource.boundsInRoot.height >= 47.5f,
+                "Add plugin source needs a 48dp touch target: ${addSource.boundsInRoot}")
+            tap(scene, addSource)
+            settle(scene)
+            assertEquals(4, dispatched.size)
+            assertEquals(PluginHomeIntent.ShowAddSource, dispatched.last())
         } finally {
             scene.close()
         }

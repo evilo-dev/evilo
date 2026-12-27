@@ -600,7 +600,8 @@ that fit without overflow stay non-clickable.
   carry duplicate refresh buttons. Installed groups use the shared section head with
   the source name as title and the installed count as subtitle, never a middot title.
   A source catalog uses pull-to-refresh and a
-  Source Settings app-bar action, not a media-type selector. Inline retry and
+  Source Settings app-bar action, not a media-type selector. Source-management
+  Add plugin source and Subscribe actions keep the 48dp touch height. Inline retry and
   empty-state refresh actions use outlined pill buttons with the Refresh icon
   while retaining the existing 48dp touch height. Its All plugins /
   Installed scope uses the connected `EviloSingleChoice` segmented control:
