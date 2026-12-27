@@ -122,7 +122,7 @@ class MediaDetailsFavoriteActionsSceneTest {
     }
 
     @Test
-    fun favoriteAndCategoryActionsMeet48dpWithoutOverlapAndActOnce() = runTest {
+    fun favoriteAndCategoryActionsShareCompactPillsWithoutOverlapAndActOnce() = runTest {
         val store = MemoryMediaLibraryStore()
         val env = Env(this, store)
         store.setFavorite(env.work, true)
@@ -132,7 +132,7 @@ class MediaDetailsFavoriteActionsSceneTest {
             val categories = textAction(env.scene, "Categories")
             listOf("Remove from favorites" to favorite, "Categories" to categories).forEach { (label, node) ->
                 val bounds = node.boundsInRoot
-                assertTrue(bounds.height >= 47.5f, "$label needs a 48dp touch target: $bounds")
+                assertTrue(bounds.height >= 39.5f, "$label must share the compact 40dp action height: $bounds")
                 assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "$label outside 360dp: $bounds")
             }
             assertDisjoint(favorite, categories, "Favorite / Categories")
@@ -157,7 +157,7 @@ class MediaDetailsFavoriteActionsSceneTest {
     }
 
     @Test
-    fun favoriteReadFailureButtonMeets48dpAndRetriesOnce() = runTest {
+    fun favoriteReadFailureButtonSharesCompactPillAndRetriesOnce() = runTest {
         val base = MemoryMediaLibraryStore()
         var attempts = 0
         val failing = object : MediaLibraryStore by base {
@@ -172,7 +172,7 @@ class MediaDetailsFavoriteActionsSceneTest {
             settle(env.scene)
             val retry = textAction(env.scene, "Saved works could not be accessed. Try again.")
             val bounds = retry.boundsInRoot
-            assertTrue(bounds.height >= 47.5f, "Favorite retry needs a 48dp touch target: $bounds")
+            assertTrue(bounds.height >= 39.5f, "Favorite retry must share the compact 40dp action height: $bounds")
             assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "Favorite retry outside 360dp: $bounds")
             capture(env.scene, "media-details-favorite-retry-360")
             retry.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()

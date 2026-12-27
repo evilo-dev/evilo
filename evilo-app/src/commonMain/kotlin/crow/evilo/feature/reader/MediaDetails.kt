@@ -316,53 +316,49 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                 ) {
-                    if (favoriteReadFailed) OutlinedButton(
-                        onClick = { favoriteReadFailed = false; favoriteRetry++ },
+                    if (favoriteReadFailed) MediaDetailActionButton(
+                        label = stringResource(Res.string.library_storage_failed),
+                        icon = null,
                         enabled = active,
-                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                    ) {
-                        Text(stringResource(Res.string.library_storage_failed))
-                    } else OutlinedButton(onClick = {
-                        if (selected != null && active && !savingFavorite) {
-                            savingFavorite = true
-                            detailScope.launch {
-                                try { library.setFavorite(work, !selected) }
-                                catch (cancelled: CancellationException) { throw cancelled }
-                                catch (_: Exception) { toasts.show(favoriteFailure, error = true) }
-                                finally { savingFavorite = false }
+                        onClick = { favoriteReadFailed = false; favoriteRetry++ },
+                    ) else MediaDetailActionButton(
+                        label = stringResource(if (selected == true) Res.string.library_favorite_remove else Res.string.library_favorite_add),
+                        icon = if (selected == true) EviloIcons.Check else EviloIcons.Favorite,
+                        enabled = active && selected != null && !savingFavorite,
+                        onClick = {
+                            if (selected != null && active && !savingFavorite) {
+                                savingFavorite = true
+                                detailScope.launch {
+                                    try { library.setFavorite(work, !selected) }
+                                    catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (_: Exception) { toasts.show(favoriteFailure, error = true) }
+                                    finally { savingFavorite = false }
+                                }
                             }
-                        }
-                    }, enabled = active && selected != null && !savingFavorite,
-                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)) {
-                        Icon(if (selected == true) EviloIcons.Check else EviloIcons.Favorite, null)
-                        Spacer(Modifier.width(EviloSpacing.Small))
-                        Text(stringResource(if (selected == true) Res.string.library_favorite_remove else Res.string.library_favorite_add))
-                    }
+                        },
+                    )
                     if (selected == true) {
-                        OutlinedButton(
-                            onClick = { categoriesDialogOpen = true },
+                        MediaDetailActionButton(
+                            label = stringResource(Res.string.category_assign_action),
+                            icon = EviloIcons.Folder,
                             enabled = active,
-                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                        ) {
-                            Icon(EviloIcons.Folder, null)
-                            Spacer(Modifier.width(EviloSpacing.Small))
-                            Text(stringResource(Res.string.category_assign_action))
-                        }
+                            onClick = { categoriesDialogOpen = true },
+                        )
                     }
                 }
             }
             val entries = configuration.entries.filter { PluginInteractionLocation.WORK_DETAILS in it.locations }
             if (entries.isNotEmpty()) item(key = "plugin-actions") {
                 androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = pagePadding),
-                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                     entries.forEach { entry ->
-                        OutlinedButton(
-                            onClick = { onInteraction(entry.id) },
+                        MediaDetailActionButton(
+                            label = entry.label.text(),
+                            icon = null,
                             enabled = active && !state.busy,
-                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                        ) {
-                            Text(entry.label.text())
-                        }
+                            onClick = { onInteraction(entry.id) },
+                        )
                     }
                 }
             }
@@ -377,13 +373,12 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                 Column(Modifier.padding(horizontal = pagePadding), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                     Text(stringResource(if (state.savedChapterMissing) Res.string.library_saved_chapter_missing
                         else Res.string.library_incomplete_chapters), style = MaterialTheme.typography.bodyMedium)
-                    if (state.savedChapterListIncomplete) OutlinedButton(
-                        onClick = onRetry,
+                    if (state.savedChapterListIncomplete) MediaDetailActionButton(
+                        label = stringResource(Res.string.source_retry),
+                        icon = EviloIcons.Refresh,
                         enabled = active && !state.busy,
-                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                    ) {
-                        Text(stringResource(Res.string.source_retry))
-                    }
+                        onClick = onRetry,
+                    )
                 }
             }
             if (state.resumePositionFailure != null && !needsAccess) item(key = "resume-failure") {
@@ -861,33 +856,34 @@ private fun detailHeaderSharedBounds(transitions: SharedTransitionScope, work: A
 @Composable
 internal fun MediaDetailActionButton(
     label: String,
-    icon: ImageVector,
+    icon: ImageVector?,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
 ) {
+    val content: @Composable () -> Unit = {
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize))
+            Spacer(Modifier.width(EviloSpacing.Small))
+        }
+        Text(label)
+    }
     if (primary) {
         Button(
             onClick = onClick,
             enabled = enabled,
             modifier = modifier.heightIn(min = 40.dp),
             contentPadding = PaddingValues(horizontal = EviloSpacing.Large),
-        ) {
-            Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize))
-            Spacer(Modifier.width(EviloSpacing.Small))
-            Text(label)
-        }
+            content = { content() },
+        )
     } else {
         OutlinedButton(
             onClick = onClick,
             enabled = enabled,
             modifier = modifier.heightIn(min = 40.dp),
             contentPadding = PaddingValues(horizontal = EviloSpacing.Large),
-        ) {
-            Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize))
-            Spacer(Modifier.width(EviloSpacing.Small))
-            Text(label)
-        }
+            content = { content() },
+        )
     }
 }

@@ -222,7 +222,7 @@ class MediaDetailsChapterActionsSceneTest {
         }
 
     @Test
-    fun pluginActionAndSavedChapterRetryMeet48dpAndActOnce() = runTest {
+    fun pluginActionAndSavedChapterRetryShareCompactPillsAndActOnce() = runTest {
         val itemId = MediaId("demo.plugin", MediaKind.MANGA, "work-actions-state")
         val item = MediaItem(itemId, "Action Manga", "https://example.invalid/work-actions-state")
         val chapters = listOf(
@@ -294,7 +294,7 @@ class MediaDetailsChapterActionsSceneTest {
             val retry = sceneTextButton(scene, "Retry")
             listOf("Options" to pluginAction, "Retry" to retry).forEach { (label, node) ->
                 val bounds = node.boundsInRoot
-                assertTrue(bounds.height >= 47.5f, "$label needs a 48dp touch target: $bounds")
+                assertTrue(bounds.height >= 39.5f, "$label must share the compact 40dp action height: $bounds")
                 assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "$label outside 360dp: $bounds")
             }
             assertTrue(
