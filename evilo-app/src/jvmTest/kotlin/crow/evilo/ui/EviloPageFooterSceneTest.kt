@@ -1,15 +1,20 @@
 package crow.evilo.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -21,6 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class EviloPageFooterSceneTest {
@@ -29,21 +35,23 @@ class EviloPageFooterSceneTest {
         var state by mutableStateOf(PageFooterState.More)
         var moreClicks = 0
         var retryClicks = 0
-        val scene = ImageComposeScene(400, 160, coroutineContext = backgroundScope.coroutineContext) {
-            MaterialTheme {
-                EviloPageFooter(
-                    state = state,
-                    enabled = true,
-                    moreLabel = "Load more",
-                    onMore = { moreClicks++ },
-                    endLabel = "End of list",
-                ) {
-                    EviloInlineRetry(
-                        message = "Failed to load more items",
-                        retryLabel = "Retry",
+        val scene = ImageComposeScene(360, 160, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    EviloPageFooter(
+                        state = state,
                         enabled = true,
-                        onRetry = { retryClicks++ },
-                    )
+                        moreLabel = "Load more",
+                        onMore = { moreClicks++ },
+                        endLabel = "End of list",
+                    ) {
+                        EviloInlineRetry(
+                            message = "Failed to load more items",
+                            retryLabel = "Retry",
+                            enabled = true,
+                            onRetry = { retryClicks++ },
+                        )
+                    }
                 }
             }
         }
@@ -51,6 +59,8 @@ class EviloPageFooterSceneTest {
             settle(scene)
             val moreButton = findButton(scene, "Load more")
             assertNotNull(moreButton, "More state should expose the Load more button.")
+            assertTrue(moreButton.boundsInRoot.height >= 47.5f,
+                "Load more needs a 48dp touch target: ${moreButton.boundsInRoot}")
             moreButton.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             assertEquals(1, moreClicks)
 
@@ -70,11 +80,19 @@ class EviloPageFooterSceneTest {
             settle(scene)
             val retryButton = findButton(scene, "Retry")
             assertNotNull(retryButton, "Error state should render the inline Retry button.")
+            assertTrue(retryButton.boundsInRoot.height >= 47.5f,
+                "Inline retry needs a 48dp touch target: ${retryButton.boundsInRoot}")
+            val errorNode = allNodes(scene).firstOrNull { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Failed to load more items" } == true
+            }
+            assertNotNull(errorNode)
+            assertEquals(LiveRegionMode.Polite, errorNode.config.getOrNull(SemanticsProperties.LiveRegion))
             val centerX = (retryButton.boundsInRoot.left + retryButton.boundsInRoot.right) / 2f
             assertTrue(
-                abs(centerX - 200f) <= 4f,
-                "EviloInlineRetry button should be horizontally centered in the 400px footer (actual center=$centerX).",
+                abs(centerX - 180f) <= 4f,
+                "EviloInlineRetry button should be horizontally centered in the 360px footer (actual center=$centerX).",
             )
+            capture(scene, "evilo-page-footer-error-360")
             retryButton.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             assertEquals(1, retryClicks)
 
@@ -113,6 +131,16 @@ class EviloPageFooterSceneTest {
 
     private fun TestScope.settle(scene: ImageComposeScene) {
         repeat(24) { frame(scene) }
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
+        }
     }
 
     private fun TestScope.frame(scene: ImageComposeScene) {

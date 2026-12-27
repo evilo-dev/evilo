@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -52,7 +53,11 @@ internal fun EviloPageFooter(state: PageFooterState, enabled: Boolean, moreLabel
             when (target) {
                 PageFooterState.Error -> error()
                 PageFooterState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                PageFooterState.More -> OutlinedButton(onClick = onMore, enabled = enabled && target == state) { Text(moreLabel) }
+                PageFooterState.More -> OutlinedButton(
+                    onClick = onMore,
+                    enabled = enabled && target == state,
+                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                ) { Text(moreLabel) }
                 PageFooterState.End -> if (endLabel != null) Text(endLabel, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 PageFooterState.Hidden -> Unit
@@ -82,6 +87,10 @@ internal fun EviloInlineRetry(
             textAlign = if (horizontalAlignment == Alignment.CenterHorizontally) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
-        TextButton(onClick = onRetry, enabled = enabled) { Text(retryLabel) }
+        TextButton(
+            onClick = onRetry,
+            enabled = enabled,
+            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+        ) { Text(retryLabel) }
     }
 }
