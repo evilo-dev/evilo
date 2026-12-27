@@ -32,6 +32,7 @@ class MediaCatalogFloatingControlsSceneTest {
     fun filterAndSearchButtonsMeet48dpAndActOnce() = runTest {
         var filters = 0
         var searches = 0
+        var jumps = 0
         val scene = ImageComposeScene(360, 200, coroutineContext = backgroundScope.coroutineContext) {
             EviloTheme(darkTheme = false) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -41,7 +42,7 @@ class MediaCatalogFloatingControlsSceneTest {
                             itemCount = 20,
                             filtered = true,
                             hasSavedPosition = false,
-                            onJump = {},
+                            onJump = { jumps++ },
                             onFilter = { filters++ },
                             onSearch = { searches++ },
                             showSearch = true,
@@ -69,6 +70,16 @@ class MediaCatalogFloatingControlsSceneTest {
                 a.bottom <= b.top + 0.5f || b.bottom <= a.top + 0.5f,
                 "Catalog filter and search must not overlap: $a / $b")
             assertEquals("Source filters applied", filter.config.getOrNull(SemanticsProperties.StateDescription))
+            val position = nodes(scene).single { node ->
+                node.config.getOrNull(SemanticsActions.CustomActions)?.any { it.label == "Go to top" } == true
+            }
+            assertEquals(androidx.compose.ui.semantics.Role.Button,
+                position.config.getOrNull(SemanticsProperties.Role))
+            assertEquals("Go to top", position.config.getOrNull(SemanticsActions.CustomActions)?.single()?.label)
+            assertEquals("Double-tap the current position to go to the top, then double-tap again to return to your saved catalog position",
+                position.config.getOrNull(SemanticsActions.OnClick)?.label)
+            assertEquals(true, position.config.getOrNull(SemanticsActions.CustomActions)?.single()?.action?.invoke())
+            assertEquals(1, jumps, "Position jump custom action must fire once.")
             capture(scene, "media-catalog-floating-controls-360")
 
             tap(scene, filter.boundsInRoot.center)

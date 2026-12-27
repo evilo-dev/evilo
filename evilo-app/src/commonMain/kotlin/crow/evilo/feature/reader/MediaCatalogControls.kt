@@ -65,10 +65,12 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -271,6 +273,7 @@ internal fun MediaCatalogFloatingControls(position: Int, itemCount: Int, filtere
                             onLongPress = { if (latestActive) { hintHeld = true; hintVisible = true } },
                         )
                     }.semantics {
+                        role = Role.Button
                         this.onClick(label = hint) { hintHeld = false; hintVisible = active; active }
                         customActions = listOf(CustomAccessibilityAction(jumpLabel) { if (active) onJump(); active })
                     }, contentAlignment = AbsoluteAlignment.CenterLeft) {
