@@ -1,17 +1,25 @@
 package crow.evilo.feature.library
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaKind
 import crow.evilo.storage.MemoryMediaLibraryStore
 import crow.evilo.ui.EviloTheme
+import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,6 +27,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class MyUpdatesLayoutSceneTest {
@@ -70,6 +79,88 @@ class MyUpdatesLayoutSceneTest {
             assertNotEquals(checkingSignature, summarySignature, "Completed check summary and failures should render smoothly.")
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun failuresToggleMeets48dpAndTogglesLabelOnce() = runTest {
+        val store = MemoryMediaLibraryStore()
+        val refresh = MyUpdatesPresentation(
+            running = false,
+            newChapterCount = 0,
+            failureCount = 4,
+            failures = List(4) { idx -> MyUpdateFailure("Work $idx", "Failed $idx") },
+        )
+        val scene = ImageComposeScene(360, 900, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                MyLibraryScreen(
+                    section = MyLibrarySection.UPDATES,
+                    kind = MediaKind.MANGA,
+                    library = store,
+                    onOpen = { _, _ -> },
+                    refresh = refresh,
+                    onRefresh = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        try {
+            settle(scene)
+            val show = toggleNode(scene, "Show all check failures")
+            val bounds = show.boundsInRoot
+            assertTrue(bounds.height >= 47.5f, "Failures toggle needs a 48dp touch target: $bounds")
+            assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "Toggle outside 360dp: $bounds")
+            assertTrue(bounds.top >= -0.5f && bounds.bottom <= 900.5f, "Toggle clipped: $bounds")
+            capture(scene, "updates-failures-toggle-360")
+            show.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(scene)
+            val hide = toggleNode(scene, "Show fewer check failures")
+            assertTrue(hide.boundsInRoot.height >= 47.5f, "Hide toggle needs a 48dp touch target: ${hide.boundsInRoot}")
+            assertEquals(1, toggleCount(scene), "Exactly one failures toggle should remain visible.")
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun toggleNode(scene: ImageComposeScene, label: String): SemanticsNode =
+        nodes(scene).single { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+        }
+
+    private fun toggleCount(scene: ImageComposeScene): Int = nodes(scene).count { node ->
+        node.config.getOrNull(SemanticsActions.OnClick) != null &&
+            node.config.getOrNull(SemanticsProperties.Text)?.any {
+                it.text == "Show all check failures" || it.text == "Show fewer check failures"
+            } == true
+    }
+
+    private fun nodes(scene: ImageComposeScene): List<SemanticsNode> {
+        val list = mutableListOf<SemanticsNode>()
+        fun walk(node: SemanticsNode) {
+            list += node
+            node.children.forEach(::walk)
+        }
+        scene.semanticsOwners.forEach { walk(it.rootSemanticsNode) }
+        return list
+    }
+
+    private fun TestScope.settle(scene: ImageComposeScene) {
+        repeat(30) {
+            runCurrent()
+            scene.render(testScheduler.currentTime * 1_000_000L).close()
+            runCurrent()
+            advanceTimeBy(32)
+        }
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
         }
     }
 

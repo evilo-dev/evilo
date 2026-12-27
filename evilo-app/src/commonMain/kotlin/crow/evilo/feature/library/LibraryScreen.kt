@@ -709,7 +709,11 @@ private fun MyUpdatesStatusBanner(
                                 extraFailures.forEach { failure -> MyUpdateFailureRow(failure, enabled && !refresh.running) }
                             }
                         }
-                        TextButton(onClick = onToggleFailures, enabled = enabled) {
+                        TextButton(
+                            onClick = onToggleFailures,
+                            enabled = enabled,
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) {
                             EviloAnimatedText(
                                 stringResource(if (showFailures) Res.string.my_updates_hide_failures else Res.string.my_updates_show_failures),
                                 label = "updates-failures-toggle",
