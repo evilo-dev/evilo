@@ -331,8 +331,11 @@ internal fun PluginSourceSettingsScreen(state: PluginHomeState, id: String, disp
                                 clipboard.setText(AnnotatedString(source.url))
                                 toasts.show(copiedMessage)
                             },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(Res.string.source_copy_url)) }
+                            modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) {
+                            Icon(EviloIcons.Link, null, Modifier.size(EviloLayout.InlineIconSize))
+                            Text(stringResource(Res.string.source_copy_url), Modifier.padding(start = EviloSpacing.Small))
+                        }
                         if (source.allowHttp) Text(
                             stringResource(Res.string.plugin_http_warning),
                             color = MaterialTheme.colorScheme.error,
@@ -357,10 +360,11 @@ internal fun PluginSourceSettingsScreen(state: PluginHomeState, id: String, disp
                         }
                         OutlinedButton(
                             onClick = { checkRequest++; dispatch(PluginHomeIntent.RefreshSource(id)) },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget),
                             enabled = source.enabled && !state.catalog.refreshing,
                         ) {
-                            Text(stringResource(Res.string.source_check_updates))
+                            Icon(EviloIcons.Refresh, null, Modifier.size(EviloLayout.InlineIconSize))
+                            Text(stringResource(Res.string.source_check_updates), Modifier.padding(start = EviloSpacing.Small))
                         }
                     }
                 }
@@ -375,13 +379,14 @@ internal fun PluginSourceSettingsScreen(state: PluginHomeState, id: String, disp
                     Button(
                         onClick = { dispatch(PluginHomeIntent.RequestSourceRemoval(id)) },
                         enabled = state.canMutate,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer,
                         ),
                     ) {
-                        Text(stringResource(Res.string.source_remove_action))
+                        Icon(EviloIcons.Delete, null, Modifier.size(EviloLayout.InlineIconSize))
+                        Text(stringResource(Res.string.source_remove_action), Modifier.padding(start = EviloSpacing.Small))
                     }
                 }
             }

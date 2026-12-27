@@ -208,6 +208,43 @@ class PluginSourceTouchSceneTest {
         }
     }
 
+    @Test
+    fun sourceSettingsCoreActionsMeet48dpAndDispatchOnce() = runTest {
+        val subscription = CatalogSubscription("demo-source", "https://plugins.example.com/catalog.json")
+        val state = PluginHomeState(catalog = PluginRepositoryState(subscriptions = listOf(subscription)))
+        val dispatched = mutableListOf<PluginHomeIntent>()
+        val scene = ImageComposeScene(360, 1400, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloToastState provides EviloToastState()) {
+                EviloTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        PluginSourceSettingsScreen(state, subscription.id) { dispatched += it }
+                    }
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val copy = scene.textButton("Copy source URL")
+            val check = scene.textButton("Check updates")
+            val remove = scene.textButton("Remove source")
+            listOf("Copy source URL" to copy, "Check updates" to check, "Remove source" to remove).forEach { (label, node) ->
+                val bounds = node.boundsInRoot
+                assertTrue(bounds.height >= 47.5f, "$label needs a 48dp touch target: $bounds")
+                assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "$label outside 360dp: $bounds")
+            }
+            capture(scene, "plugin-source-settings-actions-360")
+            tap(scene, check.boundsInRoot.center)
+            settle(scene)
+            assertEquals(listOf<PluginHomeIntent>(PluginHomeIntent.RefreshSource("demo-source")), dispatched)
+            tap(scene, remove.boundsInRoot.center)
+            settle(scene)
+            assertEquals(2, dispatched.size)
+            assertEquals(PluginHomeIntent.RequestSourceRemoval("demo-source"), dispatched.last())
+        } finally {
+            scene.close()
+        }
+    }
+
     private fun ImageComposeScene.textButton(label: String): SemanticsNode =
         nodes(this).single { node ->
             node.config.getOrNull(SemanticsActions.OnClick) != null &&
