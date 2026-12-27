@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -74,7 +75,7 @@ internal fun ReaderPageThumbnails(state: MediaBrowserState, currentUnit: Int, co
                     if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                     MaterialTheme.shapes.medium)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
-                    enabled = enabled, onClickLabel = label) { onPage(unit) }
+                    enabled = enabled, onClickLabel = label, role = Role.Button) { onPage(unit) }
                 .semantics { selected = current }, contentAlignment = Alignment.Center) {
                 if (page != null) EviloAsyncImage(request, images.loader, label,
                     Modifier.fillMaxSize(), contentScale = ContentScale.Crop, presentation = ImagePresentation.COVER,

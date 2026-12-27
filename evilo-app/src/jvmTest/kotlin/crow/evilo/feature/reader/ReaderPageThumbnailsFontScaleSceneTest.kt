@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
@@ -112,6 +113,7 @@ class ReaderPageThumbnailsFontScaleSceneTest {
                     settle(scene)
                     val cells = nodes(scene).filter { it.config.getOrNull(SemanticsActions.OnClick) != null }
                     assertEquals(3, cells.size)
+                    assertTrue(cells.all { it.config.getOrNull(SemanticsProperties.Role) == Role.Button })
                     for (cell in cells) {
                         assertTrue(kotlin.math.abs(cell.boundsInRoot.height - expectedCellHeight) < 0.75f,
                             "fontScale=$fontScale cell height ${cell.boundsInRoot.height} expected $expectedCellHeight")
