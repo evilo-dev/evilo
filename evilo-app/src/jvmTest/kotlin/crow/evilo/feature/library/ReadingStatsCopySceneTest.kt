@@ -95,6 +95,7 @@ class ReadingStatsCopySceneTest {
             assertTrue(text.contains("20m · Manga · 2 chapters · 1 sessions"))
             assertTrue(text.contains("10m · Novels · 1 chapters · 1 sessions"))
             assertTrue(text.contains("Last 14 days: 30m · 2 active days · 3 chapters"))
+            assertTrue(!text.contains("2026-12-25 ·"), "Unselected days must not add a day detail line.")
             assertEquals("Reading summary copied.", toasts.current?.message)
 
             tap(scene, option(scene, "7d").boundsInRoot.center)
@@ -105,6 +106,19 @@ class ReadingStatsCopySceneTest {
             assertTrue(weekly.contains("Last 7 days: 20m · 1 active days · 2 chapters"),
                 "Recent summary must follow the selected range: $weekly")
             assertTrue(weekly.contains("Total time: 30m"), "Cumulative total must not change with the chart range.")
+
+            tap(scene, dayBar(scene, "2026-12-25").boundsInRoot.center)
+            settle(scene)
+            button(scene, "Copy summary").config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(scene)
+            assertTrue(copied.orEmpty().contains("2026-12-25 · 20m · 2 chapters"),
+                "Selected day detail must be appended to the copied summary.")
+            tap(scene, dayBar(scene, "2026-12-25").boundsInRoot.center)
+            settle(scene)
+            button(scene, "Copy summary").config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(scene)
+            assertTrue(!copied.orEmpty().contains("2026-12-25 ·"),
+                "Clearing the selected day must remove the day detail line.")
         } finally {
             scene.close()
         }
@@ -133,6 +147,12 @@ class ReadingStatsCopySceneTest {
     private fun button(scene: ImageComposeScene, label: String): SemanticsNode = nodes(scene).first { node ->
         node.config.getOrNull(SemanticsActions.OnClick) != null &&
             node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+    }
+
+    private fun dayBar(scene: ImageComposeScene, day: String): SemanticsNode = nodes(scene).first { node ->
+        node.config.getOrNull(SemanticsActions.OnClick) != null &&
+            node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.startsWith("$day (") } == true
     }
 
     private fun option(scene: ImageComposeScene, label: String): SemanticsNode = nodes(scene).first { node ->

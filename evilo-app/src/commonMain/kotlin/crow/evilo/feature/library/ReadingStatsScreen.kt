@@ -102,6 +102,9 @@ internal fun ReadingStatsScreen(
     val toasts = LocalEviloToastState.current
     val clearedMessage = stringResource(Res.string.stats_cleared)
     val clearFailedMessage = stringResource(Res.string.stats_clear_failed)
+    var confirmClear by remember { mutableStateOf(false) }
+    var clearing by remember { mutableStateOf(false) }
+    var selectedDayKey by rememberSaveable { mutableStateOf<String?>(null) }
     val clipboard = LocalClipboardManager.current
     val copySummaryLabel = stringResource(Res.string.stats_copy_summary)
     val copiedMessage = stringResource(Res.string.stats_copied)
@@ -126,17 +129,26 @@ internal fun ReadingStatsScreen(
             Res.string.stats_kind_detail, mediaKindLabel(item.kind), item.chaptersCompleted, item.sessionsCount,
         )
     }
-    val summaryText = listOf(
+    val selectedDaySummary = summary.recentDays.firstOrNull { it.day == selectedDayKey }?.let { day ->
+        if (day.durationMillis > 0L || day.chaptersCompleted > 0) {
+            stringResource(
+                Res.string.stats_day_detail,
+                day.day,
+                formatStatDuration(day.durationMillis),
+                day.chaptersCompleted,
+            )
+        } else {
+            stringResource(Res.string.stats_day_empty, day.day)
+        }
+    }
+    val summaryText = (listOf(
         statsTitle,
         "$totalTimeLabel: ${formatStatDuration(summary.totalDurationMillis)}",
         "$chaptersLabel: ${summary.totalChapters}",
         "$activeDaysLabel: ${summary.activeDays}",
         "$sessionsLabel: ${summary.totalSessions}",
         byKindLabel,
-    ).plus(kindLines).plus(recentSummary).joinToString("\n")
-    var confirmClear by remember { mutableStateOf(false) }
-    var clearing by remember { mutableStateOf(false) }
-    var selectedDayKey by rememberSaveable { mutableStateOf<String?>(null) }
+    ) + kindLines + recentSummary + listOfNotNull(selectedDaySummary)).joinToString("\n")
     val colors = MaterialTheme.colorScheme
 
     LaunchedEffect(recentDayCount, summary.recentDays) {
