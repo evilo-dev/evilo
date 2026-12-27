@@ -26,6 +26,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
@@ -47,6 +50,7 @@ internal fun ExpandableMediaDescription(description: String, workKey: String) {
     val progress by animateFloatAsState(if (expanded) 1f else 0f, EviloMotion.spatialSpec(), label = "description-height")
     val active = LocalEviloPageActive.current
     val label = stringResource(if (expanded) Res.string.plan_description_collapse else Res.string.plan_description_expand)
+    val stateText = stringResource(if (expanded) Res.string.plan_description_expanded else Res.string.plan_description_collapsed)
     val textStyle = MaterialTheme.typography.bodyMedium
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth()) {
@@ -71,7 +75,8 @@ internal fun ExpandableMediaDescription(description: String, workKey: String) {
         }
         if (overflow) Box(Modifier.fillMaxWidth().height(48.dp)
             .clickable(enabled = active, interactionSource = remember { MutableInteractionSource() },
-                indication = null, onClickLabel = label) { expanded = !expanded }, contentAlignment = Alignment.Center) {
+                indication = null, onClickLabel = label, role = Role.Button) { expanded = !expanded }
+            .semantics { stateDescription = stateText }, contentAlignment = Alignment.Center) {
             Icon(EviloIcons.Down, label, Modifier.padding(EviloSpacing.Small).graphicsLayer { rotationZ = 180f * progress })
         }
     }

@@ -3,6 +3,8 @@
     <string name="plan_search_start">Enter a title, then use Search or the keyboard action</string>
     <string name="plan_description_expand">Expand description</string>
     <string name="plan_description_collapse">Collapse description</string>
+    <string name="plan_description_expanded">Description expanded</string>
+    <string name="plan_description_collapsed">Description collapsed</string>
     <string name="plan_filter_local">Loaded works only</string>
     <string name="plan_filter_provider">Provider query</string>
     <string name="plan_filter_dependency">Change the required option above to enable this control</string>

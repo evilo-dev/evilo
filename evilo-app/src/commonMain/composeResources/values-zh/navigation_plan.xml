@@ -3,6 +3,8 @@
     <string name="plan_search_start">输入标题后，点击搜索图标或键盘确认</string>
     <string name="plan_description_expand">展开简介</string>
     <string name="plan_description_collapse">收起简介</string>
+    <string name="plan_description_expanded">简介已展开</string>
+    <string name="plan_description_collapsed">简介已收起</string>
     <string name="plan_filter_local">仅筛选已加载作品</string>
     <string name="plan_filter_provider">插件查询条件</string>
     <string name="plan_filter_dependency">先更改上方依赖选项以启用此项</string>
