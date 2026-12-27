@@ -425,7 +425,11 @@ internal fun PluginUpdateCard(
                         Text(stringResource(Res.string.more_installed))
                     }
                 } else {
-                    Button(enabled = enabled, onClick = onReviewUpdate) {
+                    Button(
+                        enabled = enabled,
+                        onClick = onReviewUpdate,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
                         Text(stringResource(Res.string.plugin_updates_update_one))
                     }
                 }
