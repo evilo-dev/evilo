@@ -46,6 +46,7 @@ import crow.evilo.ui.LocalEviloToastState
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import java.io.File
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -304,6 +305,7 @@ class ChapterOrderToggleSceneTest {
                     node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
                     node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "First" } == true
             }
+            assertEquals("Open chapter", normalFirst.config.getOrNull(SemanticsActions.OnClick)?.label)
             tap(scene, normalFirst)
             settle(scene)
             assertEquals(listOf(0), opened, "Normal mode row must still open the chapter.")
@@ -313,6 +315,79 @@ class ChapterOrderToggleSceneTest {
             sessionImages.close()
             images.close()
             transport.close()
+        }
+    }
+
+    @Test
+    fun normalChapterRowActionLabelFollowsLocale() = runTest {
+        for ((locale, expected) in listOf(
+            Locale.US to "Open chapter",
+            Locale.SIMPLIFIED_CHINESE to "打开章节",
+        )) {
+            val previousLocale = Locale.getDefault()
+            Locale.setDefault(locale)
+            val itemId = MediaId("demo.plugin", MediaKind.MANGA, "work-locale")
+            val item = MediaItem(itemId, "Starlight Manga", "https://example.invalid/work-locale")
+            val chapters = sampleChapters(itemId)
+            val pub = "c".repeat(64)
+            val transport = BoundedHttpTransport(HttpClient(MockEngine {
+                error("This scene must not request images or network.")
+            }) { followRedirects = false }, requestTimeoutMillis = 0)
+            val images = EviloImages(PlatformContext.INSTANCE, transport)
+            val session = FakeSession(pub)
+            val sessionImages = images.sessionImages(session)
+            val state = MediaBrowserState(
+                kind = MediaKind.MANGA,
+                page = MediaBrowserPage.DETAILS,
+                selectedItem = item,
+                chapters = chapters,
+                chapterIndex = 0,
+                detailsLoaded = true,
+            )
+            val scene = ImageComposeScene(360, 900, coroutineContext = backgroundScope.coroutineContext) {
+                CompositionLocalProvider(LocalEviloToastState provides EviloToastState()) {
+                    EviloTheme(darkTheme = false) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            SharedTransitionLayout {
+                                MediaDetails(
+                                    state = state,
+                                    images = sessionImages,
+                                    onChapter = {},
+                                    pagePadding = 16.dp,
+                                    onPluginDetails = null,
+                                    onRetry = {},
+                                    coverTransitions = this,
+                                    shareCovers = false,
+                                    configuration = PluginConfiguration(),
+                                    onAccess = {},
+                                    onAccessInteraction = { _, _ -> },
+                                    onInteraction = {},
+                                    onResume = {},
+                                    library = MemoryMediaLibraryStore(),
+                                    work = null,
+                                    sourceName = "Demo source",
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            try {
+                settle(scene)
+                val row = nodes(scene).single { node ->
+                    node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                        node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                        node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "First" } == true
+                }
+                assertEquals(expected, row.config.getOrNull(SemanticsActions.OnClick)?.label)
+                assertEquals(listOf("First"), row.config.getOrNull(SemanticsProperties.ContentDescription))
+            } finally {
+                scene.close()
+                sessionImages.close()
+                images.close()
+                transport.close()
+                Locale.setDefault(previousLocale)
+            }
         }
     }
 

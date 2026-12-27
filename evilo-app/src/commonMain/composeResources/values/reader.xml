@@ -34,6 +34,7 @@
     <string name="reader_section_position">Page %1$d / %2$d</string>
     <string name="reader_novel_position">Page %1$d / %2$d · %3$d%</string>
     <string name="reader_chapter_position">Chapter %1$d / %2$d</string>
+    <string name="chapter_open_action">Open chapter</string>
     <string name="anime_tab_episodes">Episodes</string>
     <string name="anime_tab_comments">Comments</string>
     <string name="anime_episodes_count">%1$d episodes</string>
