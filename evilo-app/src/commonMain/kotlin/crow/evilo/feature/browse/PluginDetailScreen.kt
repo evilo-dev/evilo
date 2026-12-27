@@ -139,7 +139,10 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
                                 }
                             }
                         }
-                        if (iconFailure != null) TextButton(onClick = { showIconError = true }) { Text(stringResource(Res.string.image_icon_details)) }
+                        if (iconFailure != null) TextButton(
+                            onClick = { showIconError = true },
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) { Text(stringResource(Res.string.image_icon_details)) }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                             PluginRegionBadge(plugin.overseas)
                             if (plugin.nsfw || state.catalog.isPluginNsfw(plugin.id)) PluginBadge(stringResource(Res.string.plugin_nsfw), warning = true)
@@ -164,10 +167,13 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
                             SelectionContainer(Modifier.weight(1f)) {
                                 PluginMetadata(stringResource(Res.string.plugin_package, plugin.id), EviloIcons.Book)
                             }
-                            TextButton(onClick = {
-                                clipboard.setText(AnnotatedString(plugin.id))
-                                toasts.show(idCopied)
-                            }) {
+                            TextButton(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(plugin.id))
+                                    toasts.show(idCopied)
+                                },
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                            ) {
                                 Text(stringResource(Res.string.plugin_copy_id))
                             }
                         }
@@ -286,7 +292,10 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
                 if (state.connection.installationKey == entry.key && state.connection.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 var showLoadDiagnostics by remember(entry.key) { mutableStateOf(false) }
                 if (LocalAppDiagnostics.current && state.connection.installationKey == entry.key && state.connection.loadTimings.isNotEmpty()) {
-                    TextButton(onClick = { showLoadDiagnostics = true }) { Text(stringResource(Res.string.plugin_debug_timings)) }
+                    TextButton(
+                        onClick = { showLoadDiagnostics = true },
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) { Text(stringResource(Res.string.plugin_debug_timings)) }
                     if (showLoadDiagnostics) PluginLoadDiagnosticsDialog(state.connection.loadTimings) { showLoadDiagnostics = false }
                 }
                 if (!canBrowse && blocked != null) Text(blocked, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
