@@ -17,6 +17,6 @@
     <string name="reader_experience_line_height">Line height</string>
     <string name="reader_experience_margin">Side margins</string>
     <string name="reader_experience_value_sp">%1$d sp</string>
-    <string name="reader_experience_value_percent">%1$d%%</string>
+    <string name="reader_experience_value_percent">%1$d%</string>
     <string name="reader_experience_value_dp">%1$d dp</string>
 </resources>

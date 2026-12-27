@@ -29,7 +29,7 @@
     <string name="appearance_saturation">饱和度</string>
     <string name="appearance_brightness">亮度</string>
     <string name="appearance_degrees">%1$d°</string>
-    <string name="appearance_percent">%1$d%%</string>
+    <string name="appearance_percent">%1$d%</string>
     <string name="appearance_primary">主色</string>
     <string name="appearance_secondary">次色</string>
     <string name="appearance_tertiary">第三色</string>

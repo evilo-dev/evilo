@@ -155,8 +155,8 @@
     <string name="tts_section_title">Read aloud (TTS)</string>
     <string name="tts_unsupported">Text-to-speech is not available on this device.</string>
     <string name="tts_error">Text-to-speech playback failed.</string>
-    <string name="tts_speaking">Reading aloud · %1$d%%</string>
-    <string name="tts_paused">Paused · %1$d%%</string>
+    <string name="tts_speaking">Reading aloud · %1$d%</string>
+    <string name="tts_paused">Paused · %1$d%</string>
 
     <!-- Desktop / Web video notices -->
     <string name="video_desktop_vlc_missing">VLC runtime was not found on this computer. Install VLC for built-in playback, or use External player.</string>

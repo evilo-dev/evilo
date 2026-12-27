@@ -1,5 +1,5 @@
 <resources>
-    <string name="image_transfer_percent">%1$d%%</string>
+    <string name="image_transfer_percent">%1$d%</string>
     <string name="images_reader_prefetch">阅读器图片预加载</string>
     <string name="images_reader_prefetch_description">阅读时提前准备后续页面。</string>
     <string name="images_reading_group">阅读图片</string>

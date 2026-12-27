@@ -155,8 +155,8 @@
     <string name="tts_section_title">语音朗读 (TTS)</string>
     <string name="tts_unsupported">当前设备不支持语音朗读。</string>
     <string name="tts_error">语音朗读失败。</string>
-    <string name="tts_speaking">正在朗读 · %1$d%%</string>
-    <string name="tts_paused">已暂停 · %1$d%%</string>
+    <string name="tts_speaking">正在朗读 · %1$d%</string>
+    <string name="tts_paused">已暂停 · %1$d%</string>
 
     <!-- Desktop / Web video notices -->
     <string name="video_desktop_vlc_missing">未在当前电脑检测到 VLC 运行时。安装 VLC 可启用内置播放，或使用外部播放器。</string>

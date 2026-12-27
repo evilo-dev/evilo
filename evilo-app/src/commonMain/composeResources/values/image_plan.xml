@@ -1,5 +1,5 @@
 <resources>
-    <string name="image_transfer_percent">%1$d%%</string>
+    <string name="image_transfer_percent">%1$d%</string>
     <string name="images_reader_prefetch">Reader image lookahead</string>
     <string name="images_reader_prefetch_description">Prepare the next pages while you read.</string>
     <string name="images_reading_group">Reading images</string>

@@ -29,7 +29,7 @@
     <string name="appearance_saturation">Saturation</string>
     <string name="appearance_brightness">Brightness</string>
     <string name="appearance_degrees">%1$d°</string>
-    <string name="appearance_percent">%1$d%%</string>
+    <string name="appearance_percent">%1$d%</string>
     <string name="appearance_primary">Primary color</string>
     <string name="appearance_secondary">Secondary color</string>
     <string name="appearance_tertiary">Tertiary color</string>

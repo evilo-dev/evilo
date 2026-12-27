@@ -117,7 +117,7 @@ internal fun NovelReaderControls(
     } else 0
     val percent = if (count > 0) (displayPage * 100) / count.coerceAtLeast(1) else 0
     val progressLabel = stringResource(Res.string.reader_experience_seek)
-    val progressState = stringResource(Res.string.reader_page_position, displayPage, count) + " · $percent%"
+    val progressState = stringResource(Res.string.reader_novel_position, displayPage, count, percent)
 
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Surface(
