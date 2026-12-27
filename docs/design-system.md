@@ -692,7 +692,8 @@ that fit without overflow stay non-clickable.
   not collapsible parents around them. Source management retains rounded initial avatars.
   Empty Browse, installed-plugin, settings-search, and open-source-library filter Clear
   actions use outlined pills with the Close icon and keep the 48dp touch height, matching
-  source-catalog recovery actions; other Browse empty-state primary actions also keep 48dp.
+  source-catalog recovery actions; other Browse and Installed Plugins empty-state primary
+  actions also keep 48dp.
   Browse has no All/Installed switch or statistics banner.
   The More menu exposes Settings, Plugin Sources, Installed Plugins, Plugin Updates,
   and Downloads so source management does not hide behind installed-plugin actions.

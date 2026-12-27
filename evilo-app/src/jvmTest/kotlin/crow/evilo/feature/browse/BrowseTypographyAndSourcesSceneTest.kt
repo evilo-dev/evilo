@@ -463,6 +463,32 @@ class BrowseTypographyAndSourcesSceneTest {
         }
     }
 
+    @Test
+    fun installedPluginsEmptySourcesMeets48dpAndDispatchesOnce() = runTest {
+        val fixture = Fixture(this)
+        val intents = mutableListOf<PluginHomeIntent>()
+        val scene = fixture.scene {
+            InstalledPluginsScreen(PluginHomeState(), fixture.images) { intents += it }
+        }
+        try {
+            fixture.settle(scene)
+            val sources = scene.nodes().single { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Sources" } == true
+            }
+            val bounds = sources.boundsInRoot
+            assertTrue(bounds.height >= 47.5f, "Sources needs a 48dp touch target: $bounds")
+            assertTrue(bounds.left >= -0.5f && bounds.right <= 420.5f, "Sources outside viewport: $bounds")
+            capture(scene, "installed-empty-sources-360")
+            fixture.tap(scene, sources)
+            fixture.settle(scene)
+            assertEquals(listOf<PluginHomeIntent>(PluginHomeIntent.ShowSources), intents)
+        } finally {
+            scene.close()
+            fixture.close()
+        }
+    }
+
     private class Fixture(val scope: TestScope) {
         private val transport = BoundedHttpTransport(
             HttpClient(MockEngine { error("No HTTP in this scene.") }) { followRedirects = false }, requestTimeoutMillis = 0,

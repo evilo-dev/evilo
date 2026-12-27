@@ -1088,7 +1088,10 @@ internal fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages,
                         Icon(EviloIcons.Close, null, Modifier.size(18.dp))
                         Text(stringResource(Res.string.home_clear_search), Modifier.padding(start = 6.dp))
                     }
-                    else Button(onClick = { dispatch(PluginHomeIntent.ShowSources) }) { Text(stringResource(Res.string.home_manage_sources)) }
+                    else Button(
+                        onClick = { dispatch(PluginHomeIntent.ShowSources) },
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) { Text(stringResource(Res.string.home_manage_sources)) }
                 }
             }
         }
