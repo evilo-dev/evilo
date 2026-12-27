@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,6 +36,7 @@ import crow.evilo.app.resources.*
 import crow.evilo.model.MediaStream
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloSpacing
+import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloToastState
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
@@ -133,11 +135,13 @@ internal fun AnimeStreamContent(
     val uriHandler = LocalUriHandler.current
     val toasts = LocalEviloToastState.current
     val errorTitle = stringResource(Res.string.home_error)
+    val active = LocalEviloPageActive.current
+    val toggleLabel = stringResource(Res.string.reader_toggle_controls)
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .clickable(interactionSource = null, indication = null, onClick = onTap),
+            .then(Modifier.animeStreamTapSemantics(active, toggleLabel, onTap)),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -181,3 +185,17 @@ internal fun AnimeStreamContent(
         }
     }
 }
+
+internal fun Modifier.animeStreamTapSemantics(
+    active: Boolean,
+    label: String,
+    onTap: () -> Unit,
+): Modifier = if (active) {
+    clickable(
+        interactionSource = null,
+        indication = null,
+        onClickLabel = label,
+        role = Role.Button,
+        onClick = onTap,
+    )
+} else Modifier
