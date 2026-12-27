@@ -9,6 +9,10 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -185,6 +189,54 @@ class EviloToastSceneTest {
             assertEquals(1, currentDismissals)
             capture(scene, "toast-replacement-$name-dismissed")
         } finally { scene.close() }
+    }
+
+    @Test
+    fun dismissButtonMeets48dpAndClosesCurrentToastOnce() = runTest {
+        val state = EviloToastState()
+        val scene = ImageComposeScene(360, 240, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    EviloToastHost(state, expanded = false)
+                }
+            }
+        }
+        try {
+            val textMessage = "A long toast message that wraps beside the dismiss action to verify layout"
+            state.show(textMessage, error = true)
+            step(scene, 400)
+            val dismiss = nodes(scene).single { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Dismiss" } == true
+            }
+            val bounds = dismiss.boundsInRoot
+            assertTrue(bounds.width >= 47.5f && bounds.height >= 47.5f,
+                "Toast dismiss needs a 48dp touch target: $bounds")
+            assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f,
+                "Toast dismiss must stay inside 360dp: $bounds")
+            val text = nodes(scene).first { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == textMessage } == true
+            }
+            assertTrue(text.boundsInRoot.right <= bounds.left + 0.5f,
+                "Toast text must not overlap dismiss: ${text.boundsInRoot} / $bounds")
+            capture(scene, "toast-dismiss-48-360")
+
+            scene.sendPointerEvent(PointerEventType.Press, bounds.center)
+            step(scene, 20)
+            scene.sendPointerEvent(PointerEventType.Release, bounds.center)
+            step(scene, 400)
+            assertNull(state.current, "Dismiss must close the current toast.")
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun nodes(scene: ImageComposeScene): List<SemanticsNode> = buildList {
+        fun visit(node: SemanticsNode) {
+            add(node)
+            node.children.forEach(::visit)
+        }
+        scene.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
     }
 
     private fun TestScope.toastScene(state: EviloToastState, dark: Boolean = false) =

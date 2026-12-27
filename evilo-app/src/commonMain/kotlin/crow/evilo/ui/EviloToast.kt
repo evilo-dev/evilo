@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -278,7 +279,11 @@ private fun ToastContent(
                         colors = ButtonDefaults.textButtonColors(contentColor = if (message.error) colors.onErrorContainer else colors.inversePrimary)) { Text(label) }
                 }
             }
-            IconButton(onClick = { state.dismiss(message.id) }, enabled = active, modifier = Modifier.padding(top = EviloSpacing.ExtraSmall)) {
+            IconButton(
+                onClick = { state.dismiss(message.id) },
+                enabled = active,
+                modifier = Modifier.padding(top = EviloSpacing.ExtraSmall).size(EviloLayout.MinimumTouchTarget),
+            ) {
                 Icon(EviloIcons.Close, stringResource(Res.string.home_dismiss))
             }
         }
