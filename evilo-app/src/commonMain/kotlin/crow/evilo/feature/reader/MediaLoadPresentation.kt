@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -155,6 +156,10 @@ internal fun MediaLoadFailure(state: MediaBrowserState, onRetry: () -> Unit, mod
                 }
             }
         }
-        OutlinedButton(onClick = onRetry, enabled = active) { Text(stringResource(Res.string.source_retry)) }
+        OutlinedButton(
+            onClick = onRetry,
+            enabled = active,
+            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+        ) { Text(stringResource(Res.string.source_retry)) }
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -313,7 +314,11 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                 displayed.busy -> EviloLoadingState(stringResource(Res.string.source_loading_content))
                                 displayed.error != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     MediaLoadFailure(displayed, onRetry)
-                                    if (!searchOpen) OutlinedButton(onClick = onSearchOpen, enabled = active) { Text(stringResource(Res.string.source_search)) }
+                                    if (!searchOpen) OutlinedButton(
+                                        onClick = onSearchOpen,
+                                        enabled = active,
+                                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                    ) { Text(stringResource(Res.string.source_search)) }
                                 }
                                 searchOpen && !displayed.searchSubmitted -> EviloEmptyState(EviloIcons.Search,
                                     stringResource(Res.string.plan_search_title), stringResource(Res.string.plan_search_start)) { }
@@ -324,15 +329,30 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                             else Res.string.source_no_results_description)) {
                                         Column(horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                            if (canLoadNextPage) Button(onClick = { if (active) onMore() }) {
+                                            if (canLoadNextPage) Button(
+                                                onClick = { if (active) onMore() },
+                                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                            ) {
                                                 Text(stringResource(Res.string.source_load_next_page))
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                                if (!searchOpen) OutlinedButton(onClick = onSearchOpen, enabled = active) { Text(stringResource(Res.string.source_search)) }
+                                                if (!searchOpen) OutlinedButton(
+                                                    onClick = onSearchOpen,
+                                                    enabled = active,
+                                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                                ) { Text(stringResource(Res.string.source_search)) }
                                                 if (canLoadNextPage) {
-                                                    OutlinedButton(onClick = { if (active) onRefresh() }, enabled = active) { Text(stringResource(Res.string.source_reload)) }
+                                                    OutlinedButton(
+                                                        onClick = { if (active) onRefresh() },
+                                                        enabled = active,
+                                                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                                    ) { Text(stringResource(Res.string.source_reload)) }
                                                 } else {
-                                                    Button(onClick = { if (active) onRefresh() }, enabled = active) { Text(stringResource(Res.string.source_reload)) }
+                                                    Button(
+                                                        onClick = { if (active) onRefresh() },
+                                                        enabled = active,
+                                                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                                    ) { Text(stringResource(Res.string.source_reload)) }
                                                 }
                                             }
                                         }
@@ -354,7 +374,11 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                             } else if (visibleItems.isEmpty()) item(key = "local-no-matches", span = { GridItemSpan(maxLineSpan) }) {
                                 EviloEmptyState(EviloIcons.Tune, stringResource(Res.string.media_catalog_no_local_matches),
                                     stringResource(Res.string.media_catalog_no_local_matches_description)) {
-                                    Button(onClick = resetFilters, enabled = active) { Text(stringResource(
+                                    Button(
+                                        onClick = resetFilters,
+                                        enabled = active,
+                                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                    ) { Text(stringResource(
                                         if (localValues.isEmpty()) Res.string.media_catalog_reset else Res.string.media_catalog_filter)) }
                                 }
                             }
