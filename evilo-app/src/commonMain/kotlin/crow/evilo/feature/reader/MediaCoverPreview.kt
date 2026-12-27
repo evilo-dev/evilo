@@ -97,6 +97,56 @@ private fun DetailHeaderLabel(label: String, identity: Any, modifier: Modifier) 
     }
 }
 
+/** Chrome actions over the fullscreen cover; each tap maps to one preview action. */
+@Composable
+internal fun MediaCoverPreviewTopBar(
+    enabled: Boolean,
+    pending: Boolean,
+    prepared: Boolean,
+    canSave: Boolean,
+    canShare: Boolean,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+    onShare: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth().background(Brush.verticalGradient(
+        listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent)))
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+        verticalAlignment = Alignment.CenterVertically) {
+        IconButton(
+            onClick = onDismiss,
+            enabled = enabled,
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+        ) {
+            Icon(EviloIcons.Back, stringResource(Res.string.source_back), tint = Color.White)
+        }
+        Spacer(Modifier.weight(1f))
+        if (canSave) IconButton(
+            onClick = onSave,
+            enabled = enabled && !pending,
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+        ) {
+            Icon(
+                EviloIcons.Save,
+                stringResource(if (prepared) Res.string.image_actions_save else Res.string.image_actions_prepare_save),
+                tint = Color.White,
+            )
+        }
+        if (canShare) IconButton(
+            onClick = onShare,
+            enabled = enabled && !pending,
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+        ) {
+            Icon(
+                EviloIcons.Share,
+                stringResource(if (prepared) Res.string.image_actions_share else Res.string.image_actions_prepare_share),
+                tint = Color.White,
+            )
+        }
+    }
+}
+
 /** No export fetch occurs on entry. Every fetch and platform export requires a tap. */
 @Composable
 internal fun MediaCoverPreview(target: MediaCoverPreviewTarget, images: SessionImages, transitions: SharedTransitionScope,
@@ -160,21 +210,17 @@ internal fun MediaCoverPreview(target: MediaCoverPreviewTarget, images: SessionI
                     fallbackImage = target.decodedImage, containerColor = Color.Transparent)
             }
         }
-        Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).zIndex(1f).then(chrome).background(Brush.verticalGradient(
-            listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent)))
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
-            verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onDismiss, enabled = enabled) {
-                Icon(EviloIcons.Back, stringResource(Res.string.source_back), tint = Color.White)
-            }
-            Spacer(Modifier.weight(1f))
-            if (exporter.capabilities.save) IconButton(onClick = { export(ImageExportAction.SAVE) }, enabled = enabled && !pending) {
-                Icon(EviloIcons.Save, stringResource(if (prepared == null) Res.string.image_actions_prepare_save else Res.string.image_actions_save), tint = Color.White)
-            }
-            if (exporter.capabilities.share) IconButton(onClick = { export(ImageExportAction.SHARE) }, enabled = enabled && !pending) {
-                Icon(EviloIcons.Share, stringResource(if (prepared == null) Res.string.image_actions_prepare_share else Res.string.image_actions_share), tint = Color.White)
-            }
-        }
+        MediaCoverPreviewTopBar(
+            enabled = enabled,
+            pending = pending,
+            prepared = prepared != null,
+            canSave = exporter.capabilities.save,
+            canShare = exporter.capabilities.share,
+            onDismiss = onDismiss,
+            onSave = { export(ImageExportAction.SAVE) },
+            onShare = { export(ImageExportAction.SHARE) },
+            modifier = Modifier.align(Alignment.TopCenter).zIndex(1f).then(chrome),
+        )
         val status = when {
             pending -> stringResource(Res.string.image_actions_preparing)
             result != null -> stringResource(when (result!!) {
