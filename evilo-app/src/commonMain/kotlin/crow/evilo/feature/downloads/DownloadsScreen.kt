@@ -403,7 +403,7 @@ private fun DownloadSectionHeader(
 }
 
 @Composable
-private fun DownloadTaskCard(
+internal fun DownloadTaskCard(
     task: OfflineDownloadTask,
     enabled: Boolean,
     modifier: Modifier = Modifier,
@@ -438,7 +438,11 @@ private fun DownloadTaskCard(
                     enter = fadeIn(EviloMotion.componentSpec()),
                     exit = fadeOut(EviloMotion.exitSpec()),
                 ) {
-                    TextButton(enabled = enabled, onClick = onCancel) {
+                    TextButton(
+                        enabled = enabled,
+                        onClick = onCancel,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
                         Text(stringResource(Res.string.downloads_cancel))
                     }
                 }
@@ -447,7 +451,11 @@ private fun DownloadTaskCard(
                     enter = fadeIn(EviloMotion.componentSpec()),
                     exit = fadeOut(EviloMotion.exitSpec()),
                 ) {
-                    TextButton(enabled = enabled, onClick = onRetry) {
+                    TextButton(
+                        enabled = enabled,
+                        onClick = onRetry,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
                         Text(stringResource(Res.string.source_retry))
                     }
                 }

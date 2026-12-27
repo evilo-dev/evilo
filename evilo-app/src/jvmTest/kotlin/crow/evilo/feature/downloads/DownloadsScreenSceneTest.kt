@@ -1,9 +1,16 @@
 package crow.evilo.feature.downloads
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -12,6 +19,8 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
+import java.io.File
 import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.feature.reader.MediaSourceSession
 import crow.evilo.model.MediaChapter
@@ -25,6 +34,7 @@ import crow.evilo.plugin.api.PluginOperation
 import crow.evilo.plugin.api.PluginResult
 import crow.evilo.plugin.api.SourceRequest
 import crow.evilo.storage.MemoryOfflineDownloadStore
+import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.EviloTheme
 import crow.evilo.ui.EviloToastState
 import crow.evilo.ui.LocalEviloToastState
@@ -40,6 +50,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class DownloadsScreenSceneTest {
@@ -278,6 +289,84 @@ class DownloadsScreenSceneTest {
         } finally {
             scene.close()
             manager.close()
+        }
+    }
+
+    @Test
+    fun taskCardActionsMeet48dpAndActOnce() = runTest {
+        var cancels = 0
+        var retries = 0
+        val key = MediaLibraryWorkKey("src", MediaId("plugin", MediaKind.MANGA, "work"), "a".repeat(64))
+        val activeTask = OfflineDownloadTask(
+            workKey = key,
+            workTitle = "A Very Long Manga Title That Must Truncate Cleanly",
+            chapterId = "ch-1",
+            chapterTitle = "Chapter 1",
+            chapterIndex = 0,
+            status = OfflineDownloadStatus.DOWNLOADING,
+            completedPages = 1,
+            totalPages = 5,
+        )
+        val failedTask = activeTask.copy(
+            chapterId = "ch-2",
+            chapterTitle = "Chapter 2",
+            status = OfflineDownloadStatus.FAILED,
+            error = "Network unavailable",
+            canRetry = true,
+        )
+        val scene = ImageComposeScene(360, 420, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Column(
+                        Modifier.fillMaxSize().padding(EviloSpacing.Medium),
+                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                    ) {
+                        DownloadTaskCard(activeTask, enabled = true, onCancel = { cancels++ }, onRetry = {})
+                        DownloadTaskCard(failedTask, enabled = true, onCancel = {}, onRetry = { retries++ })
+                    }
+                }
+            }
+        }
+        try {
+            renderSignature(scene)
+            val nodes = allNodes(scene)
+            val cancel = nodes.single { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Cancel" } == true
+            }
+            val retry = nodes.single { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Retry" } == true
+            }
+            listOf("Cancel" to cancel, "Retry" to retry).forEach { (name, node) ->
+                val bounds = node.boundsInRoot
+                assertTrue(bounds.height >= 47.5f, "$name needs a 48dp touch target: $bounds")
+                assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "$name is outside 360dp: $bounds")
+                assertTrue(bounds.top >= -0.5f && bounds.bottom <= 420.5f, "$name is clipped: $bounds")
+            }
+            assertTrue(
+                cancel.boundsInRoot.bottom <= retry.boundsInRoot.top + 0.5f ||
+                    retry.boundsInRoot.bottom <= cancel.boundsInRoot.top + 0.5f,
+                "Cancel and Retry targets must not overlap: ${cancel.boundsInRoot} vs ${retry.boundsInRoot}",
+            )
+            capture(scene, "download-task-actions-360")
+            cancel.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            retry.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            renderSignature(scene)
+            assertEquals(1, cancels, "Cancel must fire once.")
+            assertEquals(1, retries, "Retry must fire once.")
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(0L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
         }
     }
 
