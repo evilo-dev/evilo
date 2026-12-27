@@ -137,6 +137,63 @@ class ReaderSettingsSavingSceneTest {
     }
 
     @Test
+    fun resetDefaultsActionMeets48dpAndAppliesOnce() = runTest {
+        val fixture = Fixture(this)
+        try {
+            fixture.store.initialize()
+            settle(fixture.scene)
+            val reset = bringIntoView(fixture) { fixture.control(Res.string.settings_plan_reader_reset_defaults) }
+            val resetBounds = reset.boundsInRoot
+            assertTrue(resetBounds.height >= 47.5f, "Reset defaults needs a 48dp touch target: $resetBounds")
+            assertTrue(resetBounds.left >= -0.5f && resetBounds.right <= 360.5f, "Reset outside 360dp: $resetBounds")
+            capture(fixture.scene, "reader-settings-reset-360")
+            tap(fixture.scene, reset)
+            assertTrue(fixture.repository.barrier.started.isCompleted)
+            fixture.repository.barrier.release.complete(Unit)
+            settle(fixture.scene)
+            assertEquals(1, fixture.repository.writes, "Reset defaults must write once.")
+            assertEquals(ReaderSettings(), fixture.store.state.value.settings)
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun retryAndClearWorkOverrideActionsMeet48dpAndActOnce() = runTest {
+        val fixture = Fixture(this)
+        try {
+            fixture.repository.barrier.fail = true
+            fixture.store.initialize()
+            settle(fixture.scene)
+            tap(fixture.scene, fixture.control(Res.string.reader_paged))
+            settle(fixture.scene)
+            fixture.repository.barrier.release.complete(Unit)
+            settle(fixture.scene)
+            assertTrue(fixture.store.state.value.storageError)
+            val retry = bringIntoView(fixture) { fixture.retry() }
+            val retryBounds = retry.boundsInRoot
+            assertTrue(retryBounds.height >= 47.5f, "Retry needs a 48dp touch target: $retryBounds")
+            assertTrue(retryBounds.left >= -0.5f && retryBounds.right <= 360.5f, "Retry outside 360dp: $retryBounds")
+            capture(fixture.scene, "reader-settings-retry-360")
+            tap(fixture.scene, retry)
+            settle(fixture.scene)
+            assertFalse(fixture.store.state.value.storageError)
+            assertEquals(1, fixture.intents.count { it == ReaderSettingsIntent.Reload }, "Retry must request Reload once.")
+
+            fixture.repository.barrier = WriteBarrier()
+            val clearWork = bringIntoView(fixture) { fixture.control(Res.string.reader_work_override_clear) }
+            val clearBounds = clearWork.boundsInRoot
+            assertTrue(clearBounds.height >= 47.5f, "Clear work override needs a 48dp touch target: $clearBounds")
+            assertTrue(clearBounds.left >= -0.5f && clearBounds.right <= 360.5f, "Clear work override outside 360dp: $clearBounds")
+            capture(fixture.scene, "reader-settings-clear-work-360")
+            tap(fixture.scene, clearWork)
+            assertTrue(fixture.repository.barrier.started.isCompleted)
+            fixture.repository.barrier.release.complete(Unit)
+            settle(fixture.scene)
+            assertEquals(1, fixture.clearCalls, "Clear work override must fire once.")
+            assertTrue(fixture.store.state.value.workOverrides.isEmpty())
+        } finally { fixture.close() }
+    }
+
+    @Test
     fun sliderCommitsOnReleaseAndCannotStartASecondDragDuringTheWrite() = runTest {
         val fixture = Fixture(this, kind = MediaKind.NOVEL)
         try {
@@ -312,7 +369,7 @@ class ReaderSettingsSavingSceneTest {
 
     private companion object {
         val work = ReaderWorkKey("fixture-source", "fixture-plugin", "fixture-work")
-        val resources = listOf(Res.string.reader_paged, Res.string.reader_continuous, Res.string.reader_direction,
+        val resources = listOf(Res.string.settings_plan_reader_reset_defaults, Res.string.reader_paged, Res.string.reader_continuous, Res.string.reader_direction,
             Res.string.reader_ltr, Res.string.reader_work_override, Res.string.reader_work_override_clear,
             Res.string.reader_experience_indicator_title, Res.string.reader_dark, Res.string.reader_orientation_landscape,
             Res.string.reader_experience_text_size, Res.string.source_retry)

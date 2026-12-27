@@ -122,6 +122,7 @@ internal fun ReaderSettingsSheet(
                     TextButton(
                         onClick = { onIntent(ReaderSettingsIntent.ResetDefaults) },
                         enabled = canReset && active,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                     ) {
                         Text(stringResource(Res.string.settings_plan_reader_reset_defaults))
                     }
@@ -136,7 +137,10 @@ internal fun ReaderSettingsSheet(
                                 SelectionContainer { Text(error, style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onErrorContainer) }
                             }
-                            TextButton(onClick = { onIntent(ReaderSettingsIntent.Reload) }) {
+                            TextButton(
+                                onClick = { onIntent(ReaderSettingsIntent.Reload) },
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                            ) {
                                 Text(stringResource(Res.string.source_retry))
                             }
                         }
@@ -326,7 +330,11 @@ private fun ReaderWorkSettingsGroup(state: ReaderSettingsState, work: ReaderWork
                     listOf(ReaderFit.PAGE to Res.string.reader_fit_page, ReaderFit.WIDTH to Res.string.reader_fit_width)) {
                     onWorkSettings(applied.copy(fit = it))
                 }
-                TextButton(onClick = onClearWorkSettings, enabled = enabled) { Text(stringResource(Res.string.reader_work_override_clear)) }
+                TextButton(
+                    onClick = onClearWorkSettings,
+                    enabled = enabled,
+                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                ) { Text(stringResource(Res.string.reader_work_override_clear)) }
             }
         }
     }
