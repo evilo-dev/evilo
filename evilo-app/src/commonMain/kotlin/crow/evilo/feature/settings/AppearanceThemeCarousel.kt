@@ -32,21 +32,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import crow.evilo.app.resources.*
 import crow.evilo.appearance.AppearanceSettings
@@ -165,11 +170,21 @@ private fun AppearanceCarouselArrow(onClick: () -> Unit, enabled: Boolean, descr
         animationSpec = EviloMotion.componentSpec(),
         label = "carousel-arrow-alpha",
     )
-    Box(Modifier.size(EviloLayout.MinimumTouchTarget), contentAlignment = Alignment.Center) {
-        // Click/ripple belongs to the painted circle. Compose expands its minimum
-        // hit area without expanding the ripple to the 48dp layout wrapper.
-        Surface(Modifier.size(EviloLayout.RowIndicatorSize).clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+    val diameter = EviloLayout.RowIndicatorSize
+    Box(
+        Modifier.size(EviloLayout.MinimumTouchTarget)
+            .appearanceArrowRippleClip(diameter)
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClickLabel = description,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        // The whole 48dp cell receives pointer input while the ripple stays clipped to
+        // the centered 32dp painted circle.
+        Surface(Modifier.size(diameter),
             shape = CircleShape, color = colors.surfaceContainerHigh,
             contentColor = colors.onSurface.copy(alpha = contentAlpha)) {
             Box(contentAlignment = Alignment.Center) {
@@ -178,6 +193,16 @@ private fun AppearanceCarouselArrow(onClick: () -> Unit, enabled: Boolean, descr
             }
         }
     }
+}
+
+private fun Modifier.appearanceArrowRippleClip(diameter: Dp): Modifier = drawWithCache {
+    val radius = minOf(diameter.toPx(), minOf(size.width, size.height)) / 2f
+    val centerX = size.width / 2f
+    val centerY = size.height / 2f
+    val path = Path().apply {
+        addOval(Rect(centerX - radius, centerY - radius, centerX + radius, centerY + radius))
+    }
+    onDrawWithContent { clipPath(path) { this@onDrawWithContent.drawContent() } }
 }
 
 @Composable
