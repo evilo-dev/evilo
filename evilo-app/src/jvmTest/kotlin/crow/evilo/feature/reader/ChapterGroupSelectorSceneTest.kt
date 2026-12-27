@@ -154,6 +154,54 @@ class ChapterGroupSelectorSceneTest {
         }
     }
 
+    @Test
+    fun longGroupNamesCapWidthAndEllipsizeWithinViewport() = runTest {
+        val longName = "A very long chapter group name that should truncate cleanly inside the pill"
+        val groups = listOf(
+            ChapterGroup(ChapterGroupId("chapter.group", "long"), longName, 12),
+            ChapterGroup(ChapterGroupId("chapter.group", "short"), "Vol 2", 3),
+        )
+        val selected = mutableListOf<ChapterGroupId>()
+        val scene = ImageComposeScene(360, 200, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+                EviloTheme(darkTheme = false) {
+                    ChapterGroupSelector(
+                        groups = groups,
+                        selectedGroup = groups.first().id,
+                        onSelect = { selected += it },
+                        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                        horizontalPadding = 16.dp,
+                    )
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val tabs = tabs(scene)
+            assertEquals(2, tabs.size)
+            val longTab = tabs.first { label(it) == "$longName · 12" }
+            assertTrue(longTab.boundsInRoot.width <= 280.5f,
+                "Long group pill must be width-capped: ${longTab.boundsInRoot}")
+            assertTrue(longTab.boundsInRoot.left >= -0.5f && longTab.boundsInRoot.right <= 360.5f,
+                "Long group pill must fit inside 360dp: ${longTab.boundsInRoot}")
+            val layouts = mutableListOf<TextLayoutResult>()
+            allNodes(scene).forEach { node ->
+                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            }
+            val longLayout = layouts.single { it.layoutInput.text.text == "$longName · 12" }
+            assertTrue(longLayout.isLineEllipsized(0) || longLayout.multiParagraph.didExceedMaxLines,
+                "Long group label must ellipsize instead of clipping.")
+            assertLabelsReadable(scene, setOf("Vol 2 · 3"))
+            capture(scene, "chapter-groups-long-360-2x")
+
+            tap(scene, longTab)
+            settle(scene)
+            assertEquals(listOf(groups.first().id), selected)
+        } finally {
+            scene.close()
+        }
+    }
+
     private fun allNodes(scene: ImageComposeScene): List<SemanticsNode> = buildList {
         fun visit(node: SemanticsNode) { add(node); node.children.forEach(::visit) }
         scene.semanticsOwners.forEach { visit(it.rootSemanticsNode) }

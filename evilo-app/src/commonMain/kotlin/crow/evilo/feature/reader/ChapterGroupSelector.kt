@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.Res
@@ -30,6 +32,9 @@ import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import org.jetbrains.compose.resources.stringResource
+
+/** Long plugin-provided group names truncate instead of creating an oversized pill. */
+private val ChapterGroupMaxWidth = 280.dp
 
 /**
  * The group a list shows: the caller's choice while it still exists, otherwise the plugin's
@@ -82,6 +87,7 @@ internal fun ChapterGroupSelector(
                     placementSpec = EviloMotion.spatialSpec(),
                     fadeOutSpec = EviloMotion.exitSpec(),
                 )
+                .widthIn(max = ChapterGroupMaxWidth)
                 .heightIn(min = 48.dp)
                 .clip(CircleShape)
                 .background(containerColor)
@@ -91,6 +97,7 @@ internal fun ChapterGroupSelector(
                 contentAlignment = Alignment.Center) {
                 Text("${group.name ?: stringResource(Res.string.reader_chapter_group_ungrouped)} · ${group.chapterCount}",
                     style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = labelColor)
             }
         }
