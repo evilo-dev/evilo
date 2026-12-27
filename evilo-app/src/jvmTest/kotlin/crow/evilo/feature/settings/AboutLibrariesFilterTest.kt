@@ -108,6 +108,9 @@ class AboutLibrariesFilterTest {
                     } == true
             }
             assertNotNull(clearButton, "No-match state should expose a Clear filters button.")
+            assertTrue(clearButton.boundsInRoot.height >= 47.5f,
+                "Clear filters needs a 48dp touch target: ${clearButton.boundsInRoot}")
+            capture(scene, "about-libraries-filter-empty-1400")
             clearButton.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             repeat(24) { frame(scene) }
             assertTrue(

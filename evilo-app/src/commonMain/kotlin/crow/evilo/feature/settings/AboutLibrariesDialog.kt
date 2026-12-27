@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -45,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.Library
+import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.HomePage
 import crow.evilo.feature.browse.PluginHomeIntent
@@ -190,8 +192,13 @@ internal fun AboutLibrariesScreen(state: PluginHomeState, dispatch: (PluginHomeI
                                                 title = stringResource(Res.string.settings_plan_libraries_no_match_title),
                                                 description = stringResource(Res.string.settings_plan_libraries_no_match_hint, filterQuery.trim()),
                                             ) {
-                                                OutlinedButton(enabled = active, onClick = { filterQuery = "" }) {
-                                                    Text(stringResource(Res.string.home_clear_filters))
+                                                OutlinedButton(
+                                                    enabled = active,
+                                                    onClick = { filterQuery = "" },
+                                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                                ) {
+                                                    Icon(EviloIcons.Close, null, Modifier.size(18.dp))
+                                                    Text(stringResource(Res.string.home_clear_filters), Modifier.padding(start = 6.dp))
                                                 }
                                             }
                                         }
