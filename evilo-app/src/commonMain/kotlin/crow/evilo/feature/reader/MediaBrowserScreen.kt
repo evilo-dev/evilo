@@ -81,6 +81,7 @@ import crow.evilo.model.MediaKind
 import crow.evilo.plugin.api.forFilterSurface
 import crow.evilo.plugin.api.PluginAccessActionKind
 import crow.evilo.plugin.api.PluginConfiguration
+import crow.evilo.plugin.api.PluginFilterSurface
 import crow.evilo.plugin.api.PluginInteractionLocation
 import crow.evilo.ui.EviloAppBarTitle
 import crow.evilo.ui.EviloEmptyState
@@ -535,9 +536,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                                 if (displayedActive) openInteraction(entry, PluginInteractionLocation.ACCESS, requirement)
                             }
                             val optionLoader = remember(controller, surface, configuration) {
-                                if (surface == null || configuration.scopedGroups.none { scoped ->
-                                        surface in scoped.surfaces && scoped.group.fields.any { it.dynamicOptions }
-                                    }) null
+                                if (surface == null || !mediaSupportsDynamicFilterOptions(configuration, surface)) null
                                 else PluginFilterOptionLoader { query, draft -> controller.queryFilterOptions(surface, query, draft) }
                             }
                             val work = remember(browserSession, installationKey, displayed.selectedItem) {
@@ -635,6 +634,11 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     }
     }
 }
+
+internal fun mediaSupportsDynamicFilterOptions(configuration: PluginConfiguration, surface: PluginFilterSurface?): Boolean =
+    surface != null && configuration.forFilterSurface(surface).groups.any { group ->
+        group.fields.any { it.dynamicOptions }
+    }
 
 internal fun mediaUsesOrdinaryBar(state: MediaBrowserState, connected: Boolean, headerMode: DetailHeaderMode,
     previewRetained: Boolean): Boolean = !previewRetained && (!connected || when (state.page) {

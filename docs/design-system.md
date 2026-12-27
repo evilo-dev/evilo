@@ -624,7 +624,9 @@ that fit without overflow stay non-clickable.
   the first visible work's number in a small badge, without a source page number or
   loaded count. The card uses the grid's horizontal page padding, remains centered when
   capped at 480dp, and sits 12dp above the bottom of the content area. Search and supported
-  source filters sit on the right. A draggable rounded edge scrollbar (without tick marks) tracks
+  source filters sit on the right. Opening source filters shows only provider-scoped fields
+  declared for the current surface, including dynamic option fields whose loader remains
+  attached after surface projection. A draggable rounded edge scrollbar (without tick marks) tracks
   and scrubs the scroll position across manga, novel, anime, and film/TV catalogs. No unconditional local-filter action is shown. Scrolling toward later
   works hides the card; reverse scrolling or reaching the top restores it. Double-tapping the position
   alternates between the top and a retained item/offset; long press explains this.
