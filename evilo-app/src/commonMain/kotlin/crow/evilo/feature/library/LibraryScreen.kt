@@ -240,8 +240,13 @@ private fun MyHistory(
                     title = stringResource(Res.string.library_filter_empty_title),
                     description = stringResource(Res.string.library_filter_empty_description, filterQuery.trim()),
                 ) {
-                    OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
-                        Text(stringResource(Res.string.home_clear_filters))
+                    OutlinedButton(
+                        enabled = enabled,
+                        onClick = { filterQuery = "" },
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
+                        Icon(EviloIcons.Close, null, Modifier.size(18.dp))
+                        Text(stringResource(Res.string.home_clear_filters), Modifier.padding(start = 6.dp))
                     }
                 }
             } else {
@@ -378,8 +383,13 @@ private fun MyFavoriteWorks(
                         title = stringResource(Res.string.library_filter_empty_title),
                         description = stringResource(Res.string.library_filter_empty_description, filterQuery.trim()),
                     ) {
-                        OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
-                            Text(stringResource(Res.string.home_clear_filters))
+                        OutlinedButton(
+                            enabled = enabled,
+                            onClick = { filterQuery = "" },
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) {
+                            Icon(EviloIcons.Close, null, Modifier.size(18.dp))
+                            Text(stringResource(Res.string.home_clear_filters), Modifier.padding(start = 6.dp))
                         }
                     }
                 } else if (selectedCategory != null) {
@@ -388,8 +398,13 @@ private fun MyFavoriteWorks(
                         title = stringResource(Res.string.category_empty_title, selectedCategory.name),
                         description = stringResource(Res.string.category_empty_description),
                     ) {
-                        OutlinedButton(enabled = enabled, onClick = { selectedCategoryId = null }) {
-                            Text(stringResource(Res.string.category_show_all))
+                        OutlinedButton(
+                            enabled = enabled,
+                            onClick = { selectedCategoryId = null },
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) {
+                            Icon(EviloIcons.Folder, null, Modifier.size(18.dp))
+                            Text(stringResource(Res.string.category_show_all), Modifier.padding(start = 6.dp))
                         }
                     }
                 } else {
@@ -514,8 +529,13 @@ internal fun MyChapterBookmarks(
                     title = stringResource(Res.string.library_filter_empty_title),
                     description = stringResource(Res.string.library_filter_empty_description, filterQuery.trim()),
                 ) {
-                    OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
-                        Text(stringResource(Res.string.home_clear_filters))
+                    OutlinedButton(
+                        enabled = enabled,
+                        onClick = { filterQuery = "" },
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
+                        Icon(EviloIcons.Close, null, Modifier.size(18.dp))
+                        Text(stringResource(Res.string.home_clear_filters), Modifier.padding(start = 6.dp))
                     }
                 }
             } else {
@@ -597,8 +617,13 @@ private fun MyUpdates(
                         title = stringResource(Res.string.library_filter_empty_title),
                         description = stringResource(Res.string.library_filter_empty_description, filterQuery.trim()),
                     ) {
-                        OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
-                            Text(stringResource(Res.string.home_clear_filters))
+                        OutlinedButton(
+                            enabled = enabled,
+                            onClick = { filterQuery = "" },
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) {
+                            Icon(EviloIcons.Close, null, Modifier.size(18.dp))
+                            Text(stringResource(Res.string.home_clear_filters), Modifier.padding(start = 6.dp))
                         }
                     }
                 } else {
@@ -611,6 +636,7 @@ private fun MyUpdates(
                             FilledTonalButton(
                                     onClick = onRefresh,
                                     enabled = enabled && !refresh.otherCheckRunning,
+                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                                 ) {
                                     Icon(EviloIcons.Refresh, null, Modifier.size(EviloLayout.InlineIconSize))
                                     Text(stringResource(Res.string.my_updates_refresh), Modifier.padding(start = EviloSpacing.Small))
