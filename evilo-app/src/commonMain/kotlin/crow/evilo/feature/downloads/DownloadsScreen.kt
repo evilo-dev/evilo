@@ -240,8 +240,13 @@ internal fun DownloadsScreen(
                                     description = stringResource(Res.string.downloads_no_matches_description, filterQuery.trim()),
                                     modifier = Modifier.fillMaxWidth().padding(vertical = EviloSpacing.Large).animateItem(),
                                 ) {
-                                    OutlinedButton(enabled = enabled, onClick = { filterQuery = "" }) {
-                                        Text(stringResource(Res.string.home_clear_filters))
+                                    OutlinedButton(
+                                        enabled = enabled,
+                                        onClick = { filterQuery = "" },
+                                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                    ) {
+                                        Icon(EviloIcons.Close, null, Modifier.size(18.dp))
+                                        Text(stringResource(Res.string.home_clear_filters), Modifier.padding(start = 6.dp))
                                     }
                                 }
                             }
@@ -525,7 +530,11 @@ private fun DownloadedWorkCard(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val stacked = maxWidth < 480.dp || LocalDensity.current.fontScale > 1.3f
             val openLabel: @Composable () -> Unit = {
-                OutlinedButton(enabled = enabled, onClick = onOpenOffline) {
+                OutlinedButton(
+                    enabled = enabled,
+                    onClick = onOpenOffline,
+                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                ) {
                     Text(stringResource(Res.string.downloads_open_offline))
                 }
             }

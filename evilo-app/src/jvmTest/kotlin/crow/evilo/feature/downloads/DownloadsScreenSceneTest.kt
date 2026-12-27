@@ -257,6 +257,8 @@ class DownloadsScreenSceneTest {
                     } == true
             }
             assertNotNull(clearFiltersButton, "Empty filter state should offer a Clear filters button.")
+            assertTrue(clearFiltersButton.boundsInRoot.height >= 47.5f,
+                "Clear filters needs a 48dp touch target: ${clearFiltersButton.boundsInRoot}")
             clearFiltersButton.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             renderSignature(scene)
             assertTrue(

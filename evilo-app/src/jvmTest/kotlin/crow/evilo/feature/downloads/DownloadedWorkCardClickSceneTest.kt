@@ -84,7 +84,10 @@ class DownloadedWorkCardClickSceneTest {
             assertEquals(1, dispatched.size)
             assertTrue(dispatched.single() is PluginHomeIntent.OpenOfflineWork)
 
-            tap(scene, button(scene, "Read offline"))
+            val readOffline = button(scene, "Read offline")
+            assertTrue(readOffline.boundsInRoot.height >= 47.5f,
+                "Read offline needs a 48dp touch target: ${readOffline.boundsInRoot}")
+            tap(scene, readOffline)
             settle(scene)
             assertEquals(2, dispatched.size, "The Read offline action must still open the work once.")
 
@@ -128,6 +131,8 @@ class DownloadedWorkCardClickSceneTest {
             assertEquals("Read offline", open.config.getOrNull(SemanticsActions.OnClick)?.label)
             assertNoClickableAncestor(open, "Wide card open area")
             val read = button(scene, "Read offline")
+            assertTrue(read.boundsInRoot.height >= 47.5f,
+                "Read offline needs a 48dp touch target: ${read.boundsInRoot}")
             assertNoClickableAncestor(read, "Read offline")
             val delete = deleteButton(scene)
             assertTrue(delete.boundsInRoot.width >= 47.5f && delete.boundsInRoot.height >= 47.5f,
