@@ -43,6 +43,7 @@ import crow.evilo.ui.EviloDialog
 import crow.evilo.ui.EviloDialogButton
 import crow.evilo.ui.EviloDialogTone
 import crow.evilo.ui.EviloIcons
+import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import kotlinx.coroutines.CancellationException
@@ -112,7 +113,10 @@ internal fun CategoryManagementDialog(
                     enabled = !busy,
                     trailingIcon = if (newName.isNotEmpty() && !busy) {
                         {
-                            IconButton(onClick = { newName = ""; errorMessage = null }) {
+                            IconButton(
+                                onClick = { newName = ""; errorMessage = null },
+                                modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                            ) {
                                 Icon(EviloIcons.Close, stringResource(Res.string.home_clear_search))
                             }
                         }
@@ -124,6 +128,7 @@ internal fun CategoryManagementDialog(
                 IconButton(
                     enabled = !busy && newName.trim().isNotEmpty(),
                     onClick = submitCreate,
+                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                 ) {
                     Icon(EviloIcons.Add, stringResource(Res.string.category_create))
                 }
@@ -171,6 +176,7 @@ internal fun CategoryManagementDialog(
                         IconButton(
                             enabled = !busy,
                             onClick = { deleting = category },
+                            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                         ) {
                             Icon(EviloIcons.Delete, stringResource(Res.string.category_delete))
                         }

@@ -970,11 +970,19 @@ private fun MyWorkCard(
                         }
                     }
                     if (onCategories != null) {
-                        IconButton(onClick = onCategories, enabled = enabled) {
+                        IconButton(
+                            onClick = onCategories,
+                            enabled = enabled,
+                            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                        ) {
                             Icon(EviloIcons.Folder, stringResource(Res.string.category_assign_action))
                         }
                     }
-                    if (onRemove != null) IconButton(onClick = onRemove, enabled = enabled) { Icon(EviloIcons.Delete, removeDescription) }
+                    if (onRemove != null) IconButton(
+                        onClick = onRemove,
+                        enabled = enabled,
+                        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                    ) { Icon(EviloIcons.Delete, removeDescription) }
                 }
             }
         }
