@@ -3,6 +3,8 @@ package crow.evilo.feature.settings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -20,6 +22,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import java.io.File
+import org.jetbrains.skia.EncodedImageFormat
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -114,6 +118,68 @@ class AboutLibrariesFilterTest {
             )
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun openSourceLibraryRowDescribesExpandedState() = runTest {
+        val toasts = EviloToastState()
+        val scene = ImageComposeScene(360, 800, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalEviloToastState provides toasts) {
+                    AboutLibrariesScreen(state = PluginHomeState(), dispatch = {})
+                }
+            }
+        }
+        try {
+            var loaded = false
+            repeat(60) {
+                frame(scene)
+                if (allNodes(scene).any { it.config.getOrNull(SemanticsProperties.StateDescription) == "License text collapsed" }) {
+                    loaded = true
+                    return@repeat
+                }
+                runBlocking { delay(20) }
+            }
+            assertTrue(loaded, "AboutLibrariesScreen should load library rows with collapsed state.")
+            val collapsed = allNodes(scene).first { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.StateDescription) == "License text collapsed"
+            }
+            tap(scene, collapsed.boundsInRoot.center)
+            repeat(40) { frame(scene) }
+            val expanded = allNodes(scene).first { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.StateDescription) == "License text expanded"
+            }
+            capture(scene, "about-libraries-expanded-360")
+            tap(scene, expanded.boundsInRoot.center)
+            repeat(40) { frame(scene) }
+            assertTrue(allNodes(scene).any { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.StateDescription) == "License text collapsed"
+            }, "Collapsing the license row should restore the collapsed state description.")
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun TestScope.tap(scene: ImageComposeScene, point: Offset) {
+        scene.sendPointerEvent(PointerEventType.Press, point)
+        advanceTimeBy(16)
+        runCurrent()
+        scene.render(testScheduler.currentTime * 1_000_000L).close()
+        scene.sendPointerEvent(PointerEventType.Release, point)
+        runCurrent()
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
         }
     }
 

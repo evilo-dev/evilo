@@ -37,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.Library
 import crow.evilo.app.resources.*
@@ -225,10 +227,11 @@ private fun OpenSourceLibrary(library: Library, openUri: (String) -> Unit, modif
         animationSpec = EviloMotion.componentSpec(),
         label = "license-chevron-${library.uniqueId}",
     )
+    val stateText = stringResource(if (expanded) Res.string.settings_plan_license_expanded else Res.string.settings_plan_license_collapsed)
     Surface(
         onClick = { expanded = !expanded },
         enabled = LocalEviloPageActive.current,
-        modifier = modifier,
+        modifier = modifier.semantics { stateDescription = stateText },
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {

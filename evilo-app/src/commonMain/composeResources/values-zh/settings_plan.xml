@@ -15,6 +15,8 @@
     <string name="settings_plan_libraries_error_hint">应用内的依赖和许可信息暂时不可用。点击重新加载可再次读取。</string>
     <string name="settings_plan_libraries_empty_title">没有开源库信息</string>
     <string name="settings_plan_libraries_empty_hint">应用内的依赖列表没有包含任何开源库。</string>
+    <string name="settings_plan_license_expanded">许可文本已展开</string>
+    <string name="settings_plan_license_collapsed">许可文本已收起</string>
     <string name="settings_plan_license_expand">展开许可文本</string>
     <string name="settings_plan_license_collapse">收起许可文本</string>
     <string name="settings_plan_libraries_search_hint">搜索开源库名称或协议</string>
