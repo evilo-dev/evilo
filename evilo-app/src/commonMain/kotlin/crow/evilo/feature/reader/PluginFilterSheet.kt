@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -339,7 +340,10 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
                         label = { Text(stringResource(Res.string.media_catalog_author)) },
                         trailingIcon = if (draftAuthor.isNotEmpty() && enabled) {
                             {
-                                IconButton(onClick = { draftAuthor = "" }) {
+                                IconButton(
+                                    onClick = { draftAuthor = "" },
+                                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                                ) {
                                     Icon(EviloIcons.Close, stringResource(Res.string.home_clear_search))
                                 }
                             }
@@ -356,7 +360,10 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
                         label = { Text(stringResource(Res.string.media_catalog_keyword)) },
                         trailingIcon = if (draftKeyword.isNotEmpty() && enabled) {
                             {
-                                IconButton(onClick = { draftKeyword = "" }) {
+                                IconButton(
+                                    onClick = { draftKeyword = "" },
+                                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                                ) {
                                     Icon(EviloIcons.Close, stringResource(Res.string.home_clear_search))
                                 }
                             }

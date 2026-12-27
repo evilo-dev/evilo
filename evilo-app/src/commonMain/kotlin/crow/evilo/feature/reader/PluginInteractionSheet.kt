@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
@@ -68,7 +69,11 @@ internal fun PluginInteractionMenu(entries: List<PluginInteractionEntry>, enable
     onLegacyAccess: (() -> Unit)? = null) {
     if (entries.isEmpty() && onLegacyAccess == null) return
     var menuOpen by remember { mutableStateOf(false) }
-    IconButton(onClick = { menuOpen = true }, enabled = enabled) {
+    IconButton(
+        onClick = { menuOpen = true },
+        enabled = enabled,
+        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+    ) {
         Icon(EviloIcons.More, stringResource(Res.string.plugin_interaction_menu))
     }
     DropdownMenu(expanded = menuOpen && enabled, onDismissRequest = { menuOpen = false }) {
@@ -174,7 +179,11 @@ internal fun PluginInteractionSheet(state: PluginInteractionScreenState, ownerLa
                                         isError = fieldError != null,
                                         trailingIcon = if (textValue.isNotEmpty()) {
                                             {
-                                                IconButton(onClick = { update(PluginFormValue(text = "")) }, enabled = enabled) {
+                                                IconButton(
+                                                    onClick = { update(PluginFormValue(text = "")) },
+                                                    enabled = enabled,
+                                                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                                                ) {
                                                     Icon(EviloIcons.Close, stringResource(Res.string.home_clear_search))
                                                 }
                                             }

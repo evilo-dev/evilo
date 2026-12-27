@@ -1,0 +1,232 @@
+package crow.evilo.feature.reader
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import crow.evilo.plugin.api.PluginConfiguration
+import crow.evilo.plugin.api.PluginFormAction
+import crow.evilo.plugin.api.PluginFormControl
+import crow.evilo.plugin.api.PluginFormField
+import crow.evilo.plugin.api.PluginFormValue
+import crow.evilo.plugin.api.PluginInteractionEntry
+import crow.evilo.plugin.api.PluginInteractionLocation
+import crow.evilo.plugin.api.PluginInteractionPage
+import crow.evilo.plugin.api.PluginLabel
+import crow.evilo.ui.EviloTheme
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.jetbrains.skia.EncodedImageFormat
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
+class PluginFilterInteractionTouchSceneTest {
+    @Test
+    fun pluginFilterSheetClearButtonsMeet48dpAndClearEachField() = runTest {
+        val scene = ImageComposeScene(360, 800, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                PluginFilterSheet(
+                    configuration = PluginConfiguration(),
+                    committed = emptyMap(),
+                    sort = MediaCatalogSort.SOURCE,
+                    author = "Alice",
+                    keyword = "Comic",
+                    onApply = { _, _, _, _ -> },
+                    onDismiss = {},
+                )
+            }
+        }
+        try {
+            settle(scene, frames = 40)
+            val clears = controls(scene, "Clear search").sortedBy { it.boundsInRoot.top }
+            assertEquals(2, clears.size, "Author and keyword fields should expose clear buttons.")
+            clears.forEach { assertTouchTarget(it, "Clear search") }
+            assertDisjoint(clears[0], clears[1], "Author clear / Keyword clear")
+            val fields = textFields(scene).sortedBy { it.boundsInRoot.top }
+            assertEquals(listOf("Alice", "Comic"), fields.map { it.config.getOrNull(SemanticsProperties.EditableText)?.text })
+            capture(scene, "plugin-filter-sheet-clear-360")
+
+            tap(scene, clears[0].boundsInRoot.center)
+            settle(scene, frames = 12)
+            assertEquals(listOf("", "Comic"), textFields(scene).sortedBy { it.boundsInRoot.top }
+                .map { it.config.getOrNull(SemanticsProperties.EditableText)?.text })
+            assertEquals(1, controls(scene, "Clear search").size)
+
+            val remaining = controls(scene, "Clear search").single()
+            assertTouchTarget(remaining, "Clear search")
+            tap(scene, remaining.boundsInRoot.center)
+            settle(scene, frames = 12)
+            assertEquals(listOf("", ""), textFields(scene).sortedBy { it.boundsInRoot.top }
+                .map { it.config.getOrNull(SemanticsProperties.EditableText)?.text })
+            assertTrue(controls(scene, "Clear search").isEmpty())
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun pluginInteractionMenuAndSheetClearButtonMeet48dp() = runTest {
+        val opened = mutableListOf<String>()
+        val menuScene = ImageComposeScene(360, 240, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
+                        PluginInteractionMenu(
+                            entries = listOf(PluginInteractionEntry(
+                                "options", PluginLabel("Options"), setOf(PluginInteractionLocation.CATALOG),
+                            )),
+                            enabled = true,
+                            onOpen = { opened += it },
+                        )
+                    }
+                }
+            }
+        }
+        try {
+            settle(menuScene)
+            val menuButton = control(menuScene, "Plugin actions")
+            assertTouchTarget(menuButton, "Plugin actions")
+            capture(menuScene, "plugin-interaction-menu-360")
+            tap(menuScene, menuButton.boundsInRoot.center)
+            settle(menuScene)
+            val item = menuScene.nodeWithText("Options")
+            assertTrue(item.boundsInRoot.width > 0f)
+            tap(menuScene, item.boundsInRoot.center)
+            settle(menuScene)
+            assertEquals(listOf("options"), opened)
+        } finally {
+            menuScene.close()
+        }
+
+        val submitted = mutableListOf<Triple<Long, String, Map<String, PluginFormValue>>>()
+        val page = PluginInteractionPage(
+            "page",
+            PluginLabel("Preview"),
+            fields = listOf(PluginFormField(
+                "token",
+                PluginLabel("Token"),
+                PluginFormControl.TEXT,
+                initialValue = PluginFormValue(text = "Alice"),
+            )),
+            actions = listOf(PluginFormAction("confirm", PluginLabel("Confirm"), true)),
+        )
+        val state = PluginInteractionScreenState(
+            entry = PluginInteractionEntry("unlock", PluginLabel("Unlock"), setOf(PluginInteractionLocation.CATALOG)),
+            page = page,
+            pageRevision = 1,
+            busy = false,
+        )
+        val sheetScene = ImageComposeScene(360, 800, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                PluginInteractionSheet(
+                    state = state,
+                    ownerLabel = "Demo Plugin",
+                    onDismiss = {},
+                    onRetryOpen = {},
+                    onSubmit = { revision, action, values -> submitted += Triple(revision, action, values) },
+                )
+            }
+        }
+        try {
+            settle(sheetScene, frames = 40)
+            val clear = control(sheetScene, "Clear search")
+            assertTouchTarget(clear, "Clear search")
+            capture(sheetScene, "plugin-interaction-sheet-clear-360")
+            tap(sheetScene, clear.boundsInRoot.center)
+            settle(sheetScene, frames = 12)
+            assertTrue(textFields(sheetScene).single().config.getOrNull(SemanticsProperties.EditableText)?.text.isNullOrEmpty(),
+                "Interaction sheet clear button must empty the text field.")
+            assertTrue(controls(sheetScene, "Clear search").isEmpty())
+            assertTrue(submitted.isEmpty(), "Clearing the field must not submit the form.")
+        } finally {
+            sheetScene.close()
+        }
+    }
+
+    private fun assertTouchTarget(node: SemanticsNode, label: String) {
+        val bounds = node.boundsInRoot
+        assertTrue(bounds.width >= 47.5f && bounds.height >= 47.5f,
+            "$label needs a 48dp touch target: $bounds")
+        assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f,
+            "$label must stay inside 360dp: $bounds")
+    }
+
+    private fun assertDisjoint(first: SemanticsNode, second: SemanticsNode, labels: String) {
+        val a = first.boundsInRoot
+        val b = second.boundsInRoot
+        assertTrue(
+            a.right <= b.left + 0.5f || b.right <= a.left + 0.5f ||
+                a.bottom <= b.top + 0.5f || b.bottom <= a.top + 0.5f,
+            "$labels must not overlap: $a / $b",
+        )
+    }
+
+    private fun control(scene: ImageComposeScene, description: String): SemanticsNode =
+        controls(scene, description).single()
+
+    private fun controls(scene: ImageComposeScene, description: String): List<SemanticsNode> =
+        nodes(scene).filter { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == description } == true
+        }
+
+    private fun textFields(scene: ImageComposeScene): List<SemanticsNode> =
+        nodes(scene).filter { it.config.getOrNull(SemanticsActions.SetText) != null }
+
+    private fun ImageComposeScene.nodeWithText(text: String): SemanticsNode =
+        nodes(this).first { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
+        }
+
+    private fun nodes(scene: ImageComposeScene): List<SemanticsNode> = buildList {
+        fun visit(node: SemanticsNode) {
+            add(node)
+            node.children.forEach(::visit)
+        }
+        scene.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+    }
+
+    private fun TestScope.tap(scene: ImageComposeScene, point: Offset) {
+        scene.sendPointerEvent(PointerEventType.Press, point)
+        advanceTimeBy(20)
+        runCurrent()
+        scene.render(testScheduler.currentTime * 1_000_000L).close()
+        scene.sendPointerEvent(PointerEventType.Release, point)
+    }
+
+    private fun TestScope.settle(scene: ImageComposeScene, frames: Int = 24) {
+        repeat(frames) {
+            runCurrent()
+            scene.render(testScheduler.currentTime * 1_000_000L).close()
+            advanceTimeBy(24)
+        }
+        runCurrent()
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
+        }
+    }
+}
