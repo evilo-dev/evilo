@@ -82,6 +82,8 @@ class AggregatedSearchCleanupSceneTest {
                 val retries = fixture.retryButtons()
                 assertEquals(2, retries.size)
                 assertTrue(retries.all { it.config.getOrNull(SemanticsProperties.Disabled) == null })
+                assertTrue(retries.all { it.boundsInRoot.height >= 47.5f },
+                    "Retry actions need 48dp touch targets: ${retries.map { it.boundsInRoot }}")
                 tap(fixture.scene, retries.first())
                 settle(fixture.scene)
                 assertTrue(fixture.retryStarted.isCompleted)

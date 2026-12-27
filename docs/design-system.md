@@ -673,6 +673,7 @@ that fit without overflow stay non-clickable.
   Global search result cards reuse the same title-layout preference. Its summary
   and progress Clear actions use outlined 48dp pills with the Close icon. The Matches
   only empty-state Show all plugins action is an outlined 48dp pill with the Browse icon.
+  Group and pagination error Retry actions use outlined 48dp pills with the Refresh icon.
   Lookahead defaults off, is sequential and bounded, cancels when inactive, and
   never loads remote pages.
 - Browse starts with a pill local-search field (short "Search plugins" hint, no duplicate

@@ -418,7 +418,11 @@ private fun AggregatedPluginGroupCard(
                                 color = colors.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
                             )
-                            OutlinedButton(enabled = enabled, onClick = onOpenPlugin) {
+                            OutlinedButton(
+                                enabled = enabled,
+                                onClick = onOpenPlugin,
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                            ) {
                                 Text(stringResource(Res.string.global_search_open_plugin))
                             }
                         }
@@ -435,8 +439,13 @@ private fun AggregatedPluginGroupCard(
                                 color = colors.error,
                                 modifier = Modifier.weight(1f),
                             )
-                            OutlinedButton(enabled = enabled, onClick = onRetry) {
-                                Text(stringResource(Res.string.source_retry))
+                            OutlinedButton(
+                                enabled = enabled,
+                                onClick = onRetry,
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                            ) {
+                                Icon(EviloIcons.Refresh, null, Modifier.size(18.dp))
+                                Text(stringResource(Res.string.source_retry), Modifier.padding(start = 6.dp))
                             }
                         }
                     }
@@ -506,8 +515,13 @@ private fun AggregatedPluginGroupCard(
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.weight(1f),
                                             )
-                                            OutlinedButton(enabled = enabled, onClick = onLoadMore) {
-                                                Text(stringResource(Res.string.source_retry))
+                                            OutlinedButton(
+                                                enabled = enabled,
+                                                onClick = onLoadMore,
+                                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                            ) {
+                                                Icon(EviloIcons.Refresh, null, Modifier.size(18.dp))
+                                                Text(stringResource(Res.string.source_retry), Modifier.padding(start = 6.dp))
                                             }
                                         }
                                     } else {
