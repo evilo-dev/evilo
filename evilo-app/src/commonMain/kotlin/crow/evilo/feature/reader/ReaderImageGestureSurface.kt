@@ -75,6 +75,16 @@ internal fun lerpReaderZoomState(
     )
 }
 
+/** Exposes the same chrome toggle used by content taps to accessibility services. */
+internal fun Modifier.toggleReaderChromeSemantics(
+    enabled: Boolean,
+    label: String,
+    onToggle: () -> Boolean,
+): Modifier = semantics {
+    if (!enabled) disabled()
+    onClick(label = label) { if (enabled) onToggle() else false }
+}
+
 /** Pinch/pan are consumed before the parent pager, while unzoomed drags remain scroll gestures. */
 @Composable
 internal fun ReaderImageGestureSurface(identity: Any, enabled: Boolean, modifier: Modifier = Modifier,

@@ -156,6 +156,7 @@ internal fun AnimePlayerScreen(
 
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
+    val toggleControlsLabel = stringResource(Res.string.reader_toggle_controls)
     var settingsSheetOpen by remember { mutableStateOf(false) }
     var episodesSheetOpen by remember { mutableStateOf(false) }
     var keepScreenOn by rememberSaveable(settings.keepScreenOn) { mutableStateOf(settings.keepScreenOn) }
@@ -489,6 +490,10 @@ internal fun AnimePlayerScreen(
                             BoxWithConstraints(
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .toggleReaderChromeSemantics(active, toggleControlsLabel) {
+                                        controlsVisible = !controlsVisible
+                                        true
+                                    }
                                     .pointerInput(controller) {
                                         detectTapGestures(
                                             onTap = { controlsVisible = !controlsVisible },

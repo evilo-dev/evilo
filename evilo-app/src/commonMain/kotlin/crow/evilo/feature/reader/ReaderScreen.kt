@@ -492,7 +492,9 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
         }
         val previousPageLabel = stringResource(Res.string.reader_previous_page)
         val nextPageLabel = stringResource(Res.string.reader_next_page)
+        val toggleControlsLabel = stringResource(Res.string.reader_toggle_controls)
         BoxWithConstraints(Modifier.fillMaxSize().background(scheme.background)
+            .toggleReaderChromeSemantics(active, toggleControlsLabel) { chrome = !chrome; true }
             .semantics { customActions = listOf(
                 androidx.compose.ui.semantics.CustomAccessibilityAction(previousPageLabel) {
                     if (active && position.intValue > 0) { turnPage(-1); true } else false
