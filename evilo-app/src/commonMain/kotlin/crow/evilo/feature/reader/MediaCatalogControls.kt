@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectableGroup
@@ -292,11 +293,19 @@ internal fun MediaCatalogFloatingControls(position: Int, itemCount: Int, filtere
                         held = hintHeld, timeoutMillis = if (hintHeld) null else 10_000L)
                 }
             }
-            if (showProviderFilters) IconButton(onClick = onFilter, enabled = active,
-                modifier = Modifier.semantics { if (filtered) stateDescription = filterState }) {
+            if (showProviderFilters) IconButton(
+                onClick = onFilter,
+                enabled = active,
+                modifier = Modifier.size(EviloLayout.MinimumTouchTarget)
+                    .semantics { if (filtered) stateDescription = filterState },
+            ) {
                 Icon(EviloIcons.Tune, filterLabel, tint = if (filtered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
             }
-            if (showSearch) IconButton(onClick = onSearch, enabled = active) {
+            if (showSearch) IconButton(
+                onClick = onSearch,
+                enabled = active,
+                modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+            ) {
                 Icon(EviloIcons.Search, stringResource(Res.string.source_search))
             }
         }

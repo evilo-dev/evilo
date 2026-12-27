@@ -92,6 +92,8 @@ class DownloadedWorkCardClickSceneTest {
                 node.config.getOrNull(SemanticsActions.OnClick) != null &&
                     node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Delete downloads" } == true
             }
+            assertTrue(delete.boundsInRoot.width >= 47.5f && delete.boundsInRoot.height >= 47.5f,
+                "Delete downloads needs a 48dp touch target: ${delete.boundsInRoot}")
             tap(scene, delete)
             settle(scene)
             assertEquals(2, dispatched.size, "Deleting downloads must not open the work.")
@@ -128,6 +130,8 @@ class DownloadedWorkCardClickSceneTest {
             val read = button(scene, "Read offline")
             assertNoClickableAncestor(read, "Read offline")
             val delete = deleteButton(scene)
+            assertTrue(delete.boundsInRoot.width >= 47.5f && delete.boundsInRoot.height >= 47.5f,
+                "Delete downloads needs a 48dp touch target: ${delete.boundsInRoot}")
             assertNoClickableAncestor(delete, "Delete downloads")
 
             tap(scene, open)

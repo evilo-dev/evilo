@@ -522,7 +522,11 @@ private fun DownloadedWorkCard(
                 }
             }
             val deleteButton: @Composable () -> Unit = {
-                IconButton(enabled = enabled, onClick = onDelete) {
+                IconButton(
+                    enabled = enabled,
+                    onClick = onDelete,
+                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                ) {
                     Icon(EviloIcons.Delete, stringResource(Res.string.downloads_delete_work))
                 }
             }
