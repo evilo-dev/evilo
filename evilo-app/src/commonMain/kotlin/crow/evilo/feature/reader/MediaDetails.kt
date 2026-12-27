@@ -314,8 +314,11 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                 ) {
-                    if (favoriteReadFailed) OutlinedButton(onClick = { favoriteReadFailed = false; favoriteRetry++ },
-                        enabled = active) {
+                    if (favoriteReadFailed) OutlinedButton(
+                        onClick = { favoriteReadFailed = false; favoriteRetry++ },
+                        enabled = active,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
                         Text(stringResource(Res.string.library_storage_failed))
                     } else OutlinedButton(onClick = {
                         if (selected != null && active && !savingFavorite) {
@@ -327,13 +330,18 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 finally { savingFavorite = false }
                             }
                         }
-                    }, enabled = active && selected != null && !savingFavorite) {
+                    }, enabled = active && selected != null && !savingFavorite,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)) {
                         Icon(if (selected == true) EviloIcons.Check else EviloIcons.Favorite, null)
                         Spacer(Modifier.width(EviloSpacing.Small))
                         Text(stringResource(if (selected == true) Res.string.library_favorite_remove else Res.string.library_favorite_add))
                     }
                     if (selected == true) {
-                        OutlinedButton(onClick = { categoriesDialogOpen = true }, enabled = active) {
+                        OutlinedButton(
+                            onClick = { categoriesDialogOpen = true },
+                            enabled = active,
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) {
                             Icon(EviloIcons.Folder, null)
                             Spacer(Modifier.width(EviloSpacing.Small))
                             Text(stringResource(Res.string.category_assign_action))
