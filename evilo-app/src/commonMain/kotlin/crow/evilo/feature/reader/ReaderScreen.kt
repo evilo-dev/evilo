@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -861,7 +862,7 @@ private fun ReaderPageImage(url: String?, headers: Map<String, String>, images: 
 }
 
 @Composable
-private fun ReaderTtsFloatingBar(
+internal fun ReaderTtsFloatingBar(
     speaking: Boolean,
     ratePercent: Int,
     onPlayPause: () -> Unit,
@@ -886,13 +887,19 @@ private fun ReaderTtsFloatingBar(
                 color = scheme.onSurface,
                 modifier = Modifier.padding(horizontal = EviloSpacing.ExtraSmall),
             )
-            IconButton(onClick = onPlayPause) {
+            IconButton(
+                onClick = onPlayPause,
+                modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+            ) {
                 Icon(
                     if (speaking) EviloIcons.Pause else EviloIcons.Play,
                     stringResource(if (speaking) Res.string.tts_pause else Res.string.tts_play),
                 )
             }
-            IconButton(onClick = onStop) {
+            IconButton(
+                onClick = onStop,
+                modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+            ) {
                 Icon(EviloIcons.Stop, stringResource(Res.string.tts_stop))
             }
         }
