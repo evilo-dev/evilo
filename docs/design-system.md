@@ -656,8 +656,9 @@ that fit without overflow stay non-clickable.
   and title-to-author gaps are 4dp, and both grid axes use 8dp gaps in two- and
   three-column modes. Compact lists use the same unpainted metadata and 4dp gaps.
   The display sheet offers grid/list,
-  two/three columns, card title layout (on cover by default with authors hidden, or
-  below cover as the classic card column), and cover lookahead off/two/four.
+  two/three columns (grid only), card title layout in both layouts (on cover by
+  default with authors hidden, or below cover as the classic card column), and
+  cover lookahead off/two/four.
   On-cover titles sit on a soft bottom gradient scrim from transparent to dark so
   white text stays readable on light placeholders and bright artwork.
   Vertical list cards keep their inline title row and follow the same setting by

@@ -260,6 +260,39 @@ class MediaCatalogSettingsSavingSceneTest {
     }
 
     @Test
+    fun listLayoutKeepsCardTitleLayoutEditableAndDispatchesOnce() = runTest {
+        val fixture = Fixture(this)
+        try {
+            fixture.store.initialize()
+            settle(fixture.scene)
+            tap(fixture.scene, bringIntoView(fixture) { fixture.list() })
+            settle(fixture.scene)
+            fixture.data.gate.release.complete(Unit)
+            settle(fixture.scene)
+            assertEquals(CatalogLayout.LIST, fixture.store.state.value.preferences.global.layout)
+            fixture.assertControlsEnabled(true)
+            assertFalse(fixture.hasText(fixture.threeColumnsLabel),
+                "List mode must keep the grid-only column control hidden.")
+            assertTrue(fixture.control(fixture.onCoverLabel)
+                .config.getOrNull(SemanticsProperties.Selected) == true)
+            fixture.data.gate = WriteGate()
+            tap(fixture.scene, bringIntoView(fixture) { fixture.control(fixture.belowLabel) })
+            settle(fixture.scene)
+            assertTrue(fixture.store.state.value.saving)
+            fixture.data.gate.release.complete(Unit)
+            settle(fixture.scene)
+            assertEquals(CatalogDisplaySettings(
+                layout = CatalogLayout.LIST,
+                cardTitleLayout = CatalogCardTitleLayout.BELOW,
+            ), fixture.store.state.value.preferences.global)
+            assertTrue(fixture.control(fixture.belowLabel)
+                .config.getOrNull(SemanticsProperties.Selected) == true)
+            fixture.assertControlsEnabled(true)
+            capture(fixture.scene, "catalog-settings-card-title-list-360")
+        } finally { fixture.close() }
+    }
+
+    @Test
     fun largeTextSelectorsRemainReadableWithoutClipping() = runTest {
         val fixture = Fixture(this, width = 360, fontScale = 2f)
         try {
@@ -372,7 +405,7 @@ class MediaCatalogSettingsSavingSceneTest {
                 coverless -> 0
                 detailsOnly -> 3
                 store.state.value.preferences.effective(KEY).layout == CatalogLayout.GRID -> 12
-                else -> 8
+                else -> 10
             }
             assertEquals(expected, controls.size)
             val incorrect = controls.filter { (it.config.getOrNull(SemanticsProperties.Disabled) == null) != enabled }
