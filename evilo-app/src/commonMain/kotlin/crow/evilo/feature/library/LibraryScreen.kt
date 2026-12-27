@@ -967,7 +967,13 @@ private fun MyWorkCard(
                             completed -> Res.string.video_replay_title
                             else -> Res.string.video_resume_title
                         }, title)
-                        TextButton(onClick = onResume, enabled = enabled, modifier = Modifier.semantics { contentDescription = description }) {
+                        TextButton(
+                            onClick = onResume,
+                            enabled = enabled,
+                            modifier = Modifier
+                                .semantics { contentDescription = description }
+                                .heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) {
                             Text(stringResource(when {
                                 kind in ReadingKinds -> Res.string.my_continue_reading
                                 completed -> Res.string.video_replay

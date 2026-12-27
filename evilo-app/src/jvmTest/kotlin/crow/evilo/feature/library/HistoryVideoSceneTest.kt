@@ -115,6 +115,21 @@ class HistoryVideoSceneTest {
                     node.config.getOrNull(SemanticsProperties.ContentDescription)
                         ?.any { it == "Resume In Progress Episode" } == true
             }
+            val remove = nodes(scene).first { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)
+                        ?.any { it == "Remove In Progress Episode from history" } == true
+            }
+            val resumeBounds = resume.boundsInRoot
+            assertTrue(resumeBounds.height >= 47.5f, "Resume needs a 48dp touch target: $resumeBounds")
+            assertTrue(resumeBounds.left >= -0.5f && resumeBounds.right <= 360.5f, "Resume outside 360dp: $resumeBounds")
+            val removeBounds = remove.boundsInRoot
+            assertTrue(
+                resumeBounds.right <= removeBounds.left + 0.5f || removeBounds.right <= resumeBounds.left + 0.5f ||
+                    resumeBounds.bottom <= removeBounds.top + 0.5f || removeBounds.bottom <= resumeBounds.top + 0.5f,
+                "Resume and Remove targets must not overlap: $resumeBounds vs $removeBounds",
+            )
+            capture(scene, "history-resume-actions-360")
             tap(scene, resume)
             settle(scene)
             assertEquals(1, opened.size)
