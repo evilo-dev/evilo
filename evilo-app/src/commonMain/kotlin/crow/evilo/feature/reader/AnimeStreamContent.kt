@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaStream
 import crow.evilo.ui.EviloIcons
+import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloToastState
@@ -92,17 +94,26 @@ internal fun AnimeTheatreFallback(
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
             ) {
                 if (onRetry != null) {
-                    Button(onClick = onRetry) { Text(stringResource(Res.string.app_retry)) }
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) { Text(stringResource(Res.string.app_retry)) }
                 }
                 if (onOpenExternal != null) {
-                    Button(onClick = onOpenExternal) {
+                    Button(
+                        onClick = onOpenExternal,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
                         Icon(EviloIcons.Play, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(Res.string.anime_external_player))
                     }
                 }
                 if (onCopyUrl != null) {
-                    OutlinedButton(onClick = onCopyUrl) {
+                    OutlinedButton(
+                        onClick = onCopyUrl,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
                         Text(stringResource(Res.string.anime_copy_stream_url), color = Color.White)
                     }
                 }
