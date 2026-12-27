@@ -62,7 +62,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -1009,11 +1008,12 @@ internal fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton(
+                    OutlinedButton(
                         onClick = { dispatch(PluginHomeIntent.SearchInstalled("")) },
                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                     ) {
-                        Text(stringResource(Res.string.home_clear_search))
+                        Icon(EviloIcons.Close, null, Modifier.size(18.dp))
+                        Text(stringResource(Res.string.home_clear_search), Modifier.padding(start = 6.dp))
                     }
                 }
             }
@@ -1066,10 +1066,13 @@ internal fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages,
                     stringResource(if (onlyHidden) Res.string.more_nsfw_description else if (state.catalog.installed.isEmpty()) Res.string.more_install_hint else Res.string.home_no_matches_description),
                     Modifier.fillMaxWidth()) {
                     if (onlyHidden) Button(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }) { Text(stringResource(Res.string.home_hidden_nsfw_action)) }
-                    else if (state.installedQuery.isNotBlank()) TextButton(
+                    else if (state.installedQuery.isNotBlank()) OutlinedButton(
                         onClick = { dispatch(PluginHomeIntent.SearchInstalled("")) },
                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                    ) { Text(stringResource(Res.string.home_clear_search)) }
+                    ) {
+                        Icon(EviloIcons.Close, null, Modifier.size(18.dp))
+                        Text(stringResource(Res.string.home_clear_search), Modifier.padding(start = 6.dp))
+                    }
                     else Button(onClick = { dispatch(PluginHomeIntent.ShowSources) }) { Text(stringResource(Res.string.home_manage_sources)) }
                 }
             }
