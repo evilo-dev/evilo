@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
@@ -695,18 +696,26 @@ internal fun MediaBrowserBarActions(
         enter = fadeIn(EviloMotion.componentSpec()) + scaleIn(EviloMotion.componentSpec(), initialScale = 0.86f),
         exit = fadeOut(EviloMotion.exitSpec()) + scaleOut(EviloMotion.exitSpec(), targetScale = 0.86f),
     ) {
-        IconButton(onClick = onSettings, enabled = enabled) {
+        IconButton(
+            onClick = onSettings,
+            enabled = enabled,
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+        ) {
             Icon(EviloIcons.Settings, stringResource(if (details) Res.string.detail_settings_title else Res.string.catalog_display_title))
         }
     }
-    if (LocalAppDiagnostics.current && onDiagnostics != null) IconButton(onClick = onDiagnostics, enabled = enabled) {
+    if (LocalAppDiagnostics.current && onDiagnostics != null) IconButton(
+        onClick = onDiagnostics,
+        enabled = enabled,
+        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+    ) {
         Icon(EviloIcons.Info, stringResource(Res.string.plugin_debug_timings))
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MediaBrowserBar(state: MediaBrowserState, saved: MediaLibraryLaunch?, pluginName: String, version: String,
+internal fun MediaBrowserBar(state: MediaBrowserState, saved: MediaLibraryLaunch?, pluginName: String, version: String,
     enabled: Boolean, connected: Boolean, configuration: PluginConfiguration, onBack: () -> Unit, onSettings: () -> Unit,
     onInteraction: (String, PluginInteractionLocation) -> Unit, onAccess: (() -> Unit)?, onDiagnostics: (() -> Unit)?,
     modifier: Modifier = Modifier) {
@@ -720,7 +729,11 @@ private fun MediaBrowserBar(state: MediaBrowserState, saved: MediaLibraryLaunch?
             )
         },
         navigationIcon = {
-            IconButton(onClick = onBack, enabled = enabled) { Icon(EviloIcons.Back, stringResource(Res.string.source_back)) }
+            IconButton(
+                onClick = onBack,
+                enabled = enabled,
+                modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+            ) { Icon(EviloIcons.Back, stringResource(Res.string.source_back)) }
         },
         actions = {
             MediaBrowserBarActions(

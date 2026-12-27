@@ -40,6 +40,7 @@ import crow.evilo.ui.EviloToastState
 import crow.evilo.ui.LocalEviloToastState
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -50,6 +51,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class BrowseTypographyAndSourcesSceneTest {
@@ -227,6 +229,95 @@ class BrowseTypographyAndSourcesSceneTest {
         }
     }
 
+    @Test
+    fun homeTopBarIconActionsMeet48dpAcrossRoutes() = runTest {
+        val fixture = Fixture(this)
+        val sourcesBusy = fixture.sourcesState.copy(connection = fixture.sourcesState.connection.copy(busy = true))
+        val cases = listOf(
+            Triple(
+                "browse",
+                fixture.browseState,
+                listOf("Search all plugins") to mapOf<String, PluginHomeIntent>(
+                    "Search all plugins" to PluginHomeIntent.ShowGlobalSearch(MediaKind.MANGA),
+                ),
+            ),
+            Triple(
+                "sources",
+                fixture.sourcesState,
+                listOf("Back", "Add plugin source", "Check all enabled sources") to mapOf<String, PluginHomeIntent>(
+                    "Back" to PluginHomeIntent.Back,
+                    "Add plugin source" to PluginHomeIntent.ShowAddSource,
+                ),
+            ),
+            Triple(
+                "sources-busy",
+                sourcesBusy,
+                listOf("Back", "Cancel", "Add plugin source", "Check all enabled sources") to mapOf<String, PluginHomeIntent>(
+                    "Back" to PluginHomeIntent.Back,
+                    "Cancel" to PluginHomeIntent.ClosePlugin,
+                    "Add plugin source" to PluginHomeIntent.ShowAddSource,
+                ),
+            ),
+            Triple(
+                "source-catalog",
+                fixture.browseState.copy(pages = listOf(HomePage.SourceCatalog("copymanga"))),
+                listOf("Back", "Source settings") to mapOf<String, PluginHomeIntent>(
+                    "Back" to PluginHomeIntent.Back,
+                    "Source settings" to PluginHomeIntent.ShowSourceSettings("copymanga"),
+                ),
+            ),
+        )
+        try {
+            for ((name, state, labelsAndIntents) in cases) {
+                val (labels, expectedIntents) = labelsAndIntents
+                val intents = mutableListOf<PluginHomeIntent>()
+                val scene = fixture.scene(width = 360, height = 640) {
+                    PluginHomeScreen(state, fixture.images, HOST) { intent ->
+                        if (intent !is PluginHomeIntent.SetSearchLabels) intents += intent
+                    }
+                }
+                try {
+                    fixture.settle(scene)
+                    val controls = labels.map { it to control(scene, it) }
+                    controls.forEach { (label, node) ->
+                        val bounds = node.boundsInRoot
+                        assertTrue(bounds.width >= 47.5f && bounds.height >= 47.5f,
+                            "$name/$label needs a 48dp touch target: $bounds")
+                        assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f,
+                            "$name/$label must stay inside 360dp: $bounds")
+                    }
+                    for (first in controls.indices) for (second in first + 1 until controls.size) {
+                        val a = controls[first].second.boundsInRoot
+                        val b = controls[second].second.boundsInRoot
+                        assertTrue(
+                            a.right <= b.left + 0.5f || b.right <= a.left + 0.5f ||
+                                a.bottom <= b.top + 0.5f || b.bottom <= a.top + 0.5f,
+                            "$name: ${controls[first].first} and ${controls[second].first} must not overlap: $a / $b",
+                        )
+                    }
+                    capture(scene, "home-topbar-$name-360")
+                    expectedIntents.forEach { (label, expected) ->
+                        val node = controls.single { it.first == label }.second
+                        fixture.tap(scene, node)
+                        fixture.settle(scene, frames = 4)
+                        assertEquals(expected, intents.last(), "$name/$label should dispatch unchanged intent.")
+                    }
+                    if ("Check all enabled sources" in labels && "Check all enabled sources" !in expectedIntents) {
+                        val more = controls.single { it.first == "Check all enabled sources" }.second
+                        fixture.tap(scene, more)
+                        fixture.settle(scene, frames = 8)
+                        assertTrue(scene.hasText("Check all enabled sources"),
+                            "$name: More should open its menu without changing top bar dispatch.")
+                    }
+                } finally {
+                    scene.close()
+                }
+            }
+        } finally {
+            fixture.close()
+        }
+    }
+
     private class Fixture(private val scope: TestScope) {
         private val transport = BoundedHttpTransport(
             HttpClient(MockEngine { error("No HTTP in this scene.") }) { followRedirects = false }, requestTimeoutMillis = 0,
@@ -272,8 +363,8 @@ class BrowseTypographyAndSourcesSceneTest {
             sourcesState = browseState.copy(pages = listOf(HomePage.Sources))
         }
 
-        fun scene(content: @androidx.compose.runtime.Composable () -> Unit): ImageComposeScene =
-            ImageComposeScene(420, 800, coroutineContext = scope.backgroundScope.coroutineContext) {
+        fun scene(width: Int = 420, height: Int = 800, content: @androidx.compose.runtime.Composable () -> Unit): ImageComposeScene =
+            ImageComposeScene(width, height, coroutineContext = scope.backgroundScope.coroutineContext) {
                 EviloTheme(darkTheme = false) {
                     CompositionLocalProvider(LocalEviloToastState provides toasts) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { content() }
@@ -323,6 +414,22 @@ class BrowseTypographyAndSourcesSceneTest {
         fun close() {
             transport.close()
             images.close()
+        }
+    }
+
+    private fun control(scene: ImageComposeScene, description: String): SemanticsNode =
+        scene.nodes().first { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == description } == true
+        }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
         }
     }
 

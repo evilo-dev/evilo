@@ -682,7 +682,11 @@ private fun HomeShellAppBar(state: PluginHomeState, barHost: MediaBrowserBarHost
                     AnimatedVisibility(hasBack, modifier = Modifier.eviloTransitionInput(hasBack),
                         enter = fadeIn(EviloMotion.componentSpec()) + expandHorizontally(EviloMotion.componentSpec(), expandFrom = Alignment.Start),
                         exit = fadeOut(EviloMotion.exitSpec()) + shrinkHorizontally(EviloMotion.componentSpec(), shrinkTowards = Alignment.Start)) {
-                        IconButton(onClick = onBack, enabled = backEnabled) {
+                        IconButton(
+                            onClick = onBack,
+                            enabled = backEnabled,
+                            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                        ) {
                             Icon(EviloIcons.Back, stringResource(Res.string.source_back))
                         }
                     }
@@ -702,13 +706,17 @@ private fun HomeShellAppBar(state: PluginHomeState, barHost: MediaBrowserBarHost
 @Composable
 private fun HomeAppBarActions(state: PluginHomeState, dispatch: (PluginHomeIntent) -> Unit) {
     val page = state.page
-    if (state.connection.busy) IconButton(onClick = { dispatch(PluginHomeIntent.ClosePlugin) }) {
+    if (state.connection.busy) IconButton(
+        onClick = { dispatch(PluginHomeIntent.ClosePlugin) },
+        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+    ) {
         Icon(EviloIcons.Close, stringResource(Res.string.home_cancel))
     }
     if (page == null && state.rootDestination == HomeDestination.BROWSE) {
         IconButton(
             onClick = { dispatch(PluginHomeIntent.ShowGlobalSearch(state.displayedKind)) },
             enabled = state.overlay == null,
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
         ) {
             Icon(EviloIcons.Search, stringResource(Res.string.global_search_title))
         }
@@ -716,12 +724,18 @@ private fun HomeAppBarActions(state: PluginHomeState, dispatch: (PluginHomeInten
     when (page) {
         HomePage.PluginUpdates -> Unit
         HomePage.Sources -> {
-            IconButton(onClick = { dispatch(PluginHomeIntent.ShowAddSource) }) {
+            IconButton(
+                onClick = { dispatch(PluginHomeIntent.ShowAddSource) },
+                modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+            ) {
                 Icon(EviloIcons.Add, stringResource(Res.string.source_add_title))
             }
             var menu by remember { mutableStateOf(false) }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(EviloIcons.More, stringResource(Res.string.source_check_all)) }
+                IconButton(
+                    onClick = { menu = true },
+                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                ) { Icon(EviloIcons.More, stringResource(Res.string.source_check_all)) }
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(Res.string.source_check_all)) },
                         onClick = { menu = false; dispatch(PluginHomeIntent.Refresh) },
@@ -729,10 +743,16 @@ private fun HomeAppBarActions(state: PluginHomeState, dispatch: (PluginHomeInten
                 }
             }
         }
-        is HomePage.SourceCatalog -> IconButton(onClick = { dispatch(PluginHomeIntent.ShowSourceSettings(page.id)) }) {
+        is HomePage.SourceCatalog -> IconButton(
+            onClick = { dispatch(PluginHomeIntent.ShowSourceSettings(page.id)) },
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+        ) {
             Icon(EviloIcons.Settings, stringResource(Res.string.source_settings))
         }
-        is HomePage.Settings -> IconButton(onClick = { dispatch(PluginHomeIntent.ShowSettingsSearch) }) {
+        is HomePage.Settings -> IconButton(
+            onClick = { dispatch(PluginHomeIntent.ShowSettingsSearch) },
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+        ) {
             Icon(EviloIcons.Search, stringResource(Res.string.settings_plan_search_title))
         }
         else -> Unit
