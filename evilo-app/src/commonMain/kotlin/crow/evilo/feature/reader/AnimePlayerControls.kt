@@ -9,6 +9,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -52,6 +55,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Modifier
@@ -62,7 +66,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
@@ -137,19 +143,34 @@ internal fun AnimePlayerOverlay(
                 )
                 if (streams.size > 1) {
                     val activeStream = streams.getOrNull(activeStreamIndex)
-                    Surface(
-                        onClick = { onSelectStream((activeStreamIndex + 1) % streams.size) },
-                        shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.18f),
-                        contentColor = Color.White,
+                    val streamTitle = activeStream?.title ?: stringResource(Res.string.anime_stream_line)
+                    val switchLabel = stringResource(Res.string.anime_switch_stream)
+                    val currentState = stringResource(Res.string.anime_current_stream, streamTitle)
+                    Box(
+                        modifier = Modifier
+                            .widthIn(min = EviloLayout.MinimumTouchTarget)
+                            .heightIn(min = EviloLayout.MinimumTouchTarget)
+                            .clip(CircleShape)
+                            .clickable(
+                                onClickLabel = switchLabel,
+                                role = Role.Button,
+                            ) { onSelectStream((activeStreamIndex + 1) % streams.size) }
+                            .semantics { stateDescription = currentState },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = activeStream?.title ?: stringResource(Res.string.anime_stream_line),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.18f),
+                            contentColor = Color.White,
+                        ) {
+                            Text(
+                                text = streamTitle,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
+                        }
                     }
                 }
                 if (fullscreen) {

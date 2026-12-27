@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
+import crow.evilo.model.MediaStream
 import crow.evilo.ui.EviloTheme
 import java.io.File
 import kotlin.test.Test
@@ -149,10 +150,51 @@ class AnimePlayerControlsSemanticsSceneTest {
         }
     }
 
+    @Test
+    fun streamSwitchControlMeetsTouchTargetAndDescribesCurrentStream() = runTest {
+        val streams = listOf(
+            MediaStream("Main", "https://media.example/main"),
+            MediaStream("Backup", "https://media.example/backup"),
+        )
+        val selected = mutableListOf<Int>()
+        val controller = AnimeVideoController(startPositionMs = 10_000L).apply {
+            durationMs = 100_000L
+            isPlaying = true
+            isBuffering = false
+        }
+        val scene = overlayScene(
+            controller = controller,
+            dark = false,
+            streams = streams,
+            activeStreamIndex = 0,
+            onSelectStream = { selected += it },
+        )
+        try {
+            settle(scene)
+            val button = nodes(scene).single { node ->
+                node.config.getOrNull(SemanticsActions.OnClick)?.label == "Switch playback source"
+            }
+            assertTrue(button.boundsInRoot.width >= 47.5f && button.boundsInRoot.height >= 47.5f,
+                "Stream switch needs a 48dp touch target: ${button.boundsInRoot}")
+            assertEquals("Current source: Main", button.config.getOrNull(SemanticsProperties.StateDescription))
+            assertTrue(button.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Main" } == true)
+            capture(scene, "anime-stream-switch-light-360")
+
+            tap(scene, button.boundsInRoot.center)
+            settle(scene)
+            assertEquals(listOf(1), selected, "Tapping must advance exactly one stream.")
+        } finally {
+            scene.close()
+        }
+    }
+
     private fun TestScope.overlayScene(
         controller: AnimeVideoController,
         dark: Boolean,
         fontScale: Float = 1f,
+        streams: List<MediaStream> = emptyList(),
+        activeStreamIndex: Int = 0,
+        onSelectStream: (Int) -> Unit = {},
         onToggleFullscreen: () -> Unit = {},
         onSeekBy: (Int) -> Unit = {},
     ): ImageComposeScene =
@@ -164,11 +206,11 @@ class AnimePlayerControlsSemanticsSceneTest {
                             visible = true,
                             fullscreen = false,
                             episodeTitle = "Episode 1",
-                            streams = emptyList(),
-                            activeStreamIndex = 0,
+                            streams = streams,
+                            activeStreamIndex = activeStreamIndex,
                             controller = controller,
                             onBack = {},
-                            onSelectStream = {},
+                            onSelectStream = onSelectStream,
                             onOpenSettings = {},
                             onOpenEpisodes = {},
                             onOpenExternal = null,

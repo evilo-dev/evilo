@@ -37,6 +37,8 @@
     <string name="anime_tab_comments">Comments</string>
     <string name="anime_episodes_count">%1$d episodes</string>
     <string name="anime_stream_line">Source</string>
+    <string name="anime_switch_stream">Switch playback source</string>
+    <string name="anime_current_stream">Current source: %1$s</string>
     <string name="anime_player_settings">Player settings</string>
     <string name="anime_playback_speed">Playback speed</string>
     <string name="anime_video_scale">Video scale</string>

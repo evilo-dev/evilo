@@ -37,6 +37,8 @@
     <string name="anime_tab_comments">评论</string>
     <string name="anime_episodes_count">共 %1$d 集</string>
     <string name="anime_stream_line">播放线路</string>
+    <string name="anime_switch_stream">切换播放线路</string>
+    <string name="anime_current_stream">当前线路：%1$s</string>
     <string name="anime_player_settings">播放设置</string>
     <string name="anime_playback_speed">播放倍速</string>
     <string name="anime_video_scale">画面比例</string>
