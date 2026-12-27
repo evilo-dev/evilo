@@ -242,11 +242,19 @@ internal fun PluginInteractionSheet(state: PluginInteractionScreenState, ownerLa
                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                     ) { Text(stringResource(Res.string.plan_cancel)) }
                     if (page == null && state.failure == PluginInteractionFailure.REQUEST)
-                        Button(onClick = onRetryOpen, enabled = enabled) { Text(stringResource(Res.string.source_retry)) }
+                        Button(
+                            onClick = onRetryOpen,
+                            enabled = enabled,
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) { Text(stringResource(Res.string.source_retry)) }
                     page?.actions?.forEach { action ->
-                        Button(enabled = enabled, onClick = {
-                            onSubmit(state.pageRevision, action.id, if (action.submitsValues) values else emptyMap())
-                        }) { Text(action.label.text()) }
+                        Button(
+                            enabled = enabled,
+                            onClick = {
+                                onSubmit(state.pageRevision, action.id, if (action.submitsValues) values else emptyMap())
+                            },
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) { Text(action.label.text()) }
                     }
                 }
             }
