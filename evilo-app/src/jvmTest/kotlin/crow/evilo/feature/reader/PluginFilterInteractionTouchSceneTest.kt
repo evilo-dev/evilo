@@ -50,6 +50,127 @@ import org.jetbrains.skia.EncodedImageFormat
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class PluginFilterInteractionTouchSceneTest {
     @Test
+    fun providerOnlySheetShowsProviderDynamicFieldsAndAppliesOptions() = runTest {
+        var applied: Pair<MediaCatalogSort, Map<String, PluginFilterValue>>? = null
+        val queries = mutableListOf<String>()
+        val loader = PluginFilterOptionLoader { query, _ ->
+            queries += query.fieldId
+            when (query.fieldId) {
+                "region" -> PluginFilterOptions(query.fieldId, listOf(
+                    PluginFilterOption("jp", PluginLabel("Japan")),
+                    PluginFilterOption("us", PluginLabel("United States")),
+                ))
+                else -> PluginFilterOptions(query.fieldId, listOf(
+                    PluginFilterOption("popular", PluginLabel("Popular")),
+                    PluginFilterOption("latest", PluginLabel("Latest")),
+                ))
+            }
+        }
+        val configuration = PluginConfiguration(
+            groups = listOf(
+                PluginFilterGroup(
+                    "provider", PluginLabel("Provider filters"),
+                    listOf(
+                        PluginFilterField(
+                            "region", PluginLabel("Region"),
+                            control = PluginFilterControl.CHOICE,
+                            dynamicOptions = true,
+                        ),
+                        PluginFilterField(
+                            "order", PluginLabel("Order"),
+                            control = PluginFilterControl.CHOICE,
+                            dynamicOptions = true,
+                        ),
+                        PluginFilterField(
+                            "local-note", PluginLabel("Local note"),
+                            scope = crow.evilo.plugin.api.PluginFilterScope.LOCAL,
+                            control = PluginFilterControl.TOGGLE,
+                        ),
+                    ),
+                ),
+                PluginFilterGroup(
+                    "local-group", PluginLabel("Local group"),
+                    listOf(
+                        PluginFilterField(
+                            "local-only", PluginLabel("Local only"),
+                            scope = crow.evilo.plugin.api.PluginFilterScope.LOCAL,
+                            control = PluginFilterControl.CHOICE,
+                            options = listOf(PluginFilterOption("hidden", PluginLabel("Hidden choice"))),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val scene = ImageComposeScene(360, 1000, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                PluginFilterSheet(
+                    configuration = configuration,
+                    committed = emptyMap(),
+                    sort = MediaCatalogSort.TITLE_ASCENDING,
+                    author = "Ignored author",
+                    keyword = "Ignored keyword",
+                    onApply = { sort, _, _, values -> applied = sort to values },
+                    onDismiss = {},
+                    providerOnly = true,
+                    onQueryOptions = loader,
+                )
+            }
+        }
+        try {
+            settle(scene, frames = 40)
+            assertTrue(nodes(scene).any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Source filters" } == true
+            }, "The source filter sheet must keep its provider-only title.")
+            assertTrue(nodes(scene).any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Region" } == true
+            }, "Dynamic provider fields must be rendered.")
+            assertTrue(nodes(scene).any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Order" } == true
+            }, "Every provider field must be rendered.")
+            listOf("Loaded works only", "Local group", "Local note", "Local only",
+                "Hidden choice", "Author", "Title or description", "Source order").forEach { hidden ->
+                assertTrue(nodes(scene).none { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == hidden } == true
+                }, "Provider-only source filters must not render local content: $hidden")
+            }
+            assertTrue(textFields(scene).isEmpty(), "Local author/keyword fields must stay hidden before options expand.")
+            capture(scene, "source-filter-provider-dynamic-360")
+
+            tap(scene, scene.nodeWithText("Show options").boundsInRoot.center)
+            settle(scene, frames = 60)
+            assertEquals(listOf("region"), queries, "Expanding Region must load its provider options once.")
+            assertTrue(nodes(scene).any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Japan" } == true
+            }, "Loaded region options must be visible.")
+            tap(scene, scene.nodeWithText("Japan").boundsInRoot.center)
+            settle(scene, frames = 12)
+
+            tap(scene, scene.nodeWithText("Show options").boundsInRoot.center)
+            settle(scene, frames = 60)
+            assertEquals("order", queries.last(), "Expanding Order must load its provider options.")
+            assertEquals(1, queries.count { it == "order" }, "Order must load once when expanded.")
+            assertTrue(nodes(scene).any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Popular" } == true
+            }, "Loaded order options must be visible.")
+            tap(scene, scene.nodeWithText("Popular").boundsInRoot.center)
+            settle(scene, frames = 12)
+            capture(scene, "source-filter-provider-selected-360")
+
+            tap(scene, sheetSceneTextButton(scene, "Apply").boundsInRoot.center)
+            settle(scene, frames = 40)
+            val result = applied ?: error("Apply must submit the provider filters.")
+            assertEquals(MediaCatalogSort.TITLE_ASCENDING, result.first,
+                "Provider-only filters must not overwrite the local sort.")
+            assertEquals(listOf("jp"), result.second["region"]?.choiceIds,
+                "The selected region must be submitted.")
+            assertEquals(listOf("popular"), result.second["order"]?.choiceIds,
+                "The selected order must be submitted.")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun pluginFilterSheetClearButtonsMeet48dpAndClearEachField() = runTest {
         var applied = 0
         var dismissed = 0
