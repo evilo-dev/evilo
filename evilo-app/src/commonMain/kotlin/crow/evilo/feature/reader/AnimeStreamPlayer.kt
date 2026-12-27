@@ -117,6 +117,46 @@ internal fun resolveAnimePlayerKeyAction(
     }
 }
 
+/** Shared top bar for platform video surfaces and the theatre fallback. */
+@Composable
+internal fun AnimeStreamTopBar(
+    title: String,
+    fullscreen: Boolean,
+    onBack: () -> Unit,
+    onSettings: () -> Unit,
+    onToggleFullscreen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
+            Icon(EviloIcons.Back, stringResource(Res.string.source_back), tint = Color.White)
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onSettings, modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
+            Icon(EviloIcons.Settings, stringResource(Res.string.anime_player_settings), tint = Color.White)
+        }
+        IconButton(onClick = onToggleFullscreen, modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
+            Icon(
+                imageVector = if (fullscreen) EviloIcons.FullscreenExit else EviloIcons.Fullscreen,
+                contentDescription = stringResource(
+                    if (fullscreen) Res.string.anime_fullscreen_exit else Res.string.anime_fullscreen_enter,
+                ),
+                tint = Color.White,
+            )
+        }
+    }
+}
+
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun AnimePlayerScreen(
@@ -384,41 +424,19 @@ internal fun AnimePlayerScreen(
             // When the platform renders a browser-native video surface above the canvas,
             // keep Back / Settings / Fullscreen in a dedicated top bar outside the video bounds.
             if (controller.inlineSupported && controller.usesNativeControls) {
-                Row(
+                AnimeStreamTopBar(
+                    title = chapter.title,
+                    fullscreen = fullscreen,
+                    onBack = handleBack,
+                    onSettings = { settingsSheetOpen = true },
+                    onToggleFullscreen = { fullscreen = !fullscreen },
                     modifier = Modifier
-                        .fillMaxWidth()
                         .background(Color.Black)
                         .then(
                             if (fullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                             else Modifier,
-                        )
-                        .padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = handleBack) {
-                        Icon(EviloIcons.Back, stringResource(Res.string.source_back), tint = Color.White)
-                    }
-                    Text(
-                        text = chapter.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = { settingsSheetOpen = true }) {
-                        Icon(EviloIcons.Settings, stringResource(Res.string.anime_player_settings), tint = Color.White)
-                    }
-                    IconButton(onClick = { fullscreen = !fullscreen }) {
-                        Icon(
-                            imageVector = if (fullscreen) EviloIcons.FullscreenExit else EviloIcons.Fullscreen,
-                            contentDescription = stringResource(
-                                if (fullscreen) Res.string.anime_fullscreen_exit else Res.string.anime_fullscreen_enter,
-                            ),
-                            tint = Color.White,
-                        )
-                    }
-                }
+                        ),
+                )
             }
 
             // Video Player Viewport
@@ -568,9 +586,13 @@ internal fun AnimePlayerScreen(
                             }
                         } else if (!renderedInline) {
                             // Minimal top bar over theatre fallback so user can always go back or open settings.
-                            Row(
+                            AnimeStreamTopBar(
+                                title = chapter.title,
+                                fullscreen = fullscreen,
+                                onBack = handleBack,
+                                onSettings = { settingsSheetOpen = true },
+                                onToggleFullscreen = { fullscreen = !fullscreen },
                                 modifier = Modifier
-                                    .fillMaxWidth()
                                     .align(Alignment.TopCenter)
                                     .background(
                                         Brush.verticalGradient(
@@ -580,34 +602,8 @@ internal fun AnimePlayerScreen(
                                     .then(
                                         if (fullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                                         else Modifier,
-                                    )
-                                    .padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                IconButton(onClick = handleBack) {
-                                    Icon(EviloIcons.Back, stringResource(Res.string.source_back), tint = Color.White)
-                                }
-                                Text(
-                                    text = chapter.title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                IconButton(onClick = { settingsSheetOpen = true }) {
-                                    Icon(EviloIcons.Settings, stringResource(Res.string.anime_player_settings), tint = Color.White)
-                                }
-                                IconButton(onClick = { fullscreen = !fullscreen }) {
-                                    Icon(
-                                        imageVector = if (fullscreen) EviloIcons.FullscreenExit else EviloIcons.Fullscreen,
-                                        contentDescription = stringResource(
-                                            if (fullscreen) Res.string.anime_fullscreen_exit else Res.string.anime_fullscreen_enter,
-                                        ),
-                                        tint = Color.White,
-                                    )
-                                }
-                            }
+                                    ),
+                            )
                         }
                     }
                 }
