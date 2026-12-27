@@ -32,6 +32,9 @@ import crow.evilo.model.MediaStream
 import crow.evilo.network.ktor.BoundedHttpTransport
 import crow.evilo.plugin.api.MediaSource
 import crow.evilo.plugin.api.PluginConfiguration
+import crow.evilo.plugin.api.PluginInteractionEntry
+import crow.evilo.plugin.api.PluginInteractionLocation
+import crow.evilo.plugin.api.PluginLabel
 import crow.evilo.plugin.api.PluginDescriptor
 import crow.evilo.plugin.api.PluginOperation
 import crow.evilo.plugin.api.PluginResult
@@ -217,6 +220,105 @@ class MediaDetailsChapterActionsSceneTest {
             node.config.getOrNull(SemanticsActions.OnClick) != null &&
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
         }
+
+    @Test
+    fun pluginActionAndSavedChapterRetryMeet48dpAndActOnce() = runTest {
+        val itemId = MediaId("demo.plugin", MediaKind.MANGA, "work-actions-state")
+        val item = MediaItem(itemId, "Action Manga", "https://example.invalid/work-actions-state")
+        val chapters = listOf(
+            MediaChapter(itemId, "ch-1", "First", "https://example.invalid/1"),
+        )
+        val pub = "a".repeat(64)
+        val workKey = MediaLibraryWorkKey("src", itemId, pub)
+        val work = MediaLibraryWorkSnapshot(workKey, "Action Manga", listOf("Hana Sato"))
+        val library = MemoryMediaLibraryStore()
+        val downloadStore = MemoryOfflineDownloadStore()
+        downloadStore.saveChapter(workKey, "Demo source", item, chapters[0], 0, null, emptyList(), null)
+        val transport = BoundedHttpTransport(HttpClient(MockEngine {
+            error("This scene must not request images or network.")
+        }) { followRedirects = false }, requestTimeoutMillis = 0)
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        val session = FakeSession(pub)
+        val sessionImages = images.sessionImages(session)
+        val downloadManager = OfflineDownloadManager(downloadStore, backgroundScope)
+        val toasts = EviloToastState()
+        val configuration = PluginConfiguration(
+            entries = listOf(PluginInteractionEntry("options", PluginLabel("Options"),
+                setOf(PluginInteractionLocation.WORK_DETAILS))),
+        )
+        var interactions = 0
+        var retries = 0
+        val state = MediaBrowserState(
+            kind = MediaKind.MANGA,
+            page = MediaBrowserPage.DETAILS,
+            selectedItem = item,
+            chapters = chapters,
+            chapterIndex = 0,
+            detailsLoaded = true,
+            savedChapterMissing = false,
+            savedChapterListIncomplete = true,
+        )
+        val scene = ImageComposeScene(360, 1000, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloToastState provides toasts) {
+                EviloTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        SharedTransitionLayout {
+                            MediaDetails(
+                                state = state,
+                                images = sessionImages,
+                                onChapter = {},
+                                pagePadding = 16.dp,
+                                onPluginDetails = null,
+                                onRetry = { retries++ },
+                                coverTransitions = this,
+                                shareCovers = false,
+                                configuration = configuration,
+                                onAccess = {},
+                                onAccessInteraction = { _, _ -> },
+                                onInteraction = { interactions++ },
+                                onResume = {},
+                                library = library,
+                                work = work,
+                                sourceName = "Demo source",
+                                downloadSession = session,
+                                downloadManager = downloadManager,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val pluginAction = sceneTextButton(scene, "Options")
+            val retry = sceneTextButton(scene, "Retry")
+            listOf("Options" to pluginAction, "Retry" to retry).forEach { (label, node) ->
+                val bounds = node.boundsInRoot
+                assertTrue(bounds.height >= 47.5f, "$label needs a 48dp touch target: $bounds")
+                assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "$label outside 360dp: $bounds")
+            }
+            assertTrue(
+                pluginAction.boundsInRoot.bottom <= retry.boundsInRoot.top + 0.5f ||
+                    retry.boundsInRoot.bottom <= pluginAction.boundsInRoot.top + 0.5f ||
+                    pluginAction.boundsInRoot.right <= retry.boundsInRoot.left + 0.5f ||
+                    retry.boundsInRoot.right <= pluginAction.boundsInRoot.left + 0.5f,
+                "Plugin action and Retry must not overlap: ${pluginAction.boundsInRoot} vs ${retry.boundsInRoot}",
+            )
+            capture(scene, "media-details-plugin-action-retry-360")
+            pluginAction.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(scene)
+            assertEquals(1, interactions, "Plugin action must fire once.")
+            sceneTextButton(scene, "Retry").config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(scene)
+            assertEquals(1, retries, "Saved chapter Retry must fire once.")
+        } finally {
+            scene.close()
+            downloadManager.close()
+            sessionImages.close()
+            images.close()
+            transport.close()
+        }
+    }
 
     private fun control(scene: ImageComposeScene, description: String): List<SemanticsNode> = controls(scene, description)
 

@@ -346,7 +346,11 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                 androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = pagePadding),
                     horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                     entries.forEach { entry ->
-                        OutlinedButton(onClick = { onInteraction(entry.id) }, enabled = active && !state.busy) {
+                        OutlinedButton(
+                            onClick = { onInteraction(entry.id) },
+                            enabled = active && !state.busy,
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) {
                             Text(entry.label.text())
                         }
                     }
@@ -363,7 +367,11 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                 Column(Modifier.padding(horizontal = pagePadding), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                     Text(stringResource(if (state.savedChapterMissing) Res.string.library_saved_chapter_missing
                         else Res.string.library_incomplete_chapters), style = MaterialTheme.typography.bodyMedium)
-                    if (state.savedChapterListIncomplete) OutlinedButton(onClick = onRetry, enabled = active && !state.busy) {
+                    if (state.savedChapterListIncomplete) OutlinedButton(
+                        onClick = onRetry,
+                        enabled = active && !state.busy,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
                         Text(stringResource(Res.string.source_retry))
                     }
                 }
