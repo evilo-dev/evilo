@@ -122,6 +122,54 @@ class MyUpdatesLayoutSceneTest {
         }
     }
 
+    @Test
+    fun failureRowRetryMeets48dpAndFiresOnce() = runTest {
+        val store = MemoryMediaLibraryStore()
+        var retries = 0
+        val refresh = MyUpdatesPresentation(
+            running = false,
+            newChapterCount = 0,
+            failureCount = 3,
+            failures = listOf(
+                MyUpdateFailure(
+                    label = "Work 0",
+                    message = "Failed 0",
+                    actionLabel = "Retry Work 0",
+                    onAction = { retries++ },
+                ),
+                MyUpdateFailure("Work 1", "Failed 1"),
+                MyUpdateFailure("Work 2", "Failed 2"),
+            ),
+        )
+        val scene = ImageComposeScene(360, 900, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                MyLibraryScreen(
+                    section = MyLibrarySection.UPDATES,
+                    kind = MediaKind.MANGA,
+                    library = store,
+                    onOpen = { _, _ -> },
+                    refresh = refresh,
+                    onRefresh = {},
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        try {
+            settle(scene)
+            val retry = toggleNode(scene, "Retry Work 0")
+            val bounds = retry.boundsInRoot
+            assertTrue(bounds.height >= 47.5f, "Failure retry needs a 48dp touch target: $bounds")
+            assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "Failure retry outside 360dp: $bounds")
+            assertTrue(bounds.top >= -0.5f && bounds.bottom <= 900.5f, "Failure retry clipped: $bounds")
+            capture(scene, "updates-failure-retry-360")
+            retry.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(scene)
+            assertEquals(1, retries)
+        } finally {
+            scene.close()
+        }
+    }
+
     private fun toggleNode(scene: ImageComposeScene, label: String): SemanticsNode =
         nodes(scene).single { node ->
             node.config.getOrNull(SemanticsActions.OnClick) != null &&

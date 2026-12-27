@@ -805,7 +805,14 @@ private fun MyUpdateFailureRow(failure: MyUpdateFailure, enabled: Boolean) {
             Text(failure.message, style = MaterialTheme.typography.bodyMedium, color = color)
             val action = failure.onAction
             val actionLabel = failure.actionLabel
-            if (action != null && !actionLabel.isNullOrBlank()) OutlinedButton(onClick = action, enabled = enabled) { Text(actionLabel) }
+            if (action != null && !actionLabel.isNullOrBlank()) OutlinedButton(
+                onClick = action,
+                enabled = enabled,
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+            ) {
+                Icon(EviloIcons.Refresh, null, Modifier.size(EviloLayout.InlineIconSize))
+                Text(actionLabel, Modifier.padding(start = EviloSpacing.Small))
+            }
         }
     }
 }

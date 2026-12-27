@@ -457,7 +457,7 @@ only the currently loaded prefix. Updates checks favorited works of the current
 type via pull-to-refresh (`PullToRefreshBox`), displaying progress, summary, and
 expandable failures inside an animated `MyUpdatesStatusBanner` rather than a
 stranded top-left button in the list body; discovered updates are grouped by
-day, and empty states embed a centered tonal refresh action. History, Favorites,
+day, and empty states embed a centered tonal refresh action. Expanded update failures expose a 48dp outlined retry pill with a Refresh icon. History, Favorites,
 Chapters, and Updates empty-filter Clear actions are 48dp outlined pills with a Close icon;
 an empty category uses a 48dp outlined Show all pill with a folder icon, and the Updates
 empty refresh action keeps its 48dp minimum touch target. Favorites switches
