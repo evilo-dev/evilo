@@ -101,7 +101,7 @@ class PluginFilterInteractionTouchSceneTest {
                 ),
             ),
         )
-        val scene = ImageComposeScene(360, 1000, coroutineContext = backgroundScope.coroutineContext) {
+        val scene = ImageComposeScene(360, 1200, coroutineContext = backgroundScope.coroutineContext) {
             EviloTheme(darkTheme = false) {
                 PluginFilterSheet(
                     configuration = configuration,
@@ -117,7 +117,7 @@ class PluginFilterInteractionTouchSceneTest {
             }
         }
         try {
-            settle(scene, frames = 40)
+            settle(scene, frames = 60)
             assertTrue(nodes(scene).any { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Source filters" } == true
             }, "The source filter sheet must keep its provider-only title.")
@@ -133,25 +133,25 @@ class PluginFilterInteractionTouchSceneTest {
                     node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == hidden } == true
                 }, "Provider-only source filters must not render local content: $hidden")
             }
-            assertTrue(textFields(scene).isEmpty(), "Local author/keyword fields must stay hidden before options expand.")
-            capture(scene, "source-filter-provider-dynamic-360")
-
-            tap(scene, scene.nodeWithText("Show options").boundsInRoot.center)
-            settle(scene, frames = 60)
-            assertEquals(listOf("region"), queries, "Expanding Region must load its provider options once.")
+            assertEquals(2, textFields(scene).size,
+                "Only the auto-expanded provider option search fields should be present.")
+            assertEquals(setOf("region", "order"), queries.toSet(),
+                "Independent provider dynamic fields must auto-load their options.")
+            assertEquals(1, queries.count { it == "region" }, "Region options must load once on open.")
+            assertEquals(1, queries.count { it == "order" }, "Order options must load once on open.")
             assertTrue(nodes(scene).any { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Japan" } == true
-            }, "Loaded region options must be visible.")
-            tap(scene, scene.nodeWithText("Japan").boundsInRoot.center)
-            settle(scene, frames = 12)
-
-            tap(scene, scene.nodeWithText("Show options").boundsInRoot.center)
-            settle(scene, frames = 60)
-            assertEquals("order", queries.last(), "Expanding Order must load its provider options.")
-            assertEquals(1, queries.count { it == "order" }, "Order must load once when expanded.")
+            }, "Loaded region options must be visible on open.")
             assertTrue(nodes(scene).any { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Popular" } == true
-            }, "Loaded order options must be visible.")
+            }, "Loaded order options must be visible on open.")
+            assertTrue(nodes(scene).none { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Show options" } == true
+            }, "Auto-expanded provider dynamic fields must not ask for an extra tap.")
+            capture(scene, "source-filter-provider-dynamic-360")
+
+            tap(scene, scene.nodeWithText("Japan").boundsInRoot.center)
+            settle(scene, frames = 12)
             tap(scene, scene.nodeWithText("Popular").boundsInRoot.center)
             settle(scene, frames = 12)
             capture(scene, "source-filter-provider-selected-360")

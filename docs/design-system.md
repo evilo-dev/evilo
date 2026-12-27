@@ -630,8 +630,9 @@ that fit without overflow stay non-clickable.
   loaded count. The card uses the grid's horizontal page padding, remains centered when
   capped at 480dp, and sits 12dp above the bottom of the content area. Search and supported
   source filters sit on the right. Opening source filters shows only provider-scoped fields
-  declared for the current surface, including dynamic option fields whose loader remains
-  attached after surface projection. A draggable rounded edge scrollbar (without tick marks) tracks
+  declared for the current surface; independent dynamic option fields auto-expand and
+  load when the sheet opens, while dependent fields wait until their inputs are set.
+  Dynamic option loaders remain attached after surface projection. A draggable rounded edge scrollbar (without tick marks) tracks
   and scrubs the scroll position across manga, novel, anime, and film/TV catalogs. No unconditional local-filter action is shown. Scrolling toward later
   works hides the card; reverse scrolling or reaching the top restores it. Double-tapping the position
   alternates between the top and a retained item/offset; long press explains this.

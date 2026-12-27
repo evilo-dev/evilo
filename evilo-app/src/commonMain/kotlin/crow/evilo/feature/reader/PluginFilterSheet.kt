@@ -89,8 +89,8 @@ private fun optionDraft(configuration: PluginConfiguration, fieldId: String, act
 @Composable
 private fun DynamicPluginFilterChoices(field: PluginFilterField, selected: List<String>, draft: Map<String, PluginFilterValue>?,
     enabled: Boolean, loader: PluginFilterOptionLoader, onSelection: (List<String>) -> Unit,
-    onResult: (Map<String, PluginFilterValue>, PluginFilterOptions) -> Unit) {
-    var expanded by remember { mutableStateOf(selected.isNotEmpty()) }
+    onResult: (Map<String, PluginFilterValue>, PluginFilterOptions) -> Unit, initiallyExpanded: Boolean = false) {
+    var expanded by remember { mutableStateOf(selected.isNotEmpty() || initiallyExpanded) }
     var term by remember { mutableStateOf("") }
     var attempt by remember { mutableStateOf(0) }
     val loadingOptions = enabled && (expanded || selected.isNotEmpty()) && draft != null
@@ -426,7 +426,8 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
                                                     changeField(field.id, PluginFilterValue(choiceIds = remaining).takeIf { remaining.isNotEmpty() })
                                                 }
                                             }
-                                        })
+                                        },
+                                        initiallyExpanded = providerOnly && field.optionDependencyIds().isEmpty())
                                 }
                             } else when (field.control) {
                                 PluginFilterControl.CHOICE -> FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
