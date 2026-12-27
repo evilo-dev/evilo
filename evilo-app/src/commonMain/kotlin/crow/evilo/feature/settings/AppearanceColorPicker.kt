@@ -171,7 +171,8 @@ internal fun AppearanceCustomColorsEditor(
             }
         }
         Button(
-            modifier = Modifier.fillMaxWidth().onGloballyPositioned { origin = it.boundsInRoot().center },
+            modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget)
+                .onGloballyPositioned { origin = it.boundsInRoot().center },
             onClick = { onApply(origin) },
             enabled = enabled && canApply,
         ) {

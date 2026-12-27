@@ -119,6 +119,10 @@ class AppearanceColorPickerSceneTest {
             settle(scene)
             val edit = textAction(scene, "Edit colors")
             val apply = textAction(scene, "Apply custom colors")
+            val applyBounds = apply.boundsInRoot
+            assertTrue(applyBounds.height >= 47.5f, "Apply custom colors needs a 48dp touch target: $applyBounds")
+            assertTrue(applyBounds.left >= -0.5f && applyBounds.right <= 360.5f,
+                "Apply custom colors outside 360dp: $applyBounds")
             val editBounds = edit.boundsInRoot
             assertTrue(editBounds.height >= 47.5f, "Edit colors needs a 48dp touch target: $editBounds")
             assertTrue(editBounds.left >= -0.5f && editBounds.right <= 360.5f, "Edit colors outside 360dp: $editBounds")
