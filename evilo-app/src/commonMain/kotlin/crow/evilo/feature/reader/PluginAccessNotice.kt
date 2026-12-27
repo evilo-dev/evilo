@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +28,7 @@ import crow.evilo.plugin.api.PluginAccessActionKind
 import crow.evilo.plugin.api.PluginAccessStatus
 import crow.evilo.plugin.api.PluginConfiguration
 import crow.evilo.plugin.api.PluginInteractionLocation
+import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
@@ -72,11 +74,24 @@ internal fun PluginAccessNotice(state: MediaBrowserState, configuration: PluginC
                         PluginAccessStatus.UNSUPPORTED -> Res.string.plan_access_unsupported
                         PluginAccessStatus.READY -> Res.string.plan_access_ready
                     }), style = MaterialTheme.typography.bodySmall)
-                    if (access.status != PluginAccessStatus.UNSUPPORTED) FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                        entry?.let { action -> TextButton(onClick = { onInteraction(action.id, access.requirementId) }, enabled = enabled) {
-                            Text(action.label.text())
-                        } }
-                        if (legacy != null) TextButton(onClick = onAccess, enabled = enabled) { Text(legacy.label.text()) }
+                    if (access.status != PluginAccessStatus.UNSUPPORTED) FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+                    ) {
+                        entry?.let { action ->
+                            TextButton(
+                                onClick = { onInteraction(action.id, access.requirementId) },
+                                enabled = enabled,
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                            ) {
+                                Text(action.label.text())
+                            }
+                        }
+                        if (legacy != null) TextButton(
+                            onClick = onAccess,
+                            enabled = enabled,
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) { Text(legacy.label.text()) }
                     }
                 }
             }
