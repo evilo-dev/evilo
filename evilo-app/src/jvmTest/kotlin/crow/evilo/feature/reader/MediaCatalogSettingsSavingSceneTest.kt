@@ -275,6 +275,8 @@ class MediaCatalogSettingsSavingSceneTest {
                 "List mode must keep the grid-only column control hidden.")
             assertTrue(fixture.control(fixture.onCoverLabel)
                 .config.getOrNull(SemanticsProperties.Selected) == true)
+            assertTrue(fixture.hasText(fixture.cardTitleHintLabel),
+                "List layout must explain the on-cover author behavior.")
             fixture.data.gate = WriteGate()
             tap(fixture.scene, bringIntoView(fixture) { fixture.control(fixture.belowLabel) })
             settle(fixture.scene)
@@ -359,6 +361,8 @@ class MediaCatalogSettingsSavingSceneTest {
         var threeColumnsLabel = ""
         var onCoverLabel = ""
         var belowLabel = ""
+        var cardTitleLabel = ""
+        var cardTitleHintLabel = ""
         var retryLabel = ""
         var coverlessLabel = ""
         val scene = ImageComposeScene(width, 960, coroutineContext = scope.backgroundScope.coroutineContext) {
@@ -371,7 +375,9 @@ class MediaCatalogSettingsSavingSceneTest {
             val noCover = stringResource(Res.string.catalog_display_coverless_note)
             val onCover = stringResource(Res.string.catalog_display_card_title_on_cover)
             val below = stringResource(Res.string.catalog_display_card_title_below)
-            SideEffect { gridLabel = grid; listLabel = list; compactLabel = compact; threeColumnsLabel = columns; retryLabel = retry; coverlessLabel = noCover; onCoverLabel = onCover; belowLabel = below }
+            val cardTitle = stringResource(Res.string.catalog_display_card_title)
+            val cardTitleHint = stringResource(Res.string.catalog_display_card_title_hint)
+            SideEffect { gridLabel = grid; listLabel = list; compactLabel = compact; threeColumnsLabel = columns; retryLabel = retry; coverlessLabel = noCover; onCoverLabel = onCover; belowLabel = below; cardTitleLabel = cardTitle; cardTitleHintLabel = cardTitleHint }
             CompositionLocalProvider(LocalEviloToastState provides toasts,
                 LocalDensity provides Density(1f, fontScale)) {
                 EviloTheme(darkTheme = dark) {

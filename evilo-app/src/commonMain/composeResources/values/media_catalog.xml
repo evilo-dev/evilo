@@ -38,6 +38,7 @@
     <string name="media_detail_chapters">Chapters</string>
     <string name="media_detail_episodes">Episodes</string>
     <string name="catalog_display_card_title">Card title</string>
+    <string name="catalog_display_card_title_hint">Card title: on cover hides authors; below shows them in grid and list.</string>
     <string name="catalog_display_card_title_on_cover">On cover</string>
     <string name="catalog_display_card_title_below">Below cover</string>
 </resources>

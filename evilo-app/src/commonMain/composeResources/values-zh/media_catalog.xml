@@ -38,6 +38,7 @@
     <string name="media_detail_chapters">章节</string>
     <string name="media_detail_episodes">剧集</string>
     <string name="catalog_display_card_title">卡片标题</string>
+    <string name="catalog_display_card_title_hint">卡片标题：覆盖在封面上时隐藏作者；封面下方时显示作者，网格与列表一致。</string>
     <string name="catalog_display_card_title_on_cover">覆盖在封面上</string>
     <string name="catalog_display_card_title_below">封面下方</string>
 </resources>

@@ -136,6 +136,8 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                             Column(Modifier.fillMaxWidth()) {
                                 HorizontalDivider(Modifier.padding(horizontal = EviloSpacing.Large), color = MaterialTheme.colorScheme.outlineVariant)
                                 CatalogSettingsChoices {
+                                    Text(stringResource(Res.string.catalog_display_card_title_hint), style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     EviloSingleChoice(
                                         title = stringResource(Res.string.catalog_display_card_title),
                                         current = settings.cardTitleLayout,
