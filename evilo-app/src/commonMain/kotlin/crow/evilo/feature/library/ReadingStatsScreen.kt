@@ -445,7 +445,7 @@ internal fun ReadingStatsScreen(
                                 },
                                 enabled = enabled && !clearing,
                                 contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
-                                modifier = Modifier.heightIn(min = 40.dp),
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                             ) {
                                 Text(copySummaryLabel, style = MaterialTheme.typography.labelMedium)
                             }
@@ -457,7 +457,7 @@ internal fun ReadingStatsScreen(
                                     contentColor = colors.onErrorContainer,
                                 ),
                                 contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
-                                modifier = Modifier.heightIn(min = 40.dp),
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                             ) {
                                 Icon(EviloIcons.Delete, null, Modifier.size(16.dp))
                                 Text(

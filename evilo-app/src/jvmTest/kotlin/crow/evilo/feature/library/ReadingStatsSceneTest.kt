@@ -286,7 +286,24 @@ class ReadingStatsSceneTest {
             try {
                 renderSignature(scene)
                 val trigger = clearItems(scene).single()
-                assertTrue(trigger.boundsInRoot.height >= 39f && trigger.boundsInRoot.height <= 49f)
+                assertTrue(trigger.boundsInRoot.height >= 47.5f,
+                    "Clear statistics needs a 48dp touch target: ${trigger.boundsInRoot}")
+                assertTrue(trigger.boundsInRoot.left >= -0.5f && trigger.boundsInRoot.right <= width + 0.5f)
+                val copy = allNodes(scene).single { node ->
+                    node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Copy summary" } == true
+                }
+                assertTrue(copy.boundsInRoot.height >= 47.5f,
+                    "Copy summary needs a 48dp touch target: ${copy.boundsInRoot}")
+                assertTrue(copy.boundsInRoot.left >= -0.5f && copy.boundsInRoot.right <= width + 0.5f)
+                val copyBounds = copy.boundsInRoot
+                assertTrue(
+                    copyBounds.right <= trigger.boundsInRoot.left + 0.5f ||
+                        trigger.boundsInRoot.right <= copyBounds.left + 0.5f ||
+                        copyBounds.bottom <= trigger.boundsInRoot.top + 0.5f ||
+                        trigger.boundsInRoot.bottom <= copyBounds.top + 0.5f,
+                    "Copy summary and Clear statistics must not overlap: $copyBounds vs ${trigger.boundsInRoot}",
+                )
                 capture(scene, "stats-clear-action-$width-$dark")
                 val triggerBounds = trigger.boundsInRoot
                 tap(scene, trigger.boundsInRoot.center)
