@@ -79,6 +79,7 @@ import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloToastState
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -99,7 +100,14 @@ internal fun ReadingStatsScreen(
     todayProvider: () -> String = { Clock.System.now().toEpochMilliseconds().libraryDay() },
 ) {
     val stats by remember(library) { library.readingStats(90) }.collectAsState(emptyList())
-    val today = remember(stats) { todayProvider() }
+    var today by remember { mutableStateOf(todayProvider()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            val latest = todayProvider()
+            if (latest != today) today = latest
+        }
+    }
     var recentDayCount by rememberSaveable { mutableStateOf(14) }
     val summary = remember(stats, today, recentDayCount) { summarizeReadingStats(stats, today, recentDayCount = recentDayCount) }
     val scope = rememberCoroutineScope()

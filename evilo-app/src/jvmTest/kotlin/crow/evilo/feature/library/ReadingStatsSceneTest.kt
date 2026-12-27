@@ -1,6 +1,9 @@
 package crow.evilo.feature.library
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
@@ -388,6 +391,37 @@ class ReadingStatsSceneTest {
                 oldest.boundsInRoot.width >= 47.5f,
                 "Scrolling should reveal the oldest day: ${oldest.boundsInRoot}")
             capture(scene, "stats-day-bars-48-360-30")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun todayRefreshesAfterMidnightWhileScreenStaysOpen() = runTest {
+        val store = populatedStatsStore()
+        var currentDay by mutableStateOf("2026-12-25")
+        val scene = ImageComposeScene(360, 1200, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloToastState provides EviloToastState()) {
+                EviloTheme(darkTheme = false) {
+                    ReadingStatsScreen(library = store, todayProvider = { currentDay })
+                }
+            }
+        }
+        try {
+            renderSignature(scene)
+            val before = assertNotNull(findDayBar(scene, "2026-12-25"))
+            assertTrue(before.config.getOrNull(SemanticsProperties.ContentDescription)
+                ?.any { it.contains("(Today)") } == true, "Initial today bar should be marked today.")
+
+            currentDay = "2026-12-26"
+            advanceTimeBy(61_000)
+            renderSignature(scene)
+            val after = assertNotNull(findDayBar(scene, "2026-12-26"),
+                "The chart should advance to the new day after midnight.")
+            assertTrue(after.config.getOrNull(SemanticsProperties.ContentDescription)
+                ?.any { it.contains("(Today)") } == true, "New day bar should be marked today.")
+            assertTrue(findDayBar(scene, "2026-12-25")?.config?.getOrNull(SemanticsProperties.ContentDescription)
+                ?.any { it.contains("(Today)") } != true, "Previous day should no longer be marked today.")
         } finally {
             scene.close()
         }
