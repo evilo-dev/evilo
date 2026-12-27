@@ -108,9 +108,26 @@ class PluginSourceTouchSceneTest {
                 "View source copy must stay inside 360dp: $bounds")
             capture(scene, "plugin-source-copy-360")
 
+            val useDefault = scene.textButton("Use as default")
+            val defaultBounds = useDefault.boundsInRoot
+            assertTrue(defaultBounds.height >= 47.5f, "Use as default needs a 48dp touch target: $defaultBounds")
+            assertTrue(defaultBounds.left >= -0.5f && defaultBounds.right <= 360.5f, "Use as default outside 360dp: $defaultBounds")
+            assertTrue(
+                useDefault.boundsInRoot.right <= view.boundsInRoot.left + 0.5f ||
+                    view.boundsInRoot.right <= useDefault.boundsInRoot.left + 0.5f ||
+                    useDefault.boundsInRoot.bottom <= view.boundsInRoot.top + 0.5f ||
+                    view.boundsInRoot.bottom <= useDefault.boundsInRoot.top + 0.5f,
+                "Use as default must not overlap View this source copy: ${useDefault.boundsInRoot} vs $view.boundsInRoot",
+            )
+            tap(scene, defaultBounds.center)
+            settle(scene)
+            assertEquals(listOf<PluginHomeIntent>(PluginHomeIntent.SelectPreferredInstallation(entry.key)),
+                dispatched.take(1), "Use as default must dispatch SelectPreferredInstallation once.")
+
             tap(scene, bounds.center)
             settle(scene)
-            assertEquals(listOf<PluginHomeIntent>(PluginHomeIntent.ManagePlugin(entry.key)), dispatched)
+            assertEquals(listOf(PluginHomeIntent.ManagePlugin(entry.key)), dispatched.drop(1),
+                "View this source copy must dispatch ManagePlugin once.")
         } finally {
             scene.close()
         }
@@ -156,6 +173,12 @@ class PluginSourceTouchSceneTest {
             scene.close()
         }
     }
+
+    private fun ImageComposeScene.textButton(label: String): SemanticsNode =
+        nodes(this).single { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+        }
 
     private fun textField(scene: ImageComposeScene): SemanticsNode =
         nodes(scene).first { it.config.getOrNull(SemanticsActions.SetText) != null }

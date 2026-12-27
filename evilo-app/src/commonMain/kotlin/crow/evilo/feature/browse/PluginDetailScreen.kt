@@ -401,7 +401,8 @@ internal fun PluginSourceCopy(state: PluginHomeState, entry: PluginEntry, dispat
         SelectionContainer { PluginMetadata(state.catalog.subscriptions.firstOrNull { it.id == entry.sourceId }?.url ?: installed?.sourceUrl.orEmpty()) }
         pluginBlockLabel(entry.openBlock)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         if (installed != null && !preferred) OutlinedButton(onClick = { dispatch(PluginHomeIntent.SelectPreferredInstallation(entry.key)) },
-            enabled = state.canMutate && copyCanOpen(state, entry), modifier = Modifier.fillMaxWidth()) {
+            enabled = state.canMutate && copyCanOpen(state, entry), modifier = Modifier.fillMaxWidth()
+                .heightIn(min = EviloLayout.MinimumTouchTarget)) {
             Icon(EviloIcons.Check, null, Modifier.padding(end = EviloSpacing.Small).size(EviloLayout.InlineIconSize))
             Text(stringResource(Res.string.plugin_use_source))
         }
@@ -435,8 +436,11 @@ internal fun ChoosePluginSourceScreen(state: PluginHomeState, id: String, images
                         }
                         PluginMetadata(stringResource(Res.string.plugin_installed_version, checkNotNull(copy.installation).release.version))
                         PluginSourceCopy(state, copy, dispatch)
-                        if (preferredInstallationKey(state.catalog, id) == copy.key) Button(onClick = { dispatch(PluginHomeIntent.SelectPreferredInstallation(copy.key)) },
-                            modifier = Modifier.fillMaxWidth(), enabled = state.canMutate && copyCanOpen(state, copy)) { Text(stringResource(Res.string.plugin_use_source)) }
+                        if (preferredInstallationKey(state.catalog, id) == copy.key) Button(
+                            onClick = { dispatch(PluginHomeIntent.SelectPreferredInstallation(copy.key)) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget),
+                            enabled = state.canMutate && copyCanOpen(state, copy),
+                        ) { Text(stringResource(Res.string.plugin_use_source)) }
                     }
                 }
             }
