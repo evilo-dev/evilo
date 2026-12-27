@@ -148,16 +148,18 @@ internal fun ReaderImageActionsSheet(images: SessionImages, request: ImageReques
                 horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
             ) {
-                if (service.capabilities.save) OutlinedButton(onClick = { export(ImageExportAction.SAVE) }, enabled = enabled) {
-                    Icon(EviloIcons.Save, null)
-                    Spacer(Modifier.width(EviloSpacing.Small))
-                    Text(stringResource(if (prepared == null) Res.string.image_actions_prepare_save else Res.string.image_actions_save))
-                }
-                if (service.capabilities.share) OutlinedButton(onClick = { export(ImageExportAction.SHARE) }, enabled = enabled) {
-                    Icon(EviloIcons.Share, null)
-                    Spacer(Modifier.width(EviloSpacing.Small))
-                    Text(stringResource(if (prepared == null) Res.string.image_actions_prepare_share else Res.string.image_actions_share))
-                }
+                if (service.capabilities.save) ReaderImageExportActionButton(
+                    icon = EviloIcons.Save,
+                    label = stringResource(if (prepared == null) Res.string.image_actions_prepare_save else Res.string.image_actions_save),
+                    enabled = enabled,
+                    onClick = { export(ImageExportAction.SAVE) },
+                )
+                if (service.capabilities.share) ReaderImageExportActionButton(
+                    icon = EviloIcons.Share,
+                    label = stringResource(if (prepared == null) Res.string.image_actions_prepare_share else Res.string.image_actions_share),
+                    enabled = enabled,
+                    onClick = { export(ImageExportAction.SHARE) },
+                )
             }
             if (!service.capabilities.share) Text(stringResource(Res.string.image_actions_share_unavailable), style = MaterialTheme.typography.bodySmall)
             ReaderImageSecondaryActions(
@@ -170,6 +172,24 @@ internal fun ReaderImageActionsSheet(images: SessionImages, request: ImageReques
     }
     }
     if (info) ReaderImageInfoDialog(images, request, pageNumber, chapterTitle, onDismiss = { info = false })
+}
+
+@Composable
+internal fun ReaderImageExportActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+    ) {
+        Icon(icon, null)
+        Spacer(Modifier.width(EviloSpacing.Small))
+        Text(label)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

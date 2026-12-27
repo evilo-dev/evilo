@@ -425,8 +425,8 @@ Dismiss/back, outside tap, close, and actions share the busy/disabled gating.
   actions. The full-width gradients fade on the same transition. Fullscreen preview reuses
   the decoded cover while the Fit image loads; opening and closing animate between the cover
   and preview bounds, with any preview zoom easing out during the return. Original-byte
-  Save/Share remain explicit supported actions, never automatic exports. Narrow windows keep
-  one plugin/settings column.
+  Save/Share remain explicit supported actions with 48dp outlined buttons, never automatic
+  exports. Narrow windows keep one plugin/settings column.
 - Long metadata and button groups wrap. Works metadata reserves a two-line title
   slot and one-line author slot; actual single-line text is vertically centered.
   Setting entrances use concise single-line 13.5sp subtitles with ellipsis rather
