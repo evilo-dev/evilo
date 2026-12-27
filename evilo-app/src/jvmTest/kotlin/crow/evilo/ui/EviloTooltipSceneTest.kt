@@ -15,6 +15,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import java.io.File
+import org.jetbrains.skia.EncodedImageFormat
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -68,7 +70,7 @@ class EviloTooltipSceneTest {
         var visible by mutableStateOf(true)
         var copies = 0
         var dismissals = 0
-        val scene = ImageComposeScene(400, 300, coroutineContext = backgroundScope.coroutineContext) {
+        val scene = ImageComposeScene(360, 300, coroutineContext = backgroundScope.coroutineContext) {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 MaterialTheme {
                     EviloFullTextTooltip(
@@ -91,6 +93,12 @@ class EviloTooltipSceneTest {
             repeat(6) { frame(scene) }
             val copyButton = findButton(scene, "Copy")
             assertNotNull(copyButton, "Non-held copyable tooltip should expose its Copy action.")
+            assertTrue(copyButton.boundsInRoot.height >= 47.5f,
+                "Tooltip Copy needs a 48dp touch target: ${copyButton.boundsInRoot}")
+            assertTrue(copyButton.boundsInRoot.left >= -0.5f && copyButton.boundsInRoot.right <= 360.5f &&
+                copyButton.boundsInRoot.bottom <= 300.5f,
+                "Tooltip Copy must stay inside the 360dp viewport: ${copyButton.boundsInRoot}")
+            capture(scene, "evilo-tooltip-copy-360")
             copyButton.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             frame(scene)
             assertEquals(1, copies)
@@ -132,6 +140,16 @@ class EviloTooltipSceneTest {
         return nodes.firstOrNull { node ->
             node.config.getOrNull(SemanticsActions.OnClick) != null &&
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+        }
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
         }
     }
 

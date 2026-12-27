@@ -464,7 +464,10 @@ internal fun EviloFullTextTooltip(
                             textAlign = TextAlign.Center)
                     }
                     if (showCopy) {
-                        TextButton(onClick = { latestCopy?.invoke(); latestDismiss() }) {
+                        TextButton(
+                            onClick = { latestCopy?.invoke(); latestDismiss() },
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) {
                             Text(copyLabel)
                         }
                     }
