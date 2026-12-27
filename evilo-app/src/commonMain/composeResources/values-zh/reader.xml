@@ -1,6 +1,8 @@
 <resources>
     <string name="reader_settings">阅读设置</string>
     <string name="reader_show_controls">显示阅读控制栏</string>
+    <string name="reader_toggle_controls">显示或隐藏阅读控制栏</string>
+    <string name="reader_image_actions">打开页面操作</string>
     <string name="reader_settings_scope">应用于本设备的阅读页面，不保存阅读进度。</string>
     <string name="reader_settings_storage_error">无法加载或保存阅读设置。请重新加载后再修改。</string>
     <string name="reader_group_reading">阅读</string>

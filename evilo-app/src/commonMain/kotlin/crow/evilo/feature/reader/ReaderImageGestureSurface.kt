@@ -26,8 +26,17 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
+import crow.evilo.app.resources.Res
+import crow.evilo.app.resources.reader_image_actions
+import crow.evilo.app.resources.reader_toggle_controls
 import crow.evilo.ui.EviloMotion
+import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -71,7 +80,21 @@ internal fun lerpReaderZoomState(
 internal fun ReaderImageGestureSurface(identity: Any, enabled: Boolean, modifier: Modifier = Modifier,
     onTap: () -> Unit, onLongPress: () -> Unit, onZoomed: (Boolean) -> Unit = {},
     content: @Composable BoxScope.() -> Unit) {
-    ReaderImageGestures(identity, enabled, modifier, onTap, onLongPress, onZoomed, resetWhenDisabled = true) { zoom ->
+    val latestEnabled by rememberUpdatedState(enabled)
+    val latestTap by rememberUpdatedState(onTap)
+    val latestLongPress by rememberUpdatedState(onLongPress)
+    val toggleLabel = stringResource(Res.string.reader_toggle_controls)
+    val actionsLabel = stringResource(Res.string.reader_image_actions)
+    val gestureModifier = modifier.semantics {
+        if (!enabled) disabled()
+        onClick(label = toggleLabel) {
+            if (latestEnabled) { latestTap(); true } else false
+        }
+        customActions = listOf(CustomAccessibilityAction(actionsLabel) {
+            if (latestEnabled) { latestLongPress(); true } else false
+        })
+    }
+    ReaderImageGestures(identity, enabled, gestureModifier, onTap, onLongPress, onZoomed, resetWhenDisabled = true) { zoom ->
         Box(Modifier.graphicsLayer {
             val current = zoom.value
             scaleX = current.scale; scaleY = current.scale
