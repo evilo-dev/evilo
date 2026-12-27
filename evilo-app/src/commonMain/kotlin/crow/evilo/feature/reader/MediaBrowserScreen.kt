@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -757,7 +758,7 @@ internal fun MediaBrowserBar(state: MediaBrowserState, saved: MediaLibraryLaunch
 }
 
 @Composable
-private fun SavedWorkUnavailable(work: MediaLibraryWorkSnapshot, issue: LibraryIssue?, onRetry: () -> Unit,
+internal fun SavedWorkUnavailable(work: MediaLibraryWorkSnapshot, issue: LibraryIssue?, onRetry: () -> Unit,
     onRecovery: (LibraryIssue) -> Unit, modifier: Modifier, pagePadding: Dp) {
     val active = LocalEviloPageActive.current
     Box(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(pagePadding), contentAlignment = Alignment.Center) {
@@ -766,14 +767,18 @@ private fun SavedWorkUnavailable(work: MediaLibraryWorkSnapshot, issue: LibraryI
             val retry = issue.reason in setOf(LibraryFailure.REQUEST_FAILED, LibraryFailure.SOURCE_CHANGED, LibraryFailure.STORAGE_FAILED)
             if (retry) OutlinedButton(onClick = onRetry, enabled = active) { Text(stringResource(Res.string.source_retry)) }
             libraryRecoveryLabel(issue)?.let { label ->
-                TextButton(onClick = { onRecovery(issue) }, enabled = active) { Text(label) }
+                TextButton(
+                    onClick = { onRecovery(issue) },
+                    enabled = active,
+                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                ) { Text(label) }
             }
         }
     }
 }
 
 @Composable
-private fun PendingPluginCatalog(loading: Boolean, error: String?, kind: MediaKind, pagePadding: Dp,
+internal fun PendingPluginCatalog(loading: Boolean, error: String?, kind: MediaKind, pagePadding: Dp,
     onRetry: () -> Unit, onPluginDetails: (() -> Unit)?, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(horizontal = pagePadding)) {
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
@@ -781,7 +786,12 @@ private fun PendingPluginCatalog(loading: Boolean, error: String?, kind: MediaKi
             else Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 MediaLoadFailure(MediaBrowserState(kind,
                     error = error ?: stringResource(Res.string.plugin_session_closed)), onRetry)
-                onPluginDetails?.let { details -> TextButton(onClick = details) { Text(stringResource(Res.string.plugin_details)) } }
+                onPluginDetails?.let { details ->
+                    TextButton(
+                        onClick = details,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) { Text(stringResource(Res.string.plugin_details)) }
+                }
             }
         }
     }
