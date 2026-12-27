@@ -81,6 +81,10 @@ class ImageSettingsSavingSceneTest {
                 assertEquals(0, fixture.imageStore.state.value.settings.readerPrefetchPages)
 
                 val clear = bringIntoView(fixture) { fixture.clearCache() }
+                assertTrue(clear.boundsInRoot.height >= 47.5f,
+                    "Clear cache needs a 48dp touch target: ${clear.boundsInRoot}")
+                assertTrue(clear.boundsInRoot.left >= -0.5f && clear.boundsInRoot.right <= width + 0.5f,
+                    "Clear cache outside $width viewport: ${clear.boundsInRoot}")
                 assertTrue(clear.config.getOrNull(SemanticsProperties.Disabled) == null)
                 tap(fixture.scene, clear)
                 settle(fixture.scene)

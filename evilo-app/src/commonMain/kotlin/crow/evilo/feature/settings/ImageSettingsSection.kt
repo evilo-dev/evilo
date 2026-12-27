@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSettingSwitch
 import crow.evilo.ui.EviloSingleChoice
@@ -140,6 +141,7 @@ internal fun ImageSettingsSection() {
                             },
                             enabled = active && usage > 0L,
                             shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                         ) {
                             Text(stringResource(Res.string.images_clear_cache))
                         }
