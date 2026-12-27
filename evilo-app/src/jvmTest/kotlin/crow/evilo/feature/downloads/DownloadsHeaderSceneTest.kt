@@ -76,7 +76,8 @@ class DownloadsHeaderSceneTest {
                 val clearFinished = fixture.button("Clear finished")
                 val clearAll = fixture.button("Clear all downloads")
                 val actionButtons = listOf(cancelAll, clearFinished, clearAll)
-                assertTrue(actionButtons.all { it.boundsInRoot.height >= 39f })
+                assertTrue(actionButtons.all { it.boundsInRoot.height >= 47.5f },
+                    "Header actions need 48dp touch targets: ${actionButtons.map { it.boundsInRoot }}")
                 assertTrue(actionButtons.all { it.boundsInRoot.left >= 0f && it.boundsInRoot.right <= width + 1f })
                 for (first in actionButtons.indices) for (second in first + 1 until actionButtons.size) {
                     assertFalse(actionButtons[first].rect().overlaps(actionButtons[second].rect()),

@@ -152,7 +152,7 @@ internal fun DownloadsScreen(
                                                 onClick = { manager.cancelAll() },
                                                 enabled = enabled,
                                                 contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
-                                                modifier = Modifier.heightIn(min = 40.dp),
+                                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                                             ) {
                                                 Icon(EviloIcons.Close, null, Modifier.size(16.dp))
                                                 Text(stringResource(Res.string.downloads_cancel_all),
@@ -169,7 +169,7 @@ internal fun DownloadsScreen(
                                                 onClick = { manager.clearFinished() },
                                                 enabled = enabled,
                                                 contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
-                                                modifier = Modifier.heightIn(min = 40.dp),
+                                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                                             ) {
                                                 Text(stringResource(Res.string.downloads_clear_finished),
                                                     style = MaterialTheme.typography.labelMedium)
@@ -210,7 +210,7 @@ internal fun DownloadsScreen(
                                             contentColor = colors.onErrorContainer,
                                         ),
                                         contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
-                                        modifier = Modifier.heightIn(min = 40.dp),
+                                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                                     ) {
                                         Icon(EviloIcons.Delete, null, Modifier.size(16.dp))
                                         Text(stringResource(Res.string.downloads_clear_all),
