@@ -14,6 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -63,6 +65,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import crow.evilo.app.resources.*
@@ -96,6 +100,38 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+
+@Composable
+private fun RowScope.DetailChapterPrimaryContent(
+    ordered: OrderedDetailChapter,
+    title: String,
+    identity: Any,
+    enabled: Boolean,
+    showChevron: Boolean,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    ) {
+        Text(
+            ordered.ordinal.toString().padStart(2, '0'),
+            Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
+    EviloEllipsisText(
+        title,
+        Modifier.weight(1f),
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = 2,
+        identity = identity,
+        enabled = enabled,
+    )
+    if (showChevron) {
+        Icon(EviloIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
 
 internal data class OrderedDetailChapter(
     val entry: ChapterEntry,
@@ -486,33 +522,55 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     shape = MaterialTheme.shapes.medium, color = colors.surface,
                     border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        val rowTitle = if (effectiveGroup == null) chapter.title else entry.displayTitle
+                        val showChevron = bookmark == null && !canDownloadChapter
                         if (selectingDownloads && canDownloadChapter) {
-                            Checkbox(
-                                checked = isSelectedForDownload,
-                                enabled = rowEnabled,
-                                onCheckedChange = { checked ->
-                                    selectedDownloadIds = if (checked) selectedDownloadIds + chapter.id else selectedDownloadIds - chapter.id
-                                },
-                                modifier = Modifier.padding(start = EviloSpacing.Small),
-                            )
-                        }
-                        Row(Modifier.weight(1f).clickable(enabled = rowEnabled, role = Role.Button) {
-                            if (selectingDownloads && canDownloadChapter) {
-                                selectedDownloadIds = if (isSelectedForDownload) selectedDownloadIds - chapter.id else selectedDownloadIds + chapter.id
-                            } else {
-                                onChapter(entry.sourceIndex)
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .semantics { contentDescription = rowTitle }
+                                    .toggleable(
+                                        value = isSelectedForDownload,
+                                        enabled = rowEnabled,
+                                        role = Role.Checkbox,
+                                    ) { checked ->
+                                        selectedDownloadIds = if (checked) {
+                                            selectedDownloadIds + chapter.id
+                                        } else {
+                                            selectedDownloadIds - chapter.id
+                                        }
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = isSelectedForDownload,
+                                    enabled = rowEnabled,
+                                    onCheckedChange = null,
+                                    modifier = Modifier.padding(start = EviloSpacing.Small),
+                                )
+                                Row(
+                                    Modifier
+                                        .weight(1f)
+                                        .heightIn(min = EviloLayout.MinimumTouchTarget)
+                                        .padding(EviloSpacing.Large),
+                                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    DetailChapterPrimaryContent(ordered, rowTitle, item.id to chapter.id, rowEnabled, showChevron)
+                                }
                             }
-                        }
-                            .heightIn(min = EviloLayout.MinimumTouchTarget).padding(EviloSpacing.Large),
-                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(shape = MaterialTheme.shapes.small, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
-                                Text(ordered.ordinal.toString().padStart(2, '0'),
-                                    Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall), style = MaterialTheme.typography.labelMedium)
+                        } else {
+                            Row(
+                                Modifier
+                                    .weight(1f)
+                                    .clickable(enabled = rowEnabled, role = Role.Button) { onChapter(entry.sourceIndex) }
+                                    .heightIn(min = EviloLayout.MinimumTouchTarget)
+                                    .padding(EviloSpacing.Large),
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                DetailChapterPrimaryContent(ordered, rowTitle, item.id to chapter.id, rowEnabled, showChevron)
                             }
-                            EviloEllipsisText(if (effectiveGroup == null) chapter.title else entry.displayTitle,
-                                Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2,
-                                identity = item.id to chapter.id, enabled = rowEnabled)
-                            if (bookmark == null && !canDownloadChapter) Icon(EviloIcons.ChevronRight, null, tint = colors.onSurfaceVariant)
                         }
                         if (canDownloadChapter && !selectingDownloads) {
                             val enqueuedOne = stringResource(Res.string.downloads_enqueued_toast, 1)
@@ -549,7 +607,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 }
                             }
                         }
-                        if (work != null && bookmark != null) {
+                        if (work != null && bookmark != null && !selectingDownloads) {
                             val name = if (effectiveGroup == null) chapter.title else entry.displayTitle
                             val failure = stringResource(Res.string.my_chapter_bookmark_change_error)
                             ChapterBookmarkButton(library, work.key, bookmark.id, name,
