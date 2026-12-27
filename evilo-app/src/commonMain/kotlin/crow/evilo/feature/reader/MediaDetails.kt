@@ -435,6 +435,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                     selectingDownloads = true
                                     selectedDownloadIds = emptySet()
                                 },
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                             ) {
                                 Text(stringResource(Res.string.downloads_select_mode))
                             }
@@ -464,6 +465,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                     selectingDownloads = false
                                     selectedDownloadIds = emptySet()
                                 },
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                             ) {
                                 Text(stringResource(Res.string.downloads_select_done))
                             }

@@ -178,6 +178,31 @@ class MediaDetailsChapterActionsSceneTest {
             settle(scene)
             assertTrue(downloadManager.queueState.value.tasks.any { it.chapterId == chapters[1].id },
                 "Download action must enqueue the selected chapter.")
+
+            val select = sceneTextButton(scene, "Select chapters")
+            val selectBounds = select.boundsInRoot
+            assertTrue(selectBounds.height >= 47.5f, "Select chapters needs a 48dp touch target: $selectBounds")
+            assertTrue(selectBounds.left >= -0.5f && selectBounds.right <= 360.5f, "Select chapters outside 360dp: $selectBounds")
+            val downloadAll = sceneTextButton(scene, "Download all")
+            val downloadBounds = downloadAll.boundsInRoot
+            assertTrue(
+                selectBounds.right <= downloadBounds.left + 0.5f || downloadBounds.right <= selectBounds.left + 0.5f ||
+                    selectBounds.bottom <= downloadBounds.top + 0.5f || downloadBounds.bottom <= selectBounds.top + 0.5f,
+                "Select chapters must not overlap Download all: $selectBounds vs $downloadBounds",
+            )
+            capture(scene, "media-details-select-chapters-360")
+            tap(scene, selectBounds.center)
+            settle(scene)
+            val done = sceneTextButton(scene, "Done")
+            val doneBounds = done.boundsInRoot
+            assertTrue(doneBounds.height >= 47.5f, "Done needs a 48dp touch target: $doneBounds")
+            assertTrue(doneBounds.left >= -0.5f && doneBounds.right <= 360.5f, "Done outside 360dp: $doneBounds")
+            capture(scene, "media-details-select-done-360")
+            tap(scene, doneBounds.center)
+            settle(scene)
+            assertEquals("Select chapters", sceneTextButton(scene, "Select chapters").let { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text
+            }, "Done must return to selection mode button once.")
         } finally {
             scene.close()
             downloadManager.close()
@@ -186,6 +211,12 @@ class MediaDetailsChapterActionsSceneTest {
             transport.close()
         }
     }
+
+    private fun sceneTextButton(scene: ImageComposeScene, label: String): SemanticsNode =
+        nodes(scene).single { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+        }
 
     private fun control(scene: ImageComposeScene, description: String): List<SemanticsNode> = controls(scene, description)
 
