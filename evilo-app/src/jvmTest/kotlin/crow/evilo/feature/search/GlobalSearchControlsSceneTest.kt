@@ -25,6 +25,7 @@ import coil3.PlatformContext
 import crow.evilo.app.EviloImages
 import crow.evilo.app.PluginSessionConnector
 import crow.evilo.app.resources.*
+import crow.evilo.feature.browse.PluginHomeIntent
 import crow.evilo.feature.reader.MediaSourceSession
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaItem
@@ -228,6 +229,44 @@ class GlobalSearchControlsSceneTest {
         } finally { fixture.close() }
     }
 
+    @Test
+    fun openPluginActionMeets48dpWithoutOverlappingPluginNameAndOpensOnce() = runTest {
+        val fixture = Fixture(this, 360, false)
+        try {
+            fixture.initialize()
+            fixture.store.search(MediaKind.MANGA, "first")
+            fixture.store.awaitIdle()
+            settle(fixture.scene)
+            val opens = fixture.nodes().filter { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Open plugin" } == true
+            }.sortedBy { it.boundsInRoot.top }
+            assertEquals(2, opens.size, "Both ready plugin groups should expose Open plugin.")
+            val alphaName = fixture.nodes().first { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Alpha" } == true
+            }
+            opens.forEach { node ->
+                val bounds = node.boundsInRoot
+                assertTrue(bounds.height >= 47.5f, "Open plugin needs a 48dp touch target: $bounds")
+                assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "Open plugin outside 360dp: $bounds")
+            }
+            val alphaOpen = opens.first()
+            val nameBounds = alphaName.boundsInRoot
+            val openBounds = alphaOpen.boundsInRoot
+            assertTrue(
+                nameBounds.right <= openBounds.left + 0.5f || openBounds.right <= nameBounds.left + 0.5f ||
+                    nameBounds.bottom <= openBounds.top + 0.5f || openBounds.bottom <= nameBounds.top + 0.5f,
+                "Plugin name must not overlap Open plugin: $nameBounds vs $openBounds",
+            )
+            capture(fixture.scene, "global-search-open-plugin-360")
+            alphaOpen.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(fixture.scene)
+            assertEquals(1, fixture.intents.size, "Open plugin must dispatch once.")
+            val intent = fixture.intents.single()
+            assertTrue(intent is PluginHomeIntent.OpenPlugin, "Open plugin must dispatch OpenPlugin: $intent")
+        } finally { fixture.close() }
+    }
+
     private data class SearchCall(val pluginId: String, val kind: MediaKind, val query: String)
 
     private class FakeSession(override val source: MediaSource) : MediaSourceSession {
@@ -245,6 +284,7 @@ class GlobalSearchControlsSceneTest {
         fontScale: Float = 1f,
     ) {
         val searches = mutableListOf<SearchCall>()
+        val intents = mutableListOf<PluginHomeIntent>()
         var enabled by mutableStateOf(true)
         var showAllLabel = ""
         private val toasts = EviloToastState()
@@ -283,7 +323,7 @@ class GlobalSearchControlsSceneTest {
                     LocalDensity provides Density(1f, fontScale)) {
                     EviloTheme(darkTheme = dark) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                            GlobalSearchScreen(MediaKind.MANGA, dispatch = {}, enabled = enabled)
+                            GlobalSearchScreen(MediaKind.MANGA, dispatch = { intents += it }, enabled = enabled)
                         }
                     }
                 }

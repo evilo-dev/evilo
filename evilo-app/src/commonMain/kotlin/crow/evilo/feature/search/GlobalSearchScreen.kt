@@ -366,7 +366,11 @@ private fun AggregatedPluginGroupCard(
                 if (group.status == AggregatedPluginSearchStatus.LOADING) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 } else {
-                    TextButton(enabled = enabled, onClick = onOpenPlugin) {
+                    TextButton(
+                        enabled = enabled,
+                        onClick = onOpenPlugin,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
                         Text(stringResource(Res.string.global_search_open_plugin))
                     }
                 }
@@ -499,7 +503,11 @@ private fun AggregatedPluginGroupCard(
                                             if (group.loadingMore) {
                                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                                             } else {
-                                                TextButton(enabled = enabled, onClick = onLoadMore) {
+                                                TextButton(
+                                                    enabled = enabled,
+                                                    onClick = onLoadMore,
+                                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                                ) {
                                                     Text(stringResource(Res.string.global_search_load_more))
                                                 }
                                             }
