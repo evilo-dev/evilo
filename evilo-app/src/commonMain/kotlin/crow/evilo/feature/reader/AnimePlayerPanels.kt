@@ -4,7 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -196,7 +197,7 @@ internal fun AnimeEpisodesPanel(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 44.dp)
+                        .heightIn(min = EviloLayout.MinimumTouchTarget)
                         .animateItem(
                             fadeInSpec = EviloMotion.componentSpec(),
                             placementSpec = EviloMotion.spatialSpec(),
@@ -205,7 +206,11 @@ internal fun AnimeEpisodesPanel(
                         .clip(RoundedCornerShape(12.dp))
                         .background(bg)
                         .border(EviloLayout.BorderWidth, borderColor, RoundedCornerShape(12.dp))
-                        .clickable(enabled = !busy && !selected) { onSelectEpisode(entry.sourceIndex) }
+                        .selectable(
+                            selected = selected,
+                            enabled = !busy,
+                            role = Role.RadioButton,
+                        ) { if (!selected) onSelectEpisode(entry.sourceIndex) }
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
