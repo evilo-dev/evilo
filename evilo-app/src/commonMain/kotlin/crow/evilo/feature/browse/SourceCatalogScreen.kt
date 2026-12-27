@@ -182,7 +182,11 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                         if (!source.enabled) {
                             Text(stringResource(Res.string.source_disabled_catalog), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = { dispatch(PluginHomeIntent.EnableSource(id, true)) }, modifier = Modifier.fillMaxWidth(), enabled = state.canMutate) {
+                            Button(
+                                onClick = { dispatch(PluginHomeIntent.EnableSource(id, true)) },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget),
+                                enabled = state.canMutate,
+                            ) {
                                 Text(stringResource(Res.string.source_enable))
                             }
                         }

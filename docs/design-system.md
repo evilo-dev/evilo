@@ -812,7 +812,7 @@ and the Installed Plugins updates banner entry is also 48dp.
   and NSFW-hidden entries without exposing names. Hidden-NSFW notices use a compact
   single-row `surfaceContainerLow` action card with a shield icon, count, and an
   Adjust action; they do not use a loose sentence plus a settings-page title button.
-  Source entry accepts an HTTP URL directly, shows the transport warning, and no longer
+  A disabled source shows a full-width 48dp Enable source action in its catalog. Source entry accepts an HTTP URL directly, shows the transport warning, and no longer
   requires a separate HTTP-consent checkbox. Actual content/settings retain cards.
   Catalog failures also support pull-to-refresh with Material's expressive loading
   indicator; chapter/detail failures retain explicit reload and the saved failure

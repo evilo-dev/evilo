@@ -44,7 +44,7 @@ import org.jetbrains.skia.EncodedImageFormat
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class SourceCatalogRecoveryActionsSceneTest {
     @Test
-    fun retryAndRefreshActionsMeet48dpAndDispatchOnce() = runTest {
+    fun retryRefreshAndEnableActionsMeet48dpAndDispatchOnce() = runTest {
         val sourceId = "demo"
         val release = PluginRelease(
             version = "1.0.0", versionCode = 1, kinds = setOf(MediaKind.MANGA), languages = listOf("en"),
@@ -81,6 +81,10 @@ class SourceCatalogRecoveryActionsSceneTest {
         )
         val emptyState = PluginHomeState(
             catalog = PluginRepositoryState(subscriptions = listOf(subscription)),
+            entries = emptyMap(),
+        )
+        val disabledState = PluginHomeState(
+            catalog = PluginRepositoryState(subscriptions = listOf(subscription.copy(enabled = false))),
             entries = emptyMap(),
         )
         val transport = BoundedHttpTransport(
@@ -121,6 +125,19 @@ class SourceCatalogRecoveryActionsSceneTest {
             settle(scene)
             assertEquals(2, intents.size, "Refresh must dispatch RefreshSource once.")
             assertEquals(PluginHomeIntent.RefreshSource(sourceId), intents.last())
+
+            state = disabledState
+            settle(scene)
+            val enable = action(scene, "Enable source")
+            val enableBounds = enable.boundsInRoot
+            assertTrue(enableBounds.height >= 47.5f, "Enable source needs a 48dp touch target: $enableBounds")
+            assertTrue(enableBounds.left >= -0.5f && enableBounds.right <= 360.5f, "Enable source outside 360dp: $enableBounds")
+            assertTrue(enableBounds.top >= -0.5f && enableBounds.bottom <= 800.5f, "Enable source clipped: $enableBounds")
+            capture(scene, "source-catalog-enable-360")
+            enable.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(scene)
+            assertEquals(3, intents.size, "Enable source must dispatch once.")
+            assertEquals(PluginHomeIntent.EnableSource(sourceId, true), intents.last())
         } finally {
             scene.close()
             images.close()
