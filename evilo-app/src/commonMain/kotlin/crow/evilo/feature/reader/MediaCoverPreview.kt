@@ -63,10 +63,18 @@ internal fun DetailCoverToolbar(onBack: () -> Unit, onSettings: () -> Unit, enab
         Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(
             WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(bottom = EviloSpacing.Small),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, enabled = enabled, modifier = backModifier) {
+            IconButton(
+                onClick = onBack,
+                enabled = enabled,
+                modifier = backModifier.then(Modifier.size(EviloLayout.MinimumTouchTarget)),
+            ) {
                 Icon(EviloIcons.Back, stringResource(Res.string.source_back), tint = Color.White)
             }
-            IconButton(onClick = onSettings, enabled = enabled, modifier = settingsModifier) {
+            IconButton(
+                onClick = onSettings,
+                enabled = enabled,
+                modifier = settingsModifier.then(Modifier.size(EviloLayout.MinimumTouchTarget)),
+            ) {
                 Icon(EviloIcons.Settings, stringResource(Res.string.detail_settings_title), tint = Color.White)
             }
         }
