@@ -7,6 +7,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -83,6 +85,11 @@ class MediaCatalogCardTitleLayoutSceneTest {
                 assertFalse(overlayScene.semantics().any { node ->
                     node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Hana Sato" } == true
                 }, "Overlay mode must hide authors below the cover.")
+                val pixels = pixels(overlayScene)
+                val cover = pixels[340, 200]
+                val scrim = pixels[340, 410]
+                assertTrue(scrim.green < cover.green - 0.3f,
+                    "The overlay title scrim must darken the card bottom: cover=$cover, scrim=$scrim")
             } finally {
                 overlayScene.close()
             }
@@ -116,6 +123,9 @@ class MediaCatalogCardTitleLayoutSceneTest {
                 assertTrue(belowScene.semantics().any { node ->
                     node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Hana Sato" } == true
                 }, "Below mode must keep authors visible.")
+                val pixels = pixels(belowScene)
+                assertTrue(pixels[340, 410].green >= pixels[340, 200].green - 0.02f,
+                    "The below-cover layout must not paint the on-cover title scrim.")
             } finally {
                 belowScene.close()
             }
@@ -201,6 +211,9 @@ class MediaCatalogCardTitleLayoutSceneTest {
         }
         runCurrent()
     }
+
+    private fun TestScope.pixels(scene: ImageComposeScene): androidx.compose.ui.graphics.PixelMap =
+        scene.render(testScheduler.currentTime * 1_000_000L).use { it.toComposeImageBitmap().toPixelMap() }
 
     private fun TestScope.capture(scene: ImageComposeScene, name: String) {
         val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
