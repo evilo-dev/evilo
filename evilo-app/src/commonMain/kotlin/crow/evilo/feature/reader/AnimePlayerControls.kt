@@ -15,6 +15,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -116,7 +117,7 @@ internal fun AnimePlayerOverlay(
             } else {
                 Modifier
             }
-            Row(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
@@ -127,63 +128,88 @@ internal fun AnimePlayerOverlay(
                     )
                     .then(topInsets)
                     .padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(EviloIcons.Back, stringResource(Res.string.source_back), tint = Color.White)
+                val actionCount = 1 + (if (fullscreen) 1 else 0) + 1 + (if (onOpenExternal != null) 1 else 0)
+                val streamMaxWidth = if (streams.size > 1) {
+                    val itemCount = actionCount + 2
+                    val gaps = EviloSpacing.ExtraSmall * (itemCount - 1)
+                    val available = maxWidth - EviloLayout.MinimumTouchTarget * actionCount - gaps
+                    (available - 80.dp).coerceIn(EviloLayout.MinimumTouchTarget, 120.dp)
+                } else {
+                    0.dp
                 }
-                Text(
-                    text = episodeTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (streams.size > 1) {
-                    val activeStream = streams.getOrNull(activeStreamIndex)
-                    val streamTitle = activeStream?.title ?: stringResource(Res.string.anime_stream_line)
-                    val switchLabel = stringResource(Res.string.anime_switch_stream)
-                    val currentState = stringResource(Res.string.anime_current_stream, streamTitle)
-                    Box(
-                        modifier = Modifier
-                            .widthIn(min = EviloLayout.MinimumTouchTarget)
-                            .heightIn(min = EviloLayout.MinimumTouchTarget)
-                            .clip(CircleShape)
-                            .clickable(
-                                onClickLabel = switchLabel,
-                                role = Role.Button,
-                            ) { onSelectStream((activeStreamIndex + 1) % streams.size) }
-                            .semantics { stateDescription = currentState },
-                        contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+                ) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.18f),
-                            contentColor = Color.White,
+                        Icon(EviloIcons.Back, stringResource(Res.string.source_back), tint = Color.White)
+                    }
+                    Text(
+                        text = episodeTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (streams.size > 1) {
+                        val activeStream = streams.getOrNull(activeStreamIndex)
+                        val streamTitle = activeStream?.title ?: stringResource(Res.string.anime_stream_line)
+                        val switchLabel = stringResource(Res.string.anime_switch_stream)
+                        val currentState = stringResource(Res.string.anime_current_stream, streamTitle)
+                        Box(
+                            modifier = Modifier
+                                .widthIn(min = EviloLayout.MinimumTouchTarget, max = streamMaxWidth)
+                                .heightIn(min = EviloLayout.MinimumTouchTarget)
+                                .clip(CircleShape)
+                                .clickable(
+                                    onClickLabel = switchLabel,
+                                    role = Role.Button,
+                                ) { onSelectStream((activeStreamIndex + 1) % streams.size) }
+                                .semantics { stateDescription = currentState },
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = streamTitle,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.18f),
+                                contentColor = Color.White,
+                            ) {
+                                Text(
+                                    text = streamTitle,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
+                            }
                         }
                     }
-                }
-                if (fullscreen) {
-                    IconButton(onClick = onOpenEpisodes) {
-                        Icon(EviloIcons.Episodes, stringResource(Res.string.anime_tab_episodes), tint = Color.White)
+                    if (fullscreen) {
+                        IconButton(
+                            onClick = onOpenEpisodes,
+                            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                        ) {
+                            Icon(EviloIcons.Episodes, stringResource(Res.string.anime_tab_episodes), tint = Color.White)
+                        }
                     }
-                }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(EviloIcons.Settings, stringResource(Res.string.anime_player_settings), tint = Color.White)
-                }
-                if (onOpenExternal != null) {
-                    IconButton(onClick = onOpenExternal) {
-                        Icon(EviloIcons.Link, stringResource(Res.string.anime_external_player), tint = Color.White)
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                    ) {
+                        Icon(EviloIcons.Settings, stringResource(Res.string.anime_player_settings), tint = Color.White)
+                    }
+                    if (onOpenExternal != null) {
+                        IconButton(
+                            onClick = onOpenExternal,
+                            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                        ) {
+                            Icon(EviloIcons.Link, stringResource(Res.string.anime_external_player), tint = Color.White)
+                        }
                     }
                 }
             }

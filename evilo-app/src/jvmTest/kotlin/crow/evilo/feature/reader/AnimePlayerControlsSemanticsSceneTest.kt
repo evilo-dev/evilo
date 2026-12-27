@@ -5,6 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -185,6 +188,105 @@ class AnimePlayerControlsSemanticsSceneTest {
             assertEquals(listOf(1), selected, "Tapping must advance exactly one stream.")
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun longStreamNameKeepsTopBarControlsAndTitleInsideNarrowWidth() = runTest {
+        val longStream = "A very long primary playback source name that must truncate cleanly"
+        for (fullscreen in listOf(false, true)) {
+            val streams = listOf(
+                MediaStream(longStream, "https://media.example/main"),
+                MediaStream("Backup", "https://media.example/backup"),
+            )
+            var active by mutableStateOf(0)
+            val selected = mutableListOf<Int>()
+            val controller = AnimeVideoController(startPositionMs = 10_000L).apply {
+                durationMs = 100_000L
+                isPlaying = true
+                isBuffering = false
+            }
+            val episodeTitle = "Episode 1: A long episode title for the narrow top bar"
+            val scene = ImageComposeScene(360, 640, coroutineContext = backgroundScope.coroutineContext) {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1.6f)) {
+                    EviloTheme(darkTheme = false) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            AnimePlayerOverlay(
+                                visible = true,
+                                fullscreen = fullscreen,
+                                episodeTitle = episodeTitle,
+                                streams = streams,
+                                activeStreamIndex = active,
+                                controller = controller,
+                                onBack = {},
+                                onSelectStream = { active = it; selected += it },
+                                onOpenSettings = {},
+                                onOpenEpisodes = {},
+                                onOpenExternal = if (fullscreen) ({}) else null,
+                                onToggleFullscreen = {},
+                                onSeekBy = {},
+                            )
+                        }
+                    }
+                }
+            }
+            try {
+                settle(scene)
+                val back = clickableControl(scene, "Back")
+                val stream = nodes(scene).single { node ->
+                    node.config.getOrNull(SemanticsActions.OnClick)?.label == "Switch playback source"
+                }
+                val settings = clickableControl(scene, "Player settings")
+                val actions = buildList {
+                    add(back)
+                    add(stream)
+                    add(settings)
+                    if (fullscreen) {
+                        add(clickableControl(scene, "Episodes"))
+                        add(clickableControl(scene, "Open in external player"))
+                    }
+                }
+                actions.forEach { node ->
+                    val bounds = node.boundsInRoot
+                    assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f,
+                        "Top bar control must stay inside 360dp: $bounds")
+                    assertTrue(bounds.width >= 47.5f && bounds.height >= 47.5f,
+                        "Top bar control needs a 48dp touch target: $bounds")
+                }
+                for (first in actions.indices) for (second in first + 1 until actions.size) {
+                    assertDisjoint(actions[first], actions[second])
+                }
+                val title = nodes(scene).first { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == episodeTitle } == true
+                }
+                assertTrue(title.boundsInRoot.left >= -0.5f && title.boundsInRoot.right <= 360.5f,
+                    "Episode title must stay inside the top bar: ${title.boundsInRoot}")
+                assertTrue(title.boundsInRoot.width >= 60f,
+                    "Episode title should retain readable width: ${title.boundsInRoot}")
+                assertDisjoint(back, title)
+                assertDisjoint(title, stream)
+                assertTrue(stream.boundsInRoot.width <= 120.5f,
+                    "Long stream name must not expand the switch beyond its cap: ${stream.boundsInRoot}")
+                assertEquals("Current source: $longStream",
+                    stream.config.getOrNull(SemanticsProperties.StateDescription))
+                val streamText = nodes(scene).firstOrNull { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == longStream } == true
+                }
+                assertNotNull(streamText, "Stream switch should still expose the active source name.")
+                assertTrue(streamText.boundsInRoot.width <= stream.boundsInRoot.width + 0.5f)
+                capture(scene, "anime-stream-long-topbar-${if (fullscreen) "full" else "standard"}-360")
+
+                tap(scene, stream.boundsInRoot.center)
+                settle(scene)
+                assertEquals(listOf(1), selected, "Tapping stream switch must advance exactly once.")
+                val after = nodes(scene).single { node ->
+                    node.config.getOrNull(SemanticsActions.OnClick)?.label == "Switch playback source"
+                }
+                assertEquals("Current source: Backup", after.config.getOrNull(SemanticsProperties.StateDescription))
+                assertTrue(after.boundsInRoot.width <= 120.5f)
+            } finally {
+                scene.close()
+            }
         }
     }
 
