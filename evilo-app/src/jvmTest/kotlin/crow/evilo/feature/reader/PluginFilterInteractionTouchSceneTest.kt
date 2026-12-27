@@ -171,6 +171,68 @@ class PluginFilterInteractionTouchSceneTest {
     }
 
     @Test
+    fun providerOnlyAutoExpandedFieldRecoversAfterInitialLoadFailure() = runTest {
+        var calls = 0
+        val loader = PluginFilterOptionLoader { query, _ ->
+            calls++
+            if (calls == 1) error("Offline provider options.")
+            PluginFilterOptions(query.fieldId, listOf(PluginFilterOption("jp", PluginLabel("Japan"))))
+        }
+        val configuration = PluginConfiguration(
+            groups = listOf(
+                PluginFilterGroup(
+                    "provider", PluginLabel("Provider filters"),
+                    listOf(
+                        PluginFilterField(
+                            "region", PluginLabel("Region"),
+                            control = PluginFilterControl.CHOICE,
+                            dynamicOptions = true,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val scene = ImageComposeScene(360, 800, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                PluginFilterSheet(
+                    configuration = configuration,
+                    committed = emptyMap(),
+                    sort = MediaCatalogSort.SOURCE,
+                    author = "",
+                    keyword = "",
+                    onApply = { _, _, _, _ -> },
+                    onDismiss = {},
+                    providerOnly = true,
+                    onQueryOptions = loader,
+                )
+            }
+        }
+        try {
+            settle(scene, frames = 60)
+            assertEquals(1, calls, "The auto-expanded provider field must attempt one initial load.")
+            assertTrue(nodes(scene).any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Could not load options" } == true
+            }, "An initial auto-load failure must stay visible instead of collapsing.")
+            assertTrue(nodes(scene).none { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Show options" } == true
+            }, "A failed auto-expanded field must not regress to Show options.")
+            val retry = scene.nodeWithText("Retry")
+            capture(scene, "source-filter-provider-load-failure-360")
+            tap(scene, retry.boundsInRoot.center)
+            settle(scene, frames = 60)
+            assertEquals(2, calls, "Retry must reload the provider options once.")
+            assertTrue(nodes(scene).any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Japan" } == true
+            }, "Successful retry must display loaded provider options.")
+            assertTrue(nodes(scene).none { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Could not load options" } == true
+            }, "The retry failure text must clear after recovery.")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun pluginFilterSheetClearButtonsMeet48dpAndClearEachField() = runTest {
         var applied = 0
         var dismissed = 0
