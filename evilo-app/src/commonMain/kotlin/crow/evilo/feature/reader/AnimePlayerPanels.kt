@@ -282,11 +282,12 @@ internal fun AnimeCommentsPanel(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = comment.author,
+                                modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = colors.primary,
                                 maxLines = 1,
@@ -297,6 +298,8 @@ internal fun AnimeCommentsPanel(
                                     text = comment.date,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
                         }
