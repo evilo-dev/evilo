@@ -192,6 +192,51 @@ class AnimePlayerControlsSemanticsSceneTest {
     }
 
     @Test
+    fun bottomBarKeepsScrubberTouchableWithLongDurationAtLargeFont() = runTest {
+        val controller = AnimeVideoController(startPositionMs = 3_600_000L).apply {
+            durationMs = 12L * 3_600_000L
+            bufferedMs = 6L * 3_600_000L
+            isPlaying = true
+            isBuffering = false
+        }
+        val scene = overlayScene(controller = controller, dark = false, fontScale = 2f)
+        try {
+            settle(scene)
+            val scrubber = scrubber(scene)
+            val mute = clickableControl(scene, "Mute")
+            val fullscreen = clickableControl(scene, "Enter fullscreen")
+            assertTrue(scrubber.boundsInRoot.width >= 47.5f && scrubber.boundsInRoot.height >= 47.5f,
+                "Long-duration scrubber must keep a 48dp touch target at 2x font: ${scrubber.boundsInRoot}")
+            for (node in listOf(mute, fullscreen)) {
+                assertTrue(node.boundsInRoot.width >= 47.5f && node.boundsInRoot.height >= 47.5f,
+                    "Bottom bar buttons need 48dp touch bounds: ${node.boundsInRoot}")
+                assertTrue(node.boundsInRoot.left >= -0.5f && node.boundsInRoot.right <= 360.5f)
+            }
+            assertDisjoint(scrubber, mute)
+            assertDisjoint(scrubber, fullscreen)
+            assertDisjoint(mute, fullscreen)
+            val positionText = nodes(scene).first { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "1:00:00" } == true
+            }
+            val durationText = nodes(scene).first { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "12:00:00" } == true
+            }
+            for (node in listOf(positionText, durationText)) {
+                assertTrue(node.boundsInRoot.left >= -0.5f && node.boundsInRoot.right <= 360.5f,
+                    "Time labels must stay inside 360dp: ${node.boundsInRoot}")
+            }
+            assertDisjoint(positionText, durationText)
+            capture(scene, "anime-bottom-bar-long-2x-360")
+
+            assertEquals(true, scrubber.config.getOrNull(SemanticsActions.SetProgress)?.action?.invoke(0.5f))
+            settle(scene)
+            assertEquals(6L * 3_600_000L, controller.positionMs)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun longStreamNameKeepsTopBarControlsAndTitleInsideNarrowWidth() = runTest {
         val longStream = "A very long primary playback source name that must truncate cleanly"
         for (fullscreen in listOf(false, true)) {

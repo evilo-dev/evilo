@@ -317,57 +317,106 @@ internal fun AnimePlayerOverlay(
                     .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                ) {
-                    Text(
-                        text = formatVideoTime(controller.positionMs),
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        color = Color.White,
-                    )
-                    AnimeVideoScrubber(
-                        positionMs = controller.positionMs,
-                        bufferedMs = controller.bufferedMs,
-                        durationMs = controller.durationMs,
-                        onSeekTo = { controller.seekTo(it) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = formatVideoTime(controller.durationMs),
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        color = Color.White.copy(alpha = 0.85f),
-                    )
-                    IconButton(
-                        onClick = { controller.setMuted(!controller.muted) },
-                        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-                    ) {
-                        Icon(
-                            imageVector = if (controller.muted) EviloIcons.VolumeOff else EviloIcons.VolumeUp,
-                            contentDescription = stringResource(
-                                if (controller.muted) Res.string.anime_unmute else Res.string.anime_mute,
-                            ),
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    IconButton(
-                        onClick = onToggleFullscreen,
-                        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-                    ) {
-                        Icon(
-                            imageVector = if (fullscreen) EviloIcons.FullscreenExit else EviloIcons.Fullscreen,
-                            contentDescription = stringResource(
-                                if (fullscreen) Res.string.anime_fullscreen_exit else Res.string.anime_fullscreen_enter,
-                            ),
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp),
-                        )
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val compact = LocalDensity.current.fontScale > 1.3f || maxWidth < 320.dp
+                    if (compact) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = formatVideoTime(controller.positionMs),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    color = Color.White,
+                                )
+                                Text(
+                                    text = formatVideoTime(controller.durationMs),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    color = Color.White.copy(alpha = 0.85f),
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                            ) {
+                                AnimeVideoScrubber(
+                                    positionMs = controller.positionMs,
+                                    bufferedMs = controller.bufferedMs,
+                                    durationMs = controller.durationMs,
+                                    onSeekTo = { controller.seekTo(it) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                AnimeMuteButton(controller)
+                                AnimeFullscreenButton(fullscreen, onToggleFullscreen)
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                        ) {
+                            Text(
+                                text = formatVideoTime(controller.positionMs),
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = Color.White,
+                            )
+                            AnimeVideoScrubber(
+                                positionMs = controller.positionMs,
+                                bufferedMs = controller.bufferedMs,
+                                durationMs = controller.durationMs,
+                                onSeekTo = { controller.seekTo(it) },
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = formatVideoTime(controller.durationMs),
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = Color.White.copy(alpha = 0.85f),
+                            )
+                            AnimeMuteButton(controller)
+                            AnimeFullscreenButton(fullscreen, onToggleFullscreen)
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AnimeMuteButton(controller: AnimeVideoController) {
+    IconButton(
+        onClick = { controller.setMuted(!controller.muted) },
+        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+    ) {
+        Icon(
+            imageVector = if (controller.muted) EviloIcons.VolumeOff else EviloIcons.VolumeUp,
+            contentDescription = stringResource(
+                if (controller.muted) Res.string.anime_unmute else Res.string.anime_mute,
+            ),
+            tint = Color.White,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun AnimeFullscreenButton(fullscreen: Boolean, onToggleFullscreen: () -> Unit) {
+    IconButton(
+        onClick = onToggleFullscreen,
+        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+    ) {
+        Icon(
+            imageVector = if (fullscreen) EviloIcons.FullscreenExit else EviloIcons.Fullscreen,
+            contentDescription = stringResource(
+                if (fullscreen) Res.string.anime_fullscreen_exit else Res.string.anime_fullscreen_enter,
+            ),
+            tint = Color.White,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 
