@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -63,11 +64,21 @@ internal fun ReaderToolbar(title: String, chapter: String, visible: Boolean, onB
                 EviloEllipsisText(chapter, maxLines = 1, style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }, navigationIcon = { IconButton(onClick = onBack) { Icon(EviloIcons.Back, stringResource(Res.string.source_back)) } },
+        }, navigationIcon = {
+            IconButton(onClick = onBack, modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
+                Icon(EviloIcons.Back, stringResource(Res.string.source_back))
+            }
+        },
             actions = {
-                IconButton(onClick = onChapters) { Icon(EviloIcons.Book, stringResource(Res.string.plan_chapter_picker)) }
-                IconButton(onClick = onSettings) { Icon(EviloIcons.Settings, stringResource(Res.string.reader_settings)) }
-                IconButton(onClick = onClose) { Icon(EviloIcons.Close, stringResource(Res.string.source_disconnect)) }
+                IconButton(onClick = onChapters, modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
+                    Icon(EviloIcons.Book, stringResource(Res.string.plan_chapter_picker))
+                }
+                IconButton(onClick = onSettings, modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
+                    Icon(EviloIcons.Settings, stringResource(Res.string.reader_settings))
+                }
+                IconButton(onClick = onClose, modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
+                    Icon(EviloIcons.Close, stringResource(Res.string.source_disconnect))
+                }
             }, colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent,
                 scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent),
             windowInsets = WindowInsets(0, 0, 0, 0))
@@ -213,11 +224,19 @@ internal fun NovelReaderControls(
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                            IconButton(onClick = onChapters, enabled = enabled) {
+                            IconButton(
+                                onClick = onChapters,
+                                enabled = enabled,
+                                modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                            ) {
                                 Icon(EviloIcons.Book, stringResource(Res.string.novel_chapters))
                             }
                             if (ttsSupported) {
-                                IconButton(onClick = onToggleTts, enabled = enabled && count > 0) {
+                                IconButton(
+                                    onClick = onToggleTts,
+                                    enabled = enabled && count > 0,
+                                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                                ) {
                                     Icon(
                                         EviloIcons.VolumeUp,
                                         stringResource(Res.string.tts_read_aloud),
@@ -225,7 +244,11 @@ internal fun NovelReaderControls(
                                     )
                                 }
                             }
-                            IconButton(onClick = onSettings, enabled = enabled) {
+                            IconButton(
+                                onClick = onSettings,
+                                enabled = enabled,
+                                modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                            ) {
                                 Icon(EviloIcons.Font, stringResource(Res.string.novel_typography))
                             }
                         }
@@ -318,6 +341,11 @@ private fun ReaderChapterButton(onClick: () -> Unit, enabled: Boolean, content: 
     val scheme = MaterialTheme.colorScheme
     Surface(shape = CircleShape, color = scheme.surfaceContainerHigh.copy(alpha = 0.72f),
         border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.45f))) {
-        IconButton(onClick = onClick, enabled = enabled, content = content)
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+            content = content,
+        )
     }
 }
