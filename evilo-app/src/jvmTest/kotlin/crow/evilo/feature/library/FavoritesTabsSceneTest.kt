@@ -44,6 +44,8 @@ class FavoritesTabsSceneTest {
                 settle(fixture.scene)
                 val tabs = fixture.tabs()
                 assertEquals(setOf("Reading shelf", "Chapters"), tabs.map { fixture.label(it) }.toSet())
+                assertTrue(tabs.minOf { it.boundsInRoot.top } >= 11.5f,
+                    "Favorites tabs need breathing room below the app bar: ${tabs.map { it.boundsInRoot }}")
                 assertTabsLayout(fixture, width, tabs)
                 assertTrue(fixture.tab("Reading shelf").config.getOrNull(SemanticsProperties.Selected) == true)
                 assertTrue(fixture.tab("Chapters").config.getOrNull(SemanticsProperties.Selected) != true)

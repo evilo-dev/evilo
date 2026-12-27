@@ -89,6 +89,7 @@ class LibraryFilterWindowSceneTest {
                 settle(scene)
                 assertFalse(hasRowTitle(scene, "Work 01"), "Old records start outside the loaded prefix.")
                 setSearch(scene, "Work 01")
+                settle(scene)
                 settleUntil(scene) { hasRowTitle(scene, "Work 01") }
                 settle(scene)
                 assertTrue(hasRowTitle(scene, "Work 01"), "Search must find records beyond the loaded prefix.")
@@ -97,11 +98,16 @@ class LibraryFilterWindowSceneTest {
                 capture(scene, "library-search-older-${section.name.lowercase()}")
 
                 setSearch(scene, "no-such-work")
+                settle(scene)
                 settleUntil(scene) { hasText(scene, "No matching titles") }
                 settle(scene)
                 assertTrue(hasText(scene, "No matching titles"))
                 assertTrue(searchField(scene) != null, "The filter field must stay available to clear the query.")
                 setSearch(scene, "")
+                settle(scene)
+                allNodes(scene).firstOrNull { it.config.getOrNull(SemanticsActions.ScrollToIndex) != null }
+                    ?.config?.getOrNull(SemanticsActions.ScrollToIndex)?.action?.invoke(0)
+                settle(scene)
                 settleUntil(scene) { hasRowTitle(scene, "Work 35") || hasRowTitle(scene, "Work 11") }
                 settle(scene)
                 allNodes(scene).firstOrNull { it.config.getOrNull(SemanticsActions.ScrollToIndex) != null }

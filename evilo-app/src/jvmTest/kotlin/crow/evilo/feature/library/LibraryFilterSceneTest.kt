@@ -6,6 +6,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaKind
 import crow.evilo.storage.MemoryMediaLibraryStore
@@ -110,8 +114,11 @@ class LibraryFilterSceneTest {
             val allSignature = renderSignature(scene)
             assertTrue(allSignature != 0L)
 
-            // Tap the "Sci-Fi" category chip (second chip on the category row, right after "All").
-            val chipTap = Offset(130f, 72f)
+            val chip = allNodes(scene).first { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Sci-Fi" } == true
+            }
+            val chipTap = chip.boundsInRoot.center
             scene.sendPointerEvent(PointerEventType.Press, chipTap)
             renderSignature(scene)
             scene.sendPointerEvent(PointerEventType.Release, chipTap)
@@ -120,6 +127,11 @@ class LibraryFilterSceneTest {
         } finally {
             scene.close()
         }
+    }
+
+    private fun allNodes(scene: ImageComposeScene): List<SemanticsNode> = buildList {
+        fun visit(node: SemanticsNode) { add(node); node.children.forEach(::visit) }
+        scene.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
     }
 
     private fun TestScope.renderSignature(scene: ImageComposeScene): Long {

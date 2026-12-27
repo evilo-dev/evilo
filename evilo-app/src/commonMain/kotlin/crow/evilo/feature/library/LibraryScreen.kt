@@ -303,7 +303,7 @@ private fun MyFavorites(
 
 @Composable
 private fun MyFavoritesTabs(chapters: Boolean, enabled: Boolean, onSelect: (Boolean) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = EviloSpacing.Medium), contentAlignment = Alignment.TopCenter) {
         val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
         EviloSingleChoice(
             title = stringResource(Res.string.library_favorites_tabs),
