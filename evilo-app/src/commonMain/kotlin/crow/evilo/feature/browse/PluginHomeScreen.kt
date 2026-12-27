@@ -1023,7 +1023,10 @@ internal fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages,
                 installed != null && recommended != null && recommended.versionCode > installed.release.versionCode
             }
             if (availableUpdates > 0) item(key = "installed-updates-banner", span = { GridItemSpan(maxLineSpan) }) {
-                androidx.compose.material3.OutlinedButton(onClick = { dispatch(PluginHomeIntent.ShowPluginUpdates) }) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { dispatch(PluginHomeIntent.ShowPluginUpdates) },
+                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                ) {
                     Icon(EviloIcons.Refresh, null)
                     Text(stringResource(Res.string.plugin_updates_entry_count, availableUpdates),
                         Modifier.padding(start = EviloSpacing.Small))

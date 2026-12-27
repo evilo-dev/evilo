@@ -404,6 +404,38 @@ class BrowseTypographyAndSourcesSceneTest {
         }
     }
 
+    @Test
+    fun installedUpdatesBannerMeets48dpAndDispatchesOnce() = runTest {
+        val fixture = Fixture(this)
+        val dispatches = mutableListOf<PluginHomeIntent>()
+        val upgrades = fixture.installedState.entries.mapValues { (_, entry) ->
+            val release = checkNotNull(entry.installation).release
+            val next = release.copy(version = "2.0.0", versionCode = 2)
+            entry.copy(
+                recommended = next,
+                releases = listOf(PluginReleaseChoice(next, null)),
+            )
+        }
+        val scene = fixture.scene { InstalledPluginsScreen(fixture.installedState.copy(entries = upgrades), fixture.images, { dispatches += it }) }
+        try {
+            fixture.settle(scene)
+            val banner = scene.nodes().single { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "2 updates available" } == true
+            }
+            val bounds = banner.boundsInRoot
+            assertTrue(bounds.height >= 47.5f, "Updates banner needs a 48dp touch target: $bounds")
+            assertTrue(bounds.left >= -0.5f && bounds.right <= 420.5f, "Updates banner outside viewport: $bounds")
+            capture(scene, "installed-updates-banner-360")
+            banner.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            fixture.settle(scene)
+            assertEquals(listOf<PluginHomeIntent>(PluginHomeIntent.ShowPluginUpdates), dispatches)
+        } finally {
+            scene.close()
+            fixture.close()
+        }
+    }
+
     private class Fixture(val scope: TestScope) {
         private val transport = BoundedHttpTransport(
             HttpClient(MockEngine { error("No HTTP in this scene.") }) { followRedirects = false }, requestTimeoutMillis = 0,
