@@ -249,7 +249,7 @@ internal fun FontSettingsSection() {
 
 @Composable
 // Page activity never changes button colors; an outgoing page's input is blocked at its root.
-private fun FontActionButton(action: FontRowAction, state: FontSettingsState, id: String,
+internal fun FontActionButton(action: FontRowAction, state: FontSettingsState, id: String,
     dispatch: (FontSettingsIntent) -> Unit) {
     if (action == FontRowAction.NONE) return
     val label = stringResource(when (action) {
@@ -266,17 +266,21 @@ private fun FontActionButton(action: FontRowAction, state: FontSettingsState, id
     when (action) {
         FontRowAction.DOWNLOAD, FontRowAction.DOWNLOAD_UPDATE, FontRowAction.RETRY_DOWNLOAD -> Button(
             onClick = { dispatch(FontSettingsIntent.Download(id)) }, enabled = canDownload,
+            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
             shape = MaterialTheme.shapes.medium) {
                 Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small), verticalAlignment = Alignment.CenterVertically) {
                     Icon(EviloIcons.Download, contentDescription = null, modifier = Modifier.size(EviloLayout.InlineIconSize))
                     Text(label)
                 }
             }
-        FontRowAction.CANCEL -> OutlinedButton(onClick = { dispatch(FontSettingsIntent.CancelDownload(id)) },
+        FontRowAction.CANCEL -> OutlinedButton(
+            onClick = { dispatch(FontSettingsIntent.CancelDownload(id)) },
+            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
             shape = MaterialTheme.shapes.medium) { Text(label) }
         FontRowAction.APPLY, FontRowAction.APPLYING, FontRowAction.APPLIED -> OutlinedButton(
             onClick = { dispatch(FontSettingsIntent.Apply(id)) },
             enabled = state.initialized && state.applyingId == null && action == FontRowAction.APPLY,
+            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
             shape = MaterialTheme.shapes.medium) { Text(label) }
         FontRowAction.NONE -> Unit
     }
