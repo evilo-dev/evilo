@@ -9,10 +9,12 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.Density
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -94,6 +96,47 @@ class EviloDialogSceneTest {
             assertTrue(close.boundsInRoot.width >= 47.5f && close.boundsInRoot.height >= 47.5f)
             assertTrue(close.boundsInRoot.left >= 0f && close.boundsInRoot.right <= 360f)
             tap(scene, close)
+            assertEquals(1, dismiss)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun footerActionsWrapOnNarrowLargeTextDialog() = runTest {
+        var dismiss = 0
+        var confirm = 0
+        val scene = ImageComposeScene(360, 640, coroutineContext = backgroundScope.coroutineContext) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+                EviloTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        EviloDialog(
+                            onDismissRequest = { dismiss++ },
+                            title = "Remove source?",
+                            icon = EviloIcons.Delete,
+                            tone = EviloDialogTone.DANGER,
+                            actions = {
+                                EviloDialogButton("Cancel", onClick = { dismiss++ }, primary = false)
+                                EviloDialogButton("Remove source", onClick = { confirm++ }, danger = true)
+                            },
+                        ) { Text("This cannot be undone.") }
+                    }
+                }
+            }
+        }
+        try {
+            settle(scene)
+            capture(scene, "dialog-footer-wrap-2x-360")
+            val cancel = scene.nodeByText("Cancel")
+            val remove = scene.nodeByText("Remove source")
+            assertTrue(cancel.boundsInRoot.left >= 0f && cancel.boundsInRoot.right <= 360f)
+            assertTrue(remove.boundsInRoot.left >= 0f && remove.boundsInRoot.right <= 360f)
+            assertTrue(remove.boundsInRoot.top >= cancel.boundsInRoot.bottom - 0.5f ||
+                cancel.boundsInRoot.top >= remove.boundsInRoot.bottom - 0.5f,
+                "Long footer actions must wrap onto separate rows at 2x font: $cancel / $remove")
+            tap(scene, remove)
+            assertEquals(1, confirm)
+            tap(scene, cancel)
             assertEquals(1, dismiss)
         } finally {
             scene.close()

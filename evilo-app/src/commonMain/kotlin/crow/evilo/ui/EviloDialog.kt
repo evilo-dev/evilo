@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -66,7 +68,7 @@ private val DialogLargeWidth = 780.dp
  * tinted icon tile, 16sp title with a close action, scrollable secondary body text,
  * and a divided footer with pill actions.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun EviloDialog(
     onDismissRequest: () -> Unit,
@@ -78,7 +80,7 @@ internal fun EviloDialog(
     showClose: Boolean = true,
     wide: Boolean = false,
     large: Boolean = false,
-    actions: (@Composable RowScope.() -> Unit)? = null,
+    actions: (@Composable FlowRowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -169,10 +171,10 @@ internal fun EviloDialog(
                         }
                         if (actions != null) {
                             HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.6f))
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                                verticalAlignment = Alignment.CenterVertically,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                                 content = actions,
                             )
                         }
