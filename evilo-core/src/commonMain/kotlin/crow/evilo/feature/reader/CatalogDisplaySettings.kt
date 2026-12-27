@@ -14,11 +14,15 @@ enum class DetailHeaderMode { FULL_WIDTH, COMPACT }
 
 /** App-owned display preferences; these never change a provider's search contract. */
 @Serializable
+enum class CatalogCardTitleLayout { OVERLAY, BELOW }
+
+@Serializable
 data class CatalogDisplaySettings(
     @ProtoNumber(1) val layout: CatalogLayout = CatalogLayout.GRID,
     @ProtoNumber(2) val columns: Int = 2,
     @ProtoNumber(3) val preloadCovers: Int = 0,
     @ProtoNumber(4) val detailHeaderMode: DetailHeaderMode = DetailHeaderMode.FULL_WIDTH,
+    @ProtoNumber(5) val cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
 ) {
     fun isValid(): Boolean = columns in 2..3 && preloadCovers in setOf(0, 2, 4)
 }

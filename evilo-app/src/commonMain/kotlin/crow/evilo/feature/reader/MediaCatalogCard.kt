@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -247,7 +248,8 @@ internal fun listRowCatalogPills(item: MediaItem): List<CoverlessCatalogPill> = 
 @Composable
 internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transitions: SharedTransitionScope,
     shareCovers: Boolean, listLayout: Boolean, onItem: () -> Unit, onTitle: () -> Unit, onAuthors: () -> Unit,
-    onPluginDetails: (() -> Unit)?, modifier: Modifier = Modifier) {
+    onPluginDetails: (() -> Unit)?, modifier: Modifier = Modifier,
+    cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY) {
     val active = LocalEviloPageActive.current
     val colors = MaterialTheme.colorScheme
     val video = item.id.kind == MediaKind.FILM || item.id.kind == MediaKind.ANIME
@@ -324,6 +326,19 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
                         }
                     }
                 }
+            }
+        }
+    } else if (cardTitleLayout == CatalogCardTitleLayout.OVERLAY) {
+        Box(activation) {
+            MediaCover(item, images, transitions, shareCovers,
+                Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 0.8f), onPluginDetails)
+            Box(
+                Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(EviloSpacing.Medium),
+            ) {
+                EviloEllipsisText(item.title, Modifier.fillMaxWidth(),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2, identity = item.id)
             }
         }
     } else {

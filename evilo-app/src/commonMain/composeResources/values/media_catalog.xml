@@ -37,4 +37,7 @@
     <string name="media_detail_latest_chapter">Latest chapter</string>
     <string name="media_detail_chapters">Chapters</string>
     <string name="media_detail_episodes">Episodes</string>
+    <string name="catalog_display_card_title">Card title</string>
+    <string name="catalog_display_card_title_on_cover">On cover</string>
+    <string name="catalog_display_card_title_below">Below cover</string>
 </resources>

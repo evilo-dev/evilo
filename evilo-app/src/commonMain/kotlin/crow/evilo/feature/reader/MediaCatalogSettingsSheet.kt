@@ -131,6 +131,19 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                                             onSelect = { update(settings.copy(columns = it)) },
                                         )
                                     }
+                                    CatalogSettingsChoices {
+                                        EviloSingleChoice(
+                                            title = stringResource(Res.string.catalog_display_card_title),
+                                            current = settings.cardTitleLayout,
+                                            choices = CatalogCardTitleLayout.entries.map { layout ->
+                                                layout to stringResource(if (layout == CatalogCardTitleLayout.OVERLAY) {
+                                                    Res.string.catalog_display_card_title_on_cover
+                                                } else Res.string.catalog_display_card_title_below)
+                                            },
+                                            enabled = enabled && settings.layout == CatalogLayout.GRID,
+                                            onSelect = { update(settings.copy(cardTitleLayout = it)) },
+                                        )
+                                    }
                                 }
                             }
                         }

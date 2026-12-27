@@ -209,8 +209,8 @@ class MediaCatalogSettingsSavingSceneTest {
                 fixture.store.initialize()
                 settle(fixture.scene)
                 val radios = fixture.controls().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
-                assertEquals(9, radios.size, "Every catalog option group must use the shared single-choice control.")
-                assertEquals(10, fixture.controls().size)
+                assertEquals(11, radios.size, "Every catalog option group must use the shared single-choice control.")
+                assertEquals(12, fixture.controls().size)
                 assertTrue(fixture.grid().config.getOrNull(SemanticsProperties.Selected) == true)
                 assertTrue(fixture.list().config.getOrNull(SemanticsProperties.Selected) != true)
                 assertTrue(fixture.control("2 columns").config.getOrNull(SemanticsProperties.Selected) == true)
@@ -237,14 +237,37 @@ class MediaCatalogSettingsSavingSceneTest {
     }
 
     @Test
+    fun cardTitleLayoutChoicePersistsBelowCoverAndDispatchesOnce() = runTest {
+        val fixture = Fixture(this)
+        try {
+            fixture.store.initialize()
+            settle(fixture.scene)
+            assertTrue(fixture.control(fixture.onCoverLabel)
+                .config.getOrNull(SemanticsProperties.Selected) == true)
+            tap(fixture.scene, bringIntoView(fixture) { fixture.control(fixture.belowLabel) })
+            settle(fixture.scene)
+            assertTrue(fixture.store.state.value.saving)
+            fixture.data.gate.release.complete(Unit)
+            settle(fixture.scene)
+            assertEquals(listOf<CatalogDisplaySettingsIntent>(
+                CatalogDisplaySettingsIntent.Update(KEY,
+                    CatalogDisplaySettings(cardTitleLayout = CatalogCardTitleLayout.BELOW)),
+            ), fixture.intents)
+            assertTrue(fixture.control(fixture.belowLabel)
+                .config.getOrNull(SemanticsProperties.Selected) == true)
+            fixture.assertControlsEnabled(true)
+        } finally { fixture.close() }
+    }
+
+    @Test
     fun largeTextSelectorsRemainReadableWithoutClipping() = runTest {
         val fixture = Fixture(this, width = 360, fontScale = 2f)
         try {
             fixture.store.initialize()
             settle(fixture.scene)
-            assertEquals(10, fixture.controls().size)
+            assertEquals(12, fixture.controls().size)
             val labels = setOf("Grid", "List", "2 columns", "3 columns", "Off", "2 covers", "4 covers",
-                "Full-width cover", "Compact cover")
+                "Full-width cover", "Compact cover", "On cover", "Below cover")
             val layouts = fixture.textLayouts().filter { it.layoutInput.text.text in labels }
             assertEquals(labels.size, layouts.size)
             assertTrue(layouts.none { layout ->
@@ -301,6 +324,8 @@ class MediaCatalogSettingsSavingSceneTest {
         var listLabel = ""
         var compactLabel = ""
         var threeColumnsLabel = ""
+        var onCoverLabel = ""
+        var belowLabel = ""
         var retryLabel = ""
         var coverlessLabel = ""
         val scene = ImageComposeScene(width, 960, coroutineContext = scope.backgroundScope.coroutineContext) {
@@ -311,7 +336,9 @@ class MediaCatalogSettingsSavingSceneTest {
             val columns = stringResource(Res.string.catalog_display_column_count, 3)
             val retry = stringResource(Res.string.source_retry)
             val noCover = stringResource(Res.string.catalog_display_coverless_note)
-            SideEffect { gridLabel = grid; listLabel = list; compactLabel = compact; threeColumnsLabel = columns; retryLabel = retry; coverlessLabel = noCover }
+            val onCover = stringResource(Res.string.catalog_display_card_title_on_cover)
+            val below = stringResource(Res.string.catalog_display_card_title_below)
+            SideEffect { gridLabel = grid; listLabel = list; compactLabel = compact; threeColumnsLabel = columns; retryLabel = retry; coverlessLabel = noCover; onCoverLabel = onCover; belowLabel = below }
             CompositionLocalProvider(LocalEviloToastState provides toasts,
                 LocalDensity provides Density(1f, fontScale)) {
                 EviloTheme(darkTheme = dark) {
@@ -344,7 +371,7 @@ class MediaCatalogSettingsSavingSceneTest {
             val expected = when {
                 coverless -> 0
                 detailsOnly -> 3
-                store.state.value.preferences.effective(KEY).layout == CatalogLayout.GRID -> 10
+                store.state.value.preferences.effective(KEY).layout == CatalogLayout.GRID -> 12
                 else -> 8
             }
             assertEquals(expected, controls.size)

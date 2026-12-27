@@ -648,8 +648,10 @@ that fit without overflow stay non-clickable.
   and title-to-author gaps are 4dp, and both grid axes use 8dp gaps in two- and
   three-column modes. Compact lists use the same unpainted metadata and 4dp gaps.
   The display sheet offers grid/list,
-  two/three columns, and cover lookahead off/two/four. Lookahead defaults off, is
-  sequential and bounded, cancels when inactive, and never loads remote pages.
+  two/three columns, card title layout (on cover by default with authors hidden, or
+  below cover as the classic card column), and cover lookahead off/two/four.
+  Lookahead defaults off, is sequential and bounded, cancels when inactive, and
+  never loads remote pages.
 - Browse starts with a pill local-search field (short "Search plugins" hint, no duplicate
   inline search icon) beside a labeled source-filter pill showing All sources or the
   current source. Search history appears below that row only while the query is blank.

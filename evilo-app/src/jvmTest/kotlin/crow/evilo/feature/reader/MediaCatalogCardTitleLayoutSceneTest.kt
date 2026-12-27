@@ -1,0 +1,166 @@
+package crow.evilo.feature.reader
+
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import coil3.PlatformContext
+import crow.evilo.app.EviloImages
+import crow.evilo.model.MediaId
+import crow.evilo.model.MediaItem
+import crow.evilo.model.MediaKind
+import crow.evilo.model.MediaStream
+import crow.evilo.network.ktor.BoundedHttpTransport
+import crow.evilo.plugin.api.MediaSource
+import crow.evilo.plugin.api.PluginDescriptor
+import crow.evilo.plugin.api.PluginOperation
+import crow.evilo.plugin.api.PluginResult
+import crow.evilo.plugin.api.SourceRequest
+import crow.evilo.ui.EviloTheme
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.jetbrains.skia.EncodedImageFormat
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
+class MediaCatalogCardTitleLayoutSceneTest {
+    @Test
+    fun overlayKeepsTitleAndHidesAuthorsBelowKeepsAuthors() = runTest {
+        val item = MediaItem(
+            MediaId("demo.plugin", MediaKind.MANGA, "work-1"),
+            "Overlay Work",
+            "https://example.invalid/cover.png",
+            authors = listOf("Hana Sato"),
+        )
+        val transport = BoundedHttpTransport(HttpClient(MockEngine {
+            error("This scene must not request images or network.")
+        }) { followRedirects = false }, requestTimeoutMillis = 0)
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        val sessionImages = images.sessionImages(FakeSession("demo"))
+        try {
+            val overlayScene = ImageComposeScene(360, 420, coroutineContext = backgroundScope.coroutineContext) {
+                EviloTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        SharedTransitionLayout {
+                            MediaCatalogCard(
+                                item = item,
+                                images = sessionImages,
+                                transitions = this,
+                                shareCovers = false,
+                                listLayout = false,
+                                onItem = {},
+                                onTitle = {},
+                                onAuthors = {},
+                                onPluginDetails = null,
+                                cardTitleLayout = CatalogCardTitleLayout.OVERLAY,
+                            )
+                        }
+                    }
+                }
+            }
+            try {
+                settle(overlayScene)
+                capture(overlayScene, "catalog-card-title-overlay-360")
+                assertTrue(overlayScene.semantics().any { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Overlay Work" } == true
+                })
+                assertFalse(overlayScene.semantics().any { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Hana Sato" } == true
+                }, "Overlay mode must hide authors below the cover.")
+            } finally {
+                overlayScene.close()
+            }
+
+            val belowScene = ImageComposeScene(360, 420, coroutineContext = backgroundScope.coroutineContext) {
+                EviloTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        SharedTransitionLayout {
+                            MediaCatalogCard(
+                                item = item,
+                                images = sessionImages,
+                                transitions = this,
+                                shareCovers = false,
+                                listLayout = false,
+                                onItem = {},
+                                onTitle = {},
+                                onAuthors = {},
+                                onPluginDetails = null,
+                                cardTitleLayout = CatalogCardTitleLayout.BELOW,
+                            )
+                        }
+                    }
+                }
+            }
+            try {
+                settle(belowScene)
+                capture(belowScene, "catalog-card-title-below-360")
+                assertTrue(belowScene.semantics().any { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Overlay Work" } == true
+                })
+                assertTrue(belowScene.semantics().any { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Hana Sato" } == true
+                }, "Below mode must keep authors visible.")
+            } finally {
+                belowScene.close()
+            }
+        } finally {
+            sessionImages.close()
+            images.close()
+            transport.close()
+        }
+    }
+
+    private fun ImageComposeScene.semantics(): List<SemanticsNode> = buildList {
+        fun visit(node: SemanticsNode) { add(node); node.children.forEach(::visit) }
+        semanticsOwners.forEach { visit(it.rootSemanticsNode) }
+    }
+
+    private fun TestScope.settle(scene: ImageComposeScene) {
+        repeat(12) {
+            runCurrent()
+            scene.render(testScheduler.currentTime * 1_000_000L).close()
+            runCurrent()
+            advanceTimeBy(24)
+        }
+        runCurrent()
+    }
+
+    private fun TestScope.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
+        }
+    }
+
+    private class FakeSession(private val pub: String) : MediaSourceSession {
+        override val verifiedPublisherId: String = pub
+        override val source: MediaSource = object : MediaSource {
+            override val descriptor = PluginDescriptor("demo.plugin", "Demo", "1.0", 1L,
+                setOf(MediaKind.MANGA), listOf("en"))
+            override suspend fun execute(operation: PluginOperation): PluginResult = PluginResult()
+            override suspend fun close() = Unit
+        }
+        override fun approveImageRequest(url: String, headers: Map<String, String>) = SourceRequest(url, headers = headers)
+        override suspend fun imageBytes(url: String, headers: Map<String, String>) = ByteArray(0)
+        override fun externalStreamUrl(stream: MediaStream) = stream.url
+        override suspend fun close() = Unit
+    }
+}
