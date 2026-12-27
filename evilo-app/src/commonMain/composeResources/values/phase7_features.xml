@@ -66,6 +66,8 @@
     <string name="stats_day_empty">%1$s · No activity</string>
     <string name="stats_cleared">Reading statistics cleared.</string>
     <string name="stats_clear_failed">Could not clear reading statistics.</string>
+    <string name="stats_copy_summary">Copy summary</string>
+    <string name="stats_copied">Reading summary copied.</string>
 
     <!-- Multi-plugin aggregated search -->
     <string name="global_search_title">Search all plugins</string>

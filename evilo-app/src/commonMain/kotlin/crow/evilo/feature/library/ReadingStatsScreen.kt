@@ -53,10 +53,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.mediaKindLabel
@@ -84,6 +86,7 @@ internal fun shouldShowStatsDayLabel(index: Int, totalDays: Int, isToday: Boolea
     return index % 5 == 0
 }
 
+@Suppress("DEPRECATION")
 @Composable
 internal fun ReadingStatsScreen(
     library: MediaLibraryStore,
@@ -99,6 +102,30 @@ internal fun ReadingStatsScreen(
     val toasts = LocalEviloToastState.current
     val clearedMessage = stringResource(Res.string.stats_cleared)
     val clearFailedMessage = stringResource(Res.string.stats_clear_failed)
+    val clipboard = LocalClipboardManager.current
+    val copySummaryLabel = stringResource(Res.string.stats_copy_summary)
+    val copiedMessage = stringResource(Res.string.stats_copied)
+    val statsTitle = stringResource(Res.string.stats_title)
+    val rangeSummary = stringResource(Res.string.stats_recent_days, recentDayCount)
+    val totalTimeLabel = stringResource(Res.string.stats_total_time)
+    val chaptersLabel = stringResource(Res.string.stats_chapters_finished)
+    val activeDaysLabel = stringResource(Res.string.stats_active_days)
+    val sessionsLabel = stringResource(Res.string.stats_sessions)
+    val byKindLabel = stringResource(Res.string.stats_by_kind)
+    val kindLines = summary.byKind.map { item ->
+        formatStatDuration(item.durationMillis) + " · " + stringResource(
+            Res.string.stats_kind_detail, mediaKindLabel(item.kind), item.chaptersCompleted, item.sessionsCount,
+        )
+    }
+    val summaryText = (listOf(
+        statsTitle,
+        rangeSummary,
+        "$totalTimeLabel: ${formatStatDuration(summary.totalDurationMillis)}",
+        "$chaptersLabel: ${summary.totalChapters}",
+        "$activeDaysLabel: ${summary.activeDays}",
+        "$sessionsLabel: ${summary.totalSessions}",
+        byKindLabel,
+    ) + kindLines).joinToString("\n")
     var confirmClear by remember { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
     var selectedDayKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -355,7 +382,22 @@ internal fun ReadingStatsScreen(
                     }
 
                     item(key = "stats-clear") {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(summaryText))
+                                    toasts.show(copiedMessage)
+                                },
+                                enabled = enabled && !clearing,
+                                contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
+                                modifier = Modifier.heightIn(min = 40.dp),
+                            ) {
+                                Text(copySummaryLabel, style = MaterialTheme.typography.labelMedium)
+                            }
                             FilledTonalButton(
                                 onClick = { confirmClear = true },
                                 enabled = enabled && !clearing,
