@@ -159,6 +159,7 @@ internal fun PluginUpdatesScreen(
                                     Button(
                                         enabled = enabled && !progress.running && !homeState.busy && readyCount > 0,
                                         onClick = { store.updateAllApproved() },
+                                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                                     ) {
                                         Text(stringResource(Res.string.plugin_updates_update_all, readyCount))
                                     }
@@ -230,6 +231,7 @@ internal fun PluginUpdatesScreen(
                                 FilledTonalButton(
                                     enabled = enabled && !progress.running && !homeState.catalog.refreshing,
                                     onClick = { dispatch(PluginHomeIntent.RefreshInstalled) },
+                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                                 ) {
                                     Icon(EviloIcons.Refresh, null, Modifier.size(EviloLayout.InlineIconSize))
                                     Text(
