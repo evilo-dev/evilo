@@ -202,6 +202,34 @@ class ChapterGroupSelectorSceneTest {
         }
     }
 
+    @Test
+    fun selectedGroupScrollsIntoViewWhenManyGroupsExist() = runTest {
+        val groups = (1..8).map { index ->
+            ChapterGroup(ChapterGroupId("chapter.group", "g$index"), "Volume $index", index)
+        }
+        val scene = ImageComposeScene(360, 200, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                ChapterGroupSelector(
+                    groups = groups,
+                    selectedGroup = groups.last().id,
+                    onSelect = {},
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                    horizontalPadding = 16.dp,
+                )
+            }
+        }
+        try {
+            settle(scene)
+            val selected = tabs(scene).firstOrNull { it.config.getOrNull(SemanticsProperties.Selected) == true }
+            assertTrue(selected != null, "Selected last group must be composed after initial scroll.")
+            assertTrue(selected.boundsInRoot.left >= -0.5f && selected.boundsInRoot.right <= 360.5f,
+                "Selected last group must be visible in the 360dp viewport: ${selected.boundsInRoot}")
+            capture(scene, "chapter-groups-selected-last-360")
+        } finally {
+            scene.close()
+        }
+    }
+
     private fun allNodes(scene: ImageComposeScene): List<SemanticsNode> = buildList {
         fun visit(node: SemanticsNode) { add(node); node.children.forEach(::visit) }
         scene.semanticsOwners.forEach { visit(it.rootSemanticsNode) }
