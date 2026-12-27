@@ -317,11 +317,14 @@
 .ev-search-field input::placeholder { color: var(--ev-on-surface-variant); }
 
 .ev-search-clear {
-  width: 32px;
-  height: 32px;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  padding: 8px;
   border-radius: var(--ev-r-pill);
   border: 0;
   background: transparent;
+  background-clip: content-box;
   color: var(--ev-on-surface-variant);
   display: inline-flex;
   align-items: center;
@@ -346,31 +349,48 @@
 .ev-history-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  column-gap: 8px;
+  row-gap: 0;
   margin-top: 10px;
 }
 
+/* The interaction row is 48px tall; only the centered 32px pill paints color. */
 .ev-history-chip {
-  height: 34px;
+  position: relative;
+  height: 48px;
   border-radius: var(--ev-r-pill);
-  background: var(--chip-bg);
+  background: transparent;
   color: var(--chip-fg);
   display: inline-flex;
   align-items: center;
-  overflow: hidden;
+  overflow: visible;
   transition: transform var(--ev-dur-exit) var(--ev-ease-standard),
               opacity var(--ev-dur-exit) var(--ev-ease-standard);
+}
+
+.ev-history-chip::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  bottom: 8px;
+  border-radius: var(--ev-r-pill);
+  background: var(--chip-bg);
+  z-index: 0;
 }
 
 .ev-history-chip.is-leaving { opacity: 0; transform: scale(0.84); }
 
 .ev-history-chip-pick,
 .ev-history-chip-remove {
+  position: relative;
+  z-index: 1;
   border: 0;
   background: transparent;
   color: inherit;
   cursor: pointer;
-  height: 100%;
+  height: 48px;
   display: inline-flex;
   align-items: center;
 }
