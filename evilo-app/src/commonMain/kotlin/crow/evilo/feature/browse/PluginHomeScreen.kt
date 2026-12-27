@@ -956,9 +956,21 @@ private fun BrowseEmptyState(state: PluginHomeState, dispatch: (PluginHomeIntent
                 Icon(EviloIcons.Close, null, Modifier.size(18.dp))
                 Text(stringResource(Res.string.home_clear_filters), Modifier.padding(start = 6.dp))
             }
-            BrowseEmptyReason.NSFW_HIDDEN -> Button(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }, enabled = enabled) { Text(stringResource(Res.string.home_hidden_nsfw_action)) }
-            BrowseEmptyReason.UNSUPPORTED_KIND -> Button(onClick = { dispatch(PluginHomeIntent.ShowContentKinds) }, enabled = enabled) { Text(stringResource(Res.string.home_select_kind)) }
-            else -> Button(onClick = { dispatch(PluginHomeIntent.ShowSources) }, enabled = enabled) { Text(stringResource(Res.string.home_manage_sources)) }
+            BrowseEmptyReason.NSFW_HIDDEN -> Button(
+                onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) },
+                enabled = enabled,
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+            ) { Text(stringResource(Res.string.home_hidden_nsfw_action)) }
+            BrowseEmptyReason.UNSUPPORTED_KIND -> Button(
+                onClick = { dispatch(PluginHomeIntent.ShowContentKinds) },
+                enabled = enabled,
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+            ) { Text(stringResource(Res.string.home_select_kind)) }
+            else -> Button(
+                onClick = { dispatch(PluginHomeIntent.ShowSources) },
+                enabled = enabled,
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+            ) { Text(stringResource(Res.string.home_manage_sources)) }
         }
     }
 }
