@@ -192,6 +192,40 @@ class EviloToastSceneTest {
     }
 
     @Test
+    fun actionButtonMeets48dpAndActsOnce() = runTest {
+        val state = EviloToastState()
+        var actions = 0
+        val scene = ImageComposeScene(360, 240, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    EviloToastHost(state, expanded = false)
+                }
+            }
+        }
+        try {
+            state.show("Download failed for a long episode title that wraps beside the action", error = true,
+                actionLabel = "Retry", onAction = { actions++ })
+            step(scene, 400)
+            val action = nodes(scene).single { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Retry" } == true
+            }
+            val bounds = action.boundsInRoot
+            assertTrue(bounds.height >= 47.5f, "Toast action needs a 48dp touch target: $bounds")
+            assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f && bounds.bottom <= 240.5f,
+                "Toast action must stay inside the 360dp viewport: $bounds")
+            capture(scene, "toast-action-48-360")
+
+            action.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            step(scene, 400)
+            assertEquals(1, actions, "Toast action must fire once.")
+            assertNull(state.current, "Performing the action must dismiss the toast.")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun dismissButtonMeets48dpAndClosesCurrentToastOnce() = runTest {
         val state = EviloToastState()
         val scene = ImageComposeScene(360, 240, coroutineContext = backgroundScope.coroutineContext) {

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -275,8 +276,12 @@ private fun ToastContent(
                 message.title?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
                 Text(message.message, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
                 message.actionLabel?.let { label ->
-                    TextButton(onClick = { state.performAction(message.id) }, enabled = active,
-                        colors = ButtonDefaults.textButtonColors(contentColor = if (message.error) colors.onErrorContainer else colors.inversePrimary)) { Text(label) }
+                    TextButton(
+                        onClick = { state.performAction(message.id) },
+                        enabled = active,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        colors = ButtonDefaults.textButtonColors(contentColor = if (message.error) colors.onErrorContainer else colors.inversePrimary),
+                    ) { Text(label) }
                 }
             }
             IconButton(
