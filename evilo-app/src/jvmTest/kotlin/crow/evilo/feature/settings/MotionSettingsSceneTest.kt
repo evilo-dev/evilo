@@ -105,6 +105,10 @@ class MotionSettingsSceneTest {
                 node.config.getOrNull(SemanticsActions.OnClick) != null &&
                     node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Reset motion" } == true
             }
+            assertTrue(reset.boundsInRoot.height >= 47.5f,
+                "Reset motion needs a 48dp touch target: ${reset.boundsInRoot}")
+            assertTrue(reset.boundsInRoot.left >= -0.5f && reset.boundsInRoot.right <= 420.5f,
+                "Reset motion outside 420dp: ${reset.boundsInRoot}")
             tap(scene, reset)
             settle(scene)
             assertEquals(MotionPace.STANDARD, store.state.value.settings.motionPace)

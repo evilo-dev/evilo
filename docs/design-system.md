@@ -132,7 +132,7 @@ and custom primary/secondary/tertiary RGB accents; the custom-color Edit, Cancel
 Apply actions keep the 48dp touch height. Fonts keeps its dedicated page.
 Motion opens `SettingsSection.MOTION`, which persists a shared motion pace
 (Off, Quick 0.65x, Standard 1x, Gentle 1.35x), page transition style (Slide and
-fade, Slide, Fade, Off), and the circle theme-reveal switch, plus Reset motion.
+fade, Slide, Fade, Off), and the circle theme-reveal switch, plus a 48dp Reset motion action.
 Pace scales every `EviloMotion` spec and spring; Off returns snap transitions and
 also disables the reveal. System reduced-motion settings still win. Configured
 motion is saved with the other appearance fields in the protobuf preferences.
