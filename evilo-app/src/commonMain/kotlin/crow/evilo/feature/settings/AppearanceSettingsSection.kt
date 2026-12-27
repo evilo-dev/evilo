@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +34,7 @@ import crow.evilo.appearance.AppearanceSettingsStore
 import crow.evilo.appearance.CustomThemeColors
 import crow.evilo.appearance.ThemeMode
 import crow.evilo.appearance.ThemePreset
+import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSettingsGroup
 import crow.evilo.ui.EviloSpacing
@@ -140,7 +142,8 @@ private fun AppearanceModeChoices(mode: ThemeMode, enabled: Boolean, onSelect: (
                 enabled = enabled,
                 shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
                 icon = {},
-                modifier = Modifier.onGloballyPositioned { origin = it.boundsInRoot().center },
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)
+                    .onGloballyPositioned { origin = it.boundsInRoot().center },
             ) {
                 Text(stringResource(when (choice) {
                     ThemeMode.SYSTEM -> Res.string.appearance_mode_system

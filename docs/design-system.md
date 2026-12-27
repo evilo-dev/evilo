@@ -127,7 +127,8 @@ structure and shapes, with its own text, outline, container, and error colors.
 `EviloTheme()` defaults to the system preference. Settings -> Appearance contains
 three navigation links: Theme; Fonts; Motion. Secondary toolbar subtitles use the canonical
 Settings - Appearance - Theme/Fonts/Motion path, never a search keyword or a verbose row description. The first opens
-`SettingsSection.THEMING`, which persists System, Light, or Dark mode, a preset,
+`SettingsSection.THEMING`, which persists System, Light, or Dark mode with 48dp mode
+segments, a preset,
 and custom primary/secondary/tertiary RGB accents; the custom-color Edit, Cancel, and
 Apply actions keep the 48dp touch height. Fonts keeps its dedicated page.
 Motion opens `SettingsSection.MOTION`, which persists a shared motion pace

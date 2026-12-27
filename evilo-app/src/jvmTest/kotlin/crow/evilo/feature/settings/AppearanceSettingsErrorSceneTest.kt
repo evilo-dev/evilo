@@ -80,6 +80,10 @@ class AppearanceSettingsErrorSceneTest {
             val original = fixture.store.state.value.settings
             assertEquals(ThemeMode.LIGHT, original.mode)
             val dark = fixture.modeButton("Dark")
+            assertTrue(dark.boundsInRoot.height >= 47.5f,
+                "Theme mode button needs a 48dp touch target: ${dark.boundsInRoot}")
+            assertTrue(dark.boundsInRoot.left >= -0.5f && dark.boundsInRoot.right <= 360.5f,
+                "Theme mode button outside 360dp: ${dark.boundsInRoot}")
             tap(fixture.scene, dark)
             settle(fixture.scene)
             val message = "Appearance fixture write failed. Check available storage and retry."
