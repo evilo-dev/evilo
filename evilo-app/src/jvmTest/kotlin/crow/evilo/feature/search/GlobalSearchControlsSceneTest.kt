@@ -26,6 +26,10 @@ import crow.evilo.app.EviloImages
 import crow.evilo.app.PluginSessionConnector
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.PluginHomeIntent
+import crow.evilo.feature.reader.CatalogCardTitleLayout
+import crow.evilo.feature.reader.CatalogDisplaySettings
+import crow.evilo.feature.reader.CatalogDisplaySettingsIntent
+import crow.evilo.feature.reader.CatalogDisplaySettingsStore
 import crow.evilo.feature.reader.MediaSourceSession
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaItem
@@ -127,6 +131,32 @@ class GlobalSearchControlsSceneTest {
                 assertTrue(fixture.hasText("Alpha"))
                 capture(fixture.scene, "global-search-novels-$width-$dark")
             } finally { fixture.close() }
+        }
+    }
+
+    @Test
+    fun resultCardsFollowCatalogTitleLayoutSetting() = runTest {
+        val fixture = Fixture(this, 360, dark = false)
+        try {
+            fixture.initialize()
+            fixture.store.search(MediaKind.MANGA, "first")
+            fixture.store.awaitIdle()
+            settle(fixture.scene)
+            assertTrue(fixture.hasText("Alpha Result"), "The search must render a result card.")
+            assertFalse(fixture.hasText("Hana Sato"),
+                "The default on-cover card title layout must hide authors in global search.")
+            capture(fixture.scene, "global-search-card-title-overlay-360")
+
+            fixture.displayStore.dispatch(CatalogDisplaySettingsIntent.Update(
+                "", CatalogDisplaySettings(cardTitleLayout = CatalogCardTitleLayout.BELOW)
+            ))
+            settle(fixture.scene)
+            assertTrue(fixture.hasText("Alpha Result"), "The below-cover layout must keep the title.")
+            assertTrue(fixture.hasText("Hana Sato"),
+                "Switching the catalog title layout must show authors in global search.")
+            capture(fixture.scene, "global-search-card-title-below-360")
+        } finally {
+            fixture.close()
         }
     }
 
@@ -304,7 +334,8 @@ class GlobalSearchControlsSceneTest {
                     searches += SearchCall(plugin.id, operation.kind, operation.query)
                     val items = if (plugin.id == "alpha.plugin" && operation.query != "none") {
                         listOf(MediaItem(MediaId(plugin.id, operation.kind, "work-1"), "Alpha Result",
-                            "https://example.invalid/alpha"))
+                            "https://example.invalid/alpha", coverUrl = "https://example.invalid/alpha-cover.png",
+                            authors = listOf("Hana Sato")))
                     } else emptyList()
                     return PluginResult(items = items)
                 }
@@ -313,8 +344,13 @@ class GlobalSearchControlsSceneTest {
             FakeSession(source)
         }
         val store = AggregatedSearchStore(catalog, connector, scope)
+        val displayStore = CatalogDisplaySettingsStore(preferences, scope)
         private val images = EviloImages(PlatformContext.INSTANCE, transport)
-        private val container = koinApplication { modules(module { single { store }; single { images } }) }
+        private val container = koinApplication { modules(module {
+            single { store }
+            single { images }
+            single { displayStore }
+        }) }
         val scene = ImageComposeScene(width, 960, coroutineContext = scope.backgroundScope.coroutineContext) {
             val showAll = stringResource(Res.string.global_search_show_all_plugins)
             SideEffect { showAllLabel = showAll }
@@ -336,6 +372,7 @@ class GlobalSearchControlsSceneTest {
                 cachedCatalogs = mapOf("fixture" to PluginJson.encodeToString(catalogDocument())),
             ))
             catalog.initialize()
+            displayStore.initialize()
             catalog.state.value.listings.forEach { listing ->
                 val release = listing.plugin.latestRelease
                 catalog.recordInstallation(listing, release,
@@ -375,6 +412,7 @@ class GlobalSearchControlsSceneTest {
         suspend fun close() {
             scene.close()
             store.close()
+            displayStore.close()
             images.close()
             transport.close()
             container.close()

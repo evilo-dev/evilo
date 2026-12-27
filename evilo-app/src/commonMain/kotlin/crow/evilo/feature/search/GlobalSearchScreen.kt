@@ -54,6 +54,8 @@ import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.PluginHomeIntent
 import crow.evilo.feature.browse.mediaKindLabel
 import crow.evilo.feature.browse.selectableMediaKinds
+import crow.evilo.feature.reader.CatalogCardTitleLayout
+import crow.evilo.feature.reader.CatalogDisplaySettingsStore
 import crow.evilo.feature.reader.CoverlessMediaCatalogRow
 import crow.evilo.feature.reader.MediaCatalogCard
 import crow.evilo.feature.reader.isCoverlessCatalog
@@ -83,6 +85,9 @@ internal fun GlobalSearchScreen(
 ) {
     val store = koinInject<AggregatedSearchStore>()
     val imageLoader = koinInject<EviloImages>()
+    val catalogDisplayStore = koinInject<CatalogDisplaySettingsStore>()
+    val catalogDisplay by catalogDisplayStore.state.collectAsState()
+    val titleLayout = catalogDisplay.preferences.effective("").cardTitleLayout
     val historyStore = LocalEviloSearchHistory.current
     val state by store.state.collectAsState()
     var onlyWithResults by rememberSaveable { mutableStateOf(false) }
@@ -287,6 +292,7 @@ internal fun GlobalSearchScreen(
                             imageLoader = imageLoader,
                             transitions = transitions,
                             enabled = enabled,
+                            cardTitleLayout = titleLayout,
                             modifier = Modifier.animateItem(
                                 fadeInSpec = EviloMotion.componentSpec(),
                                 placementSpec = EviloMotion.spatialSpec(),
@@ -318,6 +324,7 @@ private fun AggregatedPluginGroupCard(
     imageLoader: EviloImages,
     transitions: androidx.compose.animation.SharedTransitionScope,
     enabled: Boolean,
+    cardTitleLayout: CatalogCardTitleLayout,
     modifier: Modifier = Modifier,
     onOpenItem: (crow.evilo.model.MediaItem) -> Unit,
     onOpenPlugin: () -> Unit,
@@ -468,6 +475,7 @@ private fun AggregatedPluginGroupCard(
                                                     onTitle = { if (enabled) onOpenItem(item) },
                                                     onAuthors = { if (enabled) onOpenItem(item) },
                                                     onPluginDetails = if (enabled) onManagePlugin else null,
+                                                    cardTitleLayout = cardTitleLayout,
                                                 )
                                             }
                                         }

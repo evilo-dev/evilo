@@ -660,7 +660,9 @@ that fit without overflow stay non-clickable.
 - Browse starts with a pill local-search field (short "Search plugins" hint, no duplicate
   inline search icon) beside a labeled source-filter pill showing All sources or the
   current source. Search history appears below that row only while the query is blank.
-  The corner search action in the app bar opens global plugin search. Below, one
+  The corner search action in the app bar opens global plugin search. Global
+  search result cards follow the same catalog title layout preference (on-cover
+  title with authors hidden by default, or below-cover with authors shown). Below, one
   shared section head for Installed plugins shows a count badge and current type
   subtitle, then a flat adaptive plugin list. Source names appear as captions on cards,
   not collapsible parents around them. Source management retains rounded initial avatars.

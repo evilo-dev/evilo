@@ -20,6 +20,7 @@ import coil3.PlatformContext
 import crow.evilo.app.EviloImages
 import crow.evilo.app.PluginSessionConnector
 import crow.evilo.app.resources.*
+import crow.evilo.feature.reader.CatalogDisplaySettingsStore
 import crow.evilo.feature.reader.MediaSourceSession
 import crow.evilo.model.MediaKind
 import crow.evilo.model.MediaStream
@@ -181,8 +182,13 @@ class AggregatedSearchCleanupSceneTest {
             FakeSession(source, if (attempt == 1) IllegalStateException(failureMessage) else null).also { sessions += it }
         }
         val store = AggregatedSearchStore(catalog, connector, scope)
+        val displayStore = CatalogDisplaySettingsStore(preferences, scope)
         private val images = EviloImages(PlatformContext.INSTANCE, transport)
-        private val container = koinApplication { modules(module { single { store }; single { images } }) }
+        private val container = koinApplication { modules(module {
+            single { store }
+            single { images }
+            single { displayStore }
+        }) }
         val scene = ImageComposeScene(width, 960, coroutineContext = scope.backgroundScope.coroutineContext) {
             val retry = stringResource(Res.string.source_retry)
             val genericFailure = stringResource(Res.string.source_load_failed_hint)
@@ -223,6 +229,7 @@ class AggregatedSearchCleanupSceneTest {
             retryRelease.complete(Unit)
             scene.close()
             store.close()
+            displayStore.close()
             images.close()
             transport.close()
             container.close()
