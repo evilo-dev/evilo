@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -223,7 +224,7 @@ internal fun AboutLibrariesScreen(state: PluginHomeState, dispatch: (PluginHomeI
 
 /** App-owned MD3 rows avoid depending on unverified Compose-library web variants. */
 @Composable
-private fun OpenSourceLibrary(library: Library, openUri: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun OpenSourceLibrary(library: Library, openUri: (String) -> Unit, modifier: Modifier = Modifier) {
     var expanded by rememberSaveable(library.uniqueId) { mutableStateOf(false) }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) -90f else 90f,
@@ -271,7 +272,11 @@ private fun OpenSourceLibrary(library: Library, openUri: (String) -> Unit, modif
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         license.url?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let { url ->
-                            TextButton(onClick = { openUri(url) }, enabled = LocalEviloPageActive.current) {
+                            TextButton(
+                                onClick = { openUri(url) },
+                                enabled = LocalEviloPageActive.current,
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                            ) {
                                 Text(stringResource(Res.string.settings_experience_license_link))
                             }
                         }
