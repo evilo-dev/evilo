@@ -217,7 +217,7 @@ internal fun EviloDialogButton(
 ) {
     val colors = MaterialTheme.colorScheme
     val padding = PaddingValues(horizontal = EviloSpacing.Large)
-    val buttonModifier = modifier.heightIn(min = 42.dp)
+    val buttonModifier = modifier.heightIn(min = EviloLayout.MinimumTouchTarget)
     if (primary) {
         Button(
             onClick = onClick,

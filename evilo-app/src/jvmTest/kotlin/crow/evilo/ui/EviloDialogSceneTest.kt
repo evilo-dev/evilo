@@ -51,6 +51,7 @@ class EviloDialogSceneTest {
         }
         try {
             settle(scene)
+            capture(scene, "dialog-actions-48-420")
             assertTrue(scene.hasText("Remove source?"))
             assertTrue(scene.hasText("This cannot be undone."))
             assertTrue(scene.hasContentDescription("Close dialog"))
@@ -60,7 +61,11 @@ class EviloDialogSceneTest {
 
             tap(scene, close)
             assertEquals(1, dismiss)
-            tap(scene, scene.nodeByText("Cancel"))
+            val cancel = scene.nodeByText("Cancel")
+            val remove = scene.nodeByText("Remove source")
+            assertTrue(cancel.boundsInRoot.height >= 47.5f && remove.boundsInRoot.height >= 47.5f,
+                "Dialog actions need 48dp touch targets: $cancel / $remove")
+            tap(scene, cancel)
             assertEquals(2, dismiss)
             tap(scene, scene.nodeByText("Remove source"))
             assertEquals(1, confirm)
