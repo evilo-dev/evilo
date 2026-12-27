@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -135,6 +136,7 @@ fun EviloSearchHistoryChips(
     val inputEnabled = active && displayed == requested && opacity.value == 1f
     val latestInputEnabled by rememberUpdatedState(inputEnabled)
     val expandLabel = stringResource(if (expanded) Res.string.search_history_collapse else Res.string.search_history_expand)
+    val historyStateText = stringResource(if (expanded) Res.string.search_history_expanded else Res.string.search_history_collapsed)
     val titleStyle = MaterialTheme.typography.labelMedium
     val titleGlyph = with(LocalDensity.current) { titleStyle.fontSize.toDp() }
     Column(modifier.graphicsLayer { alpha = opacity.value }
@@ -170,9 +172,10 @@ fun EviloSearchHistoryChips(
         // Same control as the work description: an indicator-free chevron below the faded edge.
         if (overflow) Box(Modifier.fillMaxWidth().height(EviloLayout.MinimumTouchTarget)
             .clickable(enabled = inputEnabled, interactionSource = remember { MutableInteractionSource() },
-                indication = null, onClickLabel = expandLabel) {
+                indication = null, onClickLabel = expandLabel, role = Role.Button) {
                 if (latestInputEnabled) { transfer?.cancel(); expanded = !expanded }
-            }, contentAlignment = Alignment.Center) {
+            }
+            .semantics { stateDescription = historyStateText }, contentAlignment = Alignment.Center) {
             Icon(EviloIcons.Down, expandLabel, Modifier.graphicsLayer { rotationZ = 180f * expansion })
         }
     }

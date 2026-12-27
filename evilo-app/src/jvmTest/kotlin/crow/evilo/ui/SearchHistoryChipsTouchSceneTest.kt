@@ -9,6 +9,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -57,6 +58,8 @@ class SearchHistoryChipsTouchSceneTest {
             val expand = control(scene, "Show all history")
             assertTrue(expand.boundsInRoot.width >= 47.5f && expand.boundsInRoot.height >= 47.5f,
                 "Expand history needs a 48dp touch target: ${expand.boundsInRoot}")
+            assertEquals(Role.Button, expand.config.getOrNull(SemanticsProperties.Role))
+            assertEquals("History collapsed", expand.config.getOrNull(SemanticsProperties.StateDescription))
             assertDisjoint(clear, expand)
             capture(scene, "search-history-touch-360")
 
@@ -68,9 +71,11 @@ class SearchHistoryChipsTouchSceneTest {
             settle(scene)
             val collapse = control(scene, "Show less history")
             assertTrue(collapse.boundsInRoot.height >= 47.5f)
+            assertEquals(Role.Button, collapse.config.getOrNull(SemanticsProperties.Role))
+            assertEquals("History expanded", collapse.config.getOrNull(SemanticsProperties.StateDescription))
             tap(scene, collapse.boundsInRoot.center)
             settle(scene)
-            assertNotNull(control(scene, "Show all history"))
+            assertEquals("History collapsed", control(scene, "Show all history").config.getOrNull(SemanticsProperties.StateDescription))
         } finally {
             scene.close()
         }

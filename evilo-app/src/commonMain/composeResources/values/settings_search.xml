@@ -7,6 +7,8 @@
     <string name="search_history_title">Search history</string>
     <string name="search_history_expand">Show all history</string>
     <string name="search_history_collapse">Show less history</string>
+    <string name="search_history_expanded">History expanded</string>
+    <string name="search_history_collapsed">History collapsed</string>
     <string name="search_history_clear">Clear history</string>
     <string name="search_history_remove">Remove %1$s from history</string>
 </resources>
