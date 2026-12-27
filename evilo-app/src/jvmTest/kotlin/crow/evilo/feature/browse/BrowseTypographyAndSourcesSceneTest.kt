@@ -318,7 +318,93 @@ class BrowseTypographyAndSourcesSceneTest {
         }
     }
 
-    private class Fixture(private val scope: TestScope) {
+    @Test
+    fun browseEmptyClearFiltersMeets48dpAndDispatchesOnce() = runTest {
+        val fixture = Fixture(this)
+        val filters = mapOf(MediaKind.MANGA to BrowseFilters(query = "zzz-no-match"))
+        val state = fixture.browseState.copy(
+            browse = projectBrowse(fixture.browseState.catalog, fixture.browseState.entries, query = "zzz-no-match"),
+            browseFilters = filters,
+        )
+        val intents = mutableListOf<PluginHomeIntent>()
+        val scene = fixture.scene(width = 360) { PluginHomeScreen(state, fixture.images, HOST, { intents += it }) }
+        try {
+            fixture.settle(scene)
+            val clear = scene.nodes().single { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Clear search and filters" } == true
+            }
+            assertTouch(clear, "Clear search and filters")
+            fixture.capture(scene, "browse-empty-clear-filters-360")
+            fixture.tap(scene, clear)
+            fixture.settle(scene)
+            assertEquals(
+                listOf<PluginHomeIntent>(PluginHomeIntent.Search(""), PluginHomeIntent.SelectBrowseSource(null)),
+                intents.filter { it is PluginHomeIntent.Search || it is PluginHomeIntent.SelectBrowseSource },
+                "Clear filters must clear query and source filter once.",
+            )
+        } finally {
+            scene.close()
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun installedClearSearchMeets48dpInCountRowAndEmptyState() = runTest {
+        val fixture = Fixture(this)
+        val rowScene = fixture.scene(width = 360) {
+            InstalledPluginsScreen(fixture.installedState.copy(installedQuery = "Manga"), fixture.images, {})
+        }
+        try {
+            fixture.settle(rowScene)
+            val clear = rowScene.nodes().single { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Clear search" } == true
+            }
+            assertTouch(clear, "Clear search")
+            fixture.capture(rowScene, "installed-clear-search-row-360")
+        } finally {
+            rowScene.close()
+        }
+        val intents = mutableListOf<PluginHomeIntent>()
+        val emptyScene = fixture.scene(width = 360) {
+            InstalledPluginsScreen(fixture.installedState.copy(installedQuery = "zzz-no-match"), fixture.images, { intents += it })
+        }
+        try {
+            fixture.settle(emptyScene)
+            val clear = emptyScene.nodes().single { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Clear search" } == true
+            }
+            assertTouch(clear, "Clear search")
+            fixture.capture(emptyScene, "installed-clear-search-empty-360")
+            fixture.tap(emptyScene, clear)
+            fixture.settle(emptyScene)
+            assertEquals(listOf<PluginHomeIntent>(PluginHomeIntent.SearchInstalled("")), intents,
+                "Empty-state Clear search must dispatch SearchInstalled once.")
+        } finally {
+            emptyScene.close()
+            fixture.close()
+        }
+    }
+
+    private fun assertTouch(node: SemanticsNode, label: String) {
+        val bounds = node.boundsInRoot
+        assertTrue(bounds.height >= 47.5f, "$label needs a 48dp touch target: $bounds")
+        assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "$label outside 360dp: $bounds")
+    }
+
+    private fun Fixture.capture(scene: ImageComposeScene, name: String) {
+        val directory = System.getenv("EVILO_SCENE_SCREENSHOTS")?.let(::File) ?: return
+        directory.mkdirs()
+        scene.render(scope.testScheduler.currentTime * 1_000_000L).use { image ->
+            image.encodeToData(EncodedImageFormat.PNG)?.use { data ->
+                File(directory, "$name.png").writeBytes(data.bytes)
+            }
+        }
+    }
+
+    private class Fixture(val scope: TestScope) {
         private val transport = BoundedHttpTransport(
             HttpClient(MockEngine { error("No HTTP in this scene.") }) { followRedirects = false }, requestTimeoutMillis = 0,
         )

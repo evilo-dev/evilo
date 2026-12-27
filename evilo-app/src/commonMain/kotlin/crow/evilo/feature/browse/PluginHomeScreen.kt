@@ -946,9 +946,14 @@ private fun BrowseEmptyState(state: PluginHomeState, dispatch: (PluginHomeIntent
     }
     EviloEmptyState(EviloIcons.kind(displayedKind), stringResource(title), stringResource(description), Modifier.fillMaxWidth()) {
         when (state.browse.emptyReason) {
-            BrowseEmptyReason.NO_MATCHES, BrowseEmptyReason.SOURCE_FILTER -> TextButton(onClick = {
-                dispatch(PluginHomeIntent.Search("")); dispatch(PluginHomeIntent.SelectBrowseSource(null))
-            }, enabled = enabled) { Text(stringResource(Res.string.home_clear_filters)) }
+            BrowseEmptyReason.NO_MATCHES, BrowseEmptyReason.SOURCE_FILTER -> TextButton(
+                onClick = {
+                    dispatch(PluginHomeIntent.Search(""))
+                    dispatch(PluginHomeIntent.SelectBrowseSource(null))
+                },
+                enabled = enabled,
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+            ) { Text(stringResource(Res.string.home_clear_filters)) }
             BrowseEmptyReason.NSFW_HIDDEN -> Button(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }, enabled = enabled) { Text(stringResource(Res.string.home_hidden_nsfw_action)) }
             BrowseEmptyReason.UNSUPPORTED_KIND -> Button(onClick = { dispatch(PluginHomeIntent.ShowContentKinds) }, enabled = enabled) { Text(stringResource(Res.string.home_select_kind)) }
             else -> Button(onClick = { dispatch(PluginHomeIntent.ShowSources) }, enabled = enabled) { Text(stringResource(Res.string.home_manage_sources)) }
@@ -1001,7 +1006,10 @@ internal fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton(onClick = { dispatch(PluginHomeIntent.SearchInstalled("")) }) {
+                    TextButton(
+                        onClick = { dispatch(PluginHomeIntent.SearchInstalled("")) },
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
                         Text(stringResource(Res.string.home_clear_search))
                     }
                 }
@@ -1055,7 +1063,10 @@ internal fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages,
                     stringResource(if (onlyHidden) Res.string.more_nsfw_description else if (state.catalog.installed.isEmpty()) Res.string.more_install_hint else Res.string.home_no_matches_description),
                     Modifier.fillMaxWidth()) {
                     if (onlyHidden) Button(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }) { Text(stringResource(Res.string.home_hidden_nsfw_action)) }
-                    else if (state.installedQuery.isNotBlank()) TextButton(onClick = { dispatch(PluginHomeIntent.SearchInstalled("")) }) { Text(stringResource(Res.string.home_clear_search)) }
+                    else if (state.installedQuery.isNotBlank()) TextButton(
+                        onClick = { dispatch(PluginHomeIntent.SearchInstalled("")) },
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) { Text(stringResource(Res.string.home_clear_search)) }
                     else Button(onClick = { dispatch(PluginHomeIntent.ShowSources) }) { Text(stringResource(Res.string.home_manage_sources)) }
                 }
             }
