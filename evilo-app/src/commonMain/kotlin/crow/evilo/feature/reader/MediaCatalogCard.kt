@@ -119,11 +119,15 @@ internal fun CoverlessMediaCatalogRow(
     onTitle: () -> Unit,
     onAuthors: () -> Unit,
     modifier: Modifier = Modifier,
+    hideAuthors: Boolean = false,
 ) {
     val active = LocalEviloPageActive.current
     val colors = MaterialTheme.colorScheme
     val authors = remember(item.authors) { item.authors.map(String::trim).filter(String::isNotEmpty).distinct().joinToString(", ") }
-    val pills = remember(item) { coverlessCatalogPills(item) }
+    val pills = remember(item, hideAuthors) {
+        val all = coverlessCatalogPills(item)
+        if (hideAuthors) all.filterNot { it.tone == CoverlessTagTone.AUTHOR } else all
+    }
     val summary = remember(item.description) { item.description?.trim()?.takeIf(String::isNotEmpty) }
     val titleLabel = stringResource(Res.string.media_catalog_full_title)
     val authorLabel = stringResource(Res.string.media_catalog_full_authors)

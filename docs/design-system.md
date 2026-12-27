@@ -679,7 +679,8 @@ that fit without overflow stay non-clickable.
   dark themes.
   Vertical list cards keep their inline title row and follow the same setting by
   hiding author pills in on-cover mode and showing them in below-cover mode.
-  Global search result cards reuse the same title-layout preference. Its summary
+  Coverless catalog rows follow the same setting by hiding their AUTHOR pill in
+  on-cover mode and restoring it below cover. Global search result cards reuse the same title-layout preference. Its summary
   and progress Clear actions use outlined 48dp pills with the Close icon. The Matches
   only empty-state Show all plugins action is an outlined 48dp pill with the Browse icon.
   Group and pagination error Retry actions use outlined 48dp pills with the Refresh icon.

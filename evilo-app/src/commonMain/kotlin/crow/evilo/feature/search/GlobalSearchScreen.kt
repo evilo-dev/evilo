@@ -472,6 +472,7 @@ private fun AggregatedPluginGroupCard(
                                                 onItem = { if (enabled) onOpenItem(item) },
                                                 onTitle = { if (enabled) onOpenItem(item) },
                                                 onAuthors = { if (enabled) onOpenItem(item) },
+                                                hideAuthors = cardTitleLayout == CatalogCardTitleLayout.OVERLAY,
                                             )
                                         }
                                     }

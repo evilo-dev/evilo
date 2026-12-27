@@ -407,6 +407,7 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                         onTitle = { fullTextAuthor = false; fullText = item.title },
                                         onAuthors = { fullTextAuthor = true; fullText = item.authors.joinToString(", ") },
                                         modifier = itemModifier,
+                                        hideAuthors = displaySettings.cardTitleLayout == CatalogCardTitleLayout.OVERLAY,
                                     )
                                 } else {
                                     MediaCatalogCard(item, images, coverTransitions, shareCovers, listLayout,
