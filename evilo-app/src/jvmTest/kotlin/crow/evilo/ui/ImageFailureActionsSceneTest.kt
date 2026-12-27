@@ -116,6 +116,48 @@ class ImageFailureActionsSceneTest {
         }
     }
 
+    @Test
+    fun pluginDetailsActionMeets48dpWithoutOverlappingFailureActions() = runTest {
+        var pluginDetails = 0
+        val scene = ImageComposeScene(360, 320, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        ImageFailureActions(
+                            description = "Page 1",
+                            hasRetry = false,
+                            showDetails = true,
+                            onRetry = {},
+                            onDetails = {},
+                            showPluginDetails = true,
+                            onPluginDetails = { pluginDetails++ },
+                        )
+                    }
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val details = control(scene, "Details")
+            val pluginDetailsNode = nodes(scene).single { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Plugin details" } == true
+            }
+            assertTrue(pluginDetailsNode.boundsInRoot.height >= 47.5f,
+                "Plugin details needs a 48dp touch target: ${pluginDetailsNode.boundsInRoot}")
+            assertTrue(pluginDetailsNode.boundsInRoot.left >= -0.5f && pluginDetailsNode.boundsInRoot.right <= 360.5f)
+            assertTrue(pluginDetailsNode.boundsInRoot.top >= details.boundsInRoot.bottom - 0.5f ||
+                details.boundsInRoot.top >= pluginDetailsNode.boundsInRoot.bottom - 0.5f ||
+                pluginDetailsNode.boundsInRoot.left >= details.boundsInRoot.right - 0.5f)
+            capture(scene, "image-failure-plugin-details-360")
+            pluginDetailsNode.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            settle(scene)
+            assertEquals(1, pluginDetails, "Plugin details must fire once.")
+        } finally {
+            scene.close()
+        }
+    }
+
     private fun control(scene: ImageComposeScene, description: String): SemanticsNode =
         nodes(scene).single { node ->
             node.config.getOrNull(SemanticsActions.OnClick) != null &&

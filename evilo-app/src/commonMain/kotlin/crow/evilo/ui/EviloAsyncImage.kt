@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
@@ -213,9 +214,10 @@ internal fun EviloAsyncImage(
                         showDetails = imageFailureShowsDetails(hasRetry, this@BoxWithConstraints.maxWidth),
                         onRetry = { manualRetry?.invoke() },
                         onDetails = { showDetails = true },
+                        showPluginDetails = presentation == ImagePresentation.PAGE &&
+                            failure.kind == ImageFailureKind.PERMISSION && onPluginDetails != null,
+                        onPluginDetails = onPluginDetails,
                     )
-                    if (presentation == ImagePresentation.PAGE && failure.kind == ImageFailureKind.PERMISSION && onPluginDetails != null)
-                        TextButton(onClick = onPluginDetails) { Text(stringResource(Res.string.plugin_details_action)) }
                 }
             }
         }
@@ -234,19 +236,32 @@ internal fun ImageFailureActions(
     showDetails: Boolean,
     onRetry: () -> Unit,
     onDetails: () -> Unit,
+    showPluginDetails: Boolean = false,
+    onPluginDetails: (() -> Unit)? = null,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-        if (hasRetry) IconButton(
-            onClick = onRetry,
-            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-        ) {
-            Icon(EviloIcons.Refresh, stringResource(Res.string.image_retry_for, description))
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            if (hasRetry) IconButton(
+                onClick = onRetry,
+                modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+            ) {
+                Icon(EviloIcons.Refresh, stringResource(Res.string.image_retry_for, description))
+            }
+            if (showDetails) IconButton(
+                onClick = onDetails,
+                modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+            ) {
+                Icon(EviloIcons.Info, stringResource(Res.string.image_details))
+            }
         }
-        if (showDetails) IconButton(
-            onClick = onDetails,
-            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+        if (showPluginDetails && onPluginDetails != null) TextButton(
+            onClick = onPluginDetails,
+            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
         ) {
-            Icon(EviloIcons.Info, stringResource(Res.string.image_details))
+            Text(stringResource(Res.string.plugin_details_action))
         }
     }
 }
