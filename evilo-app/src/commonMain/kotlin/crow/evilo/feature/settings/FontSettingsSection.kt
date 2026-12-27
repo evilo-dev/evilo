@@ -151,7 +151,10 @@ internal fun FontSettingsSection() {
                 leadingIcon = { Icon(EviloIcons.Font, null) },
                 trailingIcon = if (customPreview.isNotEmpty()) {
                     {
-                        IconButton(onClick = { customPreview = "" }) {
+                        IconButton(
+                            onClick = { customPreview = "" },
+                            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                        ) {
                             Icon(EviloIcons.Close, stringResource(Res.string.font_preview_reset))
                         }
                     }

@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.datastore.core.DataStore
@@ -134,6 +135,40 @@ class FontSettingsErrorSceneTest {
             } finally {
                 fixture.close()
             }
+        }
+    }
+
+    @Test
+    fun customPreviewResetButtonMeets48dpAndClearsInput() = runTest {
+        val fixture = Fixture(this, fontScale = 1f)
+        try {
+            fixture.store.initialize()
+            settleUntil(fixture.scene) { fixture.store.state.value.initialized && !fixture.store.state.value.refreshing }
+            settle(fixture.scene)
+            val field = fixture.nodes().first { it.config.getOrNull(SemanticsActions.SetText) != null }
+            assertEquals(true, field.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(AnnotatedString("Custom preview")))
+            settle(fixture.scene)
+            val clear = fixture.nodes().single { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Reset preview text" } == true
+            }
+            val bounds = clear.boundsInRoot
+            assertTrue(bounds.width >= 47.5f && bounds.height >= 47.5f,
+                "Reset preview text needs a 48dp touch target: $bounds")
+            assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f,
+                "Reset preview text must stay inside 360dp: $bounds")
+            capture(fixture.scene, "fonts-preview-reset-360")
+
+            tap(fixture.scene, clear)
+            settle(fixture.scene)
+            val fieldAfter = fixture.nodes().first { it.config.getOrNull(SemanticsActions.SetText) != null }
+            assertTrue(fieldAfter.config.getOrNull(SemanticsProperties.EditableText)?.text.isNullOrEmpty(),
+                "Reset preview text must clear the custom preview field.")
+            assertTrue(fixture.nodes().none { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Reset preview text" } == true
+            }, "Reset preview button should disappear after clearing the field.")
+        } finally {
+            fixture.close()
         }
     }
 
