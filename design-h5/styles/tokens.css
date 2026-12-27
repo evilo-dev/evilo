@@ -70,6 +70,7 @@
   --ev-sheet-max: 640px;
   --ev-state-max: 480px;
   --ev-touch-min: 48px;
+  --ev-compact-action-h: 40px;
   --ev-sidebar-w: 248px;
   --ev-sidebar-collapsed-w: 72px;
 

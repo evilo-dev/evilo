@@ -224,7 +224,7 @@ private fun MyHistory(
                             contentColor = colors.onErrorContainer,
                         ),
                         contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
-                        modifier = Modifier.heightIn(min = 40.dp),
+                        modifier = Modifier.heightIn(min = EviloLayout.CompactActionHeight),
                     ) {
                         Icon(EviloIcons.Delete, null, Modifier.size(16.dp))
                         Text(stringResource(Res.string.my_history_clear), Modifier.padding(start = 6.dp),

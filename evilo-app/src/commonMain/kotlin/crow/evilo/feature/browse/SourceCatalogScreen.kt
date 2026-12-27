@@ -261,7 +261,7 @@ private fun SourceClearFiltersButton(onClick: () -> Unit, enabled: Boolean, modi
         onClick = onClick,
         enabled = enabled,
         contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
-        modifier = modifier.heightIn(min = 40.dp),
+        modifier = modifier.heightIn(min = EviloLayout.CompactActionHeight),
     ) {
         Icon(EviloIcons.Close, null, Modifier.size(16.dp))
         Text(stringResource(Res.string.source_clear_filters_short), Modifier.padding(start = 6.dp),

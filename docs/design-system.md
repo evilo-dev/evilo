@@ -441,7 +441,8 @@ instead of raw ISO date headings. Clearing History removes that type's history a
 legacy film/TV history shows readable position/duration or Watched captions reported by the inline player, never raw source chapter IDs. Opening a link
 in an external player leaves the saved progress unchanged. Manga and novel Favorites switch between Bookshelf (favorite works)
 and Chapters (independent chapter bookmarks). Work details has a separate bookmark button beside each supported chapter. Video Favorites lists works only.
-Details uses compact 40dp icon-and-text action pills: resume is primary, while
+Details uses compact 40dp (`EviloLayout.CompactActionHeight`, synced with design-h5
+`--ev-compact-action-h` / `.ev-btn-compact`) icon-and-text action pills: resume is primary, while
 favorite/category, plugin actions, download-all, multi-select entry,
 download-selected, done, saved-chapter retry, chapter-filter clear, empty
 chapter-list reload, chapter-list failure retry, and resumed-position failure retry

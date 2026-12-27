@@ -75,6 +75,7 @@ object EviloLayout {
     val InlineIconSize = 18.dp
     val RowIndicatorSize = 32.dp
     val CoverIndicatorSize = 24.dp
+    val CompactActionHeight = 40.dp
     val MinimumTouchTarget = 48.dp
     val BorderWidth = 1.dp
     val RailWidth = 96.dp

@@ -890,7 +890,7 @@ internal fun MediaDetailActionButton(
         Button(
             onClick = onClick,
             enabled = enabled,
-            modifier = modifier.heightIn(min = 40.dp),
+            modifier = modifier.heightIn(min = EviloLayout.CompactActionHeight),
             contentPadding = PaddingValues(horizontal = EviloSpacing.Large),
             content = { content() },
         )
@@ -898,7 +898,7 @@ internal fun MediaDetailActionButton(
         OutlinedButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = modifier.heightIn(min = 40.dp),
+            modifier = modifier.heightIn(min = EviloLayout.CompactActionHeight),
             contentPadding = PaddingValues(horizontal = EviloSpacing.Large),
             content = { content() },
         )

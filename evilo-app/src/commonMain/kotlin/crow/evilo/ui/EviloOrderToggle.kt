@@ -36,7 +36,7 @@ internal fun EviloOrderToggle(
         onClick = onToggle,
         enabled = enabled,
         contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
-        modifier = modifier.heightIn(min = 40.dp),
+        modifier = modifier.heightIn(min = EviloLayout.CompactActionHeight),
     ) {
         Icon(EviloIcons.Down, null,
             Modifier.size(EviloLayout.InlineIconSize).graphicsLayer { rotationZ = rotation })

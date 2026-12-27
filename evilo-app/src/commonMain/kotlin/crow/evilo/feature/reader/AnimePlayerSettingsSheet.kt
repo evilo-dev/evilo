@@ -306,7 +306,7 @@ private fun AnimeChoicePill(
         label = "anime-choice-border",
     )
     Surface(
-        modifier = modifier.heightIn(min = 40.dp).selectable(
+        modifier = modifier.heightIn(min = EviloLayout.CompactActionHeight).selectable(
             selected = selected,
             role = Role.RadioButton,
             onClick = onClick,
@@ -317,7 +317,7 @@ private fun AnimeChoicePill(
         border = BorderStroke(EviloLayout.BorderWidth, borderColor),
     ) {
         Row(
-            modifier = Modifier.heightIn(min = 40.dp).padding(horizontal = EviloSpacing.Medium),
+            modifier = Modifier.heightIn(min = EviloLayout.CompactActionHeight).padding(horizontal = EviloSpacing.Medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(label, style = MaterialTheme.typography.labelLarge)

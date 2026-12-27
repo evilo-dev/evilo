@@ -90,6 +90,7 @@
 .ev-btn:active:not(:disabled) { transform: scale(0.97); }
 .ev-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .ev-btn-sm { min-height: 36px; padding: 0 14px; font-size: 13px; }
+.ev-btn-compact { min-height: var(--ev-compact-action-h); padding: 0 16px; }
 
 .ev-btn-primary { background: var(--ev-primary); color: var(--ev-on-primary); }
 .ev-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ev-primary) 88%, var(--ev-on-primary)); }
