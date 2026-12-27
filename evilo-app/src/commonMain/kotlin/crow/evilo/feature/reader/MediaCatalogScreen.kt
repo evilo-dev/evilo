@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -283,8 +284,11 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
             }
             EviloBarTransition(visible = !state.busy && visibleItems.isEmpty() && providerFields.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = { filterOpen = true }, enabled = active,
-                    modifier = Modifier.padding(horizontal = pagePadding)) { Text(stringResource(Res.string.media_detail_provider_filters)) }
+                MediaCatalogProviderFiltersAction(
+                    enabled = active,
+                    onOpen = { filterOpen = true },
+                    modifier = Modifier.padding(horizontal = pagePadding),
+                )
             }
             AnimatedVisibility(searchOpen, enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec()),
                 modifier = Modifier.eviloTransitionInput(searchOpen && active)) {
@@ -418,4 +422,13 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
         }
         }
     }
+}
+
+@Composable
+internal fun MediaCatalogProviderFiltersAction(enabled: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(
+        onClick = onOpen,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+    ) { Text(stringResource(Res.string.media_detail_provider_filters)) }
 }
