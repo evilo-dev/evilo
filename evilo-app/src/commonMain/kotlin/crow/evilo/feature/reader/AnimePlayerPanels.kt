@@ -112,7 +112,8 @@ internal fun AnimeEpisodesPanel(
         if (pos >= 0) {
             val targetIndex = headerCount + pos
             if (gridState.layoutInfo.visibleItemsInfo.none { it.index == targetIndex }) {
-                gridState.animateScrollToItem(targetIndex)
+                if (EviloMotion.durationScale <= 0f) gridState.scrollToItem(targetIndex)
+                else gridState.animateScrollToItem(targetIndex)
             }
         }
     }
