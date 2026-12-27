@@ -31,12 +31,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
@@ -451,9 +451,12 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
 
 @Composable
 internal fun MediaCatalogProviderFiltersAction(enabled: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    TextButton(
+    OutlinedButton(
         onClick = onOpen,
         enabled = enabled,
         modifier = modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-    ) { Text(stringResource(Res.string.media_detail_provider_filters)) }
+    ) {
+        Icon(EviloIcons.Tune, null, Modifier.size(18.dp))
+        Text(stringResource(Res.string.media_detail_provider_filters), Modifier.padding(start = 6.dp))
+    }
 }
