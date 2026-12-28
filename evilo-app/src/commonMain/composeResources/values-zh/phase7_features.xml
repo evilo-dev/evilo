@@ -88,6 +88,8 @@
     <string name="global_search_clear">清空结果</string>
     <string name="global_search_filtered_empty">没有插件返回「%1$s」的匹配结果。</string>
     <string name="global_search_show_all_plugins">显示全部插件</string>
+    <string name="global_search_source_filter">来源筛选</string>
+    <string name="global_search_source_filtered_empty">所选来源没有匹配项。</string>
 
     <!-- Plugin updates experience -->
     <string name="plugin_updates_title">插件更新</string>

@@ -88,6 +88,8 @@
     <string name="global_search_clear">Clear</string>
     <string name="global_search_filtered_empty">No plugins returned matching items for "%1$s".</string>
     <string name="global_search_show_all_plugins">Show all plugins</string>
+    <string name="global_search_source_filter">Source filter</string>
+    <string name="global_search_source_filtered_empty">No matching items from the selected source.</string>
 
     <!-- Plugin updates experience -->
     <string name="plugin_updates_title">Plugin updates</string>

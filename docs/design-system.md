@@ -744,7 +744,7 @@ that fit without overflow stay non-clickable.
   Vertical list cards keep their inline title row and follow the same setting by
   hiding author pills in on-cover mode and showing them in below-cover mode.
   Coverless catalog rows follow the same setting by hiding their AUTHOR pill in
-  on-cover mode and restoring it below cover, including coverless global search results. Global search result cards reuse the same title-layout preference. Its summary
+  on-cover mode and restoring it below cover, including coverless global search results. Global search result cards reuse the same title-layout preference. After a query is submitted, global search shows horizontally scrolling source-filter chips for All sources and each installed plugin group, with 48dp targets and selected Check semantics; duplicate plugin names append their source name or ID. Switching the source filter is local: it preserves the query, media type, Matches only, visible group load-more/retry actions, and search sessions without restarting providers. An unavailable selected source falls back to All, and a source plus Matches only empty result clears both filters through the Show all plugins recovery action. Its summary
   and progress Clear actions use outlined 48dp pills with the Close icon. The Matches
   only empty-state Show all plugins action is an outlined 48dp pill with the Browse icon.
   Group and pagination error Retry actions use outlined 48dp pills with the Refresh icon,
