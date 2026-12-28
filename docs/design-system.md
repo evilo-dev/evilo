@@ -818,7 +818,7 @@ and the Installed Plugins updates banner entry is also 48dp.
   A disabled source shows a full-width 48dp Enable source action in its catalog. Source entry accepts an HTTP URL directly, shows the transport warning, and no longer
   requires a separate HTTP-consent checkbox. Actual content/settings retain cards.
   Catalog failures also support pull-to-refresh with Material's expressive loading
-  indicator; chapter/detail failures retain explicit reload and the saved failure
+  indicator, and their explicit Retry pill includes a Refresh icon; chapter/detail failures retain explicit reload and the saved failure
   detail in a labeled rounded error surface directly above Retry. Chapter reload reuses already loaded work details rather than repeating
   a successful details request. No provider-specific API repair is inferred from
   this presentation change. Do not replace a failure

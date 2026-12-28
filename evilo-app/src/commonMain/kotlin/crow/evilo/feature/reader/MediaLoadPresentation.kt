@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaKind
 import crow.evilo.ui.EviloContentTransition
@@ -167,6 +169,9 @@ internal fun MediaLoadFailure(state: MediaBrowserState, onRetry: () -> Unit, mod
             onClick = onRetry,
             enabled = active,
             modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-        ) { Text(stringResource(Res.string.source_retry)) }
+        ) {
+            Icon(EviloIcons.Refresh, null, Modifier.size(18.dp))
+            Text(stringResource(Res.string.source_retry), Modifier.padding(start = 6.dp))
+        }
     }
 }
