@@ -5,6 +5,7 @@ import crow.evilo.feature.downloads.OfflineChapterPage
 import crow.evilo.feature.downloads.OfflineDownloadStore
 import crow.evilo.feature.downloads.OfflineDownloadedChapter
 import crow.evilo.feature.downloads.OfflineDownloadedWork
+import crow.evilo.feature.downloads.OfflinePausedDownload
 import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.model.MediaChapter
 import crow.evilo.model.MediaItem
@@ -30,6 +31,7 @@ class MemoryOfflineDownloadStore(private val clock: Clock = Clock.System) : Offl
         val works: Map<MediaLibraryWorkKey, StoredWork> = emptyMap(),
         val chapters: Map<MediaLibraryWorkKey, Map<String, OfflineDownloadedChapter>> = emptyMap(),
         val pages: Map<Pair<MediaLibraryWorkKey, String>, List<OfflineChapterPage>> = emptyMap(),
+        val paused: Map<Pair<MediaLibraryWorkKey, String>, OfflinePausedDownload> = emptyMap(),
     )
 
     private val operations = Mutex()
@@ -140,19 +142,28 @@ class MemoryOfflineDownloadStore(private val clock: Clock = Clock.System) : Offl
                 works = current.works + (workKey to storedWork),
                 chapters = current.chapters + (workKey to workChapters),
                 pages = current.pages + ((workKey to chapter.id) to pages.sortedBy { it.pageIndex }),
+                paused = current.paused - (workKey to chapter.id),
             )
         }
     }
 
     override suspend fun deleteChapter(workKey: MediaLibraryWorkKey, chapterId: String) = operations.withLock {
         val current = state.value
-        val remaining = current.chapters[workKey]?.minus(chapterId) ?: return@withLock
+        val chapters = current.chapters[workKey]
+        val remaining = chapters?.minus(chapterId)
+        if (remaining == null) {
+            if ((workKey to chapterId) in current.paused) {
+                state.value = current.copy(paused = current.paused - (workKey to chapterId))
+            }
+            return@withLock
+        }
         val nextChapters = if (remaining.isEmpty()) current.chapters - workKey else current.chapters + (workKey to remaining)
         val nextWorks = if (remaining.isEmpty()) current.works - workKey else current.works
         state.value = current.copy(
             works = nextWorks,
             chapters = nextChapters,
             pages = current.pages - (workKey to chapterId),
+            paused = current.paused - (workKey to chapterId),
         )
     }
 
@@ -162,10 +173,36 @@ class MemoryOfflineDownloadStore(private val clock: Clock = Clock.System) : Offl
             works = current.works - workKey,
             chapters = current.chapters - workKey,
             pages = current.pages.filterKeys { it.first != workKey },
+            paused = current.paused.filterKeys { it.first != workKey },
         )
     }
 
     override suspend fun clearAll() = operations.withLock {
         state.value = State()
+    }
+
+    override suspend fun pausedDownloads(): List<OfflinePausedDownload> = operations.withLock {
+        state.value.paused.values.sortedWith(compareBy<OfflinePausedDownload> { it.workKey.storageKey() }
+            .thenBy { it.chapterIndex }.thenBy { it.chapter.id })
+    }
+
+    override suspend fun savePausedDownload(download: OfflinePausedDownload) {
+        require(download.workKey.mediaId.kind == MediaKind.MANGA || download.workKey.mediaId.kind == MediaKind.NOVEL) {
+            "Offline downloads only support manga and novel works."
+        }
+        require(download.chapterIndex >= 0 && download.completedPages >= 0 && download.totalPages >= 0) {
+            "Invalid paused download progress."
+        }
+        operations.withLock {
+            state.value = state.value.copy(
+                paused = state.value.paused + ((download.workKey to download.chapter.id) to download),
+            )
+        }
+    }
+
+    override suspend fun deletePausedDownload(workKey: MediaLibraryWorkKey, chapterId: String) = operations.withLock {
+        val current = state.value
+        if ((workKey to chapterId) !in current.paused) return@withLock
+        state.value = current.copy(paused = current.paused - (workKey to chapterId))
     }
 }

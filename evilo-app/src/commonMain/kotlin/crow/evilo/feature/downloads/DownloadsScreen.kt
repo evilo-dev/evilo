@@ -133,23 +133,29 @@ internal fun DownloadsScreen(
                 ) {
                     if (queue.tasks.isNotEmpty()) {
                         item(key = "downloads-queue-header") {
-                            val hasQueueActions = queue.activeCount > 1 || queue.tasks.any { !it.isActive }
+                            val unfinishedCount = queue.activeCount + queue.pausedCount
+                            val hasFinishedTasks = queue.tasks.any { !it.isActive && !it.isPaused }
+                            val hasQueueActions = unfinishedCount > 1 || hasFinishedTasks
                             DownloadSectionHeader(
                                 title = stringResource(Res.string.downloads_queue_title),
                                 count = queue.tasks.size.toString(),
-                                subtitle = if (queue.activeCount > 0) {
-                                    stringResource(Res.string.downloads_active_count, queue.activeCount)
-                                } else null,
+                                subtitle = when {
+                                    queue.activeCount > 0 && queue.pausedCount > 0 ->
+                                        stringResource(Res.string.downloads_active_paused_count, queue.activeCount, queue.pausedCount)
+                                    queue.activeCount > 0 -> stringResource(Res.string.downloads_active_count, queue.activeCount)
+                                    queue.pausedCount > 0 -> stringResource(Res.string.downloads_paused_count, queue.pausedCount)
+                                    else -> null
+                                },
                                 modifier = Modifier.animateItem(),
                                 actions = if (!hasQueueActions) null else {
                                     {
                                         AnimatedVisibility(
-                                            visible = queue.activeCount > 1,
+                                            visible = unfinishedCount > 1,
                                             enter = fadeIn(EviloMotion.componentSpec()),
                                             exit = fadeOut(EviloMotion.exitSpec()),
                                         ) {
                                             FilledTonalButton(
-                                                onClick = { manager.cancelAll() },
+                                                onClick = { scope.launch { manager.cancelAll() } },
                                                 enabled = enabled,
                                                 contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
                                                 modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
@@ -161,7 +167,7 @@ internal fun DownloadsScreen(
                                             }
                                         }
                                         AnimatedVisibility(
-                                            visible = queue.tasks.any { !it.isActive },
+                                            visible = hasFinishedTasks,
                                             enter = fadeIn(EviloMotion.componentSpec()),
                                             exit = fadeOut(EviloMotion.exitSpec()),
                                         ) {
@@ -186,10 +192,18 @@ internal fun DownloadsScreen(
                                 task = task,
                                 enabled = enabled,
                                 modifier = Modifier.animateItem(),
-                                onCancel = { manager.cancel(task.workKey, task.chapterId) },
+                                onCancel = { scope.launch { manager.cancel(task.workKey, task.chapterId) } },
                                 onRetry = {
                                     if (!manager.retry(task.workKey, task.chapterId)) {
                                         toasts.show(retrySessionClosedMessage, error = true)
+                                    }
+                                },
+                                onPause = { scope.launch { manager.pause(task.workKey, task.chapterId) } },
+                                onResume = {
+                                    scope.launch {
+                                        if (!manager.resume(task.workKey, task.chapterId)) {
+                                            toasts.show(retrySessionClosedMessage, error = true)
+                                        }
                                     }
                                 },
                             )
@@ -416,10 +430,13 @@ internal fun DownloadTaskCard(
     modifier: Modifier = Modifier,
     onCancel: () -> Unit,
     onRetry: () -> Unit,
+    onPause: () -> Unit = {},
+    onResume: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val active = task.isActive
-    val retryable = !active && task.canRetry &&
+    val paused = task.status == OfflineDownloadStatus.PAUSED
+    val retryable = !active && !paused && task.canRetry &&
         (task.status == OfflineDownloadStatus.FAILED || task.status == OfflineDownloadStatus.CANCELLED)
     Surface(
         modifier = modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
@@ -441,19 +458,6 @@ internal fun DownloadTaskCard(
                     Text(task.chapterTitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 AnimatedVisibility(
-                    visible = active,
-                    enter = fadeIn(EviloMotion.componentSpec()),
-                    exit = fadeOut(EviloMotion.exitSpec()),
-                ) {
-                    TextButton(
-                        enabled = enabled,
-                        onClick = onCancel,
-                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                    ) {
-                        Text(stringResource(Res.string.downloads_cancel))
-                    }
-                }
-                AnimatedVisibility(
                     visible = retryable,
                     enter = fadeIn(EviloMotion.componentSpec()),
                     exit = fadeOut(EviloMotion.exitSpec()),
@@ -467,12 +471,68 @@ internal fun DownloadTaskCard(
                     }
                 }
             }
+            AnimatedVisibility(
+                visible = active || paused,
+                enter = fadeIn(EviloMotion.componentSpec()),
+                exit = fadeOut(EviloMotion.exitSpec()),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AnimatedVisibility(
+                        visible = active,
+                        enter = fadeIn(EviloMotion.componentSpec()),
+                        exit = fadeOut(EviloMotion.exitSpec()),
+                    ) {
+                        TextButton(
+                            enabled = enabled,
+                            onClick = onPause,
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) {
+                            Text(stringResource(Res.string.downloads_pause))
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = paused,
+                        enter = fadeIn(EviloMotion.componentSpec()),
+                        exit = fadeOut(EviloMotion.exitSpec()),
+                    ) {
+                        TextButton(
+                            enabled = enabled,
+                            onClick = onResume,
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) {
+                            Text(stringResource(Res.string.downloads_resume))
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = active || paused,
+                        enter = fadeIn(EviloMotion.componentSpec()),
+                        exit = fadeOut(EviloMotion.exitSpec()),
+                    ) {
+                        TextButton(
+                            enabled = enabled,
+                            onClick = onCancel,
+                            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                        ) {
+                            Text(stringResource(Res.string.downloads_cancel))
+                        }
+                    }
+                }
+            }
             val statusLabel = when (task.status) {
                 OfflineDownloadStatus.QUEUED -> stringResource(Res.string.downloads_queued)
                 OfflineDownloadStatus.DOWNLOADING -> if (task.totalPages > 0) {
                     stringResource(Res.string.downloads_downloading_pages, task.completedPages, task.totalPages)
                 } else {
                     stringResource(Res.string.downloads_downloading_text)
+                }
+                OfflineDownloadStatus.PAUSED -> if (task.totalPages > 0) {
+                    stringResource(Res.string.downloads_paused_pages, task.completedPages, task.totalPages)
+                } else {
+                    stringResource(Res.string.downloads_paused)
                 }
                 OfflineDownloadStatus.COMPLETED -> stringResource(Res.string.downloads_downloaded_chapter)
                 OfflineDownloadStatus.FAILED -> task.error ?: stringResource(Res.string.downloads_failed)
@@ -492,7 +552,7 @@ internal fun DownloadTaskCard(
                 )
             }
             AnimatedVisibility(
-                visible = task.status == OfflineDownloadStatus.DOWNLOADING,
+                visible = task.status == OfflineDownloadStatus.DOWNLOADING || (paused && task.totalPages > 0),
                 enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
                 exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
             ) {

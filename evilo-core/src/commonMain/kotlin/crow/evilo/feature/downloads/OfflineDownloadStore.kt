@@ -87,6 +87,17 @@ data class OfflineChapterContent(
     val pageIndices: List<Int>,
 )
 
+/** Persisted paused queue entry; completed progress counts survive restarts without auto-starting. */
+data class OfflinePausedDownload(
+    val workKey: MediaLibraryWorkKey,
+    val pluginName: String,
+    val item: MediaItem,
+    val chapter: MediaChapter,
+    val chapterIndex: Int,
+    val completedPages: Int = 0,
+    val totalPages: Int = 0,
+)
+
 /** Persistent storage for offline manga and novel chapters. */
 interface OfflineDownloadStore {
     fun works(): Flow<List<OfflineDownloadedWork>>
@@ -113,4 +124,9 @@ interface OfflineDownloadStore {
     suspend fun deleteChapter(workKey: MediaLibraryWorkKey, chapterId: String)
     suspend fun deleteWork(workKey: MediaLibraryWorkKey)
     suspend fun clearAll()
+
+    /** Persisted paused tasks. Saving/removing is independent from downloaded chapters. */
+    suspend fun pausedDownloads(): List<OfflinePausedDownload>
+    suspend fun savePausedDownload(download: OfflinePausedDownload)
+    suspend fun deletePausedDownload(workKey: MediaLibraryWorkKey, chapterId: String)
 }

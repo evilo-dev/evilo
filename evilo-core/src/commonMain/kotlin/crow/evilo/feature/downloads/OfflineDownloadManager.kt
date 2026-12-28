@@ -6,6 +6,7 @@ import crow.evilo.feature.reader.MediaSourceSession
 import crow.evilo.model.MediaChapter
 import crow.evilo.model.MediaItem
 import crow.evilo.model.MediaKind
+import crow.evilo.model.Page
 import crow.evilo.plugin.api.PluginAccessStatus
 import crow.evilo.plugin.api.PluginOperation
 import crow.evilo.plugin.api.PluginOperationKind
@@ -25,7 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class OfflineDownloadStatus { QUEUED, DOWNLOADING, COMPLETED, FAILED, CANCELLED }
+enum class OfflineDownloadStatus { QUEUED, DOWNLOADING, PAUSED, COMPLETED, FAILED, CANCELLED }
 
 data class OfflineDownloadTask(
     val workKey: MediaLibraryWorkKey,
@@ -40,6 +41,7 @@ data class OfflineDownloadTask(
     val canRetry: Boolean = false,
 ) {
     val isActive: Boolean get() = status == OfflineDownloadStatus.QUEUED || status == OfflineDownloadStatus.DOWNLOADING
+    val isPaused: Boolean get() = status == OfflineDownloadStatus.PAUSED
     val taskId: String = downloadTaskId(workKey, chapterId)
 }
 
@@ -51,12 +53,14 @@ data class OfflineDownloadQueueState(
     val tasks: List<OfflineDownloadTask> = emptyList(),
 ) {
     val activeCount: Int get() = tasks.count { it.isActive }
+    val pausedCount: Int get() = tasks.count { it.isPaused }
 }
 
 /**
  * Manages background chapter downloads using either a caller-supplied [MediaSourceSession] or an
  * independently retained session lease, and persists completed chapters atomically into
- * [OfflineDownloadStore].
+ * [OfflineDownloadStore]. Paused tasks retain completed pages for resume and persist their queue
+ * state across restarts without auto-starting.
  */
 class OfflineDownloadManager(
     val store: OfflineDownloadStore,
@@ -68,12 +72,20 @@ class OfflineDownloadManager(
         var references: Int,
     )
 
+    private data class PausedProgress(
+        val contentLoaded: Boolean = false,
+        val text: String? = null,
+        val imagePages: List<Page> = emptyList(),
+        val pages: List<OfflineChapterPage> = emptyList(),
+    )
+
     private data class QueuedJob(
         val task: OfflineDownloadTask,
         val pluginName: String,
         val item: MediaItem,
         val chapter: MediaChapter,
         val lease: SessionLeaseHolder,
+        val resume: PausedProgress? = null,
     )
 
     private data class RetrySpec(
@@ -91,12 +103,52 @@ class OfflineDownloadManager(
     private val queueLock = StoreLock()
     private val pending = linkedMapOf<String, QueuedJob>()
     private val retryable = linkedMapOf<String, RetrySpec>()
+    private val pausedProgress = linkedMapOf<String, PausedProgress>()
+    private val pauseRequested = mutableSetOf<String>()
     private var activeTaskId: String? = null
     private var activeJob: Job? = null
     private var workerRunning = false
     private val mutableState = MutableStateFlow(OfflineDownloadQueueState())
     val queueState = mutableState.asStateFlow()
     private var closed = false
+
+    init {
+        scope.launch {
+            val restored = try {
+                store.pausedDownloads()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (restored.isEmpty()) return@launch
+            queueLock.withLock {
+                if (closed) return@withLock
+                val existing = mutableState.value.tasks.mapTo(mutableSetOf()) { it.taskId }
+                val additions = restored.mapNotNull { paused ->
+                    val id = downloadTaskId(paused.workKey, paused.chapter.id)
+                    if (id == activeTaskId || id in pending || !existing.add(id)) return@mapNotNull null
+                    OfflineDownloadTask(
+                        workKey = paused.workKey,
+                        workTitle = paused.item.title,
+                        chapterId = paused.chapter.id,
+                        chapterTitle = paused.chapter.title,
+                        chapterIndex = paused.chapterIndex,
+                        status = OfflineDownloadStatus.PAUSED,
+                        completedPages = paused.completedPages.coerceAtLeast(0),
+                        totalPages = paused.totalPages.coerceAtLeast(0),
+                        canRetry = false,
+                    )
+                }
+                if (additions.isNotEmpty()) {
+                    val ids = additions.mapTo(mutableSetOf()) { it.taskId }
+                    mutableState.update { current ->
+                        current.copy(tasks = current.tasks.filterNot { it.taskId in ids } + additions)
+                    }
+                }
+            }
+        }
+    }
 
     fun enqueue(
         workKey: MediaLibraryWorkKey,
@@ -105,14 +157,26 @@ class OfflineDownloadManager(
         chapters: List<Pair<Int, MediaChapter>>,
         session: MediaSourceSession,
         retainSession: (() -> MediaSourceSession)? = null,
+    ): Int = enqueueInternal(workKey, pluginName, item, chapters, session, retainSession, resume = null)
+
+    private fun enqueueInternal(
+        workKey: MediaLibraryWorkKey,
+        pluginName: String,
+        item: MediaItem,
+        chapters: List<Pair<Int, MediaChapter>>,
+        session: MediaSourceSession,
+        retainSession: (() -> MediaSourceSession)?,
+        resume: PausedProgress?,
     ): Int {
         if (workKey.mediaId.kind != MediaKind.MANGA && workKey.mediaId.kind != MediaKind.NOVEL) return 0
         if (chapters.isEmpty()) return 0
         var startWorker = false
+        val pausedDeletes = mutableListOf<Pair<MediaLibraryWorkKey, String>>()
         val count = queueLock.withLock {
             if (closed || !lifetime.isActive) return@withLock 0
             val fresh = mutableListOf<Triple<OfflineDownloadTask, Int, MediaChapter>>()
             val seenIds = mutableSetOf<String>()
+            val currentTasks = mutableState.value.tasks
             for ((index, chapter) in chapters) {
                 val id = downloadTaskId(workKey, chapter.id)
                 if (id == activeTaskId || id in pending || !seenIds.add(id)) continue
@@ -123,6 +187,8 @@ class OfflineDownloadManager(
                     chapterTitle = chapter.title,
                     chapterIndex = index,
                     status = OfflineDownloadStatus.QUEUED,
+                    completedPages = if (resume?.contentLoaded == true) resume.pages.size else 0,
+                    totalPages = if (resume?.contentLoaded == true) resume.imagePages.size else 0,
                     canRetry = false,
                 )
                 fresh += Triple(task, index, chapter)
@@ -144,7 +210,10 @@ class OfflineDownloadManager(
             )
             val added = mutableListOf<OfflineDownloadTask>()
             for ((task, index, chapter) in fresh) {
-                pending[task.taskId] = QueuedJob(task, pluginName, item, chapter, lease)
+                val wasPaused = currentTasks.any { it.taskId == task.taskId && it.status == OfflineDownloadStatus.PAUSED }
+                pausedProgress.remove(task.taskId)
+                if (wasPaused) pausedDeletes += workKey to chapter.id
+                pending[task.taskId] = QueuedJob(task, pluginName, item, chapter, lease, resume)
                 retryable.remove(task.taskId)
                 retryable[task.taskId] = RetrySpec(workKey, pluginName, item, chapter, index, session, retainSession)
                 added += task
@@ -161,49 +230,168 @@ class OfflineDownloadManager(
             }
             added.size
         }
+        if (pausedDeletes.isNotEmpty()) deletePausedRowsAsync(pausedDeletes)
         if (startWorker) launchWorker()
         return count
     }
 
-    fun cancel(workKey: MediaLibraryWorkKey, chapterId: String) {
+    suspend fun pause(workKey: MediaLibraryWorkKey, chapterId: String): Boolean {
         val id = downloadTaskId(workKey, chapterId)
-        val leaseToClose = queueLock.withLock {
-            val removed = pending.remove(id)
-            if (removed != null || activeTaskId == id) {
-                if (activeTaskId == id) {
+        var jobToJoin: Job? = null
+        var leaseToClose: MediaSourceSession? = null
+        var accepted = false
+        queueLock.withLock {
+            if (closed || !lifetime.isActive) return@withLock
+            val task = mutableState.value.tasks.firstOrNull { it.taskId == id } ?: return@withLock
+            when {
+                id == activeTaskId -> {
+                    jobToJoin = activeJob
                     activeTaskId = null
-                    activeJob?.cancel()
+                    activeJob = null
+                    pauseRequested.add(id)
+                    if (id !in pausedProgress) pausedProgress[id] = PausedProgress()
+                    updateTask(id) { it.copy(status = OfflineDownloadStatus.PAUSED, error = null, canRetry = false) }
+                    accepted = true
                 }
-                val canRetry = id in retryable
-                updateTask(id) {
-                    if (it.isActive) it.copy(status = OfflineDownloadStatus.CANCELLED, canRetry = canRetry) else it
+                id in pending -> {
+                    val removed = pending.remove(id)!!
+                    leaseToClose = releaseLeaseLocked(removed.lease)
+                    pausedProgress[id] = PausedProgress()
+                    updateTask(id) { it.copy(status = OfflineDownloadStatus.PAUSED, error = null, canRetry = false) }
+                    accepted = true
                 }
-                removed?.let { releaseLeaseLocked(it.lease) }
-            } else {
-                null
+                task.status == OfflineDownloadStatus.PAUSED -> return@withLock
             }
         }
-        if (leaseToClose != null) {
-            closeLeasesAsync(listOf(leaseToClose))
+        if (!accepted) return false
+        leaseToClose?.let { closeLeasesAsync(listOf(it)) }
+        jobToJoin?.let { job ->
+            job.cancel()
+            job.join()
+            queueLock.withLock { pauseRequested.remove(id) }
+        }
+        val record = queueLock.withLock {
+            val task = mutableState.value.tasks.firstOrNull { it.taskId == id && it.status == OfflineDownloadStatus.PAUSED }
+            val spec = retryable[id]
+            if (task != null && spec != null) OfflinePausedDownload(
+                workKey = spec.workKey,
+                pluginName = spec.pluginName,
+                item = spec.item,
+                chapter = spec.chapter,
+                chapterIndex = spec.chapterIndex,
+                completedPages = task.completedPages,
+                totalPages = task.totalPages,
+            ) else null
+        } ?: return false
+        try {
+            store.savePausedDownload(record)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+        }
+        return true
+    }
+
+    suspend fun resume(workKey: MediaLibraryWorkKey, chapterId: String): Boolean {
+        val id = downloadTaskId(workKey, chapterId)
+        var spec: RetrySpec? = null
+        var progress: PausedProgress? = null
+        queueLock.withLock {
+            if (closed || !lifetime.isActive) return@withLock
+            val task = mutableState.value.tasks.firstOrNull { it.taskId == id } ?: return@withLock
+            if (task.status != OfflineDownloadStatus.PAUSED || id == activeTaskId || id in pending) return@withLock
+            spec = retryable[id]
+            progress = pausedProgress[id]
+        }
+        val resumeSpec = spec ?: return false
+        val resumeProgress = progress ?: return false
+        val added = enqueueInternal(
+            workKey = resumeSpec.workKey,
+            pluginName = resumeSpec.pluginName,
+            item = resumeSpec.item,
+            chapters = listOf(resumeSpec.chapterIndex to resumeSpec.chapter),
+            session = resumeSpec.session,
+            retainSession = resumeSpec.retainSession,
+            resume = resumeProgress,
+        )
+        if (added <= 0) return false
+        queueLock.withLock {
+            pausedProgress.remove(id)
+            pauseRequested.remove(id)
+        }
+        try {
+            store.deletePausedDownload(workKey, chapterId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+        }
+        return true
+    }
+
+    suspend fun cancel(workKey: MediaLibraryWorkKey, chapterId: String) {
+        val id = downloadTaskId(workKey, chapterId)
+        var leaseToClose: MediaSourceSession? = null
+        var changed = false
+        queueLock.withLock {
+            val currentTask = mutableState.value.tasks.firstOrNull { it.taskId == id }
+            val removed = pending.remove(id)
+            val wasActive = activeTaskId == id
+            val wasPaused = currentTask?.status == OfflineDownloadStatus.PAUSED
+            if (removed != null || wasActive || wasPaused) {
+                if (wasActive) {
+                    activeTaskId = null
+                    activeJob?.cancel()
+                    activeJob = null
+                }
+                pauseRequested.remove(id)
+                pausedProgress.remove(id)
+                val canRetry = id in retryable
+                updateTask(id) {
+                    if (it.isActive || it.status == OfflineDownloadStatus.PAUSED) {
+                        it.copy(status = OfflineDownloadStatus.CANCELLED, canRetry = canRetry)
+                    } else it
+                }
+                removed?.let { leaseToClose = releaseLeaseLocked(it.lease) }
+                changed = true
+            }
+        }
+        if (!changed) return
+        leaseToClose?.let { closeLeasesAsync(listOf(it)) }
+        try {
+            store.deletePausedDownload(workKey, chapterId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
         }
     }
 
-    fun cancelAll(): Int {
+    suspend fun cancelAll(): Int {
         var cancelledCount = 0
-        val leasesToClose = queueLock.withLock {
+        val leasesToClose = mutableListOf<MediaSourceSession>()
+        val pausedToDelete = mutableListOf<Pair<MediaLibraryWorkKey, String>>()
+        queueLock.withLock {
             val removed = pending.values.toList()
             pending.clear()
-            val hadActive = activeTaskId != null
-            if (hadActive) {
+            val cancelledIds = mutableSetOf<String>()
+            removed.forEach { cancelledIds += it.task.taskId }
+            val activeId = activeTaskId
+            if (activeId != null) {
                 activeTaskId = null
                 activeJob?.cancel()
+                activeJob = null
+                cancelledIds += activeId
             }
-            cancelledCount = removed.size + if (hadActive) 1 else 0
-            if (cancelledCount > 0) {
+            pausedProgress.clear()
+            pauseRequested.clear()
+            val pausedTasks = mutableState.value.tasks.filter { it.status == OfflineDownloadStatus.PAUSED }
+            pausedTasks.forEach { cancelledIds += it.taskId }
+            pausedToDelete += pausedTasks.map { it.workKey to it.chapterId }
+            cancelledCount = cancelledIds.size
+            if (cancelledIds.isNotEmpty()) {
                 mutableState.update { current ->
                     var finished = 0
                     val tasks = current.tasks.mapNotNull { task ->
-                        val updated = if (task.isActive) {
+                        val updated = if (task.isActive || task.status == OfflineDownloadStatus.PAUSED) {
                             task.copy(status = OfflineDownloadStatus.CANCELLED, canRetry = task.taskId in retryable)
                         } else {
                             task
@@ -213,10 +401,16 @@ class OfflineDownloadManager(
                     current.copy(tasks = tasks)
                 }
             }
-            removed.mapNotNull { releaseLeaseLocked(it.lease) }
+            removed.mapNotNullTo(leasesToClose) { releaseLeaseLocked(it.lease) }
         }
-        if (leasesToClose.isNotEmpty()) {
-            closeLeasesAsync(leasesToClose)
+        if (leasesToClose.isNotEmpty()) closeLeasesAsync(leasesToClose)
+        for ((key, chapterId) in pausedToDelete) {
+            try {
+                store.deletePausedDownload(key, chapterId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+            }
         }
         return cancelledCount
     }
@@ -248,14 +442,12 @@ class OfflineDownloadManager(
 
     fun clearFinished() {
         queueLock.withLock {
-            val activeIds = mutableState.value.tasks.asSequence().filter { it.isActive }.map { it.taskId }.toSet()
+            val activeIds = mutableState.value.tasks.asSequence()
+                .filter { it.isActive || it.status == OfflineDownloadStatus.PAUSED }
+                .map { it.taskId }.toSet()
             retryable.keys.retainAll(activeIds)
             mutableState.update { current ->
-                current.copy(
-                    tasks = current.tasks.filter {
-                        it.isActive
-                    },
-                )
+                current.copy(tasks = current.tasks.filter { it.taskId in activeIds })
             }
         }
     }
@@ -266,6 +458,8 @@ class OfflineDownloadManager(
             val removed = pending.values.toList()
             pending.clear()
             retryable.clear()
+            pausedProgress.clear()
+            pauseRequested.clear()
             activeJob?.cancel()
             removed.mapNotNull { releaseLeaseLocked(it.lease) }
         }
@@ -273,6 +467,17 @@ class OfflineDownloadManager(
             { lifetime.cancelAndJoin() },
             *leasesToClose.map { lease -> suspend { lease.close() } }.toTypedArray(),
         )
+    }
+
+    private fun deletePausedRowsAsync(rows: List<Pair<MediaLibraryWorkKey, String>>) {
+        if (rows.isEmpty()) return
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) {
+                for ((key, chapterId) in rows) {
+                    runCatching { store.deletePausedDownload(key, chapterId) }
+                }
+            }
+        }
     }
 
     private fun closeLeasesAsync(leases: List<MediaSourceSession>) {
@@ -287,9 +492,9 @@ class OfflineDownloadManager(
     }
 
     private fun pruneRetryableLocked() {
-        val limit = MAX_FINISHED_TASKS + pending.size + 1
+        val limit = MAX_FINISHED_TASKS + pending.size + pausedProgress.size + 1
         while (retryable.size > limit) {
-            val oldestKey = retryable.keys.firstOrNull { it != activeTaskId && it !in pending } ?: break
+            val oldestKey = retryable.keys.firstOrNull { it != activeTaskId && it !in pending && it !in pausedProgress } ?: break
             retryable.remove(oldestKey)
         }
     }
@@ -338,26 +543,36 @@ class OfflineDownloadManager(
     private suspend fun downloadSingle(entry: QueuedJob) {
         val taskId = entry.task.taskId
         val session = entry.lease.session
+        val resume = entry.resume
+        var contentLoaded = resume?.contentLoaded == true
+        var contentText: String? = if (contentLoaded) resume?.text else null
+        var imagePages: List<Page> = if (contentLoaded) resume?.imagePages.orEmpty() else emptyList()
+        val pages = if (contentLoaded) resume?.pages?.toMutableList() ?: mutableListOf() else mutableListOf<OfflineChapterPage>()
         updateActive(taskId) { it.copy(status = OfflineDownloadStatus.DOWNLOADING, error = null) }
         try {
             currentCoroutineContext().ensureActive()
-            val result = session.source.execute(
-                PluginOperation(
-                    operation = PluginOperationKind.CONTENT,
-                    kind = entry.task.workKey.mediaId.kind,
-                    item = entry.item,
-                    chapter = entry.chapter,
-                ),
-            )
-            currentCoroutineContext().ensureActive()
-            if (result.access.any { it.status != PluginAccessStatus.READY }) {
-                error("Chapter requires plugin access.")
+            if (!contentLoaded) {
+                val result = session.source.execute(
+                    PluginOperation(
+                        operation = PluginOperationKind.CONTENT,
+                        kind = entry.task.workKey.mediaId.kind,
+                        item = entry.item,
+                        chapter = entry.chapter,
+                    ),
+                )
+                currentCoroutineContext().ensureActive()
+                if (result.access.any { it.status != PluginAccessStatus.READY }) {
+                    error("Chapter requires plugin access.")
+                }
+                val content = result.content ?: error("Plugin returned no chapter content.")
+                contentText = content.text
+                imagePages = content.images
+                contentLoaded = true
+                updateActive(taskId) { it.copy(totalPages = imagePages.size, completedPages = 0) }
+            } else {
+                updateActive(taskId) { it.copy(totalPages = imagePages.size, completedPages = pages.size) }
             }
-            val content = result.content ?: error("Plugin returned no chapter content.")
-            val pages = mutableListOf<OfflineChapterPage>()
-            val imagePages = content.images
-            updateActive(taskId) { it.copy(totalPages = imagePages.size, completedPages = 0) }
-            for (page in imagePages) {
+            for (page in imagePages.drop(pages.size)) {
                 currentCoroutineContext().ensureActive()
                 val url = page.imageUrl.takeIf { it.isNotBlank() }
                     ?: error("Page ${page.index + 1} has no image URL.")
@@ -398,10 +613,14 @@ class OfflineDownloadManager(
                 item = entry.item,
                 chapter = entry.chapter,
                 chapterIndex = entry.task.chapterIndex,
-                textContent = content.text,
+                textContent = contentText,
                 pages = pages,
                 coverBytes = coverBytes,
             )
+            queueLock.withLock {
+                pausedProgress.remove(taskId)
+                pauseRequested.remove(taskId)
+            }
             updateActive(taskId, finished = true, removeRetryable = true) {
                 it.copy(
                     status = OfflineDownloadStatus.COMPLETED,
@@ -412,11 +631,34 @@ class OfflineDownloadManager(
                 )
             }
         } catch (cancelled: CancellationException) {
-            updateActive(taskId, finished = true) {
-                it.copy(status = OfflineDownloadStatus.CANCELLED, canRetry = taskId in retryable)
+            val paused = queueLock.withLock {
+                if (pauseRequested.remove(taskId)) {
+                    pausedProgress[taskId] = PausedProgress(
+                        contentLoaded = contentLoaded,
+                        text = contentText,
+                        imagePages = imagePages,
+                        pages = pages.toList(),
+                    )
+                    updateTask(taskId) { task ->
+                        if (task.isActive || task.status == OfflineDownloadStatus.PAUSED) task.copy(
+                            status = OfflineDownloadStatus.PAUSED,
+                            completedPages = pages.size,
+                            totalPages = if (contentLoaded) imagePages.size else 0,
+                            error = null,
+                            canRetry = false,
+                        ) else task
+                    }
+                    true
+                } else false
+            }
+            if (!paused) {
+                updateActive(taskId, finished = true) {
+                    it.copy(status = OfflineDownloadStatus.CANCELLED, canRetry = taskId in retryable)
+                }
             }
             throw cancelled
         } catch (failure: Exception) {
+            queueLock.withLock { pauseRequested.remove(taskId) }
             updateActive(taskId, finished = true) {
                 it.copy(
                     status = OfflineDownloadStatus.FAILED,
@@ -447,7 +689,9 @@ class OfflineDownloadManager(
             var finished = 0
             val tasks = current.tasks.mapNotNull { task ->
                 val updated = if (task.taskId == taskId) edit(task) else task
-                updated.takeIf { it.isActive || ++finished <= MAX_FINISHED_TASKS }
+                updated.takeIf {
+                    it.isActive || it.status == OfflineDownloadStatus.PAUSED || ++finished <= MAX_FINISHED_TASKS
+                }
             }
             current.copy(tasks = tasks)
         }

@@ -115,6 +115,8 @@
     <string name="downloads_storage_summary">%1$d works · %2$s</string>
     <string name="downloads_storage_size">Storage %1$s</string>
     <string name="downloads_active_count">%1$d downloading</string>
+    <string name="downloads_active_paused_count">%1$d downloading · %2$d paused</string>
+    <string name="downloads_paused_count">%1$d paused</string>
     <string name="downloads_empty">No downloaded chapters yet. Open a manga or novel detail page to download chapters.</string>
     <string name="downloads_queue_title">Download queue</string>
     <string name="downloads_saved_title">Downloaded works</string>
@@ -128,6 +130,10 @@
     <string name="downloads_cancel">Cancel</string>
     <string name="downloads_cancel_all">Cancel all</string>
     <string name="downloads_cancelled">Cancelled</string>
+    <string name="downloads_pause">Pause</string>
+    <string name="downloads_resume">Resume</string>
+    <string name="downloads_paused">Paused</string>
+    <string name="downloads_paused_pages">Paused · %1$d / %2$d pages</string>
     <string name="downloads_clear_finished">Clear finished</string>
     <string name="downloads_retry_session_closed">Plugin session closed. Reopen the title to download again.</string>
     <string name="downloads_delete_work">Delete downloads</string>

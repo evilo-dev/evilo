@@ -130,8 +130,9 @@ abstract class RoomPluginCatalogStore : PluginCatalogStore {
         MediaLibraryBookmarkEntity::class, MediaLibraryCategoryEntity::class,
         MediaLibraryFavoriteCategoryEntity::class, MediaLibraryReadingStatEntity::class,
         MediaLibraryChapterReadEntity::class,
-        OfflineWorkEntity::class, OfflineChapterEntity::class, OfflineChapterPageEntity::class],
-    version = 7,
+        OfflineWorkEntity::class, OfflineChapterEntity::class, OfflineChapterPageEntity::class,
+        OfflinePausedDownloadEntity::class],
+    version = 8,
     exportSchema = true,
 )
 @ConstructedBy(EviloDatabaseConstructor::class)
@@ -299,6 +300,23 @@ abstract class EviloDatabase : RoomDatabase() {
                     CREATE TABLE IF NOT EXISTS `media_library_chapter_reads` (
                         `workKey` TEXT NOT NULL,
                         `chapterId` TEXT NOT NULL,
+                        PRIMARY KEY(`workKey`, `chapterId`))
+                """)
+            }
+        }
+
+        val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `offline_paused_downloads` (
+                        `workKey` TEXT NOT NULL,
+                        `chapterId` TEXT NOT NULL,
+                        `pluginName` TEXT NOT NULL,
+                        `itemJson` TEXT NOT NULL,
+                        `chapterJson` TEXT NOT NULL,
+                        `chapterIndex` INTEGER NOT NULL,
+                        `completedPages` INTEGER NOT NULL,
+                        `totalPages` INTEGER NOT NULL,
                         PRIMARY KEY(`workKey`, `chapterId`))
                 """)
             }

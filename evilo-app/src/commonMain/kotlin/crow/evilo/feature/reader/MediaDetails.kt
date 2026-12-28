@@ -630,7 +630,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 activeDownload -> {
                                     IconButton(
                                         enabled = rowEnabled,
-                                        onClick = { downloadManager.cancel(work.key, chapter.id) },
+                                        onClick = { detailScope.launch { downloadManager.cancel(work.key, chapter.id) } },
                                         modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                                     ) {
                                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
