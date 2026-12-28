@@ -165,6 +165,7 @@ class BackupRestoreCancellationTest {
                 pageTransition = crow.evilo.appearance.PageTransitionStyle.SLIDE_FADE,
                 motionPace = crow.evilo.appearance.MotionPace.STANDARD,
                 themeReveal = true,
+                imageSettings = ImageSettings(),
             ), fixture.data.data.first())
             assertEquals(fixture.backupSettings, fixture.settings.state.value.settings)
             assertEquals(fixture.local.readerWorkOverrides, fixture.settings.state.value.workOverrides)
@@ -257,6 +258,7 @@ class BackupRestoreCancellationTest {
             pageTransition = backupBase.pageTransition,
             motionPace = backupBase.motionPace,
             themeReveal = backupBase.themeReveal,
+            imageSettings = backupBase.imageSettings,
             catalogDisplaySettings = backupBase.catalogDisplaySettings,
             catalogDisplayOverrides = backupBase.catalogDisplayOverrides,
         )

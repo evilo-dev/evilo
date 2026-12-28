@@ -14,6 +14,8 @@ import crow.evilo.feature.reader.CatalogDisplaySettings
 import crow.evilo.feature.reader.CatalogDisplaySettingsStore
 import crow.evilo.feature.reader.CatalogLayout
 import crow.evilo.feature.reader.DetailHeaderMode
+import crow.evilo.feature.reader.ImageSettings
+import crow.evilo.feature.reader.ImageSettingsStore
 import crow.evilo.feature.reader.ReaderExperienceStore
 import crow.evilo.feature.reader.ReaderSettings
 import crow.evilo.feature.reader.ReaderSettingsStore
@@ -355,6 +357,7 @@ data class EviloBackupDocument(
     val appearanceSettings: BackupAppearanceSettings? = null,
     val catalogDisplayPreferences: BackupCatalogDisplayPreferences? = null,
     val fontSelection: BackupFontSelection? = null,
+    val imageSettings: ImageSettings? = null,
 )
 
 internal sealed interface BackupFontSelectionTarget {
@@ -368,6 +371,7 @@ class PreparedLibraryBackup internal constructor(
     internal val appearanceSettings: AppearanceSettings? = null,
     internal val catalogDisplayPreferences: CatalogDisplayPreferences? = null,
     internal val fontSelection: BackupFontSelectionTarget? = null,
+    internal val imageSettings: ImageSettings? = null,
 ) {
     val favorites = data.favorites.size
     val history = data.history.size
@@ -383,7 +387,7 @@ data class BackupRestoreSummary(
     val fontRestore: BackupFontRestoreOutcome? = null,
 )
 
-const val CURRENT_BACKUP_SCHEMA_VERSION = 4
+const val CURRENT_BACKUP_SCHEMA_VERSION = 5
 private const val MAX_BACKUP_JSON_BYTES = 32 * 1024 * 1024
 
 class MediaLibraryBackupService(
@@ -396,6 +400,7 @@ class MediaLibraryBackupService(
     private val appearanceStore: AppearanceSettingsStore? = null,
     private val catalogDisplayStore: CatalogDisplaySettingsStore? = null,
     private val fontRestorer: BackupFontRestorer? = null,
+    private val imageSettingsStore: ImageSettingsStore? = null,
 ) {
     private val json = Json {
         prettyPrint = true
@@ -409,6 +414,7 @@ class MediaLibraryBackupService(
         val searchHistories = SearchHistoryLimits.normalized(preferences.searchHistories.first())
         val appearance = BackupAppearanceSettings.from(preferences.appearanceSettings.first())
         val catalogDisplay = BackupCatalogDisplayPreferences.from(preferences.catalogDisplayPreferences.first())
+        val imageSettings = preferences.imageSettings.first()
         val fontPrefs = preferences.currentFontPreferences()
         val fontSelection = when {
             fontPrefs.selectedFontId == FontCatalog.SYSTEM_ID -> BackupFontSelection(FontCatalog.SYSTEM_ID)
@@ -457,6 +463,7 @@ class MediaLibraryBackupService(
             appearanceSettings = appearance,
             catalogDisplayPreferences = catalogDisplay,
             fontSelection = fontSelection,
+            imageSettings = imageSettings,
         )
         return json.encodeToString(EviloBackupDocument.serializer(), document)
     }
@@ -484,6 +491,11 @@ class MediaLibraryBackupService(
         }
         val appearanceSettings = document.appearanceSettings?.toDomain()
         val catalogDisplayPreferences = document.catalogDisplayPreferences?.toDomain()
+        val imageSettings = document.imageSettings?.also { settings ->
+            require(settings.isValid()) {
+                "Invalid image settings: readerPrefetchPages must be 0, 2, or 4 and memoryCacheMiB must be 16, 32, or 64."
+            }
+        }
         val fontSelection = document.fontSelection?.let { selection ->
             val revision = selection.toDomain()
             if (revision == null) BackupFontSelectionTarget.System else BackupFontSelectionTarget.Downloaded(revision)
@@ -545,6 +557,7 @@ class MediaLibraryBackupService(
             appearanceSettings,
             catalogDisplayPreferences,
             fontSelection,
+            imageSettings,
         )
     }
 
@@ -557,6 +570,7 @@ class MediaLibraryBackupService(
         val validAppearance = prepared.appearanceSettings
         val validCatalogDisplay = prepared.catalogDisplayPreferences
         val validFontSelection = prepared.fontSelection
+        val validImageSettings = prepared.imageSettings
         currentCoroutineContext().ensureActive()
         val summary = withContext(NonCancellable) {
             val importResult = if (mode == BackupRestoreMode.REPLACE && experienceStore != null) {
@@ -590,6 +604,7 @@ class MediaLibraryBackupService(
                     }
                 },
                 updateAppearance = { current -> validAppearance ?: current },
+                updateImageSettings = { current -> validImageSettings ?: current },
                 updateCatalogDisplay = { current ->
                     when {
                         validCatalogDisplay == null -> current
@@ -614,6 +629,7 @@ class MediaLibraryBackupService(
             readerSettingsStore.initialize()
             if (mode == BackupRestoreMode.REPLACE || validHistories.isNotEmpty()) searchHistoryStore.initialize()
             if (validAppearance != null) appearanceStore?.initialize()
+            if (validImageSettings != null) imageSettingsStore?.initialize()
             if (validCatalogDisplay != null) catalogDisplayStore?.initialize()
             BackupRestoreSummary(
                 library = importResult,

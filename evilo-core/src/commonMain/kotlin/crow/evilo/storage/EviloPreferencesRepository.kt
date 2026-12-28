@@ -104,12 +104,15 @@ class EviloPreferencesRepository(private val dataStore: DataStore<EviloPreferenc
         updateOverrides: (List<ReaderWorkOverride>) -> List<ReaderWorkOverride>,
         updateHistories: (List<SearchHistory>) -> List<SearchHistory>,
         updateAppearance: (AppearanceSettings) -> AppearanceSettings = { it },
+        updateImageSettings: (crow.evilo.feature.reader.ImageSettings) -> crow.evilo.feature.reader.ImageSettings = { it },
         updateCatalogDisplay: (CatalogDisplayPreferences) -> CatalogDisplayPreferences = { it },
     ) {
         dataStore.updateData { current ->
             val appearance = updateAppearance(AppearanceSettings(current.themeMode, current.themePreset,
                 current.customThemeColors, current.pageTransition, current.motionPace, current.themeReveal))
             require(appearance.isValid()) { appearance.validationError() ?: "Invalid appearance settings." }
+            val imageSettings = updateImageSettings(current.imageSettings)
+            require(imageSettings.isValid()) { "Invalid image settings." }
             val catalogDisplay = updateCatalogDisplay(
                 CatalogDisplayPreferences(current.catalogDisplaySettings, current.catalogDisplayOverrides))
             require(validCatalogDisplayPreferences(catalogDisplay.global, catalogDisplay.overrides)) {
@@ -125,6 +128,7 @@ class EviloPreferencesRepository(private val dataStore: DataStore<EviloPreferenc
                 pageTransition = appearance.pageTransition,
                 motionPace = appearance.motionPace,
                 themeReveal = appearance.themeReveal,
+                imageSettings = imageSettings,
                 catalogDisplaySettings = catalogDisplay.global,
                 catalogDisplayOverrides = catalogDisplay.overrides,
             )

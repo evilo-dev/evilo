@@ -15,6 +15,8 @@ import crow.evilo.feature.reader.CatalogDisplaySettings
 import crow.evilo.feature.reader.CatalogDisplaySettingsStore
 import crow.evilo.feature.reader.CatalogLayout
 import crow.evilo.feature.reader.DetailHeaderMode
+import crow.evilo.feature.reader.ImageSettings
+import crow.evilo.feature.reader.ImageSettingsStore
 import crow.evilo.feature.reader.ReaderSettings
 import crow.evilo.feature.reader.ReaderSettingsStore
 import crow.evilo.feature.reader.ReaderWorkKey
@@ -144,13 +146,14 @@ class BackupSettingsRestoreTest {
             val currentJson = source.service.exportJson()
             val document = Json.parseToJsonElement(currentJson).jsonObject
             val oldJson = JsonObject(
-                document - "appearanceSettings" - "catalogDisplayPreferences" - "fontSelection" +
+                document - "appearanceSettings" - "catalogDisplayPreferences" - "fontSelection" - "imageSettings" +
                     ("schemaVersion" to JsonPrimitive(2)),
             ).toString()
             val preview = target.service.prepareImport(oldJson)
             assertEquals(null, preview.appearanceSettings)
             assertEquals(null, preview.catalogDisplayPreferences)
             assertEquals(null, preview.fontSelection)
+            assertEquals(null, preview.imageSettings)
 
             val localAppearance = AppearanceSettings(mode = ThemeMode.LIGHT, preset = ThemePreset.ROSE,
                 customColors = CustomThemeColors(1, 2, 3), pageTransition = PageTransitionStyle.SLIDE,
@@ -238,12 +241,73 @@ class BackupSettingsRestoreTest {
         }
     }
 
+    @Test
+    fun exportIncludesImageSettingsAndRestoreAppliesOrPreservesThem() = runTest {
+        val source = Runtime(this)
+        val target = Runtime(this)
+        try {
+            val sourceImage = ImageSettings(readerPrefetchPages = 4, showPreview = false, pageFade = false, memoryCacheMiB = 64)
+            source.preferences.setImageSettings(sourceImage)
+            val json = source.service.exportJson()
+            val document = Json.parseToJsonElement(json).jsonObject
+            val imageJson = assertNotNull(document["imageSettings"]).jsonObject
+            assertEquals("4", imageJson["readerPrefetchPages"]!!.jsonPrimitiveString())
+            assertEquals("false", imageJson["showPreview"]!!.jsonPrimitiveString())
+            assertEquals("false", imageJson["pageFade"]!!.jsonPrimitiveString())
+            assertEquals("64", imageJson["memoryCacheMiB"]!!.jsonPrimitiveString())
+
+            val localImage = ImageSettings(readerPrefetchPages = 2, showPreview = true, pageFade = true, memoryCacheMiB = 16)
+            target.preferences.setImageSettings(localImage)
+            target.initializeStores()
+            assertEquals(localImage, target.imageSettings.state.value.settings)
+
+            target.service.importJson(json, BackupRestoreMode.MERGE)
+            assertEquals(sourceImage, target.preferences.imageSettings.first())
+            assertEquals(sourceImage, target.imageSettings.state.value.settings)
+
+            target.preferences.setImageSettings(localImage)
+            target.imageSettings.initialize()
+            target.service.importJson(json, BackupRestoreMode.REPLACE)
+            assertEquals(sourceImage, target.preferences.imageSettings.first())
+            assertEquals(sourceImage, target.imageSettings.state.value.settings)
+
+            val oldJson = JsonObject(document - "imageSettings" + ("schemaVersion" to JsonPrimitive(4))).toString()
+            val preview = target.service.prepareImport(oldJson)
+            assertEquals(null, preview.imageSettings)
+            target.preferences.setImageSettings(localImage)
+            target.imageSettings.initialize()
+            target.service.restore(preview, BackupRestoreMode.MERGE)
+            assertEquals(localImage, target.preferences.imageSettings.first())
+            assertEquals(localImage, target.imageSettings.state.value.settings)
+            target.service.restore(preview, BackupRestoreMode.REPLACE)
+            assertEquals(localImage, target.preferences.imageSettings.first())
+            assertEquals(localImage, target.imageSettings.state.value.settings)
+
+            val badPrefetch = JsonObject(document + ("imageSettings" to
+                JsonObject(imageJson + ("readerPrefetchPages" to JsonPrimitive(3))))).toString()
+            val prefetchFailure = assertFailsWith<IllegalArgumentException> { source.service.prepareImport(badPrefetch) }
+            assertTrue(prefetchFailure.message!!.contains("readerPrefetchPages", ignoreCase = true), prefetchFailure.message)
+            val badCache = JsonObject(document + ("imageSettings" to
+                JsonObject(imageJson + ("memoryCacheMiB" to JsonPrimitive(24))))).toString()
+            val cacheFailure = assertFailsWith<IllegalArgumentException> { source.service.prepareImport(badCache) }
+            assertTrue(cacheFailure.message!!.contains("memoryCacheMiB", ignoreCase = true), cacheFailure.message)
+            val badType = JsonObject(document + ("imageSettings" to
+                JsonObject(imageJson + ("showPreview" to JsonPrimitive("sometimes"))))).toString()
+            val typeFailure = assertFailsWith<IllegalArgumentException> { source.service.prepareImport(badType) }
+            assertTrue(typeFailure.message!!.contains("Invalid backup JSON", ignoreCase = true), typeFailure.message)
+        } finally {
+            source.close()
+            target.close()
+        }
+    }
+
     private class Runtime(scope: TestScope) {
         val preferences = EviloPreferencesRepository(MemoryDataStore(EviloPreferences()))
         val library = MemoryMediaLibraryStore()
         val readerSettings = ReaderSettingsStore(preferences, scope)
         val searchHistory = SearchHistoryStore(preferences, scope)
         val appearance = AppearanceSettingsStore(preferences, scope)
+        val imageSettings = ImageSettingsStore(preferences, scope)
         val catalogDisplay = CatalogDisplaySettingsStore(preferences, scope)
         val service = MediaLibraryBackupService(
             library = library,
@@ -252,12 +316,14 @@ class BackupSettingsRestoreTest {
             searchHistoryStore = searchHistory,
             appearanceStore = appearance,
             catalogDisplayStore = catalogDisplay,
+            imageSettingsStore = imageSettings,
         )
 
         suspend fun initializeStores() {
             readerSettings.initialize()
             searchHistory.initialize()
             appearance.initialize()
+            imageSettings.initialize()
             catalogDisplay.initialize()
         }
 
@@ -265,6 +331,7 @@ class BackupSettingsRestoreTest {
             readerSettings.close()
             searchHistory.close()
             appearance.close()
+            imageSettings.close()
             catalogDisplay.close()
         }
     }

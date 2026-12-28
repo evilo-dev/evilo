@@ -27,13 +27,13 @@
     <string name="settings_data_summary">备份恢复、离线下载与阅读统计</string>
     <string name="backup_section_title">备份与恢复</string>
     <string name="backup_export_title">导出阅读数据</string>
-    <string name="backup_export_summary">导出书架、外观、当前字体、目录显示设置、阅读设置、统计和搜索历史为 JSON</string>
+    <string name="backup_export_summary">导出书架、外观、当前字体、目录显示设置、阅读设置、图片设置、统计和搜索历史为 JSON</string>
     <string name="backup_import_merge_title">导入备份（合并）</string>
-    <string name="backup_import_merge_summary">合并外观、当前字体、目录显示设置、阅读设置、搜索历史和书架数据</string>
+    <string name="backup_import_merge_summary">合并外观、当前字体、目录显示设置、阅读设置、图片设置、搜索历史和书架数据</string>
     <string name="backup_import_replace_title">导入备份（覆盖）</string>
-    <string name="backup_import_replace_summary">替换书架、统计、外观、当前字体、目录显示设置、阅读设置和搜索历史</string>
+    <string name="backup_import_replace_summary">替换书架、统计、外观、当前字体、目录显示设置、阅读设置、图片设置和搜索历史</string>
     <string name="backup_replace_confirm_title">覆盖现有书架数据？</string>
-    <string name="backup_replace_confirm_message">备份包含 %1$d 条收藏、%2$d 条历史、%3$d 条进度和 %4$d 条书签。继续将替换当前书库、分类、阅读统计、阅读设置、搜索历史、外观、当前字体和目录显示设置。</string>
+    <string name="backup_replace_confirm_message">备份包含 %1$d 条收藏、%2$d 条历史、%3$d 条进度和 %4$d 条书签。继续将替换当前书库、分类、阅读统计、阅读设置、图片设置、搜索历史、外观、当前字体和目录显示设置。</string>
     <string name="backup_export_done">备份已保存。</string>
     <string name="backup_export_presented">请选择备份文件的保存位置。</string>
     <string name="backup_export_failed">备份导出失败。</string>

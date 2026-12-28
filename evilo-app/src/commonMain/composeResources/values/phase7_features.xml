@@ -27,13 +27,13 @@
     <string name="settings_data_summary">Backup, restore, downloads, and reading statistics</string>
     <string name="backup_section_title">Backup &amp; restore</string>
     <string name="backup_export_title">Export reading data</string>
-    <string name="backup_export_summary">Export library, appearance, selected font, catalog display settings, reader settings, stats, and search history as JSON</string>
+    <string name="backup_export_summary">Export library, appearance, selected font, catalog display settings, reader settings, image settings, stats, and search history as JSON</string>
     <string name="backup_import_merge_title">Import backup (Merge)</string>
-    <string name="backup_import_merge_summary">Merge appearance, selected font, catalog display settings, reader settings, search history, and library data</string>
+    <string name="backup_import_merge_summary">Merge appearance, selected font, catalog display settings, reader settings, image settings, search history, and library data</string>
     <string name="backup_import_replace_title">Import backup (Replace)</string>
-    <string name="backup_import_replace_summary">Replace library, stats, appearance, selected font, catalog display settings, reader settings, and history</string>
+    <string name="backup_import_replace_summary">Replace library, stats, appearance, selected font, catalog display settings, reader settings, image settings, and history</string>
     <string name="backup_replace_confirm_title">Replace existing library data?</string>
-    <string name="backup_replace_confirm_message">This backup contains %1$d favorites, %2$d history items, %3$d positions and %4$d bookmarks. Continuing replaces your library, categories, reading stats, reader settings, search history, appearance, selected font, and catalog display settings.</string>
+    <string name="backup_replace_confirm_message">This backup contains %1$d favorites, %2$d history items, %3$d positions and %4$d bookmarks. Continuing replaces your library, categories, reading stats, reader settings, image settings, search history, appearance, selected font, and catalog display settings.</string>
     <string name="backup_export_done">Backup saved.</string>
     <string name="backup_export_presented">Choose where to save the backup file.</string>
     <string name="backup_export_failed">Could not export backup.</string>

@@ -73,7 +73,8 @@ fun eviloCoreModule(
     single { OfflineDownloadManager(get(), appScope) }
     single {
         MediaLibraryBackupService(get(), get(), get(), get(), experienceStore = get<ReaderExperienceStore>(),
-            appearanceStore = get(), catalogDisplayStore = get(), fontRestorer = getOrNull<BackupFontRestorer>())
+            appearanceStore = get(), catalogDisplayStore = get(), fontRestorer = getOrNull<BackupFontRestorer>(),
+            imageSettingsStore = get())
     }
     single { MediaLibraryUpdates(get(), get(), get<PluginSessionFactory>(), appScope) }
     factory { (session: MediaSourceSession, kind: MediaKind, installationKey: String) ->

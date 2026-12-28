@@ -35,6 +35,7 @@ import crow.evilo.feature.reader.CatalogDisplaySettings
 import crow.evilo.feature.reader.CatalogDisplaySettingsStore
 import crow.evilo.feature.reader.CatalogLayout
 import crow.evilo.feature.reader.DetailHeaderMode
+import crow.evilo.feature.reader.ImageSettings
 import crow.evilo.feature.reader.ReaderSettingsStore
 import crow.evilo.font.BackupFontRestoreOutcome
 import crow.evilo.font.BackupFontRestorer
@@ -97,6 +98,8 @@ class DataSettingsBackupSettingsSceneTest {
         try {
             source.preferences.updateAppearanceSettings { sourceAppearance }
             source.preferences.updateCatalogDisplayPreferences { sourceCatalog }
+            val sourceImageSettings = ImageSettings(readerPrefetchPages = 4, showPreview = false, pageFade = false, memoryCacheMiB = 64)
+            source.preferences.setImageSettings(sourceImageSettings)
             val backupJson = source.service.exportJson()
             fileService.openText = DataFileOpenResult.Loaded(backupJson)
 
@@ -107,6 +110,7 @@ class DataSettingsBackupSettingsSceneTest {
             )
             target.preferences.updateAppearanceSettings { localAppearance }
             target.preferences.updateCatalogDisplayPreferences { localCatalog }
+            target.preferences.setImageSettings(ImageSettings())
             target.initializeStores()
             val container = koinApplication {
                 modules(module {
@@ -136,6 +140,8 @@ class DataSettingsBackupSettingsSceneTest {
                     "Export summary must document catalog display settings.")
                 assertTrue(hasTextContaining(scene, "selected font"),
                     "Export summary must document the selected font.")
+                assertTrue(hasTextContaining(scene, "image settings"),
+                    "Export summary must document image settings.")
                 assertTrue(hasTextContaining(scene, "catalog display", count = 2),
                     "Merge and replace summaries must state the backup scope.")
                 capture(scene, "data-settings-backup-scope-360")
@@ -158,6 +164,7 @@ class DataSettingsBackupSettingsSceneTest {
                 assertEquals(sourceAppearance, target.preferences.appearanceSettings.first())
                 assertEquals(sourceCatalog, target.catalogDisplay.state.value.preferences)
                 assertEquals(sourceCatalog, target.preferences.catalogDisplayPreferences.first())
+                assertEquals(sourceImageSettings, target.preferences.imageSettings.first())
                 assertNotNull(toasts.current, "Completed import must report its result.")
                 assertTrue(nodes(scene).none { node ->
                     node.config.getOrNull(SemanticsActions.OnClick) != null &&
