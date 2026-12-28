@@ -405,6 +405,13 @@ internal fun ReaderControls(state: MediaBrowserState, position: State<Int>, coun
     LaunchedEffect(seekInteraction) { seekInteraction.interactions.collect { event ->
         if (event is androidx.compose.foundation.interaction.DragInteraction.Cancel) novelTarget = null
     } }
+    val selectedUnit = (novelTarget?.let { kotlin.math.round(it).toInt() } ?: position.value)
+        .coerceIn(0, (count - 1).coerceAtLeast(0))
+    val displayPage = if (count > 0) selectedUnit + 1 else 0
+    val percent = if (count > 0) (displayPage * 100) / count.coerceAtLeast(1) else 0
+    val progressLabel = stringResource(Res.string.reader_experience_seek)
+    val progressState = if (novel) stringResource(Res.string.reader_novel_position, displayPage, count, percent)
+    else readerUnitLabel(state, selectedUnit, count)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = EviloLayout.ReaderMaxWidth).fillMaxWidth().padding(horizontal = EviloSpacing.Large),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -419,8 +426,8 @@ internal fun ReaderControls(state: MediaBrowserState, position: State<Int>, coun
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
             ) {
-                if (count > 0) EviloAnimatedText(if (novel) stringResource(Res.string.reader_section_position, position.value + 1, count)
-                    else readerUnitLabel(state, position.value.coerceIn(0, count - 1), count),
+                if (count > 0) EviloAnimatedText(if (novel) stringResource(Res.string.reader_novel_position, displayPage, count, percent)
+                    else readerUnitLabel(state, selectedUnit, count),
                     style = MaterialTheme.typography.labelMedium, identity = labelIdentity)
                 ReaderJumpPageButton(enabled = enabled && count > 0 && jumpEnabled, onClick = onJump)
             }
@@ -430,17 +437,28 @@ internal fun ReaderControls(state: MediaBrowserState, position: State<Int>, coun
                 }
                 Box(Modifier.weight(1f)) {
                     if (count > 1 && !novel) ReaderProgressScrubber(state, position, count, images, reverse, enabled, onPage, attemptFor)
-                    else if (count > 1) androidx.compose.material3.Slider(value = novelTarget ?: position.value.toFloat(),
-                        onValueChange = { novelTarget = it }, onValueChangeFinished = {
+                    else if (count > 1) androidx.compose.material3.Slider(
+                        value = (novelTarget ?: position.value.toFloat()).coerceIn(0f, (count - 1).toFloat()),
+                        onValueChange = { if (enabled) novelTarget = it },
+                        onValueChangeFinished = {
                             if (enabled) novelTarget?.let { onPage(kotlin.math.round(it).toInt().coerceIn(0, count - 1)) }
                             novelTarget = null
-                        }, valueRange = 0f..(count - 1).toFloat(), enabled = enabled, interactionSource = seekInteraction)
+                        },
+                        valueRange = 0f..(count - 1).toFloat(),
+                        enabled = enabled,
+                        interactionSource = seekInteraction,
+                        modifier = Modifier.fillMaxWidth().semantics {
+                            contentDescription = progressLabel
+                            stateDescription = progressState
+                        },
+                    )
                 }
                 ReaderChapterButton(onClick = { adjacent.second?.let(onChapter) }, enabled = enabled && adjacent.second != null && !state.busy) {
                     Icon(EviloIcons.NextChapter, stringResource(Res.string.source_next_chapter))
                 }
             }
-            EviloAnimatedText(stringResource(Res.string.reader_chapter_position, groupPosition + 1, groupEntries.size),
+            if (groupEntries.size > 1) EviloAnimatedText(
+                stringResource(Res.string.reader_chapter_position, groupPosition + 1, groupEntries.size),
                 style = MaterialTheme.typography.labelSmall, identity = labelIdentity)
         }
     }

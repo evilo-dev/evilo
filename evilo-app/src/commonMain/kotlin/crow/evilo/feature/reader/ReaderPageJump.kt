@@ -22,7 +22,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardType
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.my_cancel
@@ -70,8 +72,11 @@ internal fun ReaderPageJumpDialog(
     val initialPage = currentPage.coerceIn(1, safeCount)
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
-    var input by remember(initialPage, pageCount) { mutableStateOf(initialPage.toString()) }
-    val validation = validateReaderPageJump(input, pageCount)
+    var input by remember(initialPage, pageCount) {
+        val initialText = initialPage.toString()
+        mutableStateOf(TextFieldValue(initialText, selection = TextRange(0, initialText.length)))
+    }
+    val validation = validateReaderPageJump(input.text, pageCount)
     val errorText = when (validation) {
         ReaderPageJumpValidation.Empty -> stringResource(Res.string.reader_jump_page_error_empty)
         ReaderPageJumpValidation.NotInteger -> stringResource(Res.string.reader_jump_page_error_integer)
@@ -110,7 +115,12 @@ internal fun ReaderPageJumpDialog(
             )
             OutlinedTextField(
                 value = input,
-                onValueChange = { input = it.take(MAX_PAGE_INPUT_LENGTH) },
+                onValueChange = { next ->
+                    input = if (next.text.length <= MAX_PAGE_INPUT_LENGTH) next else {
+                        val text = next.text.take(MAX_PAGE_INPUT_LENGTH)
+                        next.copy(text = text, selection = TextRange(text.length), composition = null)
+                    }
+                },
                 label = { Text(stringResource(Res.string.reader_jump_page_input_label)) },
                 singleLine = true,
                 isError = errorText != null,

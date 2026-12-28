@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import crow.evilo.ui.EviloTheme
 import java.io.File
@@ -67,6 +68,8 @@ class ReaderPageJumpSceneTest {
             assertTrue(hasText(scene, "Current page 3 of 12"))
             val field = textField(scene)
             assertEquals("3", field.config.getOrNull(SemanticsProperties.EditableText)?.text)
+            assertEquals(TextRange(0, 1), field.config.getOrNull(SemanticsProperties.TextSelectionRange),
+                "The prefilled current page must be fully selected so the first typed digit replaces it.")
             val cancel = button(scene, "Cancel")
             val jump = button(scene, "Jump")
             val close = nodeByDescription(scene, "Close dialog")
