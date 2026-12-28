@@ -192,6 +192,7 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
     var guideSaveAttempted by remember { mutableStateOf(false) }
     var guideSaveNoticeShown by remember { mutableStateOf(false) }
     var chapterPicker by remember { mutableStateOf(false) }
+    var pageJumpOpen by remember(work, verifiedKey, chapter.id) { mutableStateOf(false) }
     ReaderPageSurface(settings.background) {
         val scheme = MaterialTheme.colorScheme
         val imeVisible = eviloImeVisible()
@@ -223,9 +224,9 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { ReaderLibraryResume(failed = true) }
         }
-        val readingVisible = active && guideEnabled && !chapterPicker && !imeVisible && chapterContent != null &&
-            !state.busy && state.error == null && state.access.none { it.status != PluginAccessStatus.READY } &&
-            libraryResume?.failed == false
+        val readingVisible = active && guideEnabled && !chapterPicker && !pageJumpOpen && !imeVisible &&
+            chapterContent != null && !state.busy && state.error == null &&
+            state.access.none { it.status != PluginAccessStatus.READY } && libraryResume?.failed == false
         val latestReadingWork by rememberUpdatedState(verifiedWork.takeIf { readingVisible && libraryResume?.failed == false })
         if (active && verifiedKey != null) {
             val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -285,8 +286,8 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
         )
         val controlsInsets = readerControlsWindowInsets()
         val guideSaveFailure = stringResource(Res.string.reader_guide_save_failed)
-        val guideEligible = active && guideEnabled && !imeVisible && !chapterPicker && chapterContent != null &&
-            experience.initialized && unitCount > 0 && state.access.isEmpty()
+        val guideEligible = active && guideEnabled && !imeVisible && !chapterPicker && !pageJumpOpen &&
+            chapterContent != null && experience.initialized && unitCount > 0 && state.access.isEmpty()
         if (active) ReaderGuideLifecycle(guide, ReaderGuideNavigation(settings.layout, settings.direction), guideEligible,
             needsFirstUse = experience.guide.needsGuide() && !experience.storageError, onDismiss = {
                 if (experience.guide.needsGuide() && !experience.storageError && !guideSaveAttempted) {
@@ -329,8 +330,9 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 val page = target.coerceIn(0, unitCount - 1)
                 zoomRevision++
                 zoomedPages.clear()
-                if (novel) novelSeek = page
-                else if (latestPaged) {
+                if (novel) {
+                    if (page != novelPosition.pageIndex) novelSeek = page
+                } else if (latestPaged) {
                     pager.scrollToPage(displayGroups.displayIndex(page))
                     position.intValue = page
                 } else list.scrollToItem(page)
@@ -577,9 +579,13 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 androidx.compose.ui.semantics.CustomAccessibilityAction(nextPageLabel) {
                     if (active && position.intValue + 1 < unitCount) { turnPage(1); true } else false
                 }) }
-            .readerVolumeKeys(active && !chapterPicker && !novelSearch.open && guideEnabled && settings.volumeKeyNavigation) { delta -> turnPage(delta) }
+            .readerVolumeKeys(active && !chapterPicker && !pageJumpOpen && !novelSearch.open && guideEnabled && settings.volumeKeyNavigation) { delta -> turnPage(delta) }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (event.key == Key.Escape && pageJumpOpen) {
+                    pageJumpOpen = false
+                    return@onPreviewKeyEvent true
+                }
                 if (event.key == Key.Escape && novelSearch.open) {
                     closeNovelSearch()
                     return@onPreviewKeyEvent true
@@ -588,7 +594,7 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                     key = event.key,
                     direction = settings.direction,
                     active = active,
-                    overlayOpen = chapterPicker || !guideEnabled || imeVisible || novelSearch.open,
+                    overlayOpen = chapterPicker || pageJumpOpen || !guideEnabled || imeVisible || novelSearch.open,
                     unitCount = unitCount,
                     shiftPressed = event.isShiftPressed,
                     hasModifier = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed,
@@ -811,6 +817,8 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                                         searchAvailable = novelSearchAvailable,
                                         searchActive = novelSearch.open,
                                         onSearch = openNovelSearch,
+                                        onJump = { pageJumpOpen = true },
+                                        jumpEnabled = viewportReady,
                                     )
                                 }
                             } else {
@@ -821,7 +829,9 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                                             chapterContent.text.isNullOrEmpty() && chapterContent.images.isEmpty()),
                                     novel = novel,
                                     attemptFor = { attempts[it] ?: 0 },
-                                    onReload = { attempts[it] = (attempts[it] ?: 0) + 1 })
+                                    onReload = { attempts[it] = (attempts[it] ?: 0) + 1 },
+                                    onJump = { pageJumpOpen = true },
+                                    jumpEnabled = viewportReady)
                             }
                         }
                     }
@@ -858,6 +868,17 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                     Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
                     style = MaterialTheme.typography.labelMedium, identity = listOf(work, chapter.id))
             }
+        }
+        if (pageJumpOpen) {
+            ReaderPageJumpDialog(
+                currentPage = (position.intValue + 1).coerceIn(1, unitCount.coerceAtLeast(1)),
+                pageCount = unitCount,
+                onDismiss = { pageJumpOpen = false },
+                onConfirm = { page ->
+                    pageJumpOpen = false
+                    goTo(page - 1)
+                },
+            )
         }
     }
 }

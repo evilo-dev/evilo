@@ -33,6 +33,13 @@
     <string name="reader_page_position">Page %1$d / %2$d</string>
     <string name="reader_section_position">Page %1$d / %2$d</string>
     <string name="reader_novel_position">Page %1$d / %2$d · %3$d%</string>
+    <string name="reader_jump_page">Jump to page</string>
+    <string name="reader_jump_page_current">Current page %1$d of %2$d</string>
+    <string name="reader_jump_page_input_label">Page number</string>
+    <string name="reader_jump_page_confirm">Jump</string>
+    <string name="reader_jump_page_error_empty">Enter a page number.</string>
+    <string name="reader_jump_page_error_integer">Enter a whole number.</string>
+    <string name="reader_jump_page_error_range">Enter a page from 1 to %1$d.</string>
     <string name="reader_chapter_position">Chapter %1$d / %2$d</string>
     <string name="chapter_open_action">Open chapter</string>
     <string name="chapter_read_mark_read">Mark %1$s as read</string>

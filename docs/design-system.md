@@ -552,6 +552,19 @@ that fit without overflow stay non-clickable.
   turn pages; Escape closes search, and closing, changing chapters, or re-entering the
   reader clears the query, matches, highlights, and scroll target. The panel wraps without
   overlapping controls at 360dp and enlarged font scales.
+- Both novel and manga reader controls expose a 48dp Jump to page action
+  (`EviloIcons.PageJump`, the rounded hash glyph synced with `design-h5/scripts/icons.js`).
+  It stays visible but disabled without measured pages or before the viewport is ready.
+  On compact novel controls, chapter navigation and the action icons use two wrapping rows
+  so the added action never crowds or overlaps existing controls at 360dp and enlarged fonts;
+  manga controls place it beside the current page label without shrinking the scrubber.
+  The shared dialog shows the current and total pages, focuses a numeric input prefilled with
+  the current page, validates only whole numbers in 1..total immediately, and disables Jump
+  with an inline error for empty, non-numeric, or out-of-range input. Confirming jumps paged
+  novels and comics to the target page and scrolls continuous novels and comics to that
+  unit, keeping the reported position, visible-text report, and page indicator in sync.
+  Cancel, the close button, outside dismissal, Escape, and Back close the dialog without
+  moving or persisting a new position; reopening after a jump returns to the current page.
 - Chapter read state is stored per work and chapter in the library store (idempotent mark
   read/unread, per-work clear) and travels in backups. Work-details chapter rows show a 48dp
   read toggle beside download and bookmark actions using `EviloIcons.Circle` (unread) and

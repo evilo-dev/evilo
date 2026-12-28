@@ -33,6 +33,13 @@
     <string name="reader_page_position">第 %1$d / %2$d 页</string>
     <string name="reader_section_position">第 %1$d / %2$d 页</string>
     <string name="reader_novel_position">第 %1$d / %2$d 页 · %3$d%</string>
+    <string name="reader_jump_page">跳转到页</string>
+    <string name="reader_jump_page_current">当前第 %1$d 页，共 %2$d 页</string>
+    <string name="reader_jump_page_input_label">页码</string>
+    <string name="reader_jump_page_confirm">跳转</string>
+    <string name="reader_jump_page_error_empty">请输入页码。</string>
+    <string name="reader_jump_page_error_integer">请输入整数。</string>
+    <string name="reader_jump_page_error_range">请输入 1 到 %1$d 之间的页码。</string>
     <string name="reader_chapter_position">第 %1$d / %2$d 章</string>
     <string name="chapter_open_action">打开章节</string>
     <string name="chapter_read_mark_read">将「%1$s」标为已读</string>
