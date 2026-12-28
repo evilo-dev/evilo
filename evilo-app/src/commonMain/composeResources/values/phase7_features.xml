@@ -130,6 +130,9 @@
     <string name="downloads_download_chapter">Download chapter</string>
     <string name="downloads_downloaded_chapter">Downloaded</string>
     <string name="downloads_select_mode">Select chapters</string>
+    <string name="downloads_select_all">Select all</string>
+    <string name="downloads_selection_all_selected">All selected</string>
+    <string name="downloads_clear_selection">Clear selection</string>
     <string name="downloads_select_done">Done</string>
     <string name="downloads_download_selected">Download (%1$d)</string>
     <string name="downloads_download_all">Download all</string>

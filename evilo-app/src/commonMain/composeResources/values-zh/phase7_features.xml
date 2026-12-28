@@ -130,6 +130,9 @@
     <string name="downloads_download_chapter">下载章节</string>
     <string name="downloads_downloaded_chapter">已下载</string>
     <string name="downloads_select_mode">多选下载</string>
+    <string name="downloads_select_all">全选</string>
+    <string name="downloads_selection_all_selected">已全选</string>
+    <string name="downloads_clear_selection">清除选择</string>
     <string name="downloads_select_done">完成</string>
     <string name="downloads_download_selected">下载所选 (%1$d)</string>
     <string name="downloads_download_all">全部下载</string>

@@ -286,6 +286,11 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     val needsAccess = state.access.any { it.status != PluginAccessStatus.READY }
     val pluginEntries = configuration.entries.filter { PluginInteractionLocation.WORK_DETAILS in it.locations }
     val canBatchDownload = !video && work != null && downloadSession != null && downloadManager != null && !needsAccess
+    val visibleSelectableChapterIds = remember(displayedChapters, canBatchDownload) {
+        if (canBatchDownload) displayedChapters.mapTo(linkedSetOf()) { it.entry.chapter.id } else emptySet()
+    }
+    val allVisibleSelected = visibleSelectableChapterIds.isNotEmpty() &&
+        visibleSelectableChapterIds.all { it in selectedDownloadIds }
     val showResume = work != null && resume != null && state.detailsLoaded && !needsAccess &&
         state.resumePositionFailure == null && !state.savedChapterMissing && !state.savedChapterListIncomplete
     val chapterHeaderTitle = stringResource(if (video) Res.string.anime_tab_episodes else Res.string.plan_chapter_picker)
@@ -521,6 +526,21 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                             selectingDownloads = false
                                             selectedDownloadIds = emptySet()
                                         },
+                                    )
+                                    MediaDetailActionButton(
+                                        label = stringResource(if (allVisibleSelected) Res.string.downloads_selection_all_selected
+                                        else Res.string.downloads_select_all),
+                                        icon = if (allVisibleSelected) EviloIcons.CheckCircle else EviloIcons.Check,
+                                        enabled = active && !state.busy && visibleSelectableChapterIds.isNotEmpty() && !allVisibleSelected,
+                                        size = EviloButtonSize.COMPACT,
+                                        onClick = { selectedDownloadIds = selectedDownloadIds + visibleSelectableChapterIds },
+                                    )
+                                    MediaDetailActionButton(
+                                        label = stringResource(Res.string.downloads_clear_selection),
+                                        icon = EviloIcons.Close,
+                                        enabled = active && !state.busy && selectedDownloadIds.isNotEmpty(),
+                                        size = EviloButtonSize.COMPACT,
+                                        onClick = { selectedDownloadIds = emptySet() },
                                     )
                                 }
                                 MediaDetailActionButton(
