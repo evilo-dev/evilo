@@ -171,7 +171,9 @@ internal fun DownloadsScreen(
                                                 contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
                                                 modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                                             ) {
+                                                Icon(EviloIcons.Delete, null, Modifier.size(16.dp))
                                                 Text(stringResource(Res.string.downloads_clear_finished),
+                                                    Modifier.padding(start = 6.dp),
                                                     style = MaterialTheme.typography.labelMedium)
                                             }
                                         }

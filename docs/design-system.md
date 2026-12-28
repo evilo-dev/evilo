@@ -450,7 +450,7 @@ Details uses compact 40dp (`EviloLayout.CompactActionHeight`, synced with design
 favorite/category, plugin actions, download-all, multi-select entry,
 download-selected, done, saved-chapter retry, chapter-filter clear, empty
 chapter-list reload, chapter-list failure retry, and resumed-position failure retry
-share the same outlined height and optional-icon geometry so the details action rows read as one consistent surface. A direct
+share the same outlined height and optional-icon geometry so the details action rows read as one consistent surface. The Downloads page keeps its 48dp Cancel all (Close) and Clear finished (Delete) queue actions with matching icon spacing. A direct
 Resume or chapter launch returns to the originating list; opening a reader from
 details returns to details first. Library search fields filter the complete persisted
 store (title, author and chapter terms) and show the exact matching total instead of
