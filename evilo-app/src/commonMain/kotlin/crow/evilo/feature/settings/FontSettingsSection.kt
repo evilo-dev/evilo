@@ -276,12 +276,18 @@ internal fun FontActionButton(action: FontRowAction, state: FontSettingsState, i
         FontRowAction.CANCEL -> OutlinedButton(
             onClick = { dispatch(FontSettingsIntent.CancelDownload(id)) },
             modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-            shape = MaterialTheme.shapes.medium) { Text(label) }
+            shape = MaterialTheme.shapes.medium) {
+            Icon(EviloIcons.Close, null, Modifier.size(EviloLayout.InlineIconSize))
+            Text(label, Modifier.padding(start = EviloSpacing.Small))
+        }
         FontRowAction.APPLY, FontRowAction.APPLYING, FontRowAction.APPLIED -> OutlinedButton(
             onClick = { dispatch(FontSettingsIntent.Apply(id)) },
             enabled = state.initialized && state.applyingId == null && action == FontRowAction.APPLY,
             modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-            shape = MaterialTheme.shapes.medium) { Text(label) }
+            shape = MaterialTheme.shapes.medium) {
+            Icon(EviloIcons.Check, null, Modifier.size(EviloLayout.InlineIconSize))
+            Text(label, Modifier.padding(start = EviloSpacing.Small))
+        }
         FontRowAction.NONE -> Unit
     }
 }

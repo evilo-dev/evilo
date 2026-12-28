@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSettingSwitch
@@ -143,7 +144,8 @@ internal fun ImageSettingsSection() {
                             shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                         ) {
-                            Text(stringResource(Res.string.images_clear_cache))
+                            Icon(EviloIcons.Delete, null, Modifier.size(EviloLayout.InlineIconSize))
+                            Text(stringResource(Res.string.images_clear_cache), Modifier.padding(start = EviloSpacing.Small))
                         }
                     }
                     LinearProgressIndicator(

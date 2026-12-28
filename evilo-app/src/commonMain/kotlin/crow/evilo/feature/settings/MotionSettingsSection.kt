@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -24,6 +26,7 @@ import crow.evilo.appearance.AppearanceSettingsStore
 import crow.evilo.appearance.MotionPace
 import crow.evilo.appearance.PageTransitionStyle
 import crow.evilo.feature.browse.SettingsSection
+import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloSettingSwitch
 import crow.evilo.ui.EviloSettingsGroup
@@ -155,7 +158,10 @@ internal fun MotionSettingsSection() {
                     },
                     enabled = enabled && !isDefault,
                     modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                ) { Text(stringResource(Res.string.motion_reset)) }
+                ) {
+                    Icon(EviloIcons.Refresh, null, Modifier.size(EviloLayout.InlineIconSize))
+                    Text(stringResource(Res.string.motion_reset), Modifier.padding(start = EviloSpacing.Small))
+                }
             }
         }
     }
