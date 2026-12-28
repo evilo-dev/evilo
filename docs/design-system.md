@@ -585,7 +585,7 @@ that fit without overflow stay non-clickable.
     slider, and quick chapter/typography controls) and place text appearance before reading
     mode in settings without manga-only image controls or "区块" labels.
   Image Clear cache (Delete icon), Motion Reset motion (Refresh icon), and Font Cancel
-  (Close icon) / Apply (Check icon) actions keep 48dp touch targets and icon spacing.
+  (Close icon) / Apply (Check icon, including FontUpdateApplyAction) actions keep 48dp touch targets and icon spacing.
   Images settings change real cache/preview/fade/lookahead behavior;
   memory budgets are 16/32/64 MiB and disk cache is still disabled.
 - This implementation has no measured frame-time or device verification for the

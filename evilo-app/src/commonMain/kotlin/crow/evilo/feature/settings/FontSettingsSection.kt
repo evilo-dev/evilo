@@ -299,6 +299,10 @@ internal fun FontUpdateApplyAction(selected: Boolean, enabled: Boolean, onApply:
         enabled = enabled,
         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
     ) {
-        Text(stringResource(if (selected) Res.string.font_applied else Res.string.font_apply))
+        Icon(EviloIcons.Check, null, Modifier.size(EviloLayout.InlineIconSize))
+        Text(
+            stringResource(if (selected) Res.string.font_applied else Res.string.font_apply),
+            Modifier.padding(start = EviloSpacing.Small),
+        )
     }
 }
