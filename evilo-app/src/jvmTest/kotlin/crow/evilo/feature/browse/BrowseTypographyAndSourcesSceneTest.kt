@@ -405,6 +405,39 @@ class BrowseTypographyAndSourcesSceneTest {
     }
 
     @Test
+    fun browseHiddenNsfwHasSingle48dpAdjustAndDispatchesOnce() = runTest {
+        val fixture = Fixture(this)
+        val intents = mutableListOf<PluginHomeIntent>()
+        val state = fixture.browseState.copy(
+            browse = BrowseProjection(hiddenNsfw = 2, emptyReason = BrowseEmptyReason.NSFW_HIDDEN),
+        )
+        val scene = fixture.scene(width = 360) {
+            PluginHomeScreen(state, fixture.images, HOST) { intents += it }
+        }
+        try {
+            fixture.settle(scene)
+            val adjusts = scene.nodes().filter { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Adjust" } == true
+            }
+            assertEquals(1, adjusts.size, "Fully hidden Browse must expose one Adjust action.")
+            val adjust = adjusts.single()
+            assertTouch(adjust, "Adjust")
+            fixture.capture(scene, "browse-hidden-nsfw-adjust-360")
+            fixture.tap(scene, adjust)
+            fixture.settle(scene)
+            assertEquals(
+                listOf<PluginHomeIntent>(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)),
+                intents.filter { it !is PluginHomeIntent.SetSearchLabels },
+                "Adjust must open Browse settings once.",
+            )
+        } finally {
+            scene.close()
+            fixture.close()
+        }
+    }
+
+    @Test
     fun installedHiddenNsfwAdjustMeets48dpAndDispatchesOnce() = runTest {
         val fixture = Fixture(this)
         val intents = mutableListOf<PluginHomeIntent>()

@@ -851,7 +851,7 @@ internal fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, dis
                             )
                         }
                     }
-                    AnimatedHiddenPluginsNotice(
+                    if (state.browse.emptyReason != BrowseEmptyReason.NSFW_HIDDEN) AnimatedHiddenPluginsNotice(
                         count = state.browse.hiddenNsfw,
                         enabled = enabled,
                         onAdjust = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) },
@@ -960,7 +960,10 @@ private fun BrowseEmptyState(state: PluginHomeState, dispatch: (PluginHomeIntent
                 onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) },
                 enabled = enabled,
                 modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-            ) { Text(stringResource(Res.string.home_hidden_nsfw_action)) }
+            ) {
+                Icon(EviloIcons.Shield, null, Modifier.size(EviloLayout.InlineIconSize))
+                Text(stringResource(Res.string.home_hidden_nsfw_action), Modifier.padding(start = EviloSpacing.Small))
+            }
             BrowseEmptyReason.UNSUPPORTED_KIND -> Button(
                 onClick = { dispatch(PluginHomeIntent.ShowContentKinds) },
                 enabled = enabled,
