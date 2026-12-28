@@ -64,6 +64,10 @@
     <string name="reader_chapter_order_desc">Newest first</string>
     <string name="reader_chapter_filter_empty">No matching chapters</string>
     <string name="reader_chapter_filter_empty_hint">No chapters match "%1$s".</string>
+    <string name="reader_chapter_read_filter_all">All</string>
+    <string name="reader_chapter_filter_empty_unread">No unread chapters.</string>
+    <string name="reader_chapter_filter_empty_read">No read chapters.</string>
+    <string name="reader_chapter_filter_empty_combined">No chapters match the search and read status.</string>
     <string name="novel_search_open">Search in chapter</string>
     <string name="novel_search_hint">Search this chapter</string>
     <string name="novel_search_close">Close search</string>

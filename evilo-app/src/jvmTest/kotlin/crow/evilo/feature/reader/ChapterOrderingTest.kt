@@ -65,4 +65,39 @@ class ChapterOrderingTest {
         val noMatch = filterAndOrderDetailChapters(entries, "nonexistent", reversed = false)
         assertEquals(emptyList(), noMatch)
     }
+
+    @Test
+    fun filterAndOrderDetailChaptersCombinesReadStatusAndQueryWithoutRenumbering() {
+        val chapters = listOf(
+            MediaChapter(itemId, "ch-1", "Prologue", "https://example.invalid/1"),
+            MediaChapter(itemId, "ch-2", "Forest Trial", "https://example.invalid/2"),
+            MediaChapter(itemId, "ch-3", "Final Forest", "https://example.invalid/3"),
+            MediaChapter(itemId, "ch-4", "Epilogue", "https://example.invalid/4"),
+        )
+        val entries = chapterGroups(chapters).entries
+        val read = setOf("ch-2")
+
+        val readOnly = filterAndOrderDetailChapters(entries, rawQuery = "", reversed = false,
+            readFilter = ChapterReadFilter.READ, readChapterIds = read)
+        assertEquals(listOf("ch-2"), readOnly.map { it.entry.chapter.id })
+        assertEquals(listOf(2), readOnly.map { it.ordinal })
+
+        val unread = filterAndOrderDetailChapters(entries, rawQuery = "", reversed = true,
+            readFilter = ChapterReadFilter.UNREAD, readChapterIds = read)
+        assertEquals(listOf("ch-4", "ch-3", "ch-1"), unread.map { it.entry.chapter.id })
+        assertEquals(listOf(4, 3, 1), unread.map { it.ordinal })
+        assertEquals(listOf(3, 2, 0), unread.map { it.entry.sourceIndex })
+
+        val combined = filterAndOrderDetailChapters(entries, rawQuery = " forest ", reversed = false,
+            readFilter = ChapterReadFilter.UNREAD, readChapterIds = read)
+        assertEquals(listOf("ch-3"), combined.map { it.entry.chapter.id })
+        assertEquals(listOf(3), combined.map { it.ordinal })
+
+        val excluded = filterAndOrderDetailChapters(entries, rawQuery = "Final", reversed = false,
+            readFilter = ChapterReadFilter.READ, readChapterIds = read)
+        assertEquals(emptyList(), excluded)
+
+        assertEquals(listOf("ch-1", "ch-2", "ch-3", "ch-4"),
+            filterAndOrderDetailChapters(entries, rawQuery = "", reversed = false).map { it.entry.chapter.id })
+    }
 }

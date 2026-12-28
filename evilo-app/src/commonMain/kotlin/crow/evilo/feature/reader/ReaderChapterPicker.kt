@@ -60,15 +60,18 @@ internal fun filterAndOrderChapters(
     rawQuery: String,
     reversed: Boolean,
     useDisplayTitle: Boolean,
+    readFilter: ChapterReadFilter = ChapterReadFilter.ALL,
+    readChapterIds: Set<String> = emptySet(),
 ): List<ChapterEntry> {
     val needle = rawQuery.trim()
-    val filtered = if (needle.isEmpty()) {
+    val filtered = if (needle.isEmpty() && readFilter == ChapterReadFilter.ALL) {
         entries
     } else {
         entries.filter { entry ->
             val title = if (useDisplayTitle) entry.displayTitle else entry.chapter.title
-            title.contains(needle, ignoreCase = true) ||
-                chapterDisplayNumber(entry).contains(needle, ignoreCase = true)
+            readFilter.matches(entry.chapter.id, readChapterIds) &&
+                (needle.isEmpty() || title.contains(needle, ignoreCase = true) ||
+                    chapterDisplayNumber(entry).contains(needle, ignoreCase = true))
         }
     }
     return if (reversed) filtered.asReversed() else filtered
@@ -104,21 +107,29 @@ internal fun ReaderChapterPicker(
     var selecting by remember { mutableStateOf(false) }
     var filterQuery by rememberSaveable(state.selectedItem?.id) { mutableStateOf("") }
     var reversed by rememberSaveable(state.selectedItem?.id) { mutableStateOf(false) }
+    var readFilter by rememberSaveable(state.selectedItem?.id) { mutableStateOf(ChapterReadFilter.ALL) }
+    val readChapterIds = readState?.readIds.orEmpty()
+    val readFilterAvailable = readState?.isAvailable == true
+    val effectiveReadFilter = if (readFilterAvailable) readFilter else ChapterReadFilter.ALL
     val projection = remember(state.chapters) { chapterGroups(state.chapters) }
     var selectedGroup by remember(state.selectedItem?.id) { mutableStateOf(projection.groupFor(state.chapterIndex ?: -1)) }
     val effectiveGroup = effectiveChapterGroup(projection.groups, selectedGroup)
     val groupEntries = remember(projection, effectiveGroup) { projection.entriesFor(effectiveGroup) }
-    val entries = remember(groupEntries, filterQuery, reversed, effectiveGroup) {
+    val showReadFilter = readFilterAvailable && groupEntries.isNotEmpty()
+    val filtersActive = filterQuery.isNotBlank() || effectiveReadFilter != ChapterReadFilter.ALL
+    val entries = remember(groupEntries, filterQuery, reversed, effectiveGroup, effectiveReadFilter, readChapterIds) {
         filterAndOrderChapters(
             entries = groupEntries,
             rawQuery = filterQuery,
             reversed = reversed,
             useDisplayTitle = effectiveGroup != null,
+            readFilter = effectiveReadFilter,
+            readChapterIds = readChapterIds,
         )
     }
-    LaunchedEffect(effectiveGroup, reversed, state.chapterIndex, filterQuery.isBlank()) {
+    LaunchedEffect(effectiveGroup, reversed, state.chapterIndex, filterQuery.isBlank(), effectiveReadFilter) {
         if (entries.isEmpty()) return@LaunchedEffect
-        val targetRow = if (filterQuery.isBlank()) {
+        val targetRow = if (filterQuery.isBlank() && effectiveReadFilter == ChapterReadFilter.ALL) {
             entries.indexOfFirst { it.sourceIndex == state.chapterIndex }.coerceAtLeast(0)
         } else {
             0
@@ -166,7 +177,24 @@ internal fun ReaderChapterPicker(
                     )
                 }
                 ChapterGroupSelector(projection.groups, effectiveGroup, { selectedGroup = it }, enabled = !selecting && !state.busy)
-                if (entries.isEmpty() && filterQuery.isNotBlank()) {
+                if (showReadFilter) {
+                    ChapterReadFilterSelector(
+                        selected = effectiveReadFilter,
+                        onSelect = { readFilter = it },
+                        enabled = !selecting && !state.busy,
+                        modifier = Modifier.padding(vertical = EviloSpacing.Small),
+                    )
+                }
+                if (entries.isEmpty() && filtersActive && groupEntries.isNotEmpty()) {
+                    val emptyDescription = when {
+                        filterQuery.isNotBlank() && effectiveReadFilter != ChapterReadFilter.ALL ->
+                            stringResource(Res.string.reader_chapter_filter_empty_combined)
+                        filterQuery.isNotBlank() ->
+                            stringResource(Res.string.reader_chapter_filter_empty_hint, filterQuery.trim())
+                        effectiveReadFilter == ChapterReadFilter.UNREAD ->
+                            stringResource(Res.string.reader_chapter_filter_empty_unread)
+                        else -> stringResource(Res.string.reader_chapter_filter_empty_read)
+                    }
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(EviloSpacing.Large),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -174,13 +202,16 @@ internal fun ReaderChapterPicker(
                         EviloEmptyState(
                             icon = EviloIcons.Search,
                             title = stringResource(Res.string.reader_chapter_filter_empty),
-                            description = stringResource(Res.string.reader_chapter_filter_empty_hint, filterQuery.trim()),
+                            description = emptyDescription,
                         ) {
                             MediaDetailActionButton(
                                 label = stringResource(Res.string.home_clear_filters),
                                 icon = EviloIcons.Close,
                                 enabled = !selecting,
-                                onClick = { filterQuery = "" },
+                                onClick = {
+                                    filterQuery = ""
+                                    readFilter = ChapterReadFilter.ALL
+                                },
                             )
                         }
                     }

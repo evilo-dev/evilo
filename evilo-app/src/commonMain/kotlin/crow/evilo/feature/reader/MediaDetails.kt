@@ -167,15 +167,20 @@ internal fun filterAndOrderDetailChapters(
     rawQuery: String,
     reversed: Boolean,
     useDisplayTitle: Boolean = false,
+    readFilter: ChapterReadFilter = ChapterReadFilter.ALL,
+    readChapterIds: Set<String> = emptySet(),
 ): List<OrderedDetailChapter> {
     val ordered = orderDetailChapters(entries, reversed)
     val needle = rawQuery.trim()
-    if (needle.isEmpty()) return ordered
+    if (needle.isEmpty() && readFilter == ChapterReadFilter.ALL) return ordered
     return ordered.filter { item ->
-        val title = if (useDisplayTitle) item.entry.displayTitle else item.entry.chapter.title
-        title.contains(needle, ignoreCase = true) ||
-            item.ordinal.toString().contains(needle) ||
-            item.ordinal.toString().padStart(2, '0').contains(needle)
+        readFilter.matches(item.entry.chapter.id, readChapterIds) && (
+            needle.isEmpty() ||
+                (if (useDisplayTitle) item.entry.displayTitle else item.entry.chapter.title)
+                    .contains(needle, ignoreCase = true) ||
+                item.ordinal.toString().contains(needle) ||
+                item.ordinal.toString().padStart(2, '0').contains(needle)
+            )
     }
 }
 
@@ -252,20 +257,29 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
         onFailure = { toasts.show(readFailure, error = true) },
     )
     val readChapterIds = readState?.readIds.orEmpty()
+    val readFilterAvailable = readState?.isAvailable == true
     val listState = rememberLazyListState()
     val chapterProjection = remember(state.chapters) { chapterGroups(state.chapters) }
     var selectedGroup by remember(item.id) { mutableStateOf<ChapterGroupId?>(null) }
     var chaptersReversed by remember(item.id) { mutableStateOf(false) }
     var chapterQuery by remember(item.id) { mutableStateOf("") }
+    var readFilter by remember(item.id) { mutableStateOf(ChapterReadFilter.ALL) }
     val effectiveGroup = effectiveChapterGroup(chapterProjection.groups, selectedGroup)
     val chapters = remember(chapterProjection, effectiveGroup) { chapterProjection.entriesFor(effectiveGroup) }
+    val effectiveReadFilter = if (readFilterAvailable) readFilter else ChapterReadFilter.ALL
+    val showReadFilter = readFilterAvailable && chapters.isNotEmpty()
     val showChapterFilter = chapters.size > DETAIL_CHAPTER_FILTER_THRESHOLD || chapterQuery.isNotEmpty()
-    val displayedChapters = remember(chapters, chapterQuery, chaptersReversed, effectiveGroup) {
+    val chapterFiltersActive = chapterQuery.isNotBlank() || effectiveReadFilter != ChapterReadFilter.ALL
+    val displayedChapters = remember(
+        chapters, chapterQuery, chaptersReversed, effectiveGroup, effectiveReadFilter, readChapterIds,
+    ) {
         filterAndOrderDetailChapters(
             entries = chapters,
             rawQuery = chapterQuery,
             reversed = chaptersReversed,
             useDisplayTitle = effectiveGroup != null,
+            readFilter = effectiveReadFilter,
+            readChapterIds = readChapterIds,
         )
     }
     val headerKey = Triple(item.id, state.listOrigin, LocalMediaCoverTransitionContext.current?.sourceKey)
@@ -437,6 +451,16 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                         fadeOutSpec = EviloMotion.exitSpec()),
                     enabled = active && !state.busy, horizontalPadding = pagePadding)
             }
+            if (showReadFilter) item(key = "chapter-read-filter") {
+                ChapterReadFilterSelector(
+                    selected = effectiveReadFilter,
+                    onSelect = { readFilter = it },
+                    enabled = active && !state.busy && !selectingDownloads,
+                    modifier = Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(),
+                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
+                    horizontalPadding = pagePadding,
+                )
+            }
             val canBatchDownload = !video && work != null && downloadSession != null && downloadManager != null && !needsAccess
             if (chapters.isNotEmpty() && (chapters.size > 1 || canBatchDownload)) item(key = "chapter-actions-bar") {
                 val enqueuedToast = stringResource(Res.string.downloads_enqueued_toast, 0)
@@ -519,18 +543,30 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     showHistory = false,
                 )
             }
-            if (chapters.isNotEmpty() && displayedChapters.isEmpty() && chapterQuery.isNotBlank()) item(key = "chapter-filter-empty") {
+            if (chapters.isNotEmpty() && displayedChapters.isEmpty() && chapterFiltersActive) item(key = "chapter-filter-empty") {
+                val emptyDescription = when {
+                    chapterQuery.isNotBlank() && effectiveReadFilter != ChapterReadFilter.ALL ->
+                        stringResource(Res.string.reader_chapter_filter_empty_combined)
+                    chapterQuery.isNotBlank() ->
+                        stringResource(Res.string.reader_chapter_filter_empty_hint, chapterQuery.trim())
+                    effectiveReadFilter == ChapterReadFilter.UNREAD ->
+                        stringResource(Res.string.reader_chapter_filter_empty_unread)
+                    else -> stringResource(Res.string.reader_chapter_filter_empty_read)
+                }
                 EviloEmptyState(
                     icon = EviloIcons.Search,
                     title = stringResource(Res.string.reader_chapter_filter_empty),
-                    description = stringResource(Res.string.reader_chapter_filter_empty_hint, chapterQuery.trim()),
+                    description = emptyDescription,
                     modifier = Modifier.padding(horizontal = pagePadding),
                 ) {
                     MediaDetailActionButton(
                         label = stringResource(Res.string.home_clear_filters),
                         icon = null,
                         enabled = active,
-                        onClick = { chapterQuery = "" },
+                        onClick = {
+                            chapterQuery = ""
+                            readFilter = ChapterReadFilter.ALL
+                        },
                     )
                 }
             }

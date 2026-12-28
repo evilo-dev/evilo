@@ -547,7 +547,15 @@ that fit without overflow stay non-clickable.
   state description, update optimistically, and roll back with an error toast when storage
   fails; toggling or selecting a chapter never marks another chapter. Reaching the last page
   (or a video end) records only the displayed work and chapter. `Circle` and `CheckCircle`
-  are synchronized with `design-h5/scripts/icons.js`.
+  are synchronized with `design-h5/scripts/icons.js`. Once a validated work has loaded read
+  state, both details and the chapter picker show an All/Unread/Read filter that combines
+  with the selected group, chapter search, and order. Detail ordinals stay tied to their
+  original group positions before filtering; optimistic toggles and failed-write rollbacks
+  update or restore filtered rows immediately. Each option is a wrapping 48dp single-choice
+  pill with selection semantics and a visible Check on the selected choice, not color alone.
+  When a query or read filter leaves no rows in a non-empty group, both surfaces show the
+  empty state and compact Clear search and filters pill; clearing resets the query and read
+  filter while keeping the selected group and order.
 - Image reading composes visible pages and optional Off/2/4 bounded lookahead; one
   speculative transfer is separated from foreground demand. Decode dimensions remain
   bounded, not `Size.ORIGINAL`; zoom does not imply tiled/subsampled decoding. Width

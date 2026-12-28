@@ -1,6 +1,7 @@
 package crow.evilo.feature.reader
 
 import crow.evilo.model.MediaChapter
+import crow.evilo.model.MediaChapterGroup
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaKind
 import kotlin.test.Test
@@ -47,5 +48,70 @@ class ReaderChapterPickerTest {
 
         // Non-matching query returns empty list cleanly.
         assertEquals(emptyList(), filterAndOrderChapters(entries, rawQuery = "nonexistent", reversed = true, useDisplayTitle = false))
+    }
+
+    @Test
+    fun filterAndOrderChaptersCombinesReadStatusQueryAndOrder() {
+        val entries = sampleEntries()
+        val read = setOf("c2")
+
+        assertEquals(listOf(0, 1, 2, 3),
+            filterAndOrderChapters(entries, "", reversed = false, useDisplayTitle = false,
+                readFilter = ChapterReadFilter.ALL, readChapterIds = read).map { it.sourceIndex })
+        assertEquals(listOf(0, 2, 3),
+            filterAndOrderChapters(entries, "", reversed = false, useDisplayTitle = false,
+                readFilter = ChapterReadFilter.UNREAD, readChapterIds = read).map { it.sourceIndex })
+        assertEquals(listOf(1),
+            filterAndOrderChapters(entries, "", reversed = false, useDisplayTitle = false,
+                readFilter = ChapterReadFilter.READ, readChapterIds = read).map { it.sourceIndex })
+
+        // Reversal happens after read/query filtering and keeps original source indices.
+        assertEquals(listOf(3, 2, 0),
+            filterAndOrderChapters(entries, "", reversed = true, useDisplayTitle = false,
+                readFilter = ChapterReadFilter.UNREAD, readChapterIds = read).map { it.sourceIndex })
+        assertEquals(emptyList(),
+            filterAndOrderChapters(entries, "horizon", reversed = false, useDisplayTitle = false,
+                readFilter = ChapterReadFilter.READ, readChapterIds = read))
+        assertEquals(listOf(3),
+            filterAndOrderChapters(entries, " horizon ", reversed = true, useDisplayTitle = false,
+                readFilter = ChapterReadFilter.UNREAD, readChapterIds = read).map { it.sourceIndex })
+        assertEquals(listOf(2),
+            filterAndOrderChapters(entries, "2.5", reversed = false, useDisplayTitle = false,
+                readFilter = ChapterReadFilter.UNREAD, readChapterIds = read + "unknown-chapter").map { it.sourceIndex })
+
+        assertEquals(listOf(0, 1, 2, 3),
+            filterAndOrderChapters(entries, "", reversed = false, useDisplayTitle = false).map { it.sourceIndex })
+    }
+
+    @Test
+    fun filterAndOrderChaptersStaysWithinSelectedGroupAndPreservesSourceIndex() {
+        val chapters = listOf(
+            MediaChapter(itemId, "g1", "First in one", "https://example.invalid/g1", number = 1.0,
+                group = MediaChapterGroup("v1", "Volume 1")),
+            MediaChapter(itemId, "g2", "Second in one", "https://example.invalid/g2", number = 2.0,
+                group = MediaChapterGroup("v1", "Volume 1")),
+            MediaChapter(itemId, "g3", "First in two", "https://example.invalid/g3", number = 3.0,
+                group = MediaChapterGroup("v2", "Volume 2")),
+            MediaChapter(itemId, "g4", "Second in two", "https://example.invalid/g4", number = 4.0,
+                group = MediaChapterGroup("v2", "Volume 2")),
+            MediaChapter(itemId, "g5", "Third in two", "https://example.invalid/g5", number = 5.0,
+                group = MediaChapterGroup("v2", "Volume 2")),
+        )
+        val projection = chapterGroups(chapters)
+        val groupTwo = projection.entriesFor(projection.groups.last().id)
+        val read = setOf("g3")
+
+        assertEquals(listOf(3, 4),
+            filterAndOrderChapters(groupTwo, "", reversed = false, useDisplayTitle = true,
+                readFilter = ChapterReadFilter.UNREAD, readChapterIds = read).map { it.sourceIndex })
+        assertEquals(listOf(2),
+            filterAndOrderChapters(groupTwo, "", reversed = false, useDisplayTitle = true,
+                readFilter = ChapterReadFilter.READ, readChapterIds = read).map { it.sourceIndex })
+        assertEquals(listOf(4, 3),
+            filterAndOrderChapters(groupTwo, "", reversed = true, useDisplayTitle = true,
+                readFilter = ChapterReadFilter.UNREAD, readChapterIds = read).map { it.sourceIndex })
+        assertEquals(listOf(2, 3, 4),
+            filterAndOrderChapters(groupTwo, "", reversed = false, useDisplayTitle = true,
+                readFilter = ChapterReadFilter.ALL, readChapterIds = read).map { it.sourceIndex })
     }
 }

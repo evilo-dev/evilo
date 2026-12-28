@@ -34,8 +34,12 @@ import org.jetbrains.compose.resources.stringResource
 internal class ChapterReadState internal constructor(
     private val stored: () -> Set<String>,
     private val pending: () -> Map<String, Boolean>,
+    private val loaded: () -> Boolean,
     private val onToggle: (String) -> Unit,
 ) {
+    val isAvailable: Boolean
+        get() = loaded()
+
     val readIds: Set<String>
         get() {
             val pendingValues = pending()
@@ -63,14 +67,17 @@ internal fun rememberChapterReadState(
     if (library == null || work == null) return null
     val stored = remember(work) { mutableStateOf<Set<String>>(emptySet()) }
     val pending = remember(work) { mutableStateMapOf<String, Boolean>() }
+    val loaded = remember(work) { mutableStateOf(false) }
     val currentLibrary = rememberUpdatedState(library)
     val currentWork = rememberUpdatedState(work)
     val currentScope = rememberUpdatedState(scope)
     val currentFailure = rememberUpdatedState(onFailure)
     LaunchedEffect(library, work) {
+        loaded.value = false
         try {
             library.chapterReads(work).collect { next ->
                 stored.value = next
+                loaded.value = true
                 pending.keys.filter { chapterId -> (chapterId in next) == pending[chapterId] }
                     .forEach { chapterId -> pending.remove(chapterId) }
             }
@@ -78,12 +85,14 @@ internal fun rememberChapterReadState(
             throw cancelled
         } catch (_: Exception) {
             pending.clear()
+            loaded.value = false
         }
     }
     return remember(work) {
         ChapterReadState(
             stored = { stored.value },
             pending = { pending },
+            loaded = { loaded.value },
             onToggle = { chapterId ->
                 if (chapterId !in pending) {
                     val store = currentLibrary.value

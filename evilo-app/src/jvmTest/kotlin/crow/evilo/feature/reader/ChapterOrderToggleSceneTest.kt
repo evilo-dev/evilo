@@ -82,6 +82,8 @@ class ChapterOrderToggleSceneTest {
         }
         try {
             settle(scene)
+            assertTrue(nodes(scene).none { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton },
+                "Read-status filter must stay hidden without a validated work and library.")
             val toggle = button(scene, "Oldest first")
             val cancel = button(scene, "Cancel")
             assertTrue(toggle.boundsInRoot.height >= 39f && toggle.boundsInRoot.height <= 41f)

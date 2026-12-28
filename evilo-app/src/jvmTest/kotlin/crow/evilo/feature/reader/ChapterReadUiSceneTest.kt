@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import coil3.PlatformContext
@@ -27,6 +28,7 @@ import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.feature.library.MediaLibraryWorkSnapshot
 import crow.evilo.model.MediaChapter
+import crow.evilo.model.MediaChapterGroup
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaItem
 import crow.evilo.model.MediaKind
@@ -53,6 +55,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -293,6 +297,296 @@ class ChapterReadUiSceneTest {
         }
     }
 
+    @Test
+    fun readFilterWaitsForValidatedWorkAndFirstReadStateEmission() = runTest {
+        val unvalidated = DetailsFixture(this, MemoryMediaLibraryStore(), workId = "unvalidated", useWork = false)
+        try {
+            settle(unvalidated.scene)
+            assertTrue(filterOptions(unvalidated.scene).isEmpty(),
+                "Read filter must stay hidden without a validated work.")
+        } finally {
+            unvalidated.close()
+        }
+
+        val delegate = MemoryMediaLibraryStore()
+        val controlled = ControlledReadStore(delegate)
+        val fixture = DetailsFixture(this, controlled, workId = "controlled")
+        try {
+            settle(fixture.scene)
+            assertTrue(filterOptions(fixture.scene).isEmpty(),
+                "Read filter must wait for the first read-state emission.")
+            controlled.reads.tryEmit(emptySet())
+            settle(fixture.scene)
+            assertReadFilterOptions(fixture.scene, selectedLabel = "All")
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun detailsReadFilterCombinesGroupSearchOrderAndUpdatesWhenToggled() = runTest {
+        val itemId = MediaId("demo.plugin", MediaKind.MANGA, "details-filter")
+        val vol1 = MediaChapterGroup("v1", "Vol 1")
+        val vol2 = MediaChapterGroup("v2", "Vol 2")
+        val chapters = listOf(
+            MediaChapter(itemId, "ch-1", "Dawn", "https://example.invalid/1", number = 1.0, group = vol1),
+            MediaChapter(itemId, "ch-2", "Forest", "https://example.invalid/2", number = 2.0, group = vol1),
+            MediaChapter(itemId, "ch-3", "Final Forest", "https://example.invalid/3", number = 3.0, group = vol1),
+            MediaChapter(itemId, "ch-4", "Dusk", "https://example.invalid/4", number = 4.0, group = vol1),
+            MediaChapter(itemId, "ch-5", "River", "https://example.invalid/5", number = 5.0, group = vol1),
+            MediaChapter(itemId, "ch-6", "Meadow", "https://example.invalid/6", number = 6.0, group = vol1),
+            MediaChapter(itemId, "ch-7", "Mountain", "https://example.invalid/7", number = 7.0, group = vol1),
+            MediaChapter(itemId, "ch-8", "Valley", "https://example.invalid/8", number = 8.0, group = vol1),
+            MediaChapter(itemId, "ch-9", "Harbor", "https://example.invalid/9", number = 9.0, group = vol1),
+            MediaChapter(itemId, "ch-10", "Orbit", "https://example.invalid/10", number = 10.0, group = vol2),
+            MediaChapter(itemId, "ch-11", "Comet", "https://example.invalid/11", number = 11.0, group = vol2),
+        )
+        val library = MemoryMediaLibraryStore()
+        val workKey = workKeyFor("details-filter")
+        library.setChapterRead(workKey, "ch-2", true)
+        library.setChapterRead(workKey, "ch-4", true)
+        library.setChapterRead(workKey, "ch-10", true)
+        val fixture = DetailsFixture(this, library, workId = "details-filter", customChapters = chapters, height = 1400)
+        try {
+            settle(fixture.scene)
+            assertReadFilterOptions(fixture.scene, selectedLabel = "All")
+            assertEquals("Vol 1 · 9", tab(fixture.scene, "Vol 1 · 9").textLabel())
+            assertEquals("Vol 2 · 2", tab(fixture.scene, "Vol 2 · 2").textLabel())
+            capture(fixture.scene, "media-details-read-filter-360")
+
+            tap(fixture.scene, actionNode(fixture.scene, "Oldest first").boundsInRoot.center)
+            settle(fixture.scene)
+            assertNotNull(actionNodeOrNull(fixture.scene, "Newest first")) {
+                "Order toggle must report the reversed state."
+            }
+
+            tap(fixture.scene, filterOption(fixture.scene, "Read").boundsInRoot.center)
+            settle(fixture.scene)
+            assertTrue(filterOption(fixture.scene, "Read").isSelected())
+            assertEquals(listOf("Dusk", "Forest"), detailRowTitles(fixture.scene))
+
+            tap(fixture.scene, tab(fixture.scene, "Vol 2 · 2").boundsInRoot.center)
+            settle(fixture.scene)
+            assertEquals(listOf("Orbit"), detailRowTitles(fixture.scene))
+            tap(fixture.scene, tab(fixture.scene, "Vol 1 · 9").boundsInRoot.center)
+            settle(fixture.scene)
+            assertEquals(listOf("Dusk", "Forest"), detailRowTitles(fixture.scene))
+
+            setSearch(fixture.scene, "Forest")
+            settle(fixture.scene)
+            assertEquals(listOf("Forest"), detailRowTitles(fixture.scene))
+
+            tap(fixture.scene, filterOption(fixture.scene, "Unread").boundsInRoot.center)
+            settle(fixture.scene)
+            assertEquals(listOf("Final Forest"), detailRowTitles(fixture.scene),
+                "Search and read status must combine with the selected group and reverse order.")
+
+            tap(fixture.scene, filterOption(fixture.scene, "Read").boundsInRoot.center)
+            settle(fixture.scene)
+            assertEquals(listOf("Forest"), detailRowTitles(fixture.scene))
+
+            tap(fixture.scene, toggle(fixture.scene, "Mark Forest as unread").boundsInRoot.center)
+            settle(fixture.scene)
+            assertTrue(detailRowTitles(fixture.scene).isEmpty(),
+                "Marking the only visible read match unread must empty the filtered list immediately.")
+            assertEquals(setOf("ch-4", "ch-10"), library.chapterReads(fixture.workKey).first())
+            assertTrue(hasText(fixture.scene, "No matching chapters"))
+            assertTrue(hasText(fixture.scene, "No chapters match the search and read status."))
+            capture(fixture.scene, "media-details-read-filter-empty-360")
+
+            tap(fixture.scene, actionNode(fixture.scene, "Clear search and filters").boundsInRoot.center)
+            settle(fixture.scene)
+            assertTrue(filterOption(fixture.scene, "All").isSelected())
+            assertEquals("", searchFieldText(fixture.scene))
+            assertEquals("Harbor", detailRowTitles(fixture.scene).firstOrNull())
+            assertTrue(tab(fixture.scene, "Vol 1 · 9").isSelected())
+            assertNotNull(actionNodeOrNull(fixture.scene, "Newest first"),
+                "Clearing chapter filters must keep the selected order.")
+            assertFalse(hasText(fixture.scene, "No matching chapters"))
+            assertTrue(fixture.opened.isEmpty(), "Filtering and toggling read state must not open chapters.")
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun chapterPickerReadFilterCombinesOrderGroupSearchAndClears() = runTest {
+        val itemId = MediaId("demo.plugin", MediaKind.NOVEL, "picker-filter")
+        val vol1 = MediaChapterGroup("v1", "Vol 1")
+        val vol2 = MediaChapterGroup("v2", "Vol 2")
+        val chapters = listOf(
+            MediaChapter(itemId, "ch-1", "First", "https://example.invalid/1", number = 1.0, group = vol1),
+            MediaChapter(itemId, "ch-2", "Second", "https://example.invalid/2", number = 2.0, group = vol1),
+            MediaChapter(itemId, "ch-3", "Third", "https://example.invalid/3", number = 3.0, group = vol1),
+            MediaChapter(itemId, "ch-4", "Fourth", "https://example.invalid/4", number = 4.0, group = vol1),
+            MediaChapter(itemId, "ch-5", "Fifth", "https://example.invalid/5", number = 5.0, group = vol2),
+            MediaChapter(itemId, "ch-6", "Sixth", "https://example.invalid/6", number = 6.0, group = vol2),
+        )
+        val workKey = workKeyFor("picker-filter", MediaKind.NOVEL)
+        val library = MemoryMediaLibraryStore()
+        listOf("ch-2", "ch-4", "ch-5", "ch-6").forEach { library.setChapterRead(workKey, it, true) }
+        val selected = mutableListOf<Int>()
+        var dismissed = 0
+        val scene = ImageComposeScene(360, 1200, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloToastState provides EviloToastState(), LocalDensity provides Density(1f, 1.6f)) {
+                EviloTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        ReaderChapterPicker(
+                            state = MediaBrowserState(
+                                kind = MediaKind.NOVEL,
+                                page = MediaBrowserPage.READER,
+                                selectedItem = MediaItem(itemId, "Filter Picker", "https://example.invalid/picker-filter"),
+                                chapters = chapters,
+                                chapterIndex = 0,
+                            ),
+                            onSelect = { selected += it },
+                            onDismiss = { dismissed++ },
+                            library = library,
+                            work = workKey,
+                        )
+                    }
+                }
+            }
+        }
+        try {
+            settle(scene)
+            assertReadFilterOptions(scene, selectedLabel = "All")
+            assertEquals("Vol 1 · 4", tab(scene, "Vol 1 · 4").textLabel())
+            assertEquals("Vol 2 · 2", tab(scene, "Vol 2 · 2").textLabel())
+            capture(scene, "chapter-picker-read-filter-360")
+
+            tap(scene, actionNode(scene, "Oldest first").boundsInRoot.center)
+            settle(scene)
+            assertNotNull(actionNodeOrNull(scene, "Newest first"))
+            assertTrue(textTop(scene, "Fourth") < textTop(scene, "First"))
+
+            tap(scene, filterOption(scene, "Unread").boundsInRoot.center)
+            settle(scene)
+            assertTrue(hasText(scene, "First") && hasText(scene, "Third"))
+            assertFalse(hasText(scene, "Second") || hasText(scene, "Fourth"))
+            assertTrue(textTop(scene, "Third") < textTop(scene, "First"))
+
+            tap(scene, filterOption(scene, "Read").boundsInRoot.center)
+            settle(scene)
+            assertTrue(hasText(scene, "Second") && hasText(scene, "Fourth"))
+            assertFalse(hasText(scene, "First") || hasText(scene, "Third"))
+            assertTrue(textTop(scene, "Fourth") < textTop(scene, "Second"))
+
+            tap(scene, tab(scene, "Vol 2 · 2").boundsInRoot.center)
+            settle(scene)
+            assertTrue(hasText(scene, "Fifth") && hasText(scene, "Sixth"))
+            tap(scene, filterOption(scene, "Unread").boundsInRoot.center)
+            settle(scene)
+            assertTrue(hasText(scene, "No matching chapters"))
+            assertTrue(hasText(scene, "No unread chapters."))
+            capture(scene, "chapter-picker-read-filter-empty-360")
+            tap(scene, actionNode(scene, "Clear search and filters").boundsInRoot.center)
+            settle(scene)
+            assertTrue(hasText(scene, "Fifth") && hasText(scene, "Sixth"))
+            assertTrue(filterOption(scene, "All").isSelected())
+            assertTrue(tab(scene, "Vol 2 · 2").isSelected())
+            assertNotNull(actionNodeOrNull(scene, "Newest first"),
+                "Clearing the read filter must keep the selected group and order.")
+
+            tap(scene, tab(scene, "Vol 1 · 4").boundsInRoot.center)
+            settle(scene)
+            setSearch(scene, "Third")
+            settle(scene)
+            tap(scene, filterOption(scene, "Unread").boundsInRoot.center)
+            settle(scene)
+            assertTrue(hasText(scene, "Third"))
+            assertFalse(hasText(scene, "First"))
+            tap(scene, filterOption(scene, "Read").boundsInRoot.center)
+            settle(scene)
+            assertTrue(hasText(scene, "No matching chapters"))
+            assertTrue(hasText(scene, "No chapters match the search and read status."))
+            tap(scene, actionNode(scene, "Clear search and filters").boundsInRoot.center)
+            settle(scene)
+            assertTrue(filterOption(scene, "All").isSelected())
+            assertEquals("", searchFieldText(scene))
+            assertTrue(hasText(scene, "First") && hasText(scene, "Fourth"))
+
+            tap(scene, filterOption(scene, "Read").boundsInRoot.center)
+            settle(scene)
+            tap(scene, pickerRow(scene, "Second").boundsInRoot.center)
+            settle(scene)
+            assertEquals(listOf(1), selected,
+                "Selecting a filtered row must dispatch its original source index.")
+            assertEquals(1, dismissed)
+            assertTrue(library.chapterReads(workKey).first() == setOf("ch-2", "ch-4", "ch-5", "ch-6"),
+                "Selecting a filtered row must not change read state.")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun chapterPickerReadFilterUpdatesImmediatelyAndRollsBackFailedToggle() = runTest {
+        val itemId = MediaId("demo.plugin", MediaKind.NOVEL, "picker-filter-toggle")
+        val chapters = sampleChapters(itemId, "picker-filter-toggle")
+        val workKey = workKeyFor("picker-filter-toggle", MediaKind.NOVEL)
+        val delegate = MemoryMediaLibraryStore()
+        delegate.setChapterRead(workKey, "ch-2", true)
+        val store = FailingReadStore(delegate).apply { fail = false }
+        val selected = mutableListOf<Int>()
+        var dismissed = 0
+        val toasts = EviloToastState()
+        val scene = ImageComposeScene(360, 1000, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloToastState provides toasts, LocalDensity provides Density(1f, 1.6f)) {
+                EviloTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        ReaderChapterPicker(
+                            state = MediaBrowserState(
+                                kind = MediaKind.NOVEL,
+                                page = MediaBrowserPage.READER,
+                                selectedItem = MediaItem(itemId, "Toggle Picker", "https://example.invalid/picker-filter-toggle"),
+                                chapters = chapters,
+                                chapterIndex = 0,
+                            ),
+                            onSelect = { selected += it },
+                            onDismiss = { dismissed++ },
+                            library = store,
+                            work = workKey,
+                        )
+                    }
+                }
+            }
+        }
+        try {
+            settle(scene)
+            tap(scene, filterOption(scene, "Unread").boundsInRoot.center)
+            settle(scene)
+            assertTrue(hasText(scene, "First") && hasText(scene, "Third"))
+
+            tap(scene, toggle(scene, "Mark First as read").boundsInRoot.center)
+            settle(scene)
+            assertFalse(hasText(scene, "First"), "Marking a visible unread row read must remove it immediately.")
+            assertTrue(hasText(scene, "Third"))
+            assertEquals(setOf("ch-1", "ch-2"), delegate.chapterReads(workKey).first())
+            assertTrue(selected.isEmpty() && dismissed == 0,
+                "Toggling read state from a filtered row must not select or dismiss the picker.")
+
+            store.fail = true
+            tap(scene, toggle(scene, "Mark Third as read").boundsInRoot.center)
+            settle(scene)
+            assertTrue(hasText(scene, "Third"), "A failed read write must restore the row under the active filter.")
+            assertFalse(delegate.chapterRead(workKey, "ch-3").first())
+            val toast = assertNotNull(toasts.current)
+            assertTrue(toast.error)
+            assertEquals("Chapter read status could not be changed. Try again.", toast.message)
+            assertNull(toggle(scene, "Mark Third as read").config.getOrNull(SemanticsProperties.Disabled))
+            assertTrue(selected.isEmpty() && dismissed == 0)
+            capture(scene, "chapter-picker-read-filter-rollback-360")
+        } finally {
+            scene.close()
+        }
+    }
+
+    private class ControlledReadStore(private val delegate: MemoryMediaLibraryStore) : MediaLibraryStore by delegate {
+        val reads = MutableSharedFlow<Set<String>>(replay = 1)
+        override fun chapterReads(key: MediaLibraryWorkKey): Flow<Set<String>> = reads
+    }
+
     private class FailingReadStore(private val delegate: MemoryMediaLibraryStore) : MediaLibraryStore by delegate {
         var fail = true
         override suspend fun setChapterRead(key: MediaLibraryWorkKey, chapterId: String, read: Boolean) {
@@ -307,13 +601,16 @@ class ChapterReadUiSceneTest {
         private val library: MediaLibraryStore,
         workId: String,
         chapterCount: Int = 3,
+        customChapters: List<MediaChapter>? = null,
+        useWork: Boolean = true,
+        height: Int = 1100,
     ) {
         private val itemId = MediaId("demo.plugin", MediaKind.MANGA, workId)
         private val item = MediaItem(itemId, "Read Manga", "https://example.invalid/$workId")
-        val chapters = sampleChapters(itemId, workId, chapterCount)
+        val chapters = customChapters ?: sampleChapters(itemId, workId, chapterCount)
         private val publisher = "f".repeat(64)
         val workKey = MediaLibraryWorkKey("src", itemId, publisher)
-        private val work = MediaLibraryWorkSnapshot(workKey, "Read Manga", listOf("Hana Sato"))
+        private val work = if (useWork) MediaLibraryWorkSnapshot(workKey, "Read Manga", listOf("Hana Sato")) else null
         val opened = mutableListOf<Int>()
         val toasts = EviloToastState()
         private val downloadManager = OfflineDownloadManager(MemoryOfflineDownloadStore(), scope.backgroundScope)
@@ -323,7 +620,7 @@ class ChapterReadUiSceneTest {
         private val images = EviloImages(PlatformContext.INSTANCE, transport)
         private val session = PickerSession(publisher)
         private val sessionImages = images.sessionImages(session)
-        val scene = ImageComposeScene(360, 1100, coroutineContext = scope.backgroundScope.coroutineContext) {
+        val scene = ImageComposeScene(360, height, coroutineContext = scope.backgroundScope.coroutineContext) {
             CompositionLocalProvider(LocalEviloToastState provides toasts, LocalDensity provides Density(1f, 1.6f)) {
                 EviloTheme(darkTheme = false) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -384,6 +681,84 @@ class ChapterReadUiSceneTest {
         override suspend fun close() = Unit
     }
 
+    private fun filterOptions(scene: ImageComposeScene): List<SemanticsNode> = nodes(scene)
+        .filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
+        .sortedWith(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left }))
+
+    private fun SemanticsNode.textLabel(): String =
+        config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
+
+    private fun SemanticsNode.isSelected(): Boolean =
+        config.getOrNull(SemanticsProperties.Selected) == true
+
+    private fun filterOption(scene: ImageComposeScene, label: String): SemanticsNode =
+        filterOptions(scene).single { it.textLabel() == label }
+
+    private fun assertReadFilterOptions(scene: ImageComposeScene, selectedLabel: String) {
+        val options = filterOptions(scene)
+        assertEquals(listOf("All", "Unread", "Read"), options.map { it.textLabel() },
+            "Read filter options must be labeled All, Unread, and Read.")
+        options.forEach { node ->
+            val bounds = node.boundsInRoot
+            assertTrue(bounds.width >= 47.5f && bounds.height >= 47.5f,
+                "Read filter option must keep a 48dp touch target: ${node.textLabel()} $bounds")
+            assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f,
+                "Read filter option must stay inside 360dp: ${node.textLabel()} $bounds")
+        }
+        for (i in options.indices) for (j in i + 1 until options.size) {
+            val a = options[i].boundsInRoot
+            val b = options[j].boundsInRoot
+            assertTrue(
+                a.right <= b.left + 0.5f || b.right <= a.left + 0.5f ||
+                    a.bottom <= b.top + 0.5f || b.bottom <= a.top + 0.5f,
+                "Read filter options must not overlap: $a / $b",
+            )
+        }
+        val selected = options.filter { it.isSelected() }
+        assertEquals(listOf(selectedLabel), selected.map { it.textLabel() },
+            "Exactly the active read filter must expose selected semantics.")
+    }
+
+    private fun actionNodeOrNull(scene: ImageComposeScene, label: String): SemanticsNode? =
+        nodes(scene).firstOrNull { node ->
+            node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains(label) } == true
+        }
+
+    private fun actionNode(scene: ImageComposeScene, label: String): SemanticsNode =
+        assertNotNull(actionNodeOrNull(scene, label), "Expected action containing \"$label\".")
+
+    private fun tab(scene: ImageComposeScene, label: String): SemanticsNode =
+        nodes(scene).single { node ->
+            node.config.getOrNull(SemanticsProperties.Role) == Role.Tab && node.textLabel() == label
+        }
+
+    private fun setSearch(scene: ImageComposeScene, text: String) {
+        val field = nodes(scene).first { it.config.getOrNull(SemanticsActions.SetText) != null }
+        assertTrue(field.config.getOrNull(SemanticsActions.SetText)?.action?.invoke(AnnotatedString(text)) == true,
+            "Chapter search field must accept input.")
+    }
+
+    private fun searchFieldText(scene: ImageComposeScene): String =
+        nodes(scene).firstOrNull { it.config.getOrNull(SemanticsActions.SetText) != null }
+            ?.config?.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+
+    private fun detailRowTitles(scene: ImageComposeScene): List<String> = nodes(scene)
+        .filter { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open chapter" }
+        .sortedBy { it.boundsInRoot.top }
+        .mapNotNull { it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() }
+
+    private fun pickerRow(scene: ImageComposeScene, title: String): SemanticsNode =
+        nodes(scene).single { node ->
+            node.config.getOrNull(SemanticsActions.OnClick)?.label == "Open chapter" &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == title } == true
+        }
+
+    private fun textTop(scene: ImageComposeScene, text: String): Float =
+        nodes(scene).first { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
+        }.boundsInRoot.top
+
     private fun toggle(scene: ImageComposeScene, description: String): SemanticsNode =
         nodes(scene).single { node ->
             node.config.getOrNull(SemanticsActions.OnClick) != null &&
@@ -395,7 +770,8 @@ class ChapterReadUiSceneTest {
     }
 
     private fun textCount(scene: ImageComposeScene, text: String): Int = nodes(scene).count { node ->
-        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
+        node.config.getOrNull(SemanticsProperties.Role) != Role.RadioButton &&
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
     }
 
     private fun assertTouchTargets(controls: List<SemanticsNode>, width: Float) {
