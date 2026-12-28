@@ -151,6 +151,10 @@
     <string name="downloads_clear_finished">Clear finished</string>
     <string name="downloads_retry_session_closed">Plugin session closed. Reopen the title to download again.</string>
     <string name="downloads_delete_work">Delete downloads</string>
+    <string name="downloads_manage_chapters">Manage downloaded chapters</string>
+    <string name="downloads_manage_chapters_title">Downloaded chapters</string>
+    <string name="downloads_open_chapter">Open chapter</string>
+    <string name="downloads_chapter_meta_pages">Pages %1$d · %2$s</string>
     <string name="downloads_delete_work_confirm">Delete all downloaded chapters for "%1$s"?</string>
     <string name="downloads_delete_chapter">Delete chapter</string>
     <string name="downloads_delete_chapter_confirm">Delete downloaded chapter "%1$s"?</string>

@@ -38,6 +38,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -112,6 +113,9 @@ internal fun DownloadsScreen(
     val retryUnavailableMessage = stringResource(Res.string.downloads_retry_unavailable)
     var confirmClearAll by remember { mutableStateOf(false) }
     var pendingDeleteWork by remember { mutableStateOf<OfflineDownloadedWork?>(null) }
+    var managedWork by remember { mutableStateOf<OfflineDownloadedWork?>(null) }
+    var chapterToDelete by remember { mutableStateOf<OfflineDownloadedChapter?>(null) }
+    var chapterBusy by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var filterQuery by rememberSaveable { mutableStateOf("") }
     var queueFilterName by rememberSaveable { mutableStateOf(DownloadQueueFilter.ALL.name) }
@@ -121,6 +125,9 @@ internal fun DownloadsScreen(
     LaunchedEffect(queue.tasks.isEmpty()) {
         if (queue.tasks.isEmpty()) queueFilterName = DownloadQueueFilter.ALL.name
     }
+    val managedChapters by remember(managedWork?.workKey, manager.store) {
+        managedWork?.let { manager.store.chapters(it.workKey) } ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsState(initial = emptyList<OfflineDownloadedChapter>())
     val totalBytes = remember(works) { works.sumOf { it.totalBytes.coerceAtLeast(0L) } }
     val filteredWorks = remember(works, filterQuery) {
         if (filterQuery.isBlank()) works else works.filter { matchesDownloadedWork(it, filterQuery) }
@@ -398,6 +405,7 @@ internal fun DownloadsScreen(
                                     onOpenOffline = {
                                         dispatch(PluginHomeIntent.OpenOfflineWork(work.workKey))
                                     },
+                                    onManageChapters = { managedWork = work },
                                     onDelete = {
                                         pendingDeleteWork = work
                                     },
@@ -405,6 +413,139 @@ internal fun DownloadsScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    val managing = managedWork
+    if (managing != null && chapterToDelete == null) {
+        EviloDialog(
+            onDismissRequest = { if (!chapterBusy) managedWork = null },
+            title = stringResource(Res.string.downloads_manage_chapters_title),
+            icon = EviloIcons.Book,
+            dismissEnabled = !chapterBusy,
+            actions = {
+                EviloDialogButton(
+                    text = stringResource(Res.string.downloads_select_done),
+                    onClick = { managedWork = null },
+                    enabled = !chapterBusy,
+                )
+            },
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+            ) {
+                Text(
+                    text = managing.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (managedChapters.isEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.downloads_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    managedChapters.forEachIndexed { index, chapter ->
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+                            ) {
+                                Text(
+                                    text = chapter.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val size = formatDownloadBytes(chapter.totalBytes)
+                                Text(
+                                    text = if (chapter.pageCount > 0)
+                                        stringResource(Res.string.downloads_chapter_meta_pages, chapter.pageCount, size)
+                                    else size,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(
+                                enabled = enabled && !chapterBusy,
+                                onClick = {
+                                    managedWork = null
+                                    dispatch(PluginHomeIntent.OpenOfflineWork(managing.workKey, chapter.chapterId))
+                                },
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                            ) {
+                                Text(stringResource(Res.string.downloads_open_chapter))
+                            }
+                            IconButton(
+                                enabled = enabled && !chapterBusy,
+                                onClick = { chapterToDelete = chapter },
+                                modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                            ) {
+                                Icon(EviloIcons.Delete, stringResource(Res.string.downloads_delete_chapter))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val deletingChapter = chapterToDelete
+    if (deletingChapter != null && managing != null) {
+        val deletedToast = stringResource(Res.string.downloads_chapter_deleted)
+        EviloDialog(
+            onDismissRequest = { if (!chapterBusy) chapterToDelete = null },
+            title = stringResource(Res.string.downloads_delete_chapter),
+            icon = EviloIcons.Delete,
+            tone = EviloDialogTone.DANGER,
+            dismissEnabled = !chapterBusy,
+            actions = {
+                EviloDialogButton(stringResource(Res.string.my_cancel), onClick = { chapterToDelete = null },
+                    enabled = !chapterBusy, primary = false)
+                EviloDialogButton(
+                    text = stringResource(Res.string.downloads_delete_chapter),
+                    enabled = !chapterBusy,
+                    danger = true,
+                    onClick = {
+                        chapterBusy = true
+                        scope.launch {
+                            try {
+                                manager.store.deleteChapter(managing.workKey, deletingChapter.chapterId)
+                                chapterToDelete = null
+                                toasts.show(deletedToast)
+                                val remaining = runCatching { manager.store.chapterList(managing.workKey).size }.getOrDefault(1)
+                                if (remaining == 0) managedWork = null
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                toasts.show(deleteFailedMessage, error = true)
+                            } finally {
+                                chapterBusy = false
+                            }
+                        }
+                    },
+                )
+            },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                Text(stringResource(Res.string.downloads_delete_chapter_confirm, deletingChapter.title))
+                AnimatedVisibility(
+                    visible = chapterBusy,
+                    enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
+                    exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
+                ) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
         }
@@ -775,6 +916,7 @@ private fun DownloadedWorkCard(
     enabled: Boolean,
     modifier: Modifier = Modifier,
     onOpenOffline: () -> Unit,
+    onManageChapters: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -793,6 +935,15 @@ private fun DownloadedWorkCard(
                     modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                 ) {
                     Text(stringResource(Res.string.downloads_open_offline))
+                }
+            }
+            val manageButton: @Composable () -> Unit = {
+                IconButton(
+                    enabled = enabled,
+                    onClick = onManageChapters,
+                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                ) {
+                    Icon(EviloIcons.Book, stringResource(Res.string.downloads_manage_chapters))
                 }
             }
             val deleteButton: @Composable () -> Unit = {
@@ -847,6 +998,7 @@ private fun DownloadedWorkCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         openLabel()
+                        manageButton()
                         deleteButton()
                     }
                 }
@@ -890,6 +1042,7 @@ private fun DownloadedWorkCard(
                         }
                     }
                     openLabel()
+                    manageButton()
                     deleteButton()
                 }
             }
