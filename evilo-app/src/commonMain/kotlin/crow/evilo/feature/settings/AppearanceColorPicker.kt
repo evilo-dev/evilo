@@ -167,7 +167,8 @@ internal fun AppearanceCustomColorsEditor(
                 enabled = enabled,
                 modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
             ) {
-                Text(stringResource(Res.string.appearance_edit_colors))
+                Icon(EviloIcons.Palette, null, Modifier.size(EviloLayout.InlineIconSize))
+                Text(stringResource(Res.string.appearance_edit_colors), Modifier.padding(start = EviloSpacing.Small))
             }
         }
         Button(
@@ -176,7 +177,8 @@ internal fun AppearanceCustomColorsEditor(
             onClick = { onApply(origin) },
             enabled = enabled && canApply,
         ) {
-            Text(stringResource(Res.string.appearance_apply_custom))
+            Icon(EviloIcons.Check, null, Modifier.size(EviloLayout.InlineIconSize))
+            Text(stringResource(Res.string.appearance_apply_custom), Modifier.padding(start = EviloSpacing.Small))
         }
         AnimatedVisibility(
             visible = editing || colors != savedColors,
