@@ -96,6 +96,48 @@ class CatalogDisplaySettingsTest {
         store.close()
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun titleLayoutFollowsGlobalAndLocalScopeTransitions() = runTest {
+        val store = CatalogDisplaySettingsStore(
+            EviloPreferencesRepository(MemoryDataStore(EviloPreferences())),
+            backgroundScope,
+        )
+        store.initialize()
+        store.dispatch(CatalogDisplaySettingsIntent.Update(
+            "source-a:one",
+            CatalogDisplaySettings(cardTitleLayout = CatalogCardTitleLayout.BELOW),
+        ))
+        runCurrent()
+        assertEquals(CatalogCardTitleLayout.BELOW,
+            store.state.value.preferences.effective("source-b:one").cardTitleLayout,
+            "Global title layout must propagate to sources using the global scope.")
+        assertEquals(CatalogCardTitleLayout.BELOW,
+            store.state.value.preferences.effective("source-a:one").cardTitleLayout)
+
+        store.dispatch(CatalogDisplaySettingsIntent.UseGlobal("source-a:one", false))
+        runCurrent()
+        store.dispatch(CatalogDisplaySettingsIntent.Update(
+            "source-a:one",
+            CatalogDisplaySettings(cardTitleLayout = CatalogCardTitleLayout.OVERLAY),
+        ))
+        runCurrent()
+        assertEquals(CatalogCardTitleLayout.OVERLAY,
+            store.state.value.preferences.effective("source-a:one").cardTitleLayout)
+        assertEquals(CatalogCardTitleLayout.BELOW,
+            store.state.value.preferences.effective("source-b:one").cardTitleLayout,
+            "Local title layout must not overwrite the global preference.")
+        assertFalse(store.state.value.preferences.usesGlobal("source-a:one"))
+
+        store.dispatch(CatalogDisplaySettingsIntent.UseGlobal("source-a:one", true))
+        runCurrent()
+        assertTrue(store.state.value.preferences.usesGlobal("source-a:one"))
+        assertEquals(CatalogCardTitleLayout.BELOW,
+            store.state.value.preferences.effective("source-a:one").cardTitleLayout,
+            "Returning to global must restore the global title layout.")
+        store.close()
+    }
+
     @Test
     fun codecRejectsUnboundedOrInvalidDisplayPreferences() {
         assertFailsWith<IllegalArgumentException> {
