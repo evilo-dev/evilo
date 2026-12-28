@@ -45,6 +45,7 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
         val works: Map<MediaLibraryWorkKey, StoredWork> = emptyMap(),
         val favorites: Map<MediaLibraryWorkKey, Favorite> = emptyMap(),
         val bookmarks: Map<MediaLibraryWorkKey, Map<String, Bookmark>> = emptyMap(),
+        val chapterReads: Map<MediaLibraryWorkKey, Set<String>> = emptyMap(),
         val positions: Map<MediaLibraryWorkKey, MediaLibraryPosition> = emptyMap(),
         val history: Map<MediaLibraryWorkKey, Long> = emptyMap(),
         val changes: Map<MediaLibraryWorkKey, List<Pair<MediaLibraryChapter, Long>>> = emptyMap(),
@@ -312,6 +313,39 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
         }
     }
 
+    override fun chapterReads(key: MediaLibraryWorkKey): Flow<Set<String>> =
+        observe { current -> current.chapterReads[key].orEmpty() }
+
+    override fun chapterRead(key: MediaLibraryWorkKey, chapterId: String): Flow<Boolean> {
+        if (!isLibraryChapterReadTarget(key, chapterId)) return flowOf(false)
+        return observe { current -> chapterId in current.chapterReads[key].orEmpty() }
+    }
+
+    override suspend fun setChapterRead(key: MediaLibraryWorkKey, chapterId: String, read: Boolean) {
+        require(isLibraryChapterReadTarget(key, chapterId)) { "Invalid chapter read target." }
+        operations.withLock {
+            val current = state.value
+            val existing = current.chapterReads[key].orEmpty()
+            if (read) {
+                if (chapterId in existing) return@withLock
+                state.value = current.copy(chapterReads = current.chapterReads + (key to (existing + chapterId)))
+            } else {
+                if (chapterId !in existing) return@withLock
+                val remaining = existing - chapterId
+                state.value = current.copy(
+                    chapterReads = if (remaining.isEmpty()) current.chapterReads - key
+                    else current.chapterReads + (key to remaining),
+                )
+            }
+        }
+    }
+
+    override suspend fun clearChapterReads(key: MediaLibraryWorkKey) = operations.withLock {
+        val current = state.value
+        if (key !in current.chapterReads) return@withLock
+        state.value = current.copy(chapterReads = current.chapterReads - key)
+    }
+
     override suspend fun savePosition(work: MediaLibraryWorkSnapshot, position: MediaLibraryPosition, readAtEpochMillis: Long?) {
         val key = work.key
         checkLibraryReading(key, position, readAtEpochMillis)
@@ -503,6 +537,7 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
             positions = current.positions,
             history = history,
             bookmarks = bookmarks,
+            chapterReads = current.chapterReads.mapValues { (_, ids) -> ids.toSet() },
             readingStats = stats,
         )
     }
@@ -595,6 +630,15 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
                 bookmarksCount++
             }
 
+            val chapterReadsMap = next.chapterReads.toMutableMap()
+            var chapterReadsCount = 0
+            for ((workKey, chapterIds) in data.chapterReads) {
+                val valid = chapterIds.filter { isLibraryChapterReadTarget(workKey, it) }
+                if (valid.isEmpty()) continue
+                chapterReadsMap[workKey] = chapterReadsMap[workKey].orEmpty() + valid
+                chapterReadsCount += valid.size
+            }
+
             val statsMap = next.readingStats.toMutableMap()
             var statsCount = 0
             for (stat in data.readingStats) {
@@ -621,6 +665,7 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
                 positions = positionsMap,
                 history = historyMap,
                 bookmarks = bookmarksMap,
+                chapterReads = chapterReadsMap,
                 readingStats = statsMap,
             )
             MediaLibraryImportResult(
@@ -630,6 +675,7 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
                 positionsImported = positionsCount,
                 historyImported = historyCount,
                 bookmarksImported = bookmarksCount,
+                chapterReadsImported = chapterReadsCount,
                 statsImported = statsCount,
             )
         }

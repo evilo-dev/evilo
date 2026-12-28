@@ -1,7 +1,9 @@
 package crow.evilo.storage
 
+import crow.evilo.feature.library.BackupRestoreMode
 import crow.evilo.feature.library.MEDIA_LIBRARY_MAX_SAFE_INTEGER
 import crow.evilo.feature.library.MediaLibraryBookmark
+import crow.evilo.feature.library.MediaLibraryExportData
 import crow.evilo.feature.library.MediaLibraryChapter
 import crow.evilo.feature.library.MediaLibraryPosition
 import crow.evilo.feature.library.MediaLibraryReopenReference
@@ -139,6 +141,54 @@ class MemoryMediaLibraryStoreTest {
         library.removeBookmark(work.key, second.id)
         assertNull(library.bookmark(work.key, second.id).first())
         assertNull(library.snapshot(work.key).first())
+    }
+
+    @Test
+    fun chapterReadStatesAreIdempotentPerWorkAndClearWithoutAffectingOtherWorks() = runTest {
+        val library = MemoryMediaLibraryStore(LibraryTestClock(100))
+        val manga = work("manga")
+        val novel = work("novel", kind = MediaKind.NOVEL)
+        val first = "chapter:1"
+        val second = "chapter:2"
+        assertTrue(library.chapterReads(manga.key).first().isEmpty())
+        assertFalse(library.chapterRead(manga.key, first).first())
+        assertFalse(library.chapterRead(manga.key, "https://provider.example/chapter").first())
+
+        library.setChapterRead(manga.key, first, true)
+        library.setChapterRead(manga.key, first, true)
+        assertEquals(setOf(first), library.chapterReads(manga.key).first())
+        assertTrue(library.chapterRead(manga.key, first).first())
+        library.setChapterRead(manga.key, second, true)
+        library.setChapterRead(novel.key, first, true)
+        assertEquals(setOf(first, second), library.chapterReads(manga.key).first())
+        assertEquals(setOf(first), library.chapterReads(novel.key).first())
+
+        library.setChapterRead(manga.key, first, false)
+        library.setChapterRead(manga.key, first, false)
+        assertEquals(setOf(second), library.chapterReads(manga.key).first())
+        assertFalse(library.chapterRead(manga.key, first).first())
+
+        library.clearChapterReads(manga.key)
+        assertTrue(library.chapterReads(manga.key).first().isEmpty())
+        assertEquals(setOf(first), library.chapterReads(novel.key).first())
+        assertFailsWith<IllegalArgumentException> { library.setChapterRead(manga.key, "https://provider.example/chapter", true) }
+        assertFailsWith<IllegalArgumentException> { library.setChapterRead(manga.key, "", true) }
+
+        val exported = library.exportLibraryData()
+        assertEquals(setOf(first), exported.chapterReads[novel.key])
+        library.setChapterRead(manga.key, second, true)
+        val merge = library.importLibraryData(exported, BackupRestoreMode.MERGE)
+        assertEquals(1, merge.chapterReadsImported)
+        assertEquals(setOf(first), library.chapterReads(novel.key).first())
+        assertEquals(setOf(second), library.chapterReads(manga.key).first(),
+            "Merge keeps locally read chapters that the backup does not contain.")
+        val replace = library.importLibraryData(
+            MediaLibraryExportData(chapterReads = mapOf(manga.key to setOf(second))),
+            BackupRestoreMode.REPLACE,
+        )
+        assertEquals(1, replace.chapterReadsImported)
+        assertEquals(setOf(second), library.chapterReads(manga.key).first())
+        assertTrue(library.chapterReads(novel.key).first().isEmpty())
     }
 
     @Test

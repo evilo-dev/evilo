@@ -121,6 +121,13 @@ data class MediaLibraryBookmarkEntity(
     val addedAtEpochMillis: Long,
 )
 
+/** Explicitly read chapters per work; absence means unread. */
+@Entity(tableName = "media_library_chapter_reads", primaryKeys = ["workKey", "chapterId"])
+data class MediaLibraryChapterReadEntity(
+    val workKey: String,
+    val chapterId: String,
+)
+
 /** Last favorite generation, history cutoffs, and confirmed legacy import markers. */
 @Entity(tableName = "media_library_state")
 data class MediaLibraryStateEntity(@PrimaryKey val key: String, val value: Long)
@@ -421,6 +428,27 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
     @Query(BOOKMARK_ROWS + " WHERE w.kind = :kind ORDER BY b.addedAtEpochMillis DESC, b.workKey, b.chapterId LIMIT :limit OFFSET :offset")
     protected abstract fun bookmarkPage(kind: String, limit: Int, offset: Int): Flow<List<MediaLibraryBookmarkRow>>
 
+    @Query("SELECT chapterId FROM media_library_chapter_reads WHERE workKey = :workKey ORDER BY chapterId ASC")
+    protected abstract fun chapterReadsFlow(workKey: String): Flow<List<String>>
+
+    @Query("SELECT COUNT(*) FROM media_library_chapter_reads WHERE workKey = :workKey AND chapterId = :chapterId")
+    protected abstract fun chapterReadCountFlow(workKey: String, chapterId: String): Flow<Int>
+
+    @Query("SELECT * FROM media_library_chapter_reads ORDER BY workKey ASC, chapterId ASC")
+    protected abstract suspend fun allChapterReads(): List<MediaLibraryChapterReadEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    protected abstract suspend fun insertChapterRead(entry: MediaLibraryChapterReadEntity)
+
+    @Query("DELETE FROM media_library_chapter_reads WHERE workKey = :workKey AND chapterId = :chapterId")
+    protected abstract suspend fun deleteChapterRead(workKey: String, chapterId: String)
+
+    @Query("DELETE FROM media_library_chapter_reads WHERE workKey = :workKey")
+    protected abstract suspend fun deleteChapterReads(workKey: String)
+
+    @Query("DELETE FROM media_library_chapter_reads")
+    protected abstract suspend fun deleteAllChapterReads()
+
     @Query("""
         INSERT INTO media_library_works(workKey, kind, title, authorsJson, reopenUrl, snapshotAtEpochMillis)
         VALUES (:workKey, :kind, :title, :authorsJson, :reopenUrl, :snapshotAt)
@@ -567,6 +595,26 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
     private fun bookmarksRows(kind: MediaKind, limit: Int, offset: Int): Flow<List<MediaLibraryBookmark>> {
         if (!kind.supportsLibraryBookmarks()) return flowOf(emptyList())
         return bookmarkPage(kind.name, limit, offset).map { rows -> rows.map { it.bookmark() } }.distinctUntilChanged()
+    }
+
+    override fun chapterReads(key: MediaLibraryWorkKey): Flow<Set<String>> =
+        chapterReadsFlow(key.storageKey()).map { it.toSet() }.distinctUntilChanged()
+
+    override fun chapterRead(key: MediaLibraryWorkKey, chapterId: String): Flow<Boolean> {
+        if (!isLibraryChapterReadTarget(key, chapterId)) return flowOf(false)
+        return chapterReadCountFlow(key.storageKey(), chapterId).map { it > 0 }.distinctUntilChanged()
+    }
+
+    @Transaction
+    override suspend fun setChapterRead(key: MediaLibraryWorkKey, chapterId: String, read: Boolean) {
+        require(isLibraryChapterReadTarget(key, chapterId)) { "Invalid chapter read target." }
+        val workKey = key.storageKey()
+        if (read) insertChapterRead(MediaLibraryChapterReadEntity(workKey, chapterId))
+        else deleteChapterRead(workKey, chapterId)
+    }
+
+    override suspend fun clearChapterReads(key: MediaLibraryWorkKey) {
+        deleteChapterReads(key.storageKey())
     }
 
     override fun favorites(kind: MediaKind?, limit: Int, offset: Int): Flow<List<MediaLibraryFavorite>> {
@@ -873,6 +921,9 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
         val positions = allPositions().associate { libraryWorkKey(it.workKey) to it.position() }
         val history = allHistoryRows().map { it.entry() }
         val bookmarks = allBookmarkRows().map { it.bookmark() }
+        val chapterReads = allChapterReads()
+            .groupBy({ libraryWorkKey(it.workKey) }, { it.chapterId })
+            .mapValues { (_, ids) -> ids.toSet() }
         val stats = allReadingStats().map { it.toModel() }
         return MediaLibraryExportData(
             works = works,
@@ -882,6 +933,7 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
             positions = positions,
             history = history,
             bookmarks = bookmarks,
+            chapterReads = chapterReads,
             readingStats = stats,
         )
     }
@@ -894,6 +946,7 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
             deleteAllFavorites()
             deleteAllChapters()
             deleteAllBookmarks()
+            deleteAllChapterReads()
             deleteAllHistory()
             deleteAllPositions()
             deleteAllReadingStats()
@@ -973,6 +1026,16 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
             bookmarksCount++
         }
 
+        var chapterReadsCount = 0
+        for ((workKey, chapterIds) in data.chapterReads) {
+            val key = workKey.storageKey()
+            for (chapterId in chapterIds) {
+                if (!isLibraryChapterReadTarget(workKey, chapterId)) continue
+                insertChapterRead(MediaLibraryChapterReadEntity(key, chapterId))
+                chapterReadsCount++
+            }
+        }
+
         var statsCount = 0
         for (stat in data.readingStats) {
             mergeReadingStat(
@@ -994,6 +1057,7 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
             positionsImported = positionsCount,
             historyImported = historyCount,
             bookmarksImported = bookmarksCount,
+            chapterReadsImported = chapterReadsCount,
             statsImported = statsCount,
         )
     }

@@ -41,6 +41,7 @@ class RoomMediaLibraryMatchTest {
                 EviloDatabase.MIGRATION_3_4,
                 EviloDatabase.MIGRATION_4_5,
                 EviloDatabase.MIGRATION_5_6,
+                EviloDatabase.MIGRATION_6_7,
             )
             .setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.Default).build()
         val clock = MutableClock()

@@ -27,6 +27,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -546,6 +547,94 @@ class MediaLibraryRoomMigrationTest {
         }
     }
 
+    @Test
+    fun versionSixMigratesToSevenPreservingRecordsAndPersistsChapterReadStates() = runTest {
+        val directory = Files.createTempDirectory("evilo-library-v6-").toString().toPath()
+        val path = (directory / "catalogs.db").toString()
+        val publisher = "a".repeat(64)
+        val mangaKey = MediaLibraryWorkKey("source", MediaId("plugin", MediaKind.MANGA, "provider:id"), publisher)
+        val novelKey = MediaLibraryWorkKey("source", MediaId("plugin", MediaKind.NOVEL, "novel:id"), publisher)
+        val chapterId = "chapter:1"
+        val secondChapter = "chapter:2"
+        val storedManga = "source:plugin:MANGA:$publisher:provider:id"
+        val storedNovel = "source:plugin:NOVEL:$publisher:novel:id"
+        try {
+            createLegacyFile(path, version = 6)
+            BundledSQLiteDriver().open(path).use { connection ->
+                connection.execSQL("""INSERT INTO media_library_works VALUES ('$storedManga', 'MANGA', 'Manga Work', '["Author"]', NULL, 1000)""")
+                connection.execSQL("""INSERT INTO media_library_works VALUES ('$storedNovel', 'NOVEL', 'Novel Work', '[]', NULL, 900)""")
+                connection.execSQL("INSERT INTO media_library_favorites VALUES ('$storedManga', 900, 3, 1)")
+                connection.execSQL("INSERT INTO media_library_positions VALUES ('$storedManga', 'chapter:1', 0, 2, 10, 1000, NULL, NULL, 0)")
+                connection.execSQL("INSERT INTO media_library_history VALUES ('$storedManga', 1000)")
+                connection.execSQL("INSERT INTO media_library_chapters VALUES ('$storedManga', 'chapter:1', 'Chapter 1', 950)")
+                connection.execSQL("INSERT INTO media_library_bookmarks VALUES ('$storedManga', 'chapter:1', 'Chapter 1', 950)")
+                connection.execSQL("INSERT INTO media_library_categories VALUES (7, 'Archive', 0, 800)")
+                connection.execSQL("INSERT INTO media_library_state VALUES ('favorite-generation', 3)")
+                connection.execSQL("INSERT INTO media_library_reading_stats VALUES ('2026-12-20', 'MANGA', 5000, 1, 1, 1200)")
+            }
+            val first = open(path)
+            try {
+                val library = first.library()
+                assertEquals("Manga Work", library.snapshot(mangaKey).first()?.title)
+                assertEquals(2, library.position(mangaKey).first()?.imageIndex)
+                assertEquals(listOf(mangaKey), library.history().first().map { it.work.key })
+                assertEquals(3L, library.favorite(mangaKey).first()?.generation)
+                assertEquals("chapter:1", library.bookmarks(MediaKind.MANGA).first().single().chapter.id)
+                assertEquals(listOf("Archive"), library.categories().first().map { it.name })
+                assertEquals(5000L, library.readingStats().first().single().durationMillis)
+                assertTrue(library.chapterReads(mangaKey).first().isEmpty())
+                assertFalse(library.chapterRead(mangaKey, chapterId).first())
+
+                library.setChapterRead(mangaKey, chapterId, true)
+                library.setChapterRead(mangaKey, chapterId, true)
+                assertEquals(setOf(chapterId), library.chapterReads(mangaKey).first())
+                assertTrue(library.chapterRead(mangaKey, chapterId).first())
+                library.setChapterRead(mangaKey, chapterId, false)
+                library.setChapterRead(mangaKey, chapterId, false)
+                assertTrue(library.chapterReads(mangaKey).first().isEmpty())
+                assertFalse(library.chapterRead(mangaKey, chapterId).first())
+                assertFailsWith<IllegalArgumentException> {
+                    library.setChapterRead(mangaKey, "https://provider.example/chapter", true)
+                }
+                assertFalse(library.chapterRead(mangaKey, "https://provider.example/chapter").first())
+
+                library.setChapterRead(mangaKey, chapterId, true)
+                library.setChapterRead(mangaKey, secondChapter, true)
+                library.setChapterRead(novelKey, "prologue", true)
+                library.clearChapterReads(mangaKey)
+                assertTrue(library.chapterReads(mangaKey).first().isEmpty())
+                assertEquals(setOf("prologue"), library.chapterReads(novelKey).first())
+
+                val exported = library.exportLibraryData()
+                assertEquals(setOf("prologue"), exported.chapterReads[novelKey])
+                library.setChapterRead(mangaKey, secondChapter, true)
+                val merged = library.importLibraryData(exported, BackupRestoreMode.MERGE)
+                assertEquals(1, merged.chapterReadsImported)
+                assertEquals(setOf("prologue"), library.chapterReads(novelKey).first())
+                assertEquals(setOf(secondChapter), library.chapterReads(mangaKey).first())
+                library.importLibraryData(exported, BackupRestoreMode.REPLACE)
+                assertTrue(library.chapterReads(mangaKey).first().isEmpty())
+                assertEquals(setOf("prologue"), library.chapterReads(novelKey).first())
+                library.setChapterRead(mangaKey, chapterId, true)
+                library.setChapterRead(mangaKey, secondChapter, true)
+            } finally {
+                first.close()
+            }
+            val second = open(path)
+            try {
+                val library = second.library()
+                assertEquals(setOf(chapterId, secondChapter), library.chapterReads(mangaKey).first())
+                assertEquals(setOf("prologue"), library.chapterReads(novelKey).first())
+                assertEquals(2, library.position(mangaKey).first()?.imageIndex)
+            } finally {
+                second.close()
+            }
+            assertLegacyRows(path, 6)
+        } finally {
+            FileSystem.SYSTEM.deleteRecursively(directory)
+        }
+    }
+
     private suspend fun checkLibrary(startVersion: Int) {
         val directory = Files.createTempDirectory("evilo-library-").toString().toPath()
         val path = (directory / "catalogs.db").toString()
@@ -619,6 +708,7 @@ class MediaLibraryRoomMigrationTest {
             EviloDatabase.MIGRATION_3_4,
             EviloDatabase.MIGRATION_4_5,
             EviloDatabase.MIGRATION_5_6,
+            EviloDatabase.MIGRATION_6_7,
         )
         .setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.Default).build()
 
@@ -645,12 +735,14 @@ class MediaLibraryRoomMigrationTest {
         if (version >= 3) EviloDatabase.MIGRATION_2_3.migrate(connection)
         if (version >= 4) EviloDatabase.MIGRATION_3_4.migrate(connection)
         if (version >= 5) EviloDatabase.MIGRATION_4_5.migrate(connection)
+        if (version >= 6) EviloDatabase.MIGRATION_5_6.migrate(connection)
         val hash = when (version) {
             1 -> "5453681f4426a4c5a98e7a196794fff7"
             2 -> "dc0bd90e86698c0a40b0a864951c7551"
             3 -> "dc967dd516d450f7c1be57d6fb41c6bd"
             4 -> "a1ff349036d4bdd52a6d0cd0da4e6236"
             5 -> "aeb4eb0d8129f9a82d6f407a3475b8af"
+            6 -> "140f98ebb8519e13392ee3280c854876"
             else -> error("No legacy fixture for version $version")
         }
         connection.execSQL("INSERT INTO room_master_table VALUES (42, '$hash')")
@@ -659,7 +751,7 @@ class MediaLibraryRoomMigrationTest {
     private fun assertLegacyRows(path: String, startVersion: Int) = BundledSQLiteDriver().open(path).use { connection ->
         connection.prepare("PRAGMA user_version").use {
             assertTrue(it.step())
-            assertEquals(6L, it.getLong(0))
+            assertEquals(7L, it.getLong(0))
         }
         for ((table, expression, expected) in listOf(
             Triple("catalog_sources", "url", "https://provider.example/plugins.json"),

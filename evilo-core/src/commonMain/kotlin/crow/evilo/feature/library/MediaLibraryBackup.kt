@@ -11,7 +11,9 @@ import crow.evilo.search.SearchHistory
 import crow.evilo.search.SearchHistoryLimits
 import crow.evilo.search.SearchHistoryStore
 import crow.evilo.storage.EviloPreferencesRepository
+import crow.evilo.storage.isLibraryChapterReadTarget
 import crow.evilo.storage.libraryNow
+import crow.evilo.storage.storageKey
 import kotlin.time.Clock
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -147,6 +149,25 @@ data class BackupBookmark(
 )
 
 @Serializable
+data class BackupChapterRead(
+    val work: BackupWorkKey,
+    val chapterId: String,
+) {
+    fun toDomain(): Pair<MediaLibraryWorkKey, String> {
+        val key = work.toDomain()
+        require(isLibraryChapterReadTarget(key, chapterId)) { "Invalid chapter read state." }
+        return key to chapterId
+    }
+
+    companion object {
+        fun from(key: MediaLibraryWorkKey, chapterId: String) = BackupChapterRead(
+            work = BackupWorkKey.from(key),
+            chapterId = chapterId,
+        )
+    }
+}
+
+@Serializable
 data class BackupReadingStat(
     val day: String,
     val kind: MediaKind,
@@ -186,6 +207,7 @@ data class EviloBackupDocument(
     val positions: List<BackupPosition>,
     val history: List<BackupHistoryEntry>,
     val bookmarks: List<BackupBookmark>,
+    val chapterReads: List<BackupChapterRead> = emptyList(),
     val readingStats: List<BackupReadingStat>,
     val readerSettings: ReaderSettings,
     val readerWorkOverrides: List<ReaderWorkOverride>,
@@ -209,7 +231,7 @@ data class BackupRestoreSummary(
     val searchHistoriesRestored: Int,
 )
 
-const val CURRENT_BACKUP_SCHEMA_VERSION = 1
+const val CURRENT_BACKUP_SCHEMA_VERSION = 2
 private const val MAX_BACKUP_JSON_BYTES = 32 * 1024 * 1024
 
 class MediaLibraryBackupService(
@@ -259,6 +281,11 @@ class MediaLibraryBackupService(
                     addedAtEpochMillis = bm.addedAtEpochMillis,
                 )
             },
+            chapterReads = exported.chapterReads.entries
+                .sortedBy { it.key.storageKey() }
+                .flatMap { (key, chapterIds) ->
+                    chapterIds.sorted().map { chapterId -> BackupChapterRead.from(key, chapterId) }
+                },
             readingStats = exported.readingStats.map(BackupReadingStat::from),
             readerSettings = settings,
             readerWorkOverrides = overrides,
@@ -275,7 +302,7 @@ class MediaLibraryBackupService(
             "Backup file exceeds the 32 MiB limit."
         }
         val document = json.decodeFromString(EviloBackupDocument.serializer(), rawJson)
-        require(document.schemaVersion == CURRENT_BACKUP_SCHEMA_VERSION) {
+        require(document.schemaVersion in 1..CURRENT_BACKUP_SCHEMA_VERSION) {
             "Unsupported backup schema version: ${document.schemaVersion}."
         }
         require(mediaLibraryEpochMillis(document.exportedAtEpochMillis)) {
@@ -312,9 +339,13 @@ class MediaLibraryBackupService(
                 addedAtEpochMillis = bm.addedAtEpochMillis,
             )
         }
+        val chapterReads = document.chapterReads.map { it.toDomain() }
+        val chapterReadsByWork = chapterReads.groupBy({ it.first }, { it.second })
+            .mapValues { (_, ids) -> ids.toSet() }
         val stats = document.readingStats.map { it.toDomain() }
 
         require(positions.size == document.positions.size) { "Duplicate reading position." }
+        require(chapterReads.distinct().size == chapterReads.size) { "Duplicate chapter read state." }
         require(works.distinctBy { it.key }.size == works.size) { "Duplicate work." }
         require(favorites.distinctBy { it.work.key }.size == favorites.size) { "Duplicate favorite." }
         require(stats.distinctBy { it.day to it.kind }.size == stats.size) { "Duplicate reading statistic." }
@@ -327,6 +358,7 @@ class MediaLibraryBackupService(
                 positions = positions,
                 history = history,
                 bookmarks = bookmarks,
+                chapterReads = chapterReadsByWork,
                 readingStats = stats,
             ),
             document,

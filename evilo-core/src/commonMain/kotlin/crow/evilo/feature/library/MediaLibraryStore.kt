@@ -154,6 +154,7 @@ data class MediaLibraryExportData(
     val positions: Map<MediaLibraryWorkKey, MediaLibraryPosition> = emptyMap(),
     val history: List<MediaLibraryHistoryEntry> = emptyList(),
     val bookmarks: List<MediaLibraryBookmark> = emptyList(),
+    val chapterReads: Map<MediaLibraryWorkKey, Set<String>> = emptyMap(),
     val readingStats: List<DailyReadingStat> = emptyList(),
 )
 
@@ -164,6 +165,7 @@ data class MediaLibraryImportResult(
     val positionsImported: Int = 0,
     val historyImported: Int = 0,
     val bookmarksImported: Int = 0,
+    val chapterReadsImported: Int = 0,
     val statsImported: Int = 0,
 )
 
@@ -253,6 +255,21 @@ interface MediaLibraryStore {
      */
     suspend fun setBookmark(work: MediaLibraryWorkSnapshot, chapter: MediaLibraryChapter, bookmarked: Boolean)
     suspend fun removeBookmark(key: MediaLibraryWorkKey, chapterId: String)
+
+    /** Explicitly read chapter IDs for one work. Absence means the chapter is unread. */
+    fun chapterReads(key: MediaLibraryWorkKey): Flow<Set<String>> = flowOf(emptySet())
+
+    /** Observe whether one chapter of a work is explicitly marked read. */
+    fun chapterRead(key: MediaLibraryWorkKey, chapterId: String): Flow<Boolean> = flowOf(false)
+
+    /**
+     * Idempotently marks one chapter read or unread. Setting unread removes the record.
+     * Invalid chapter IDs are rejected.
+     */
+    suspend fun setChapterRead(key: MediaLibraryWorkKey, chapterId: String, read: Boolean) = Unit
+
+    /** Remove every read-state record for one work. Other works are unaffected. */
+    suspend fun clearChapterReads(key: MediaLibraryWorkKey) = Unit
 
     /**
      * [readAtEpochMillis] is captured with Clock.System when actual reading occurs, before queuing.
