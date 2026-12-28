@@ -68,6 +68,9 @@
     <string name="reader_chapter_filter_empty_unread">没有未读章节。</string>
     <string name="reader_chapter_filter_empty_read">没有已读章节。</string>
     <string name="reader_chapter_filter_empty_combined">没有同时符合搜索和阅读状态的章节。</string>
+    <string name="reader_chapter_downloaded_filter">仅已下载</string>
+    <string name="reader_chapter_filter_empty_downloaded">没有已下载章节。</string>
+    <string name="reader_chapter_filter_empty_downloaded_combined">当前筛选下没有已下载章节。</string>
     <string name="reader_chapter_clear_filters">清除筛选</string>
     <string name="reader_chapter_now_reading">正在阅读：%1$s</string>
     <string name="novel_search_open">在本章中搜索</string>

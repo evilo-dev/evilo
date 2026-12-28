@@ -68,6 +68,9 @@
     <string name="reader_chapter_filter_empty_unread">No unread chapters.</string>
     <string name="reader_chapter_filter_empty_read">No read chapters.</string>
     <string name="reader_chapter_filter_empty_combined">No chapters match the search and read status.</string>
+    <string name="reader_chapter_downloaded_filter">Downloaded only</string>
+    <string name="reader_chapter_filter_empty_downloaded">No downloaded chapters.</string>
+    <string name="reader_chapter_filter_empty_downloaded_combined">No downloaded chapters match the current filters.</string>
     <string name="reader_chapter_clear_filters">Clear filters</string>
     <string name="reader_chapter_now_reading">Now reading: %1$s</string>
     <string name="novel_search_open">Search in chapter</string>

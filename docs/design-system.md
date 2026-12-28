@@ -584,6 +584,10 @@ that fit without overflow stay non-clickable.
   original group positions before filtering; optimistic toggles and failed-write rollbacks
   update or restore filtered rows immediately. Each option is a wrapping 48dp single-choice
   chip with selection semantics and a visible Check on the selected choice, not color alone.
+  When the selected group already contains downloaded chapters, the picker additionally
+  shows a Downloaded only checkbox filter above the read-status chips; it combines with the
+  selected group, chapter search, read status, and order, and Clear filters resets it along with
+  the query and read filter. A downloaded-only empty result uses its own compact notice.
   When a query or read filter leaves no rows in a non-empty group, both surfaces show a
   compact empty state and a compact Clear filters pill; clearing resets the query and read
   filter while keeping the selected group and order.

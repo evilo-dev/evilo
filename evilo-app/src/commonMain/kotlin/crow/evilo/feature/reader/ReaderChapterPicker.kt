@@ -73,14 +73,17 @@ internal fun filterAndOrderChapters(
     useDisplayTitle: Boolean,
     readFilter: ChapterReadFilter = ChapterReadFilter.ALL,
     readChapterIds: Set<String> = emptySet(),
+    onlyDownloaded: Boolean = false,
+    downloadedChapterIds: Set<String> = emptySet(),
 ): List<ChapterEntry> {
     val needle = rawQuery.trim()
-    val filtered = if (needle.isEmpty() && readFilter == ChapterReadFilter.ALL) {
+    val filtered = if (needle.isEmpty() && readFilter == ChapterReadFilter.ALL && !onlyDownloaded) {
         entries
     } else {
         entries.filter { entry ->
             val title = if (useDisplayTitle) entry.displayTitle else entry.chapter.title
-            readFilter.matches(entry.chapter.id, readChapterIds) &&
+            (!onlyDownloaded || entry.chapter.id in downloadedChapterIds) &&
+                readFilter.matches(entry.chapter.id, readChapterIds) &&
                 (needle.isEmpty() || title.contains(needle, ignoreCase = true) ||
                     chapterDisplayNumber(entry).contains(needle, ignoreCase = true))
         }
@@ -119,6 +122,7 @@ internal fun ReaderChapterPicker(
     var filterQuery by rememberSaveable(state.selectedItem?.id) { mutableStateOf("") }
     var reversed by rememberSaveable(state.selectedItem?.id) { mutableStateOf(false) }
     var readFilter by rememberSaveable(state.selectedItem?.id) { mutableStateOf(ChapterReadFilter.ALL) }
+    var downloadedOnly by rememberSaveable(state.selectedItem?.id) { mutableStateOf(false) }
     val readChapterIds = readState?.readIds.orEmpty()
     val readFilterAvailable = readState?.isAvailable == true
     val effectiveReadFilter = if (readFilterAvailable) readFilter else ChapterReadFilter.ALL
@@ -127,8 +131,13 @@ internal fun ReaderChapterPicker(
     val effectiveGroup = effectiveChapterGroup(projection.groups, selectedGroup)
     val groupEntries = remember(projection, effectiveGroup) { projection.entriesFor(effectiveGroup) }
     val showReadFilter = readFilterAvailable && groupEntries.isNotEmpty()
-    val filtersActive = filterQuery.isNotBlank() || effectiveReadFilter != ChapterReadFilter.ALL
-    val entries = remember(groupEntries, filterQuery, reversed, effectiveGroup, effectiveReadFilter, readChapterIds) {
+    val showDownloadedFilter = downloadedChapterIds.isNotEmpty() &&
+        groupEntries.any { it.chapter.id in downloadedChapterIds }
+    val effectiveDownloadedOnly = showDownloadedFilter && downloadedOnly
+    LaunchedEffect(showDownloadedFilter) { if (!showDownloadedFilter) downloadedOnly = false }
+    val filtersActive = filterQuery.isNotBlank() || effectiveReadFilter != ChapterReadFilter.ALL || effectiveDownloadedOnly
+    val entries = remember(groupEntries, filterQuery, reversed, effectiveGroup, effectiveReadFilter,
+        readChapterIds, effectiveDownloadedOnly, downloadedChapterIds) {
         filterAndOrderChapters(
             entries = groupEntries,
             rawQuery = filterQuery,
@@ -136,11 +145,15 @@ internal fun ReaderChapterPicker(
             useDisplayTitle = effectiveGroup != null,
             readFilter = effectiveReadFilter,
             readChapterIds = readChapterIds,
+            onlyDownloaded = effectiveDownloadedOnly,
+            downloadedChapterIds = downloadedChapterIds,
         )
     }
-    LaunchedEffect(effectiveGroup, reversed, state.chapterIndex, filterQuery.isBlank(), effectiveReadFilter) {
+    LaunchedEffect(effectiveGroup, reversed, state.chapterIndex, filterQuery.isBlank(), effectiveReadFilter,
+        effectiveDownloadedOnly) {
         if (entries.isEmpty()) return@LaunchedEffect
-        val targetRow = if (filterQuery.isBlank() && effectiveReadFilter == ChapterReadFilter.ALL) {
+        val targetRow = if (filterQuery.isBlank() && effectiveReadFilter == ChapterReadFilter.ALL &&
+            !effectiveDownloadedOnly) {
             entries.indexOfFirst { it.sourceIndex == state.chapterIndex }.coerceAtLeast(0)
         } else {
             0
@@ -162,7 +175,7 @@ internal fun ReaderChapterPicker(
             Column(Modifier.fillMaxWidth()) {
                 EviloSectionHeader(
                     title = stringResource(Res.string.plan_chapter_picker),
-                    count = groupEntries.size.toString(),
+                    count = entries.size.toString(),
                     subtitle = headerSubtitle,
                     modifier = Modifier.padding(start = EviloSpacing.Large, end = EviloSpacing.Small,
                         top = EviloSpacing.ExtraSmall, bottom = EviloSpacing.Small),
@@ -215,9 +228,21 @@ internal fun ReaderChapterPicker(
                         modifier = Modifier.padding(vertical = EviloSpacing.ExtraSmall),
                     )
                 }
+                if (showDownloadedFilter) {
+                    ChapterDownloadedFilterSelector(
+                        selected = effectiveDownloadedOnly,
+                        onToggle = { downloadedOnly = it },
+                        enabled = !selecting && !state.busy,
+                        modifier = Modifier.padding(vertical = EviloSpacing.ExtraSmall),
+                    )
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                 if (entries.isEmpty() && filtersActive && groupEntries.isNotEmpty()) {
                     val emptyDescription = when {
+                        effectiveDownloadedOnly && (filterQuery.isNotBlank() || effectiveReadFilter != ChapterReadFilter.ALL) ->
+                            stringResource(Res.string.reader_chapter_filter_empty_downloaded_combined)
+                        effectiveDownloadedOnly ->
+                            stringResource(Res.string.reader_chapter_filter_empty_downloaded)
                         filterQuery.isNotBlank() && effectiveReadFilter != ChapterReadFilter.ALL ->
                             stringResource(Res.string.reader_chapter_filter_empty_combined)
                         filterQuery.isNotBlank() ->
@@ -240,6 +265,7 @@ internal fun ReaderChapterPicker(
                             onClick = {
                                 filterQuery = ""
                                 readFilter = ChapterReadFilter.ALL
+                                downloadedOnly = false
                             },
                         )
                     }

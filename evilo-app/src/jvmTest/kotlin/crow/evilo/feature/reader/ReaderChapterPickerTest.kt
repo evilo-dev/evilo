@@ -114,4 +114,34 @@ class ReaderChapterPickerTest {
             filterAndOrderChapters(groupTwo, "", reversed = false, useDisplayTitle = true,
                 readFilter = ChapterReadFilter.ALL, readChapterIds = read).map { it.sourceIndex })
     }
+
+    @Test
+    fun filterAndOrderChaptersCombinesDownloadedReadStatusQueryAndOrder() {
+        val entries = sampleEntries()
+        val downloaded = setOf("c1", "c4")
+        val read = setOf("c2")
+
+        assertEquals(listOf(0, 1, 2, 3),
+            filterAndOrderChapters(entries, "", reversed = false, useDisplayTitle = false).map { it.sourceIndex })
+        assertEquals(listOf(0, 3),
+            filterAndOrderChapters(entries, "", reversed = false, useDisplayTitle = false,
+                onlyDownloaded = true, downloadedChapterIds = downloaded).map { it.sourceIndex })
+        assertEquals(listOf(3, 0),
+            filterAndOrderChapters(entries, "", reversed = true, useDisplayTitle = false,
+                onlyDownloaded = true, downloadedChapterIds = downloaded).map { it.sourceIndex })
+        assertEquals(listOf(0, 3),
+            filterAndOrderChapters(entries, "", reversed = false, useDisplayTitle = false,
+                readFilter = ChapterReadFilter.UNREAD, readChapterIds = read,
+                onlyDownloaded = true, downloadedChapterIds = downloaded).map { it.sourceIndex })
+        assertEquals(emptyList(),
+            filterAndOrderChapters(entries, "", reversed = false, useDisplayTitle = false,
+                readFilter = ChapterReadFilter.READ, readChapterIds = read,
+                onlyDownloaded = true, downloadedChapterIds = downloaded).map { it.sourceIndex })
+        assertEquals(listOf(3),
+            filterAndOrderChapters(entries, " horizon ", reversed = false, useDisplayTitle = false,
+                onlyDownloaded = true, downloadedChapterIds = downloaded).map { it.sourceIndex })
+        assertEquals(emptyList(),
+            filterAndOrderChapters(entries, "road", reversed = false, useDisplayTitle = false,
+                onlyDownloaded = true, downloadedChapterIds = downloaded).map { it.sourceIndex })
+    }
 }
