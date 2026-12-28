@@ -187,7 +187,8 @@ private fun SourceCatalogContent(state: PluginHomeState, id: String, images: Evi
                                 modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget),
                                 enabled = state.canMutate,
                             ) {
-                                Text(stringResource(Res.string.source_enable))
+                                Icon(EviloIcons.Check, null, Modifier.size(EviloLayout.InlineIconSize))
+                                Text(stringResource(Res.string.source_enable), Modifier.padding(start = EviloSpacing.Small))
                             }
                         }
                         AnimatedHiddenPluginsNotice(

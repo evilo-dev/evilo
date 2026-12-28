@@ -280,7 +280,8 @@ internal fun AddPluginSourceScreen(state: PluginHomeState, dispatch: (PluginHome
                     modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget),
                     enabled = canSubmit,
                 ) {
-                    Text(stringResource(Res.string.source_add))
+                    Icon(EviloIcons.Check, null, Modifier.size(EviloLayout.InlineIconSize))
+                    Text(stringResource(Res.string.source_add), Modifier.padding(start = EviloSpacing.Small))
                 }
             }
         }

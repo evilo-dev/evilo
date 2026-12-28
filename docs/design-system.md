@@ -610,7 +610,7 @@ that fit without overflow stay non-clickable.
   the source name as title and the installed count as subtitle, never a middot title.
   A source catalog uses pull-to-refresh and a
   Source Settings app-bar action, not a media-type selector. Source-management
-  Add plugin source, Subscribe, Copy source URL, Check updates, and Remove source
+  Add plugin source, Subscribe (Check icon), Copy source URL, Check updates, and Remove source
   actions keep the 48dp touch height. Inline retry and
   empty-state refresh actions use outlined pill buttons with the Refresh icon
   while retaining the existing 48dp touch height. Its All plugins /
@@ -815,7 +815,7 @@ and the Installed Plugins updates banner entry is also 48dp.
   single-row `surfaceContainerLow` action card with a shield icon, count, and an
   Adjust action; fully hidden Browse and installed empty states expose a single 48dp
   Adjust pill with the same Shield icon instead of duplicating the notice. They do not use a loose sentence plus a settings-page title button.
-  A disabled source shows a full-width 48dp Enable source action in its catalog. Source entry accepts an HTTP URL directly, shows the transport warning, and no longer
+  A disabled source shows a full-width 48dp Enable source action with a Check icon in its catalog. Source entry accepts an HTTP URL directly, shows the transport warning, and no longer
   requires a separate HTTP-consent checkbox. Actual content/settings retain cards.
   Catalog failures also support pull-to-refresh with Material's expressive loading
   indicator, and their explicit Retry pill includes a Refresh icon; chapter/detail failures retain explicit reload and the saved failure
