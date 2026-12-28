@@ -161,6 +161,29 @@ class GlobalSearchControlsSceneTest {
     }
 
     @Test
+    fun coverlessSearchResultsFollowCatalogTitleLayoutSetting() = runTest {
+        val fixture = Fixture(this, 360, dark = false, coverlessItems = true)
+        try {
+            fixture.initialize()
+            fixture.store.search(MediaKind.MANGA, "first")
+            fixture.store.awaitIdle()
+            settle(fixture.scene)
+            assertTrue(fixture.hasText("Alpha Result"), "The coverless result must render.")
+            assertFalse(fixture.hasText("Hana Sato"),
+                "On-cover layout must hide authors on coverless search results.")
+            capture(fixture.scene, "global-search-coverless-overlay-360")
+
+            fixture.displayStore.dispatch(CatalogDisplaySettingsIntent.Update(
+                "", CatalogDisplaySettings(cardTitleLayout = CatalogCardTitleLayout.BELOW)
+            ))
+            settle(fixture.scene)
+            assertTrue(fixture.hasText("Hana Sato"),
+                "Below-cover layout must show authors on coverless search results.")
+            capture(fixture.scene, "global-search-coverless-below-360")
+        } finally { fixture.close() }
+    }
+
+    @Test
     fun matchesOnlyRecoversThroughShowAllAndDisabledControlsIgnorePointerInput() = runTest {
         val fixture = Fixture(this, 360, false)
         try {
@@ -334,6 +357,7 @@ class GlobalSearchControlsSceneTest {
         dark: Boolean,
         fontScale: Float = 1f,
         private val installPlugins: Boolean = true,
+        private val coverlessItems: Boolean = false,
     ) {
         val searches = mutableListOf<SearchCall>()
         val intents = mutableListOf<PluginHomeIntent>()
@@ -356,7 +380,8 @@ class GlobalSearchControlsSceneTest {
                     searches += SearchCall(plugin.id, operation.kind, operation.query)
                     val items = if (plugin.id == "alpha.plugin" && operation.query != "none") {
                         listOf(MediaItem(MediaId(plugin.id, operation.kind, "work-1"), "Alpha Result",
-                            "https://example.invalid/alpha", coverUrl = "https://example.invalid/alpha-cover.png",
+                            "https://example.invalid/alpha",
+                            coverUrl = if (coverlessItems) null else "https://example.invalid/alpha-cover.png",
                             authors = listOf("Hana Sato")))
                     } else emptyList()
                     return PluginResult(items = items)
