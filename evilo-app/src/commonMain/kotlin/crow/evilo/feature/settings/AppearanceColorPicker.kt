@@ -190,7 +190,8 @@ internal fun AppearanceCustomColorsEditor(
                 enabled = enabled,
                 modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
             ) {
-                Text(stringResource(Res.string.home_cancel))
+                Icon(EviloIcons.Close, null, Modifier.size(EviloLayout.InlineIconSize))
+                Text(stringResource(Res.string.home_cancel), Modifier.padding(start = EviloSpacing.Small))
             }
         }
     }

@@ -584,7 +584,8 @@ that fit without overflow stay non-clickable.
   - **Novels** use a typography-first bottom bar (chapter title, page + percentage, MD3
     slider, and quick chapter/typography controls) and place text appearance before reading
     mode in settings without manga-only image controls or "区块" labels.
-  Appearance Edit colors (Palette icon) and Apply custom colors (Check icon), Image Clear cache (Delete icon), Motion Reset motion (Refresh icon), and Font Cancel
+  Appearance Edit colors (Palette icon), Apply custom colors (Check icon), and Cancel
+  (Close icon), Image Clear cache (Delete icon), Motion Reset motion (Refresh icon), and Font Cancel
   (Close icon) / Apply (Check icon, including FontUpdateApplyAction) actions keep 48dp touch targets and icon spacing.
   Images settings change real cache/preview/fade/lookahead behavior;
   memory budgets are 16/32/64 MiB and disk cache is still disabled.
