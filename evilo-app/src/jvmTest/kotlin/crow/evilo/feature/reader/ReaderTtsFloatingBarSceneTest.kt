@@ -17,6 +17,10 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
+import crow.evilo.app.resources.Res
+import crow.evilo.app.resources.tts_pause
+import crow.evilo.app.resources.tts_play
+import crow.evilo.app.resources.tts_stop
 import crow.evilo.ui.EviloTheme
 import java.io.File
 import kotlin.test.Test
@@ -27,17 +31,23 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class ReaderTtsFloatingBarSceneTest {
     @Test
-    fun playPauseAndStopButtonsMeet48dpAndActOnce() = runTest {
+    fun playPauseAndStopButtonsMeet48dpAndActOnce() = checkControls(width = 360, fontScale = 1.6f)
+
+    @Test
+    fun narrowBarKeepsBothControlsAtDoubleFontScale() = checkControls(width = 280, fontScale = 2f)
+
+    private fun checkControls(width: Int, fontScale: Float) = runTest {
         for (speaking in listOf(false, true)) {
             var toggles = 0
             var stops = 0
-            val scene = ImageComposeScene(360, 160, coroutineContext = backgroundScope.coroutineContext) {
-                CompositionLocalProvider(LocalDensity provides Density(1f, 1.6f)) {
+            val scene = ImageComposeScene(width, 160, coroutineContext = backgroundScope.coroutineContext) {
+                CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
                     EviloTheme(darkTheme = false) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -54,21 +64,24 @@ class ReaderTtsFloatingBarSceneTest {
             }
             try {
                 settle(scene)
-                val labels = listOf(if (speaking) "Pause" else "Play", "Stop")
+                val labels = listOf(
+                    getString(if (speaking) Res.string.tts_pause else Res.string.tts_play),
+                    getString(Res.string.tts_stop),
+                )
                 val controls = labels.map { it to control(scene, it) }
                 controls.forEach { (label, node) ->
                     val bounds = node.boundsInRoot
                     assertTrue(bounds.width >= 47.5f && bounds.height >= 47.5f,
                         "$label needs a 48dp touch target: $bounds")
-                    assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f,
-                        "$label must stay inside 360dp: $bounds")
+                    assertTrue(bounds.left >= -0.5f && bounds.right <= width + 0.5f,
+                        "$label must stay inside ${width}dp: $bounds")
                 }
                 val a = controls[0].second.boundsInRoot
                 val b = controls[1].second.boundsInRoot
                 assertTrue(a.right <= b.left + 0.5f || b.right <= a.left + 0.5f ||
                     a.bottom <= b.top + 0.5f || b.bottom <= a.top + 0.5f,
                     "TTS controls must not overlap: $a / $b")
-                capture(scene, "reader-tts-bar-${if (speaking) "speaking" else "paused"}-360")
+                capture(scene, "reader-tts-bar-${if (speaking) "speaking" else "paused"}-$width")
 
                 controls.forEach { (_, node) -> tap(scene, node.boundsInRoot.center) }
                 settle(scene)
