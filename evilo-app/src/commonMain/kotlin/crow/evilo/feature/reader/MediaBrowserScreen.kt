@@ -600,7 +600,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                                         onRetry = retry, installationKey = installationKey,
                                         onAccess = openAccess, guideSession = guideSession, onAccessInteraction = openAccessInteraction,
                                         guideEnabled = !settingsOpen && !accessOpen && !interactionOpen, libraryWork = work,
-                                        downloadedChapterIds = downloadedChapterIds)
+                                        downloadedChapterIds = downloadedChapterIds, library = library)
                                 }
                             }
                         }

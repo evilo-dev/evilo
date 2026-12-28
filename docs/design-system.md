@@ -538,6 +538,16 @@ that fit without overflow stay non-clickable.
   turn pages; Escape closes search, and closing, changing chapters, or re-entering the
   reader clears the query, matches, highlights, and scroll target. The panel wraps without
   overlapping controls at 360dp and enlarged font scales.
+- Chapter read state is stored per work and chapter in the library store (idempotent mark
+  read/unread, per-work clear) and travels in backups. Work-details chapter rows show a 48dp
+  read toggle beside download and bookmark actions using `EviloIcons.Circle` (unread) and
+  `EviloIcons.CheckCircle` (read); read rows also show a visible Read caption under the title.
+  The chapter picker appends Unread/Read to its chapter-number subtitle and shows the same
+  toggle. Toggles expose the Mark ... as read/unread action label and Read/Unread
+  state description, update optimistically, and roll back with an error toast when storage
+  fails; toggling or selecting a chapter never marks another chapter. Reaching the last page
+  (or a video end) records only the displayed work and chapter. `Circle` and `CheckCircle`
+  are synchronized with `design-h5/scripts/icons.js`.
 - Image reading composes visible pages and optional Off/2/4 bounded lookahead; one
   speculative transfer is separated from foreground demand. Decode dimensions remain
   bounded, not `Size.ORIGINAL`; zoom does not imply tiled/subsampled decoding. Width

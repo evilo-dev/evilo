@@ -111,6 +111,7 @@ private fun RowScope.DetailChapterPrimaryContent(
     identity: Any,
     enabled: Boolean,
     showChevron: Boolean,
+    isRead: Boolean,
 ) {
     Surface(
         shape = MaterialTheme.shapes.small,
@@ -123,14 +124,23 @@ private fun RowScope.DetailChapterPrimaryContent(
             style = MaterialTheme.typography.labelMedium,
         )
     }
-    EviloEllipsisText(
-        title,
-        Modifier.weight(1f),
-        style = MaterialTheme.typography.bodyMedium,
-        maxLines = 2,
-        identity = identity,
-        enabled = enabled,
-    )
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        EviloEllipsisText(
+            title,
+            Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 2,
+            identity = identity,
+            enabled = enabled,
+        )
+        if (isRead) {
+            Text(
+                stringResource(Res.string.chapter_read_state_read),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
     if (showChevron) {
         Icon(EviloIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -234,6 +244,14 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     }
     val toasts = LocalEviloToastState.current
     val favoriteFailure = stringResource(Res.string.library_favorite_save_failed)
+    val readFailure = stringResource(Res.string.chapter_read_change_error)
+    val readState = rememberChapterReadState(
+        library = library,
+        work = work?.key,
+        scope = detailScope,
+        onFailure = { toasts.show(readFailure, error = true) },
+    )
+    val readChapterIds = readState?.readIds.orEmpty()
     val listState = rememberLazyListState()
     val chapterProjection = remember(state.chapters) { chapterGroups(state.chapters) }
     var selectedGroup by remember(item.id) { mutableStateOf<ChapterGroupId?>(null) }
@@ -540,6 +558,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                 val entry = ordered.entry
                 val chapter = entry.chapter
                 val bookmark = work?.let { chapter.libraryBookmarkFor(it.key) }
+                val isRead = readState != null && chapter.id in readChapterIds
                 val rowEnabled = active && !state.busy
                 val isDownloaded = chapter.id in downloadedIds
                 val activeDownload = chapter.id in activeDownloads
@@ -584,7 +603,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                     horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    DetailChapterPrimaryContent(ordered, rowTitle, item.id to chapter.id, rowEnabled, showChevron)
+                                    DetailChapterPrimaryContent(ordered, rowTitle, item.id to chapter.id, rowEnabled, showChevron, isRead)
                                 }
                             }
                         } else {
@@ -602,7 +621,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                DetailChapterPrimaryContent(ordered, rowTitle, item.id to chapter.id, rowEnabled, showChevron)
+                                DetailChapterPrimaryContent(ordered, rowTitle, item.id to chapter.id, rowEnabled, showChevron, isRead)
                             }
                         }
                         if (canDownloadChapter && !selectingDownloads) {
@@ -658,6 +677,15 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                     }
                                 }
                             }
+                        }
+                        if (readState != null && !selectingDownloads) {
+                            ChapterReadToggle(
+                                read = isRead,
+                                pending = readState.isPending(chapter.id),
+                                enabled = rowEnabled,
+                                chapterTitle = rowTitle,
+                                onToggle = { readState.toggle(chapter.id) },
+                            )
                         }
                     }
                 }

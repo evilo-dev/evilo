@@ -88,6 +88,7 @@ import crow.evilo.app.resources.*
 import crow.evilo.app.SessionImages
 import crow.evilo.feature.library.installationKey
 import crow.evilo.feature.library.MediaLibraryPosition
+import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryWorkSnapshot
 import crow.evilo.font.FontSettingsStore
 import crow.evilo.model.MediaKind
@@ -160,7 +161,8 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
     installationKey: String = "", onAccess: () -> Unit = {}, guideSession: ReaderGuideSession? = null,
     guideEnabled: Boolean = true, onAccessInteraction: (String, String) -> Unit = { _, _ -> },
     verifiedWork: MediaLibraryWorkSnapshot?, experienceStore: ReaderExperienceStore,
-    downloadedChapterIds: Set<String> = emptySet()) {
+    downloadedChapterIds: Set<String> = emptySet(),
+    library: MediaLibraryStore? = null) {
     val index = state.chapterIndex ?: return
     val chapter = state.chapters.getOrNull(index) ?: return
     val imageSettingsStore = koinInject<ImageSettingsStore>()
@@ -277,7 +279,8 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             }
         }
         if (chapterPicker && active) ReaderChapterPicker(state, onSelect = { chapterPicker = false; onChapter(it) },
-            onDismiss = { chapterPicker = false }, downloadedChapterIds = downloadedChapterIds)
+            onDismiss = { chapterPicker = false }, downloadedChapterIds = downloadedChapterIds,
+            library = library, work = verifiedWork?.key)
         val speechEngine = rememberReaderSpeechEngine()
         var ttsState by remember { mutableStateOf(ReaderTtsState.OFF) }
         var ttsSpokenKey by remember { mutableStateOf<ReaderTtsKey?>(null) }
@@ -475,6 +478,30 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 }
             }
         }
+        var continuousListAtEnd by remember(chapter.id, paged, novel) { mutableStateOf(false) }
+        LaunchedEffect(chapter.id, paged, novel, viewportPositioned.value, readingVisible, viewportReady, unitCount) {
+            if (novel || paged || !readingVisible || !viewportReady || !viewportPositioned.value || unitCount <= 0) {
+                continuousListAtEnd = false
+                return@LaunchedEffect
+            }
+            snapshotFlow {
+                val info = list.layoutInfo
+                info.visibleItemsInfo.isNotEmpty() && !list.canScrollForward
+            }.collect { continuousListAtEnd = it }
+        }
+        ChapterCompletionRecorder(
+            library = library,
+            work = verifiedWork?.key,
+            chapterId = chapter.id,
+            completed = readingVisible && viewportReady && readerChapterEndReached(
+                novel = novel,
+                paged = paged,
+                unitCount = unitCount,
+                position = position.intValue,
+                displayGroups = displayGroups,
+                continuousListAtEnd = continuousListAtEnd,
+            ),
+        )
         LaunchedEffect(viewportPositioned, imageReadiness, readingVisible, viewportReady) {
             if (imageReadiness == null || !readingVisible || !viewportReady) return@LaunchedEffect
             snapshotFlow {

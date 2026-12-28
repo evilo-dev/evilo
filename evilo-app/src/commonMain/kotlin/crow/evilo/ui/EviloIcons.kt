@@ -31,6 +31,8 @@ internal object EviloIcons {
     val ArrowBack = Back
     val ArrowForward = Forward
     val Check = glyph("Check", "M5,12L8.3,15.3Q9,16 9.7,15.3L19,6")
+    val Circle = glyph("Circle", "M12,3.5a8.5,8.5 0,1 0,0 17a8.5,8.5 0,1 0,0 -17z")
+    val CheckCircle = glyph("CheckCircle", "M12,3.5a8.5,8.5 0,1 0,0 17a8.5,8.5 0,1 0,0 -17z M8.5,12.2L11,14.7Q11.7,15.4 12.4,14.7L15.5,9.4")
     val Close = glyph("Close", "M6,6l12,12 M18,6L6,18")
     private const val SearchPath = "M10.5,3.5a7,7 0,1 0,0 14a7,7 0,1 0,0 -14z M16,16l5,5"
     val Search = glyph("Search", SearchPath)

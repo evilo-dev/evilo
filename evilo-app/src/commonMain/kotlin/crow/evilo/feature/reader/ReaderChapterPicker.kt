@@ -36,6 +36,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
+import crow.evilo.feature.library.MediaLibraryStore
+import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
@@ -44,6 +46,7 @@ import crow.evilo.ui.EviloOrderToggle
 import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloDarkTheme
+import crow.evilo.ui.LocalEviloToastState
 import crow.evilo.ui.eviloSheetProperties
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -79,10 +82,22 @@ internal fun ReaderChapterPicker(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
     downloadedChapterIds: Set<String> = emptySet(),
+    library: MediaLibraryStore? = null,
+    work: MediaLibraryWorkKey? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val readState: ChapterReadState? = if (library != null && work != null) {
+        val toasts = LocalEviloToastState.current
+        val readFailure = stringResource(Res.string.chapter_read_change_error)
+        rememberChapterReadState(
+            library = library,
+            work = work,
+            scope = scope,
+            onFailure = { toasts.show(readFailure, error = true) },
+        )
+    } else null
     val latestState by rememberUpdatedState(state)
     val latestSelect by rememberUpdatedState(onSelect)
     val latestDismiss by rememberUpdatedState(onDismiss)
@@ -175,6 +190,8 @@ internal fun ReaderChapterPicker(
                             val index = entry.sourceIndex
                             val chapter = entry.chapter
                             val current = index == state.chapterIndex
+                            val displayTitle = if (effectiveGroup == null) chapter.title else entry.displayTitle
+                            val isRead = readState?.isRead(chapter.id) == true
                             Surface(
                                 color = if (current) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
                                     else androidx.compose.ui.graphics.Color.Transparent,
@@ -199,9 +216,16 @@ internal fun ReaderChapterPicker(
                                     .semantics { selected = current }) {
                                 Row(Modifier.padding(horizontal = EviloSpacing.Large, vertical = EviloSpacing.Medium), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(if (effectiveGroup == null) chapter.title else entry.displayTitle, style = MaterialTheme.typography.bodyLarge)
-                                        Text(stringResource(Res.string.reader_chapter_number, chapterDisplayNumber(entry)),
-                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(displayTitle, style = MaterialTheme.typography.bodyLarge)
+                                        Text(
+                                            if (readState != null) stringResource(
+                                                Res.string.reader_chapter_number_status,
+                                                chapterDisplayNumber(entry),
+                                                stringResource(if (isRead) Res.string.chapter_read_state_read else Res.string.chapter_read_state_unread),
+                                            ) else stringResource(Res.string.reader_chapter_number, chapterDisplayNumber(entry)),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                     if (chapter.id in downloadedChapterIds) {
                                         Icon(
@@ -212,6 +236,15 @@ internal fun ReaderChapterPicker(
                                         )
                                     }
                                     if (current) Icon(EviloIcons.Check, stringResource(Res.string.reader_current_chapter))
+                                    if (readState != null) {
+                                        ChapterReadToggle(
+                                            read = isRead,
+                                            pending = readState.isPending(chapter.id),
+                                            enabled = !state.busy && !selecting,
+                                            chapterTitle = displayTitle,
+                                            onToggle = { readState.toggle(chapter.id) },
+                                        )
+                                    }
                                 }
                             }
                         }

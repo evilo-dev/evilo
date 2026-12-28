@@ -46,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -74,6 +75,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import crow.evilo.app.resources.*
+import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryWorkSnapshot
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
@@ -85,6 +87,7 @@ import crow.evilo.ui.LocalEviloToastState
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private enum class AnimeInfoTab { EPISODES, COMMENTS }
@@ -171,6 +174,7 @@ internal fun AnimePlayerScreen(
     onAccess: () -> Unit = {},
     onAccessInteraction: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
+    library: MediaLibraryStore? = null,
 ) {
     val active = LocalEviloPageActive.current
     val chapterIndex = state.chapterIndex ?: return
@@ -340,8 +344,13 @@ internal fun AnimePlayerScreen(
 
     val colors = MaterialTheme.colorScheme
     val projection = remember(state.chapters) { chapterGroups(state.chapters) }
+    val markReadScope = rememberCoroutineScope()
     LaunchedEffect(controller, controller.ended) {
         if (playback.consumeEnd(controller)) {
+            val completedChapterId = chapter.id
+            markReadScope.launch {
+                recordChapterCompleted(library, libraryWork?.key, completedChapterId)
+            }
             saveProgress()
             experienceStore.flushLibraryWrites()
             if (active && autoNext && !state.busy && state.error == null && !settingsSheetOpen &&
@@ -756,6 +765,8 @@ internal fun AnimePlayerScreen(
                 onChapter(it)
             },
             onDismiss = { episodesSheetOpen = false },
+            library = library,
+            work = libraryWork?.key,
         )
     }
 }
