@@ -1044,7 +1044,7 @@ internal fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages,
                         Modifier.padding(start = EviloSpacing.Small))
                 }
             }
-            if (projection.hiddenNsfw > 0) item(key = "installed-hidden-notice", span = { GridItemSpan(maxLineSpan) }) {
+            if (projection.hiddenNsfw > 0 && projection.groups.isNotEmpty()) item(key = "installed-hidden-notice", span = { GridItemSpan(maxLineSpan) }) {
                 HiddenPluginsNotice(
                     count = projection.hiddenNsfw,
                     enabled = LocalEviloPageActive.current,
@@ -1080,7 +1080,13 @@ internal fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages,
                     }),
                     stringResource(if (onlyHidden) Res.string.more_nsfw_description else if (state.catalog.installed.isEmpty()) Res.string.more_install_hint else Res.string.home_no_matches_description),
                     Modifier.fillMaxWidth()) {
-                    if (onlyHidden) Button(onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) }) { Text(stringResource(Res.string.home_hidden_nsfw_action)) }
+                    if (onlyHidden) Button(
+                        onClick = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) },
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
+                        Icon(EviloIcons.Shield, null, Modifier.size(EviloLayout.InlineIconSize))
+                        Text(stringResource(Res.string.home_hidden_nsfw_action), Modifier.padding(start = EviloSpacing.Small))
+                    }
                     else if (state.installedQuery.isNotBlank()) OutlinedButton(
                         onClick = { dispatch(PluginHomeIntent.SearchInstalled("")) },
                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),

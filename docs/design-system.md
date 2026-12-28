@@ -811,7 +811,8 @@ and the Installed Plugins updates banner entry is also 48dp.
   installation, disabled sources, unsupported media kind, search/source misses,
   and NSFW-hidden entries without exposing names. Hidden-NSFW notices use a compact
   single-row `surfaceContainerLow` action card with a shield icon, count, and an
-  Adjust action; they do not use a loose sentence plus a settings-page title button.
+  Adjust action; the fully hidden installed empty state exposes a 48dp Adjust pill with
+  the same Shield icon. They do not use a loose sentence plus a settings-page title button.
   A disabled source shows a full-width 48dp Enable source action in its catalog. Source entry accepts an HTTP URL directly, shows the transport warning, and no longer
   requires a separate HTTP-consent checkbox. Actual content/settings retain cards.
   Catalog failures also support pull-to-refresh with Material's expressive loading

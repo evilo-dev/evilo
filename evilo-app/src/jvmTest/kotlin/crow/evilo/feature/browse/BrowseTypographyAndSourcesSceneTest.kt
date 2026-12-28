@@ -405,6 +405,40 @@ class BrowseTypographyAndSourcesSceneTest {
     }
 
     @Test
+    fun installedHiddenNsfwAdjustMeets48dpAndDispatchesOnce() = runTest {
+        val fixture = Fixture(this)
+        val intents = mutableListOf<PluginHomeIntent>()
+        val hiddenCatalog = fixture.installedState.catalog.copy(
+            installed = fixture.installedState.catalog.installed.map { installed ->
+                installed.copy(plugin = installed.plugin.copy(nsfw = true))
+            },
+        )
+        val hiddenState = fixture.installedState.copy(catalog = hiddenCatalog)
+        val scene = fixture.scene(width = 360) {
+            InstalledPluginsScreen(hiddenState, fixture.images) { intents += it }
+        }
+        try {
+            fixture.settle(scene)
+            val adjust = scene.nodes().single { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Adjust" } == true
+            }
+            assertTouch(adjust, "Adjust")
+            fixture.capture(scene, "installed-hidden-nsfw-adjust-360")
+            fixture.tap(scene, adjust)
+            fixture.settle(scene)
+            assertEquals(
+                listOf<PluginHomeIntent>(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)),
+                intents,
+                "Adjust must open Browse settings once.",
+            )
+        } finally {
+            scene.close()
+            fixture.close()
+        }
+    }
+
+    @Test
     fun installedUpdatesBannerMeets48dpAndDispatchesOnce() = runTest {
         val fixture = Fixture(this)
         val dispatches = mutableListOf<PluginHomeIntent>()
