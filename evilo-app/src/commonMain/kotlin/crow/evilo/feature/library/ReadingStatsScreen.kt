@@ -447,7 +447,12 @@ internal fun ReadingStatsScreen(
                                 contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
                                 modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                             ) {
-                                Text(copySummaryLabel, style = MaterialTheme.typography.labelMedium)
+                                Icon(EviloIcons.Share, null, Modifier.size(16.dp))
+                                Text(
+                                    copySummaryLabel,
+                                    Modifier.padding(start = 6.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
                             }
                             FilledTonalButton(
                                 onClick = { confirmClear = true },
