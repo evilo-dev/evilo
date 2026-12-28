@@ -973,7 +973,10 @@ private fun BrowseEmptyState(state: PluginHomeState, dispatch: (PluginHomeIntent
                 onClick = { dispatch(PluginHomeIntent.ShowSources) },
                 enabled = enabled,
                 modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-            ) { Text(stringResource(Res.string.home_manage_sources)) }
+            ) {
+                Icon(EviloIcons.Link, null, Modifier.size(EviloLayout.InlineIconSize))
+                Text(stringResource(Res.string.home_manage_sources), Modifier.padding(start = EviloSpacing.Small))
+            }
         }
     }
 }
@@ -1100,7 +1103,10 @@ internal fun InstalledPluginsScreen(state: PluginHomeState, images: EviloImages,
                     else Button(
                         onClick = { dispatch(PluginHomeIntent.ShowSources) },
                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                    ) { Text(stringResource(Res.string.home_manage_sources)) }
+                    ) {
+                        Icon(EviloIcons.Link, null, Modifier.size(EviloLayout.InlineIconSize))
+                        Text(stringResource(Res.string.home_manage_sources), Modifier.padding(start = EviloSpacing.Small))
+                    }
                 }
             }
         }

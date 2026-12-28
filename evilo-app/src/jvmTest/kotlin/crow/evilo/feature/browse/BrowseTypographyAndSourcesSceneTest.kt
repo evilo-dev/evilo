@@ -547,6 +547,7 @@ class BrowseTypographyAndSourcesSceneTest {
             assertTrue(bounds.height >= 47.5f, "Sources needs a 48dp touch target: $bounds")
             assertTrue(bounds.left >= -0.5f && bounds.right <= 420.5f, "Sources outside viewport: $bounds")
             capture(scene, "installed-empty-sources-360")
+            capture(scene, "installed-empty-sources-360")
             fixture.tap(scene, sources)
             fixture.settle(scene)
             assertEquals(listOf<PluginHomeIntent>(PluginHomeIntent.ShowSources), intents)
