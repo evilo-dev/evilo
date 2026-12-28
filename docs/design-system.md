@@ -325,7 +325,8 @@ Dismiss/back, outside tap, close, and actions share the busy/disabled gating.
   precedes `App()` initialization.
 - Android, iOS, desktop, JS, and Wasm JS share `AppStartupSurface`: wordmark,
   expressive loading indicator, and localized loading label. Startup errors use
-  a scrollable centered retry state. Desktop does not create a separate fake OS
+  a scrollable centered retry state whose 48dp Retry pill includes a Refresh icon.
+  Desktop does not create a separate fake OS
   splash window.
 - Web's initial HTML shell uses matching branding and honors reduced motion.
   Storage initialization and restoration/decoding of an explicitly selected

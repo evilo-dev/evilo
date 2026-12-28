@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,6 +53,7 @@ import crow.evilo.feature.reader.ReaderBackground
 import crow.evilo.feature.reader.ReaderThemeOwner
 import crow.evilo.feature.reader.readerSystemBarsDark
 import androidx.compose.runtime.key
+import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
@@ -177,7 +180,7 @@ fun AppStartup() {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AppStartupSurface(error: String? = null, onRetry: () -> Unit = {}) {
+internal fun AppStartupSurface(error: String? = null, onRetry: () -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxSize(), color = colors.background, contentColor = colors.onBackground) {
         Box(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
@@ -193,7 +196,13 @@ private fun AppStartupSurface(error: String? = null, onRetry: () -> Unit = {}) {
                 } else {
                     Text(error, style = MaterialTheme.typography.bodyMedium, color = colors.error,
                         textAlign = TextAlign.Center, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    Button(onClick = onRetry) { Text(stringResource(Res.string.app_retry)) }
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                    ) {
+                        Icon(EviloIcons.Refresh, null, Modifier.size(EviloLayout.InlineIconSize))
+                        Text(stringResource(Res.string.app_retry), Modifier.padding(start = EviloSpacing.Small))
+                    }
                 }
             }
         }
