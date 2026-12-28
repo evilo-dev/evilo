@@ -174,7 +174,8 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
                                 },
                                 modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                             ) {
-                                Text(stringResource(Res.string.plugin_copy_id))
+                                Icon(EviloIcons.Copy, null, Modifier.size(EviloLayout.InlineIconSize))
+                                Text(stringResource(Res.string.plugin_copy_id), Modifier.padding(start = EviloSpacing.Small))
                             }
                         }
                         SelectionContainer {

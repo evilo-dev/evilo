@@ -441,7 +441,7 @@ leaves the root capsule behind for catalog, search, work details, and reading.
 History, Updates, and Favorites show only the current type. History uses the shared
 section head with a count badge and a compact error-tonal Clear history action;
 date groups use localized Today/Yesterday or month-day labels with a hairline
-instead of raw ISO date headings. Clearing History removes that type's history and retains reading and playback positions. Reading Statistics uses the same compact, left-aligned error-tonal pill action (delete icon, `labelMedium`, 40dp minimum height) for Clear statistics and a 48dp outlined Copy summary pill with a Share icon, keeping its confirmation dialog and clearing/error flow unchanged; disabled and busy states dim the action. Anime and
+instead of raw ISO date headings. Clearing History removes that type's history and retains reading and playback positions. Reading Statistics uses the same compact, left-aligned error-tonal pill action (delete icon, `labelMedium`, 40dp minimum height) for Clear statistics and a 48dp outlined Copy summary pill with a Copy icon, keeping its confirmation dialog and clearing/error flow unchanged; disabled and busy states dim the action. Anime and
 legacy film/TV history shows readable position/duration or Watched captions reported by the inline player, never raw source chapter IDs. Opening a link
 in an external player leaves the saved progress unchanged. Manga and novel Favorites switch between Bookshelf (favorite works)
 and Chapters (independent chapter bookmarks). Work details has a separate bookmark button beside each supported chapter. Video Favorites lists works only.
@@ -718,7 +718,7 @@ that fit without overflow stay non-clickable.
   The action surface paints through the bottom system inset. Actions use equal
   widths and heights in a row, or full widths in a column on narrow windows and
   at larger font scales. Copy source URL uses a full-width outlined 48dp pill with
-  the Link icon. Plugin update cards keep their Manage and Update actions at 48dp, the
+  the Link icon, and Copy ID is a 48dp text action with a Copy icon. Plugin update cards keep their Manage and Update actions at 48dp, the
 updates page keeps Update selected and empty-state Check updates at the same touch height,
 and the Installed Plugins updates banner entry is also 48dp.
 - Compact `PluginRow` uses a 48 avatar, name, up to three compact labels, and one
