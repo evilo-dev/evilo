@@ -2,6 +2,7 @@ package crow.evilo.feature.downloads
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -10,11 +11,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,6 +31,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -39,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,6 +113,13 @@ internal fun DownloadsScreen(
     var pendingDeleteWork by remember { mutableStateOf<OfflineDownloadedWork?>(null) }
     var busy by remember { mutableStateOf(false) }
     var filterQuery by rememberSaveable { mutableStateOf("") }
+    var queueFilterName by rememberSaveable { mutableStateOf(DownloadQueueFilter.ALL.name) }
+    val queueFilter = DownloadQueueFilter.entries.firstOrNull { it.name == queueFilterName } ?: DownloadQueueFilter.ALL
+    val queueFilterCounts = remember(queue.tasks) { downloadQueueFilterCounts(queue.tasks) }
+    val visibleQueueTasks = remember(queue.tasks, queueFilter) { filterDownloadQueueTasks(queue.tasks, queueFilter) }
+    LaunchedEffect(queue.tasks.isEmpty()) {
+        if (queue.tasks.isEmpty()) queueFilterName = DownloadQueueFilter.ALL.name
+    }
     val totalBytes = remember(works) { works.sumOf { it.totalBytes.coerceAtLeast(0L) } }
     val filteredWorks = remember(works, filterQuery) {
         if (filterQuery.isBlank()) works else works.filter { matchesDownloadedWork(it, filterQuery) }
@@ -139,17 +155,23 @@ internal fun DownloadsScreen(
                             val canPauseAll = queue.activeCount > 0
                             val canResumeAll = queue.pausedCount > 0
                             val hasQueueActions = canPauseAll || canResumeAll || unfinishedCount > 1 || hasFinishedTasks
+                            Column(
+                                modifier = Modifier.fillMaxWidth().animateItem(),
+                                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                            ) {
                             DownloadSectionHeader(
                                 title = stringResource(Res.string.downloads_queue_title),
-                                count = queue.tasks.size.toString(),
+                                count = visibleQueueTasks.size.toString(),
                                 subtitle = when {
+                                    queueFilter != DownloadQueueFilter.ALL ->
+                                        stringResource(Res.string.downloads_filter_showing_count,
+                                            visibleQueueTasks.size, queue.tasks.size)
                                     queue.activeCount > 0 && queue.pausedCount > 0 ->
                                         stringResource(Res.string.downloads_active_paused_count, queue.activeCount, queue.pausedCount)
                                     queue.activeCount > 0 -> stringResource(Res.string.downloads_active_count, queue.activeCount)
                                     queue.pausedCount > 0 -> stringResource(Res.string.downloads_paused_count, queue.pausedCount)
                                     else -> null
                                 },
-                                modifier = Modifier.animateItem(),
                                 actions = if (!hasQueueActions) null else {
                                     {
                                         AnimatedVisibility(
@@ -231,27 +253,55 @@ internal fun DownloadsScreen(
                                     }
                                 },
                             )
-                        }
-                        items(queue.tasks, key = { "task:${it.taskId}" }) { task ->
-                            DownloadTaskCard(
-                                task = task,
+                            DownloadQueueFilterChips(
+                                selected = queueFilter,
+                                counts = queueFilterCounts,
                                 enabled = enabled,
-                                modifier = Modifier.animateItem(),
-                                onCancel = { scope.launch { manager.cancel(task.workKey, task.chapterId) } },
-                                onRetry = {
-                                    if (!manager.retry(task.workKey, task.chapterId)) {
-                                        toasts.show(retrySessionClosedMessage, error = true)
+                                onSelect = { queueFilterName = it.name },
+                            )
+                            }
+                        }
+                        if (visibleQueueTasks.isEmpty()) {
+                            item(key = "downloads-queue-filter-empty") {
+                                EviloEmptyState(
+                                    icon = EviloIcons.Tune,
+                                    title = stringResource(Res.string.downloads_filter_empty_title),
+                                    description = stringResource(Res.string.downloads_filter_empty_description),
+                                    compact = true,
+                                    modifier = Modifier.fillMaxWidth().animateItem(),
+                                ) {
+                                    OutlinedButton(
+                                        enabled = enabled,
+                                        onClick = { queueFilterName = DownloadQueueFilter.ALL.name },
+                                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                    ) {
+                                        Icon(EviloIcons.Close, null, Modifier.size(18.dp))
+                                        Text(stringResource(Res.string.downloads_clear_filter), Modifier.padding(start = 6.dp))
                                     }
-                                },
-                                onPause = { scope.launch { manager.pause(task.workKey, task.chapterId) } },
-                                onResume = {
-                                    scope.launch {
-                                        if (!manager.resume(task.workKey, task.chapterId)) {
+                                }
+                            }
+                        } else {
+                            items(visibleQueueTasks, key = { "task:${it.taskId}" }) { task ->
+                                DownloadTaskCard(
+                                    task = task,
+                                    enabled = enabled,
+                                    modifier = Modifier.animateItem(),
+                                    onCancel = { scope.launch { manager.cancel(task.workKey, task.chapterId) } },
+                                    onRetry = {
+                                        if (!manager.retry(task.workKey, task.chapterId)) {
                                             toasts.show(retrySessionClosedMessage, error = true)
                                         }
-                                    }
-                                },
-                            )
+                                    },
+                                    onPause = { scope.launch { manager.pause(task.workKey, task.chapterId) } },
+                                    onResume = {
+                                        scope.launch {
+                                            if (!manager.resume(task.workKey, task.chapterId)) {
+                                                toasts.show(retrySessionClosedMessage, error = true)
+                                            }
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
 
@@ -423,6 +473,78 @@ internal fun DownloadsScreen(
                 ) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DownloadQueueFilterChips(
+    selected: DownloadQueueFilter,
+    counts: Map<DownloadQueueFilter, Int>,
+    onSelect: (DownloadQueueFilter) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = MaterialTheme.colorScheme
+    val labels = listOf(
+        DownloadQueueFilter.ALL to stringResource(Res.string.downloads_filter_all),
+        DownloadQueueFilter.ACTIVE to stringResource(Res.string.downloads_filter_active),
+        DownloadQueueFilter.PAUSED to stringResource(Res.string.downloads_filter_paused),
+        DownloadQueueFilter.FAILED_OR_CANCELLED to stringResource(Res.string.downloads_filter_failed_cancelled),
+        DownloadQueueFilter.COMPLETED to stringResource(Res.string.downloads_filter_completed),
+    )
+    FlowRow(
+        modifier = modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+    ) {
+        labels.forEach { (filter, label) ->
+            val isSelected = selected == filter
+            val containerColor by animateColorAsState(
+                if (isSelected) colors.primaryContainer else colors.surfaceContainerLow,
+                EviloMotion.componentSpec(),
+                label = "download-filter-bg",
+            )
+            val borderColor by animateColorAsState(
+                if (isSelected) colors.primary else colors.outlineVariant,
+                EviloMotion.componentSpec(),
+                label = "download-filter-border",
+            )
+            val labelColor by animateColorAsState(
+                if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                EviloMotion.componentSpec(),
+                label = "download-filter-fg",
+            )
+            Row(
+                modifier = Modifier
+                    .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+                    .heightIn(min = EviloLayout.MinimumTouchTarget)
+                    .defaultMinSize(minWidth = EviloLayout.MinimumTouchTarget, minHeight = EviloLayout.MinimumTouchTarget)
+                    .clip(CircleShape)
+                    .background(containerColor)
+                    .border(EviloLayout.BorderWidth, borderColor, CircleShape)
+                    .selectable(
+                        selected = isSelected,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = { if (!isSelected) onSelect(filter) },
+                    )
+                    .padding(horizontal = EviloSpacing.Medium),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+            ) {
+                if (isSelected) {
+                    Icon(EviloIcons.Check, contentDescription = null, tint = labelColor, modifier = Modifier.size(16.dp))
+                }
+                Text(
+                    stringResource(Res.string.downloads_filter_count, label, counts[filter] ?: 0),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

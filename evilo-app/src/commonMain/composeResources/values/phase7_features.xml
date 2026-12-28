@@ -164,6 +164,16 @@
     <string name="downloads_failed">Download failed</string>
     <string name="downloads_open_offline">Read offline</string>
     <string name="downloads_enqueued_toast">Added %1$d chapters to download queue.</string>
+    <string name="downloads_filter_all">All</string>
+    <string name="downloads_filter_active">Active</string>
+    <string name="downloads_filter_paused">Paused</string>
+    <string name="downloads_filter_failed_cancelled">Failed &amp; cancelled</string>
+    <string name="downloads_filter_completed">Completed</string>
+    <string name="downloads_filter_count">%1$s (%2$d)</string>
+    <string name="downloads_filter_showing_count">Showing %1$d of %2$d tasks</string>
+    <string name="downloads_filter_empty_title">No matching tasks</string>
+    <string name="downloads_filter_empty_description">No queue tasks match this filter.</string>
+    <string name="downloads_clear_filter">Clear filter</string>
 
     <!-- Novel TTS read-aloud -->
     <string name="tts_read_aloud">Read aloud</string>

@@ -172,7 +172,7 @@ class DownloadsHeaderSceneTest {
             override fun externalStreamUrl(stream: MediaStream) = stream.url
             override suspend fun close() = Unit
         }
-        val scene = ImageComposeScene(width, 1200, coroutineContext = scope.backgroundScope.coroutineContext) {
+        val scene = ImageComposeScene(width, 1500, coroutineContext = scope.backgroundScope.coroutineContext) {
             CompositionLocalProvider(LocalEviloToastState provides toasts,
                 LocalDensity provides Density(1f, fontScale)) {
                 EviloTheme(darkTheme = dark) {
