@@ -144,8 +144,8 @@ class MediaDetailsEmptyActionsSceneTest {
             assertTrue(field.config.getOrNull(SemanticsActions.SetText)?.action
                 ?.invoke(AnnotatedString("zzz")) == true, "Chapter filter must accept input.")
             settle(filterScene)
-            val clear = filterScene.action("Clear search and filters")
-            assertCompact(clear, "Clear search and filters")
+            val clear = filterScene.action("Clear filters")
+            assertCompact(clear, "Clear filters")
             capture(filterScene, "media-details-filter-empty-clear-360")
             clear.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             settle(filterScene)
@@ -154,7 +154,7 @@ class MediaDetailsEmptyActionsSceneTest {
             }, "Clearing the chapter filter must restore the chapter list once.")
             assertTrue(nodes(filterScene).none { node ->
                 node.config.getOrNull(SemanticsActions.OnClick) != null &&
-                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Clear search and filters" } == true
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Clear filters" } == true
             })
         } finally {
             filterScene.close()

@@ -2,23 +2,28 @@ package crow.evilo.feature.reader
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,19 +36,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryWorkKey
+import crow.evilo.ui.EviloButton
+import crow.evilo.ui.EviloButtonSize
+import crow.evilo.ui.EviloButtonTone
 import crow.evilo.ui.EviloEmptyState
+import crow.evilo.ui.EviloIconButton
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
-import crow.evilo.ui.EviloOrderToggle
 import crow.evilo.ui.EviloSearchField
+import crow.evilo.ui.EviloSectionHeader
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloDarkTheme
 import crow.evilo.ui.LocalEviloToastState
@@ -136,6 +147,9 @@ internal fun ReaderChapterPicker(
         }
         list.scrollToItem(targetRow)
     }
+    val currentTitle = state.chapterIndex?.let { projection.entries.getOrNull(it) }
+        ?.displayTitle?.takeIf { it.isNotBlank() }
+    val headerSubtitle = currentTitle?.let { stringResource(Res.string.reader_chapter_now_reading, it) }
     MaterialTheme(motionScheme = EviloMotion.SheetScheme) {
         ModalBottomSheet(onDismissRequest = { if (!selecting) onDismiss() }, sheetState = sheet,
             sheetMaxWidth = EviloLayout.SheetMaxWidth,
@@ -146,45 +160,62 @@ internal fun ReaderChapterPicker(
             tonalElevation = 0.dp,
             properties = eviloSheetProperties(LocalEviloDarkTheme.current)) {
             Column(Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Large),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (groupEntries.size > 1) {
-                        EviloOrderToggle(
-                            reversed = reversed,
+                EviloSectionHeader(
+                    title = stringResource(Res.string.plan_chapter_picker),
+                    count = projection.entries.size.toString(),
+                    subtitle = headerSubtitle,
+                    modifier = Modifier.padding(start = EviloSpacing.Large, end = EviloSpacing.Small,
+                        top = EviloSpacing.ExtraSmall, bottom = EviloSpacing.Small),
+                    trailing = {
+                        EviloButton(
+                            label = stringResource(Res.string.home_cancel),
+                            onClick = onDismiss,
                             enabled = !selecting,
-                            onToggle = { reversed = !reversed },
+                            tone = EviloButtonTone.TEXT,
+                            size = EviloButtonSize.STANDARD,
                         )
-                    } else {
-                        androidx.compose.foundation.layout.Spacer(Modifier.size(1.dp))
-                    }
-                    TextButton(
-                        onClick = onDismiss,
-                        enabled = !selecting,
-                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                    ) { Text(stringResource(Res.string.home_cancel)) }
-                }
+                    },
+                    titleMaxLines = 1,
+                    subtitleMaxLines = 1,
+                )
                 if (groupEntries.size > 1 || filterQuery.isNotEmpty()) {
-                    EviloSearchField(
-                        value = filterQuery,
-                        onValueChange = { filterQuery = it },
-                        hint = stringResource(Res.string.reader_chapter_filter_hint),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Large, vertical = EviloSpacing.Small),
-                        enabled = !selecting,
-                        showHistory = false,
-                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Large, vertical = EviloSpacing.ExtraSmall),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                    ) {
+                        EviloSearchField(
+                            value = filterQuery,
+                            onValueChange = { filterQuery = it },
+                            hint = stringResource(Res.string.reader_chapter_filter_hint),
+                            modifier = Modifier.weight(1f),
+                            enabled = !selecting,
+                            showHistory = false,
+                        )
+                        EviloIconButton(
+                            icon = if (reversed) EviloIcons.Up else EviloIcons.Down,
+                            contentDescription = stringResource(
+                                if (reversed) Res.string.reader_chapter_order_desc else Res.string.reader_chapter_order_asc,
+                            ),
+                            onClick = { reversed = !reversed },
+                            enabled = !selecting && !state.busy,
+                        )
+                    }
                 }
-                ChapterGroupSelector(projection.groups, effectiveGroup, { selectedGroup = it }, enabled = !selecting && !state.busy)
+                ChapterGroupSelector(
+                    projection.groups, effectiveGroup, { selectedGroup = it },
+                    modifier = Modifier.padding(vertical = EviloSpacing.ExtraSmall),
+                    enabled = !selecting && !state.busy,
+                )
                 if (showReadFilter) {
                     ChapterReadFilterSelector(
                         selected = effectiveReadFilter,
                         onSelect = { readFilter = it },
                         enabled = !selecting && !state.busy,
-                        modifier = Modifier.padding(vertical = EviloSpacing.Small),
+                        modifier = Modifier.padding(vertical = EviloSpacing.ExtraSmall),
                     )
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                 if (entries.isEmpty() && filtersActive && groupEntries.isNotEmpty()) {
                     val emptyDescription = when {
                         filterQuery.isNotBlank() && effectiveReadFilter != ChapterReadFilter.ALL ->
@@ -195,38 +226,41 @@ internal fun ReaderChapterPicker(
                             stringResource(Res.string.reader_chapter_filter_empty_unread)
                         else -> stringResource(Res.string.reader_chapter_filter_empty_read)
                     }
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(EviloSpacing.Large),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    EviloEmptyState(
+                        icon = EviloIcons.Search,
+                        title = stringResource(Res.string.reader_chapter_filter_empty),
+                        description = emptyDescription,
+                        modifier = Modifier.padding(horizontal = EviloSpacing.Large),
+                        compact = true,
                     ) {
-                        EviloEmptyState(
-                            icon = EviloIcons.Search,
-                            title = stringResource(Res.string.reader_chapter_filter_empty),
-                            description = emptyDescription,
-                        ) {
-                            MediaDetailActionButton(
-                                label = stringResource(Res.string.home_clear_filters),
-                                icon = EviloIcons.Close,
-                                enabled = !selecting,
-                                onClick = {
-                                    filterQuery = ""
-                                    readFilter = ChapterReadFilter.ALL
-                                },
-                            )
-                        }
+                        MediaDetailActionButton(
+                            label = stringResource(Res.string.reader_chapter_clear_filters),
+                            icon = null,
+                            enabled = !selecting,
+                            onClick = {
+                                filterQuery = ""
+                                readFilter = ChapterReadFilter.ALL
+                            },
+                        )
                     }
                 } else {
-                    LazyColumn(state = list, modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
-                        items(entries, key = { "${it.sourceIndex}:${it.chapter.id}" }) { entry ->
+                    LazyColumn(
+                        state = list,
+                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                        contentPadding = PaddingValues(vertical = EviloSpacing.Small),
+                    ) {
+                        itemsIndexed(entries, key = { _, entry -> "${entry.sourceIndex}:${entry.chapter.id}" }) { rowIndex, entry ->
                             val index = entry.sourceIndex
                             val chapter = entry.chapter
                             val current = index == state.chapterIndex
                             val displayTitle = if (effectiveGroup == null) chapter.title else entry.displayTitle
                             val isRead = readState?.isRead(chapter.id) == true
                             Surface(
-                                color = if (current) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
-                                    else androidx.compose.ui.graphics.Color.Transparent,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget)
+                                color = if (current) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                    else Color.Transparent,
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Small)
+                                    .heightIn(min = 64.dp)
                                     .clickable(
                                         enabled = !state.busy && !selecting,
                                         role = Role.Button,
@@ -244,29 +278,66 @@ internal fun ReaderChapterPicker(
                                             }
                                         }
                                     }
-                                    .semantics { selected = current }) {
-                                Row(Modifier.padding(horizontal = EviloSpacing.Large, vertical = EviloSpacing.Medium), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(displayTitle, style = MaterialTheme.typography.bodyLarge)
-                                        Text(
-                                            if (readState != null) stringResource(
-                                                Res.string.reader_chapter_number_status,
+                                    .semantics { selected = current },
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.Small),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Surface(
+                                        shape = MaterialTheme.shapes.small,
+                                        color = if (current) MaterialTheme.colorScheme.surface
+                                            else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ) {
+                                        Box(
+                                            Modifier.defaultMinSize(minWidth = 32.dp, minHeight = 28.dp)
+                                                .padding(horizontal = EviloSpacing.Small),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
                                                 chapterDisplayNumber(entry),
-                                                stringResource(if (isRead) Res.string.chapter_read_state_read else Res.string.chapter_read_state_unread),
-                                            ) else stringResource(Res.string.reader_chapter_number, chapterDisplayNumber(entry)),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.width(EviloSpacing.Medium))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            displayTitle,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
+                                        Text(
+                                            if (readState != null) {
+                                                stringResource(if (isRead) Res.string.chapter_read_state_read
+                                                    else Res.string.chapter_read_state_unread)
+                                            } else stringResource(Res.string.reader_chapter_number, chapterDisplayNumber(entry)),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (isRead) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        if (current) {
+                                            Text(
+                                                stringResource(Res.string.reader_current_chapter),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
                                     }
                                     if (chapter.id in downloadedChapterIds) {
                                         Icon(
                                             EviloIcons.Download,
                                             stringResource(Res.string.downloads_downloaded_chapter),
                                             tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(end = EviloSpacing.Small),
+                                            modifier = Modifier.padding(end = EviloSpacing.ExtraSmall)
+                                                .size(EviloLayout.InlineIconSize),
                                         )
                                     }
-                                    if (current) Icon(EviloIcons.Check, stringResource(Res.string.reader_current_chapter))
                                     if (readState != null) {
                                         ChapterReadToggle(
                                             read = isRead,
@@ -277,6 +348,12 @@ internal fun ReaderChapterPicker(
                                         )
                                     }
                                 }
+                            }
+                            if (rowIndex < entries.lastIndex) {
+                                HorizontalDivider(
+                                    Modifier.padding(horizontal = EviloSpacing.Large),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                )
                             }
                         }
                     }

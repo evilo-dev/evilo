@@ -86,11 +86,10 @@ class ChapterOrderToggleSceneTest {
                 "Read-status filter must stay hidden without a validated work and library.")
             val toggle = button(scene, "Oldest first")
             val cancel = button(scene, "Cancel")
-            assertTrue(toggle.boundsInRoot.height >= 39f && toggle.boundsInRoot.height <= 41f)
+            assertTrue(toggle.boundsInRoot.width >= 47.5f && toggle.boundsInRoot.height >= 47.5f,
+                "The compact sort action keeps a 48dp touch target: ${toggle.boundsInRoot}")
             assertTrue(cancel.boundsInRoot.height >= 47.5f, "Cancel needs a 48dp touch target: ${cancel.boundsInRoot}")
             assertTrue(cancel.boundsInRoot.left >= -0.5f && cancel.boundsInRoot.right <= 360.5f)
-            assertTrue(kotlin.math.abs(toggle.boundsInRoot.center.y - cancel.boundsInRoot.center.y) <= 1.5f,
-                "Order toggle and Cancel must stay vertically centered in the header row.")
             assertTrue(hasText(scene, "First") && hasText(scene, "Third"))
             assertTrue(textTop(scene, "First") < textTop(scene, "Third"))
             val firstRow = nodes(scene).first { node ->
@@ -140,7 +139,7 @@ class ChapterOrderToggleSceneTest {
                 ?.invoke(androidx.compose.ui.text.AnnotatedString("no-such-chapter")) == true)
             settle(scene)
             assertTrue(hasText(scene, "No matching chapters"))
-            val clear = button(scene, "Clear search and filters")
+            val clear = button(scene, "Clear filters")
             assertTrue(clear.boundsInRoot.height >= 39.5f,
                 "Chapter filter clear must share the compact 40dp action height: ${clear.boundsInRoot}")
             assertTrue(clear.boundsInRoot.left >= -0.5f && clear.boundsInRoot.right <= 360.5f,
@@ -501,8 +500,10 @@ class ChapterOrderToggleSceneTest {
     }
 
     private fun buttonOrNull(scene: ImageComposeScene, label: String): SemanticsNode? = nodes(scene).firstOrNull { node ->
-        node.config.getOrNull(SemanticsActions.OnClick) != null &&
-            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains(label) } == true
+        node.config.getOrNull(SemanticsActions.OnClick) != null && (
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains(label) } == true ||
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.contains(label) } == true
+            )
     }
 
     private fun button(scene: ImageComposeScene, label: String): SemanticsNode =

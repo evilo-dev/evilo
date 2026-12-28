@@ -59,7 +59,7 @@
     <string name="reader_current_chapter">Current chapter</string>
     <string name="reader_last_page">Last page of chapter</string>
     <string name="reader_resume_action">Resume reading</string>
-    <string name="reader_chapter_filter_hint">Search chapters or number</string>
+    <string name="reader_chapter_filter_hint">Search chapters</string>
     <string name="reader_chapter_order_asc">Oldest first</string>
     <string name="reader_chapter_order_desc">Newest first</string>
     <string name="reader_chapter_filter_empty">No matching chapters</string>
@@ -68,6 +68,8 @@
     <string name="reader_chapter_filter_empty_unread">No unread chapters.</string>
     <string name="reader_chapter_filter_empty_read">No read chapters.</string>
     <string name="reader_chapter_filter_empty_combined">No chapters match the search and read status.</string>
+    <string name="reader_chapter_clear_filters">Clear filters</string>
+    <string name="reader_chapter_now_reading">Now reading: %1$s</string>
     <string name="novel_search_open">Search in chapter</string>
     <string name="novel_search_hint">Search this chapter</string>
     <string name="novel_search_close">Close search</string>

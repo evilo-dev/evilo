@@ -228,13 +228,13 @@
 
 /* Filter Chips */
 .ev-filter-chip {
-  min-height: 36px;
-  padding: 0 14px;
+  min-height: 48px;
+  padding: 0 12px;
   border-radius: var(--ev-r-pill);
   border: 1px solid var(--ev-outline-variant);
-  background: var(--ev-surface);
+  background: var(--ev-surface-container-low);
   color: var(--ev-on-surface-variant);
-  font-size: 13px;
+  font-size: 12px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -247,9 +247,9 @@
 
 .ev-filter-chip:active { transform: scale(0.96); }
 .ev-filter-chip.is-active {
-  background: var(--ev-secondary-container);
-  color: var(--ev-on-secondary-container);
-  border-color: transparent;
+  background: var(--ev-primary-container);
+  color: var(--ev-on-primary-container);
+  border-color: var(--ev-primary);
 }
 
 .ev-chip-check {

@@ -59,7 +59,7 @@
     <string name="reader_current_chapter">当前章节</string>
     <string name="reader_last_page">本章末页</string>
     <string name="reader_resume_action">继续阅读</string>
-    <string name="reader_chapter_filter_hint">搜索章节标题或序号</string>
+    <string name="reader_chapter_filter_hint">搜索章节</string>
     <string name="reader_chapter_order_asc">正序</string>
     <string name="reader_chapter_order_desc">倒序</string>
     <string name="reader_chapter_filter_empty">没有匹配的章节</string>
@@ -68,6 +68,8 @@
     <string name="reader_chapter_filter_empty_unread">没有未读章节。</string>
     <string name="reader_chapter_filter_empty_read">没有已读章节。</string>
     <string name="reader_chapter_filter_empty_combined">没有同时符合搜索和阅读状态的章节。</string>
+    <string name="reader_chapter_clear_filters">清除筛选</string>
+    <string name="reader_chapter_now_reading">正在阅读：%1$s</string>
     <string name="novel_search_open">在本章中搜索</string>
     <string name="novel_search_hint">搜索本章内容</string>
     <string name="novel_search_close">关闭搜索</string>

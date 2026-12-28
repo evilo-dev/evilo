@@ -291,7 +291,7 @@ spacing scales.
 | Elevation | Flat cards at 0; app bars at 3; floating controls at 6 |
 | Icons | 24 viewport/action size, 18 inline size; restored 2.2-unit rounded outlines, no oversized filled silhouettes; settings uses the Wasmline/Lucide rounded gear at 2.1 units; selector has no secondary chevron |
 | Plugin avatar | 48 with medium rounded shape |
-| Plugin row action | One 48-touch-target Info action in a 16-radius container; no separate trailing chevron |
+| Plugin row action | One 48-touch-target Info action in an 18-radius container; no separate trailing chevron |
 | Minimum touch target | 48; use Material controls and adequately padded rows |
 
 `EviloIcons` owns all app glyphs, including carousel arrows, fullscreen, chapter
@@ -451,12 +451,16 @@ instead of raw ISO date headings. Clearing History removes that type's history a
 legacy film/TV history shows readable position/duration or Watched captions reported by the inline player, never raw source chapter IDs. Opening a link
 in an external player leaves the saved progress unchanged. Manga and novel Favorites switch between Bookshelf (favorite works)
 and Chapters (independent chapter bookmarks). Work details has a separate bookmark button beside each supported chapter. Video Favorites lists works only.
-Details uses compact 40dp (`EviloLayout.CompactActionHeight`, synced with design-h5
-`--ev-compact-action-h` / `.ev-btn-compact`) icon-and-text action pills: resume is primary, while
-favorite/category, plugin actions, download-all, multi-select entry,
-download-selected, done, saved-chapter retry, chapter-filter clear, empty
-chapter-list reload, chapter-list failure retry, and resumed-position failure retry
-share the same outlined height and optional-icon geometry so the details action rows read as one consistent surface. Library backups include appearance settings (theme mode, preset/custom colors, motion settings) and catalog display settings (global and source-scoped layout/card choices). Merges apply incoming settings and keep unrelated local source overrides; replacement restores the backup's settings exactly. Backups missing those fields leave current appearance and catalog display settings unchanged, and the Settings Data page descriptions and replacement confirmation name the included scope. The Downloads page keeps its 48dp Cancel all (Close) and Clear finished (Delete) queue actions with matching icon spacing. Task cards place Pause or Resume and Cancel actions on a right-aligned row below the title with 48dp touch targets; paused cards keep determinate page progress and show a Paused page-count caption without counting as finished or automatically restarting after the app reloads. A direct
+Details keeps one clear action hierarchy: Resume/Replay is the sole filled primary
+action, favorite/category and batch-download actions use tonal or outlined shared
+`EviloButton` pills, and plugin actions, multi-select entry/confirmation, retries,
+filter clearing, and empty-list reload retain compact 40dp icon-and-text pills
+(`EviloLayout.CompactActionHeight`, synced with design-h5 `--ev-compact-action-h`
+/ `.ev-btn-compact`). Work metadata uses neutral badges; a Chapters/Episodes
+section header carries the count. Group tabs, the read-status filter, search, and
+chapter batch actions share one rounded control surface with flat search styling.
+Chapter rows are lighter rounded surfaces with neutral ordinal badges, 48dp
+download/bookmark/read actions, and compact 8dp vertical padding. Library backups include appearance settings (theme mode, preset/custom colors, motion settings) and catalog display settings (global and source-scoped layout/card choices). Merges apply incoming settings and keep unrelated local source overrides; replacement restores the backup's settings exactly. Backups missing those fields leave current appearance and catalog display settings unchanged, and the Settings Data page descriptions and replacement confirmation name the included scope. The Downloads page keeps its 48dp Cancel all (Close) and Clear finished (Delete) queue actions with matching icon spacing. Task cards place Pause or Resume and Cancel actions on a right-aligned row below the title with 48dp touch targets; paused cards keep determinate page progress and show a Paused page-count caption without counting as finished or automatically restarting after the app reloads. A direct
 Resume or chapter launch returns to the originating list; opening a reader from
 details returns to details first. Library search fields filter the complete persisted
 store (title, author and chapter terms) and show the exact matching total instead of
@@ -551,8 +555,8 @@ that fit without overflow stay non-clickable.
   read/unread, per-work clear) and travels in backups. Work-details chapter rows show a 48dp
   read toggle beside download and bookmark actions using `EviloIcons.Circle` (unread) and
   `EviloIcons.CheckCircle` (read); read rows also show a visible Read caption under the title.
-  The chapter picker appends Unread/Read to its chapter-number subtitle and shows the same
-  toggle. Toggles expose the Mark ... as read/unread action label and Read/Unread
+  The chapter picker shows a leading ordinal badge, the chapter title, a visible
+  Read/Unread status line, and a separate Current chapter caption on the active row. Toggles expose the Mark ... as read/unread action label and Read/Unread
   state description, update optimistically, and roll back with an error toast when storage
   fails; toggling or selecting a chapter never marks another chapter. Reaching the last page
   (or a video end) records only the displayed work and chapter. `Circle` and `CheckCircle`
@@ -561,9 +565,9 @@ that fit without overflow stay non-clickable.
   with the selected group, chapter search, and order. Detail ordinals stay tied to their
   original group positions before filtering; optimistic toggles and failed-write rollbacks
   update or restore filtered rows immediately. Each option is a wrapping 48dp single-choice
-  pill with selection semantics and a visible Check on the selected choice, not color alone.
-  When a query or read filter leaves no rows in a non-empty group, both surfaces show the
-  empty state and compact Clear search and filters pill; clearing resets the query and read
+  chip with selection semantics and a visible Check on the selected choice, not color alone.
+  When a query or read filter leaves no rows in a non-empty group, both surfaces show a
+  compact empty state and a compact Clear filters pill; clearing resets the query and read
   filter while keeping the selected group and order.
 - Image reading composes visible pages and optional Off/2/4 bounded lookahead; one
   speculative transfer is separated from foreground demand. Decode dimensions remain
@@ -580,12 +584,17 @@ that fit without overflow stay non-clickable.
   Source identities survive wide paged spreads, including first-page-alone/odd pages;
   RTL reverses presentation once.
   Chapter picker and boundary labels are explicit, and failed chapter switches keep
-  the currently displayed content until a replacement succeeds. Chapter order toggles in the
-  picker header and detail chapter actions share the compact 40dp outlined `EviloOrderToggle`
-  with a rotating chevron so they align with adjacent Cancel/Download actions. Empty chapter-filter
-  clear actions in the picker and details use matching compact 40dp pills. Chapter group
-  pills scroll horizontally and keep a 48dp touch height with centered single-line labels. Detail chapter lists omit a
-  duplicate Chapters heading and use transparent scroll-edge fades. Provider-declared groups
+  the currently displayed content until a replacement succeeds. The picker sheet uses a
+  section header with Chapters, count, one-line Now reading context, and a 48dp text
+  Cancel action; its search row pairs the flat search field with a 48dp icon-only sort
+  action (`Oldest first`/`Newest first` content descriptions). Details keeps the labeled
+  compact 40dp outlined `EviloOrderToggle` with a rotating chevron. Group choices are
+  horizontal rounded 14dp chips with a selected Check and 48dp touch height; read-status
+  and empty-filter clearing use the compact 40dp pill. Picker rows sit on flat divided
+  surfaces with ordinal badges, two-line titles, status/current captions, and a trailing
+  read toggle; the compact empty state keeps its clear action on one line. Detail chapter
+  lists use the Chapters/Episodes section header instead of a duplicate metadata capsule
+  and transparent scroll-edge fades. Provider-declared groups
   are projected from portable or unambiguous namespaced chapter extensions, without inferring
   editions from titles. Previous/next and chapter-position labels stay inside the current group;
   exact picker/resume indices still address the original source list. Legacy chapters without

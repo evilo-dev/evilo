@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -27,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.chapter_read_state_read
 import crow.evilo.app.resources.chapter_read_state_unread
@@ -64,7 +64,7 @@ internal fun ChapterReadFilterSelector(
         labels.forEach { (filter, label) ->
             val isSelected = selected == filter
             val containerColor by animateColorAsState(
-                if (isSelected) colors.primaryContainer else colors.surfaceContainerHigh,
+                if (isSelected) colors.primaryContainer else colors.surfaceContainerLow,
                 EviloMotion.componentSpec(),
                 label = "chapter-read-filter-bg",
             )
@@ -104,10 +104,8 @@ internal fun ChapterReadFilterSelector(
                         EviloIcons.Check,
                         contentDescription = null,
                         tint = labelColor,
-                        modifier = Modifier.size(EviloLayout.InlineIconSize),
+                        modifier = Modifier.size(16.dp),
                     )
-                } else {
-                    Spacer(Modifier.size(EviloLayout.InlineIconSize))
                 }
                 Text(
                     label,

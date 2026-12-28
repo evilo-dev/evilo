@@ -206,9 +206,12 @@ class ChapterReadUiSceneTest {
         }
         try {
             settle(scene)
-            assertTrue(hasText(scene, "Chapter 1 · Unread"))
-            assertTrue(hasText(scene, "Chapter 2 · Read"))
-            assertTrue(hasText(scene, "Chapter 3 · Unread"))
+            assertTrue(hasText(scene, "Chapters"))
+            assertTrue(hasText(scene, "Now reading: First"))
+            assertTrue(hasText(scene, "Current chapter"))
+            assertTrue(pickerRowHasText(scene, "First", "Unread"))
+            assertTrue(pickerRowHasText(scene, "Second", "Read"))
+            assertTrue(pickerRowHasText(scene, "Third", "Unread"))
             val first = toggle(scene, "Mark First as read")
             val second = toggle(scene, "Mark Second as unread")
             val third = toggle(scene, "Mark Third as read")
@@ -224,8 +227,8 @@ class ChapterReadUiSceneTest {
             assertEquals(setOf("ch-1", "ch-2"), library.chapterReads(workKey).first())
             assertTrue(selected.isEmpty(), "Toggling read state must not select or dismiss the chapter sheet.")
             assertEquals(0, dismissed)
-            assertTrue(hasText(scene, "Chapter 1 · Read"))
-            assertFalse(hasText(scene, "Chapter 1 · Unread"))
+            assertTrue(pickerRowHasText(scene, "First", "Read"))
+            assertFalse(pickerRowHasText(scene, "First", "Unread"))
             assertEquals("Mark First as unread",
                 toggle(scene, "Mark First as unread").config.getOrNull(SemanticsProperties.ContentDescription)?.single())
 
@@ -281,7 +284,7 @@ class ChapterReadUiSceneTest {
             assertFalse(delegate.chapterRead(workKey, "ch-1").first())
             val reverted = toggle(scene, "Mark First as read")
             assertEquals(ToggleableState.Off, reverted.config.getOrNull(SemanticsProperties.ToggleableState))
-            assertTrue(hasText(scene, "Chapter 1 · Unread"))
+            assertTrue(pickerRowHasText(scene, "First", "Unread"))
             assertNull(reverted.config.getOrNull(SemanticsProperties.Disabled))
             val toast = assertNotNull(toasts.current)
             assertTrue(toast.error)
@@ -291,7 +294,7 @@ class ChapterReadUiSceneTest {
             tap(scene, reverted.boundsInRoot.center)
             settle(scene)
             assertTrue(delegate.chapterRead(workKey, "ch-1").first())
-            assertTrue(hasText(scene, "Chapter 1 · Read"))
+            assertTrue(pickerRowHasText(scene, "First", "Read"))
         } finally {
             scene.close()
         }
@@ -349,6 +352,7 @@ class ChapterReadUiSceneTest {
         val fixture = DetailsFixture(this, library, workId = "details-filter", customChapters = chapters, height = 1400)
         try {
             settle(fixture.scene)
+            assertTrue(hasText(fixture.scene, "Chapters"))
             assertReadFilterOptions(fixture.scene, selectedLabel = "All")
             assertEquals("Vol 1 · 9", tab(fixture.scene, "Vol 1 · 9").textLabel())
             assertEquals("Vol 2 · 2", tab(fixture.scene, "Vol 2 · 2").textLabel())
@@ -394,7 +398,7 @@ class ChapterReadUiSceneTest {
             assertTrue(hasText(fixture.scene, "No chapters match the search and read status."))
             capture(fixture.scene, "media-details-read-filter-empty-360")
 
-            tap(fixture.scene, actionNode(fixture.scene, "Clear search and filters").boundsInRoot.center)
+            tap(fixture.scene, actionNode(fixture.scene, "Clear filters").boundsInRoot.center)
             settle(fixture.scene)
             assertTrue(filterOption(fixture.scene, "All").isSelected())
             assertEquals("", searchFieldText(fixture.scene))
@@ -480,7 +484,7 @@ class ChapterReadUiSceneTest {
             assertTrue(hasText(scene, "No matching chapters"))
             assertTrue(hasText(scene, "No unread chapters."))
             capture(scene, "chapter-picker-read-filter-empty-360")
-            tap(scene, actionNode(scene, "Clear search and filters").boundsInRoot.center)
+            tap(scene, actionNode(scene, "Clear filters").boundsInRoot.center)
             settle(scene)
             assertTrue(hasText(scene, "Fifth") && hasText(scene, "Sixth"))
             assertTrue(filterOption(scene, "All").isSelected())
@@ -500,7 +504,7 @@ class ChapterReadUiSceneTest {
             settle(scene)
             assertTrue(hasText(scene, "No matching chapters"))
             assertTrue(hasText(scene, "No chapters match the search and read status."))
-            tap(scene, actionNode(scene, "Clear search and filters").boundsInRoot.center)
+            tap(scene, actionNode(scene, "Clear filters").boundsInRoot.center)
             settle(scene)
             assertTrue(filterOption(scene, "All").isSelected())
             assertEquals("", searchFieldText(scene))
@@ -721,8 +725,10 @@ class ChapterReadUiSceneTest {
 
     private fun actionNodeOrNull(scene: ImageComposeScene, label: String): SemanticsNode? =
         nodes(scene).firstOrNull { node ->
-            node.config.getOrNull(SemanticsActions.OnClick) != null &&
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains(label) } == true
+            node.config.getOrNull(SemanticsActions.OnClick) != null && (
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains(label) } == true ||
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.contains(label) } == true
+                )
         }
 
     private fun actionNode(scene: ImageComposeScene, label: String): SemanticsNode =
@@ -753,6 +759,9 @@ class ChapterReadUiSceneTest {
             node.config.getOrNull(SemanticsActions.OnClick)?.label == "Open chapter" &&
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == title } == true
         }
+
+    private fun pickerRowHasText(scene: ImageComposeScene, title: String, text: String): Boolean =
+        pickerRow(scene, title).config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
 
     private fun textTop(scene: ImageComposeScene, text: String): Float =
         nodes(scene).first { node ->

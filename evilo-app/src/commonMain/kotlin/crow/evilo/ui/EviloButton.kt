@@ -38,6 +38,7 @@ internal fun EviloButton(
     enabled: Boolean = true,
     tone: EviloButtonTone = EviloButtonTone.OUTLINED,
     size: EviloButtonSize = EviloButtonSize.STANDARD,
+    iconRotationDegrees: Float = 0f,
 ) {
     val colors = MaterialTheme.colorScheme
     val dark = LocalEviloDarkTheme.current
@@ -88,7 +89,13 @@ internal fun EviloButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(EviloLayout.InlineIconSize))
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(EviloLayout.InlineIconSize)
+                        .graphicsLayer { rotationZ = iconRotationDegrees },
+                )
                 Spacer(Modifier.width(gap))
             }
             Text(label, style = labelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)

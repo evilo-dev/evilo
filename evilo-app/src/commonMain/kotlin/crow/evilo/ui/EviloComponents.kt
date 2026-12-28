@@ -531,18 +531,21 @@ internal fun EviloSectionHeader(
     subtitle: String? = null,
     count: String? = null,
     trailing: (@Composable () -> Unit)? = null,
+    titleMaxLines: Int = Int.MAX_VALUE,
+    subtitleMaxLines: Int = Int.MAX_VALUE,
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                 EviloAnimatedText(title, Modifier.weight(1f, fill = false).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium)
+                    style = MaterialTheme.typography.titleMedium, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis)
                 if (count != null) EviloCountBadge(count)
             }
             subtitle?.let {
                 EviloAnimatedText(it, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = subtitleMaxLines, overflow = TextOverflow.Ellipsis)
             }
         }
         trailing?.invoke()
@@ -555,19 +558,26 @@ internal fun EviloEmptyState(
     title: String,
     description: String,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     action: @Composable () -> Unit = {},
 ) {
-    Box(modifier.fillMaxWidth().padding(EviloSpacing.ExtraLarge), contentAlignment = Alignment.Center) {
+    val outerPadding = if (compact) EviloSpacing.Medium else EviloSpacing.ExtraLarge
+    val contentGap = if (compact) EviloSpacing.Medium else EviloSpacing.Large
+    val iconShape = if (compact) MaterialTheme.shapes.medium else MaterialTheme.shapes.extraLarge
+    val iconPadding = if (compact) EviloSpacing.Small else EviloSpacing.Large
+    val titleStyle = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge
+    val descriptionStyle = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
+    Box(modifier.fillMaxWidth().padding(outerPadding), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = EviloLayout.PageStateMaxWidth).fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer) {
-                Icon(icon, null, Modifier.padding(EviloSpacing.Large).size(EviloLayout.IconSize),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(contentGap)) {
+            Surface(shape = iconShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                Icon(icon, null, Modifier.padding(iconPadding).size(EviloLayout.IconSize),
                     tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                EviloAnimatedText(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-                EviloAnimatedText(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center)
+                EviloAnimatedText(title, style = titleStyle, textAlign = TextAlign.Center)
+                EviloAnimatedText(description, style = descriptionStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             }
             action()
         }
