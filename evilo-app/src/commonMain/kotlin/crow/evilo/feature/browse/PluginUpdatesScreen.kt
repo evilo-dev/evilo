@@ -161,7 +161,11 @@ internal fun PluginUpdatesScreen(
                                         onClick = { store.updateAllApproved() },
                                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                                     ) {
-                                        Text(stringResource(Res.string.plugin_updates_update_all, readyCount))
+                                        Icon(EviloIcons.Download, null, Modifier.size(EviloLayout.InlineIconSize))
+                                        Text(
+                                            stringResource(Res.string.plugin_updates_update_all, readyCount),
+                                            Modifier.padding(start = EviloSpacing.Small),
+                                        )
                                     }
                                 }
                             }
@@ -424,7 +428,8 @@ internal fun PluginUpdateCard(
                         onClick = onManage,
                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                     ) {
-                        Text(stringResource(Res.string.more_installed))
+                        Icon(EviloIcons.Info, null, Modifier.size(EviloLayout.InlineIconSize))
+                        Text(stringResource(Res.string.more_installed), Modifier.padding(start = EviloSpacing.Small))
                     }
                 } else {
                     Button(
@@ -432,7 +437,11 @@ internal fun PluginUpdateCard(
                         onClick = onReviewUpdate,
                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                     ) {
-                        Text(stringResource(Res.string.plugin_updates_update_one))
+                        Icon(EviloIcons.Download, null, Modifier.size(EviloLayout.InlineIconSize))
+                        Text(
+                            stringResource(Res.string.plugin_updates_update_one),
+                            Modifier.padding(start = EviloSpacing.Small),
+                        )
                     }
                 }
             }

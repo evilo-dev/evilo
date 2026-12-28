@@ -718,7 +718,7 @@ that fit without overflow stay non-clickable.
   The action surface paints through the bottom system inset. Actions use equal
   widths and heights in a row, or full widths in a column on narrow windows and
   at larger font scales. Copy source URL uses a full-width outlined 48dp pill with
-  the Link icon, and Copy ID is a 48dp text action with a Copy icon. Plugin update cards keep their Manage and Update actions at 48dp, the
+  the Link icon, and Copy ID is a 48dp text action with a Copy icon. Plugin update cards keep their Manage (Info icon) and Update (Download icon) actions at 48dp, the
 updates page keeps Update selected and empty-state Check updates at the same touch height,
 and the Installed Plugins updates banner entry is also 48dp.
 - Compact `PluginRow` uses a 48 avatar, name, up to three compact labels, and one
