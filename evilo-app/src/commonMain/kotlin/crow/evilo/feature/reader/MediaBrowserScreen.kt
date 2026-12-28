@@ -63,6 +63,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import crow.evilo.app.EviloImages
 import crow.evilo.app.LocalAppDiagnostics
 import crow.evilo.app.PluginLoadTiming
@@ -773,7 +774,10 @@ internal fun SavedWorkUnavailable(work: MediaLibraryWorkSnapshot, issue: Library
                 onClick = onRetry,
                 enabled = active,
                 modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-            ) { Text(stringResource(Res.string.source_retry)) }
+            ) {
+                Icon(EviloIcons.Refresh, null, Modifier.size(18.dp))
+                Text(stringResource(Res.string.source_retry), Modifier.padding(start = 6.dp))
+            }
             libraryRecoveryLabel(issue)?.let { label ->
                 TextButton(
                     onClick = { onRecovery(issue) },

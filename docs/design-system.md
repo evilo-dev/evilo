@@ -974,7 +974,8 @@ and the Installed Plugins updates banner entry is also 48dp.
   Toolbar and system Back share a 100ms duplicate-click window per navigation key;
   a new route is available immediately, and completion or cancellation releases the
   old token. A rejected return cannot leave the route permanently locked.
-  When returning requires a fresh saved-work session, resolve it after the return
+  When returning requires a fresh saved-work session, saved-work recovery Retry uses
+  a 48dp outlined pill with a Refresh icon, and resolve it after the return
   action is accepted. Reader and details own nested media returns; direct saved
   launches, catalog, disconnected Back and browser Close use the home transition.
   The parent disables its own platform callback while the browser registers the
