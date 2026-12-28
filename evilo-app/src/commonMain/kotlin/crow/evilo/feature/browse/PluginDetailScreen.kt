@@ -142,7 +142,10 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
                         if (iconFailure != null) TextButton(
                             onClick = { showIconError = true },
                             modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                        ) { Text(stringResource(Res.string.image_icon_details)) }
+                        ) {
+                            Icon(EviloIcons.Image, null, Modifier.size(EviloLayout.InlineIconSize))
+                            Text(stringResource(Res.string.image_icon_details), Modifier.padding(start = EviloSpacing.Small))
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                             PluginRegionBadge(plugin.overseas)
                             if (plugin.nsfw || state.catalog.isPluginNsfw(plugin.id)) PluginBadge(stringResource(Res.string.plugin_nsfw), warning = true)
