@@ -477,6 +477,9 @@ that fit without overflow stay non-clickable.
 - Continuous reading uses lazy vertical/horizontal lists; paged reading uses vertical
   or horizontal pagers with no extra beyond-viewport pages. RTL changes movement,
   not source page order. Text, external streams, and images retain their source order.
+  On Android immersive pages, content extends under the top display cutout while
+  horizontal cutout insets remain protected; toolbars, page indicators, floating
+  controls, and the first-use guide keep cutout-safe insets and do not cover notches.
 - Reader starts in full-screen immersive mode: each chapter enters with controls
   and system bars hidden. Tap content to toggle toolbar and chapter/page controls.
   Keyboard arrows and

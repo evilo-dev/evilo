@@ -117,6 +117,16 @@ import org.koin.compose.koinInject
 private enum class ReaderTtsState { OFF, SPEAKING, PAUSED }
 private data class ReaderTtsKey(val chapterId: String, val pageIndex: Int, val ratePercent: Int)
 
+/**
+ * Immersive reading content stays full-bleed under the top cutout while side cutouts
+ * remain protected in landscape. Non-immersive platforms keep the full safe drawing area.
+ */
+internal fun readerContentViewportInsets(
+    displayCutout: WindowInsets,
+    safeDrawing: WindowInsets,
+    immersive: Boolean,
+): WindowInsets = if (immersive) displayCutout.only(WindowInsetsSides.Horizontal) else safeDrawing
+
 private data class ReaderLibraryResume(val position: MediaLibraryPosition? = null, val failed: Boolean = false)
 private data class ReaderMangaViewport(val imageIndex: Int, val offset: Int)
 private data class ReaderContinuousAnchor(val unit: Int, val offset: Int, val horizontal: Boolean)
@@ -261,6 +271,11 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             toasts.show(platformFailure, error = true)
         }
         val viewportInsets = if (systemBars.immersive) WindowInsets.displayCutout else WindowInsets.safeDrawing
+        val contentInsets = readerContentViewportInsets(
+            displayCutout = WindowInsets.displayCutout,
+            safeDrawing = WindowInsets.safeDrawing,
+            immersive = systemBars.immersive,
+        )
         val controlsInsets = readerControlsWindowInsets()
         val guideSaveFailure = stringResource(Res.string.reader_guide_save_failed)
         val guideEligible = active && guideEnabled && !imeVisible && !chapterPicker && chapterContent != null &&
@@ -569,8 +584,9 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             // Reader direction is explicit and must not be reversed a second time by UI language.
             val entrance = mediaContentEntrance(state.content != null)
             // Content keeps the same bounds when Android bars appear, including transient swipes.
+            // Immersive content reaches the top cutout edge; controls and overlays stay safe.
             BoxWithConstraints(Modifier.width(readerWidth).fillMaxSize()
-                .windowInsetsPadding(viewportInsets)
+                .windowInsetsPadding(contentInsets)
                 .then(if (state.content != null) entrance else Modifier)) {
             val viewportWidth = maxWidth
             val viewportHeight = maxHeight
@@ -688,7 +704,8 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                         items(unitCount, key = { it }, contentType = { readerUnitPosition(state, it)?.kind }) { content(it, viewportWidth) }
                     }
                 }
-                ReaderGuideOverlay(settings, guide.visible && guideEligible, Modifier.matchParentSize(),
+                ReaderGuideOverlay(settings, guide.visible && guideEligible,
+                    Modifier.matchParentSize().windowInsetsPadding(WindowInsets.displayCutout),
                     pageNavigationAvailable = zoomedPages.isEmpty())
             }
             }
