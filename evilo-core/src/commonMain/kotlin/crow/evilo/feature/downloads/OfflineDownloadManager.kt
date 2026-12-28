@@ -256,7 +256,7 @@ class OfflineDownloadManager(
                 id in pending -> {
                     val removed = pending.remove(id)!!
                     leaseToClose = releaseLeaseLocked(removed.lease)
-                    pausedProgress[id] = PausedProgress()
+                    pausedProgress[id] = removed.resume ?: PausedProgress()
                     updateTask(id) { it.copy(status = OfflineDownloadStatus.PAUSED, error = null, canRetry = false) }
                     accepted = true
                 }
@@ -290,6 +290,75 @@ class OfflineDownloadManager(
         } catch (_: Exception) {
         }
         return true
+    }
+
+    /**
+     * Pauses every queued and downloading task under one queue lock so the worker cannot start
+     * another task in between, then persists the stopped progress for later resumption.
+     */
+    suspend fun pauseAll(): Int {
+        val pausedIds = mutableListOf<String>()
+        val leasesToClose = mutableListOf<MediaSourceSession>()
+        var cancelledActiveId: String? = null
+        var cancelledActiveJob: Job? = null
+        queueLock.withLock {
+            if (closed || !lifetime.isActive) return@withLock
+            val active = mutableState.value.tasks.filter { it.isActive }
+            if (active.isEmpty()) return@withLock
+            for (id in active.mapTo(mutableSetOf()) { it.taskId }) {
+                val removed = pending.remove(id)
+                if (removed != null) {
+                    releaseLeaseLocked(removed.lease)?.let { leasesToClose += it }
+                    pausedProgress[id] = removed.resume ?: PausedProgress()
+                    updateTask(id) { it.copy(status = OfflineDownloadStatus.PAUSED, error = null, canRetry = false) }
+                    pausedIds += id
+                } else if (id == activeTaskId) {
+                    cancelledActiveId = id
+                    cancelledActiveJob = activeJob
+                    activeTaskId = null
+                    activeJob = null
+                    pauseRequested.add(id)
+                    if (id !in pausedProgress) pausedProgress[id] = PausedProgress()
+                    updateTask(id) { it.copy(status = OfflineDownloadStatus.PAUSED, error = null, canRetry = false) }
+                    pausedIds += id
+                }
+            }
+        }
+        if (pausedIds.isEmpty()) return 0
+        if (leasesToClose.isNotEmpty()) closeLeasesAsync(leasesToClose)
+        val activeId = cancelledActiveId
+        val activeJob = cancelledActiveJob
+        if (activeId != null && activeJob != null) {
+            activeJob.cancel()
+            activeJob.join()
+            queueLock.withLock { pauseRequested.remove(activeId) }
+        }
+        val records = queueLock.withLock {
+            pausedIds.mapNotNull { id ->
+                val task = mutableState.value.tasks.firstOrNull {
+                    it.taskId == id && it.status == OfflineDownloadStatus.PAUSED
+                }
+                val spec = retryable[id]
+                if (task != null && spec != null) OfflinePausedDownload(
+                    workKey = spec.workKey,
+                    pluginName = spec.pluginName,
+                    item = spec.item,
+                    chapter = spec.chapter,
+                    chapterIndex = spec.chapterIndex,
+                    completedPages = task.completedPages,
+                    totalPages = task.totalPages,
+                ) else null
+            }
+        }
+        for (record in records) {
+            try {
+                store.savePausedDownload(record)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+            }
+        }
+        return pausedIds.size
     }
 
     suspend fun resume(workKey: MediaLibraryWorkKey, chapterId: String): Boolean {
@@ -326,6 +395,24 @@ class OfflineDownloadManager(
         } catch (_: Exception) {
         }
         return true
+    }
+
+    /**
+     * Resumes paused tasks in their current queue order. Restored tasks without a live session
+     * stay paused and are reported by the returned count being smaller than the paused snapshot.
+     */
+    suspend fun resumeAll(): Int {
+        val paused = queueLock.withLock {
+            if (closed || !lifetime.isActive) emptyList()
+            else mutableState.value.tasks
+                .filter { it.status == OfflineDownloadStatus.PAUSED }
+                .map { it.workKey to it.chapterId }
+        }
+        var resumed = 0
+        for ((workKey, chapterId) in paused) {
+            if (resume(workKey, chapterId)) resumed++
+        }
+        return resumed
     }
 
     suspend fun cancel(workKey: MediaLibraryWorkKey, chapterId: String) {

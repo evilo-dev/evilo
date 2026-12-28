@@ -133,7 +133,10 @@
     <string name="downloads_cancel_all">Cancel all</string>
     <string name="downloads_cancelled">Cancelled</string>
     <string name="downloads_pause">Pause</string>
+    <string name="downloads_pause_all">Pause all</string>
     <string name="downloads_resume">Resume</string>
+    <string name="downloads_resume_all">Resume all</string>
+    <string name="downloads_resume_unavailable">Some paused downloads need their title reopened before resuming.</string>
     <string name="downloads_paused">Paused</string>
     <string name="downloads_paused_pages">Paused · %1$d / %2$d pages</string>
     <string name="downloads_clear_finished">Clear finished</string>

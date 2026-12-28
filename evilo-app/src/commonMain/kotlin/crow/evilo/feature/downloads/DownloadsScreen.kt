@@ -99,6 +99,7 @@ internal fun DownloadsScreen(
     val deleteFailedMessage = stringResource(Res.string.downloads_delete_failed)
     val clearedAllMessage = stringResource(Res.string.downloads_cleared_toast)
     val retrySessionClosedMessage = stringResource(Res.string.downloads_retry_session_closed)
+    val resumeUnavailableMessage = stringResource(Res.string.downloads_resume_unavailable)
     var confirmClearAll by remember { mutableStateOf(false) }
     var pendingDeleteWork by remember { mutableStateOf<OfflineDownloadedWork?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -135,7 +136,9 @@ internal fun DownloadsScreen(
                         item(key = "downloads-queue-header") {
                             val unfinishedCount = queue.activeCount + queue.pausedCount
                             val hasFinishedTasks = queue.tasks.any { !it.isActive && !it.isPaused }
-                            val hasQueueActions = unfinishedCount > 1 || hasFinishedTasks
+                            val canPauseAll = queue.activeCount > 0
+                            val canResumeAll = queue.pausedCount > 0
+                            val hasQueueActions = canPauseAll || canResumeAll || unfinishedCount > 1 || hasFinishedTasks
                             DownloadSectionHeader(
                                 title = stringResource(Res.string.downloads_queue_title),
                                 count = queue.tasks.size.toString(),
@@ -149,6 +152,48 @@ internal fun DownloadsScreen(
                                 modifier = Modifier.animateItem(),
                                 actions = if (!hasQueueActions) null else {
                                     {
+                                        AnimatedVisibility(
+                                            visible = canPauseAll,
+                                            enter = fadeIn(EviloMotion.componentSpec()),
+                                            exit = fadeOut(EviloMotion.exitSpec()),
+                                        ) {
+                                            OutlinedButton(
+                                                onClick = { scope.launch { manager.pauseAll() } },
+                                                enabled = enabled,
+                                                contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
+                                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                            ) {
+                                                Icon(EviloIcons.Pause, null, Modifier.size(16.dp))
+                                                Text(stringResource(Res.string.downloads_pause_all),
+                                                    Modifier.padding(start = 6.dp),
+                                                    style = MaterialTheme.typography.labelMedium)
+                                            }
+                                        }
+                                        AnimatedVisibility(
+                                            visible = canResumeAll,
+                                            enter = fadeIn(EviloMotion.componentSpec()),
+                                            exit = fadeOut(EviloMotion.exitSpec()),
+                                        ) {
+                                            FilledTonalButton(
+                                                onClick = {
+                                                    scope.launch {
+                                                        val pausedBefore = manager.queueState.value.pausedCount
+                                                        val resumed = manager.resumeAll()
+                                                        if (resumed < pausedBefore) {
+                                                            toasts.show(resumeUnavailableMessage, error = true)
+                                                        }
+                                                    }
+                                                },
+                                                enabled = enabled,
+                                                contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
+                                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                            ) {
+                                                Icon(EviloIcons.Play, null, Modifier.size(16.dp))
+                                                Text(stringResource(Res.string.downloads_resume_all),
+                                                    Modifier.padding(start = 6.dp),
+                                                    style = MaterialTheme.typography.labelMedium)
+                                            }
+                                        }
                                         AnimatedVisibility(
                                             visible = unfinishedCount > 1,
                                             enter = fadeIn(EviloMotion.componentSpec()),

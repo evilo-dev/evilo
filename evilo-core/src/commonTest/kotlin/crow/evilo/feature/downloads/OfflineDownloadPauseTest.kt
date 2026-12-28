@@ -254,6 +254,161 @@ class OfflineDownloadPauseTest {
         }
     }
 
+    @Test
+    fun pauseAllAndResumeAllPreserveProgressQueueOrderAndPersist() = runTest {
+        val store = MemoryOfflineDownloadStore()
+        val manager = OfflineDownloadManager(store, this)
+        val publisher = "1".repeat(64)
+        val mediaId = MediaId("demo.plugin", MediaKind.MANGA, "pause-all")
+        val workKey = MediaLibraryWorkKey("src", mediaId, publisher)
+        val item = MediaItem(mediaId, "Pause All Manga", "https://provider.example/work")
+        val chapters = (1..3).map { index ->
+            MediaChapter(mediaId, "ch$index", "Chapter $index", "https://provider.example/ch$index", number = index.toDouble())
+        }
+        val session = GatedSession(publisher, pageCount = 2)
+        try {
+            assertEquals(3, manager.enqueue(workKey, "Demo", item, chapters.mapIndexed { index, chapter -> index to chapter }, session))
+            advanceUntilIdle()
+            assertTrue(session.secondPageStarted.isCompleted, "The first chapter must be downloading before Pause all.")
+            assertEquals(2, session.pageRequests.size)
+
+            assertEquals(3, manager.pauseAll(), "Pause all must pause the active and queued tasks.")
+            val stalled = manager.queueState.value
+            assertEquals(0, stalled.activeCount)
+            assertEquals(3, stalled.pausedCount)
+            assertTrue(stalled.tasks.all { it.status == OfflineDownloadStatus.PAUSED && it.error == null })
+            val pausedFirst = stalled.tasks.single { it.chapterId == "ch1" }
+            assertEquals(1, pausedFirst.completedPages)
+            assertEquals(2, pausedFirst.totalPages)
+            val saved = store.pausedDownloads().associateBy { it.chapter.id }
+            assertEquals(setOf("ch1", "ch2", "ch3"), saved.keys)
+            assertEquals(1, saved.getValue("ch1").completedPages)
+            assertEquals(2, saved.getValue("ch1").totalPages)
+            assertEquals(2, session.pageRequests.size, "Pause all must stop the cancelled transfer immediately.")
+            advanceUntilIdle()
+            assertEquals(2, session.pageRequests.size, "Paused tasks must not issue further requests.")
+
+            manager.clearFinished()
+            assertEquals(setOf("ch1", "ch2", "ch3"), manager.queueState.value.tasks.map { it.chapterId }.toSet(),
+                "Clear finished must retain every paused task.")
+            val queueOrder = manager.queueState.value.tasks.map { it.chapterId }
+            assertEquals(3, manager.resumeAll())
+            advanceUntilIdle()
+            val completed = manager.queueState.value
+            assertEquals(0, completed.pausedCount)
+            assertTrue(completed.tasks.all { it.status == OfflineDownloadStatus.COMPLETED && it.error == null })
+            assertEquals(setOf("ch1", "ch2", "ch3"), store.downloadedChapterIds(workKey).first())
+            assertTrue(store.pausedDownloads().isEmpty())
+            assertEquals(listOf("ch3", "ch2", "ch1"), queueOrder,
+                "Paused tasks preserve their queue order.")
+            assertEquals(listOf("ch1", "ch3", "ch2"), session.contentRequests,
+                "Resume all must follow queue order and reuse the first chapter's fetched content.")
+            assertEquals(3, session.pageRequests.count { it.endsWith("/0.png") },
+                "Completed pages must not be requested again after resume.")
+            assertEquals(4, session.pageRequests.count { it.endsWith("/1.png") },
+                "Each resumed task fetches only its remaining page.")
+            listOf("ch1", "ch2", "ch3").forEach { id ->
+                assertEquals(listOf(0, 1), store.chapterContent(workKey, id)?.pageIndices)
+            }
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
+    fun resumeAllSkipsRestoredPausedTasksWithoutLiveSessionsWhileResumingAvailableTasks() = runTest {
+        val store = MemoryOfflineDownloadStore()
+        val publisher = "2".repeat(64)
+        val mediaId = MediaId("demo.plugin", MediaKind.MANGA, "resume-all-mixed")
+        val workKey = MediaLibraryWorkKey("src", mediaId, publisher)
+        val item = MediaItem(mediaId, "Mixed Session Manga", "https://provider.example/work")
+        val first = MediaChapter(mediaId, "ch1", "Chapter 1", "https://provider.example/ch1", number = 1.0)
+        val second = MediaChapter(mediaId, "ch2", "Chapter 2", "https://provider.example/ch2", number = 2.0)
+        val firstManager = OfflineDownloadManager(store, this)
+        val firstSession = GatedSession(publisher, pageCount = 2)
+        try {
+            assertEquals(1, firstManager.enqueue(workKey, "Demo", item, listOf(0 to first), firstSession))
+            advanceUntilIdle()
+            assertTrue(firstSession.secondPageStarted.isCompleted)
+            assertEquals(1, firstManager.pauseAll())
+            assertEquals(1, store.pausedDownloads().single().completedPages)
+        } finally {
+            firstManager.close()
+        }
+        val requestsBeforeRestart = firstSession.pageRequests.size
+        val restarted = OfflineDownloadManager(store, this)
+        val secondSession = GatedSession(publisher, pageCount = 2)
+        try {
+            advanceUntilIdle()
+            assertEquals(OfflineDownloadStatus.PAUSED, restarted.queueState.value.tasks.single().status)
+            assertEquals(0, restarted.resumeAll(), "A restored task without a live session must stay paused.")
+            assertEquals(OfflineDownloadStatus.PAUSED, restarted.queueState.value.tasks.single().status)
+            assertEquals(0, restarted.queueState.value.activeCount)
+            assertEquals(1, store.pausedDownloads().size)
+
+            assertEquals(1, restarted.enqueue(workKey, "Demo", item, listOf(1 to second), secondSession))
+            advanceUntilIdle()
+            assertTrue(secondSession.secondPageStarted.isCompleted)
+            assertEquals(1, restarted.pauseAll(), "Pause all must only transition the live active task.")
+            assertEquals(2, restarted.queueState.value.pausedCount)
+            assertEquals(1, restarted.resumeAll(), "Only the task with a live session can resume.")
+            advanceUntilIdle()
+            assertEquals(OfflineDownloadStatus.COMPLETED,
+                restarted.queueState.value.tasks.single { it.chapterId == "ch2" }.status)
+            assertEquals(OfflineDownloadStatus.PAUSED,
+                restarted.queueState.value.tasks.single { it.chapterId == "ch1" }.status)
+            assertEquals(listOf("ch1"), store.pausedDownloads().map { it.chapter.id })
+            assertEquals(setOf("ch2"), store.downloadedChapterIds(workKey).first())
+            assertEquals(requestsBeforeRestart, firstSession.pageRequests.size)
+            assertEquals(0, restarted.resumeAll(), "A task without a live session must remain non-resumable.")
+            assertTrue(store.pausedDownloads().any { it.chapter.id == "ch1" })
+        } finally {
+            restarted.close()
+        }
+    }
+
+    @Test
+    fun pauseAllInteractsWithSinglePauseCancelAndClearFinished() = runTest {
+        val store = MemoryOfflineDownloadStore()
+        val manager = OfflineDownloadManager(store, this)
+        val publisher = "3".repeat(64)
+        val mediaId = MediaId("demo.plugin", MediaKind.MANGA, "pause-all-mix")
+        val workKey = MediaLibraryWorkKey("src", mediaId, publisher)
+        val item = MediaItem(mediaId, "Pause Mix Manga", "https://provider.example/work")
+        val chapters = (1..3).map { index ->
+            MediaChapter(mediaId, "ch$index", "Chapter $index", "https://provider.example/ch$index", number = index.toDouble())
+        }
+        val session = GatedSession(publisher, pageCount = 2)
+        try {
+            assertEquals(3, manager.enqueue(workKey, "Demo", item, chapters.mapIndexed { index, chapter -> index to chapter }, session))
+            advanceUntilIdle()
+            val queuedThird = manager.queueState.value.tasks.first { it.chapterId == "ch3" }
+            assertEquals(OfflineDownloadStatus.QUEUED, queuedThird.status)
+            assertTrue(manager.pause(workKey, "ch3"))
+            assertEquals(1, manager.queueState.value.pausedCount)
+
+            assertEquals(2, manager.pauseAll(), "Pause all must leave already paused tasks untouched and pause the rest.")
+            assertEquals(3, manager.queueState.value.pausedCount)
+            assertEquals(3, store.pausedDownloads().size)
+
+            manager.cancel(workKey, "ch2")
+            assertEquals(OfflineDownloadStatus.CANCELLED,
+                manager.queueState.value.tasks.single { it.chapterId == "ch2" }.status)
+            assertEquals(setOf("ch1", "ch3"), store.pausedDownloads().map { it.chapter.id }.toSet())
+
+            manager.clearFinished()
+            assertEquals(setOf("ch1", "ch3"), manager.queueState.value.tasks.map { it.chapterId }.toSet())
+            assertEquals(2, manager.resumeAll())
+            advanceUntilIdle()
+            assertEquals(setOf("ch1", "ch3"), store.downloadedChapterIds(workKey).first())
+            assertTrue(store.pausedDownloads().isEmpty())
+            assertEquals(setOf("ch1", "ch3"), manager.queueState.value.tasks.map { it.chapterId }.toSet())
+            assertTrue(manager.queueState.value.tasks.all { it.status == OfflineDownloadStatus.COMPLETED })
+        } finally {
+            manager.close()
+        }
+    }
+
     private class GatedSession(
         private val publisher: String,
         private val pageCount: Int,
