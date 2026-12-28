@@ -569,6 +569,14 @@ that fit without overflow stay non-clickable.
   When a query or read filter leaves no rows in a non-empty group, both surfaces show a
   compact empty state and a compact Clear filters pill; clearing resets the query and read
   filter while keeping the selected group and order.
+- Validated manga and novel readers expose a 48dp chapter-bookmark toggle in the
+  reader toolbar (`EviloIcons.Bookmark` / `BookmarkChecked`). Its action label
+  switches between Bookmark <chapter> and Remove bookmark for <chapter>, with
+  Bookmarked/Not bookmarked state semantics. Writes update optimistically, ignore
+  duplicate taps while saving, roll back with the bookmark error toast on failure,
+  and retry from a load-error Refresh action. The toggle shares the library
+  bookmark store with work details and the Favorites Chapters list; unvalidated
+  works and video chapters do not show it.
 - Image reading composes visible pages and optional Off/2/4 bounded lookahead; one
   speculative transfer is separated from foreground demand. Decode dimensions remain
   bounded, not `Size.ORIGINAL`; zoom does not imply tiled/subsampled decoding. Width

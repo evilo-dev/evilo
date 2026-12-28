@@ -54,7 +54,8 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReaderToolbar(title: String, chapter: String, visible: Boolean, onBack: () -> Unit, onClose: () -> Unit,
-    onSettings: () -> Unit, onChapters: () -> Unit, insets: WindowInsets) {
+    onSettings: () -> Unit, onChapters: () -> Unit, insets: WindowInsets,
+    bookmarkState: ChapterBookmarkState? = null) {
     Surface(color = crow.evilo.ui.eviloAppBarColor(MaterialTheme.colorScheme),
         shadowElevation = if (visible) crow.evilo.ui.EviloElevation.AppBar else crow.evilo.ui.EviloElevation.Flat) {
         Column(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
@@ -73,6 +74,9 @@ internal fun ReaderToolbar(title: String, chapter: String, visible: Boolean, onB
             actions = {
                 IconButton(onClick = onChapters, modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
                     Icon(EviloIcons.Book, stringResource(Res.string.plan_chapter_picker))
+                }
+                if (bookmarkState != null) {
+                    ChapterBookmarkButton(bookmarkState, enabled = visible)
                 }
                 IconButton(onClick = onSettings, modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
                     Icon(EviloIcons.Settings, stringResource(Res.string.reader_settings))

@@ -219,7 +219,6 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
         }
     }
     val detailScope = rememberCoroutineScope()
-    val bookmarkWrites = remember(work?.key) { mutableStateMapOf<String, Unit>() }
     var savingFavorite by remember(work?.key) { mutableStateOf(false) }
     var favoriteRetry by remember(work?.key) { mutableStateOf(0) }
     var favoriteReadFailed by remember(work?.key) { mutableStateOf(false) }
@@ -631,7 +630,17 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             items(displayedChapters, contentType = { "chapter" }, key = { "${it.entry.sourceIndex}:${it.entry.chapter.id}" }) { ordered ->
                 val entry = ordered.entry
                 val chapter = entry.chapter
+                val rowTitle = if (effectiveGroup == null) chapter.title else entry.displayTitle
                 val bookmark = work?.let { chapter.libraryBookmarkFor(it.key) }
+                val bookmarkFailure = stringResource(Res.string.my_chapter_bookmark_change_error)
+                val bookmarkState = rememberChapterBookmarkState(
+                    library = library,
+                    work = work,
+                    chapter = bookmark,
+                    chapterTitle = rowTitle,
+                    scope = detailScope,
+                    onFailure = { toasts.show(bookmarkFailure, error = true) },
+                )
                 val isRead = readState != null && chapter.id in readChapterIds
                 val rowEnabled = active && !state.busy
                 val isDownloaded = chapter.id in downloadedIds
@@ -643,7 +652,6 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     shape = MaterialTheme.shapes.medium, color = colors.surface,
                     border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant.copy(alpha = 0.55f))) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        val rowTitle = if (effectiveGroup == null) chapter.title else entry.displayTitle
                         val showChevron = bookmark == null && !canDownloadChapter
                         if (selectingDownloads && canDownloadChapter) {
                             Row(
@@ -736,21 +744,8 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 }
                             }
                         }
-                        if (work != null && bookmark != null && !selectingDownloads) {
-                            val name = if (effectiveGroup == null) chapter.title else entry.displayTitle
-                            val failure = stringResource(Res.string.my_chapter_bookmark_change_error)
-                            ChapterBookmarkButton(library, work.key, bookmark.id, name,
-                                saving = bookmark.id in bookmarkWrites, enabled = rowEnabled) { selected ->
-                                if (bookmark.id !in bookmarkWrites) {
-                                    bookmarkWrites[bookmark.id] = Unit
-                                    detailScope.launch {
-                                        try { library.setBookmark(work, bookmark, selected) }
-                                        catch (cancelled: CancellationException) { throw cancelled }
-                                        catch (_: Exception) { toasts.show(failure, error = true) }
-                                        finally { bookmarkWrites.remove(bookmark.id) }
-                                    }
-                                }
-                            }
+                        if (bookmarkState != null && !selectingDownloads) {
+                            ChapterBookmarkButton(bookmarkState, enabled = rowEnabled)
                         }
                         if (readState != null && !selectingDownloads) {
                             ChapterReadToggle(
@@ -832,47 +827,6 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             library = library,
             onDismiss = { manageCategoriesOpen = false },
         )
-    }
-}
-
-@Composable
-private fun ChapterBookmarkButton(
-    library: MediaLibraryStore,
-    work: MediaLibraryWorkKey,
-    chapterId: String,
-    chapterTitle: String,
-    saving: Boolean,
-    enabled: Boolean,
-    onChange: (Boolean) -> Unit,
-) = key(library, work, chapterId) {
-    var retry by remember { mutableStateOf(0) }
-    var readFailed by remember { mutableStateOf(false) }
-    val checked by produceState<Boolean?>(null, retry) {
-        value = null
-        try { library.bookmark(work, chapterId).collect { value = it != null } }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { value = null; readFailed = true }
-    }
-    val name = chapterTitle.ifBlank { stringResource(Res.string.my_untitled_chapter) }
-    if (readFailed) {
-        IconButton(
-            onClick = { readFailed = false; retry++ },
-            enabled = enabled && !saving,
-            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-        ) {
-            Icon(EviloIcons.Refresh, stringResource(Res.string.my_chapter_bookmark_load_error))
-        }
-    } else {
-        val selected = checked == true
-        IconToggleButton(
-            checked = selected,
-            onCheckedChange = onChange,
-            enabled = enabled && !saving && checked != null,
-            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-        ) {
-            Icon(if (selected) EviloIcons.BookmarkChecked else EviloIcons.Bookmark,
-                stringResource(if (selected) Res.string.my_chapter_bookmark_remove_named else Res.string.my_chapter_bookmark_add, name))
-        }
     }
 }
 

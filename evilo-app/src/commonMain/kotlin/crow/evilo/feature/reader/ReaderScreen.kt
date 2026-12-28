@@ -304,6 +304,16 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
         val list = rememberLazyListState()
         val pager = rememberPagerState { if (novel) unitCount else displayGroups.size }
         val scope = rememberCoroutineScope()
+        val bookmarkTarget = chapterBookmarkTarget(state, verifiedWork, chapter)
+        val bookmarkFailure = stringResource(Res.string.my_chapter_bookmark_change_error)
+        val bookmarkState = rememberChapterBookmarkState(
+            library = library,
+            work = bookmarkTarget?.first,
+            chapter = bookmarkTarget?.second,
+            chapterTitle = chapter.title,
+            scope = scope,
+            onFailure = { toasts.show(bookmarkFailure, error = true) },
+        )
         val paged = settings.layout == ReaderLayout.PAGED
         val horizontal = readerUsesHorizontalAxis(settings)
         val latestPaged by rememberUpdatedState(paged)
@@ -730,7 +740,7 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 exit = fadeOut(EviloMotion.exitSpec()) + slideOutVertically(EviloMotion.exitSpec()) { -it / 3 },
             ) {
                 ReaderToolbar(state.selectedItem?.title.orEmpty(), chapter.title, !imeVisible, onBack, onClose, onSettings,
-                    onChapters = { chapterPicker = true }, insets = controlsInsets)
+                    onChapters = { chapterPicker = true }, insets = controlsInsets, bookmarkState = bookmarkState)
             }
             AnimatedVisibility(
                 novelSearch.open,
