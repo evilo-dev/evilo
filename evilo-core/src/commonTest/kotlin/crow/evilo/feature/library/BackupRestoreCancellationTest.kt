@@ -157,7 +157,15 @@ class BackupRestoreCancellationTest {
             val summary = fixture.service.restore(fixture.backup(emptyLists = true), BackupRestoreMode.MERGE)
             assertEquals(0, summary.workOverridesRestored)
             assertEquals(0, summary.searchHistoriesRestored)
-            assertEquals(fixture.local.copy(readerSettings = fixture.backupSettings), fixture.data.data.first())
+            assertEquals(fixture.local.copy(
+                readerSettings = fixture.backupSettings,
+                themeMode = crow.evilo.appearance.ThemeMode.SYSTEM,
+                themePreset = crow.evilo.appearance.ThemePreset.TEAL,
+                customThemeColors = crow.evilo.appearance.CustomThemeColors(),
+                pageTransition = crow.evilo.appearance.PageTransitionStyle.SLIDE_FADE,
+                motionPace = crow.evilo.appearance.MotionPace.STANDARD,
+                themeReveal = true,
+            ), fixture.data.data.first())
             assertEquals(fixture.backupSettings, fixture.settings.state.value.settings)
             assertEquals(fixture.local.readerWorkOverrides, fixture.settings.state.value.workOverrides)
             assertEquals(fixture.local.searchHistories.associate { it.scope to it.queries }, fixture.histories.entries.value)
@@ -197,6 +205,11 @@ class BackupRestoreCancellationTest {
         val backupSettings = ReaderSettings(layout = ReaderLayout.PAGED, direction = ReaderDirection.RIGHT_TO_LEFT, textSizeSp = 23, brightnessPercent = 65)
         private val backupOverrides = listOf(ReaderWorkOverride(readerWork, ReaderLayout.PAGED, ReaderDirection.RIGHT_TO_LEFT, ReaderFit.PAGE))
         private val backupHistories = listOf(SearchHistory(SearchHistoryScope.GlobalMedia, listOf("backup", "shared")))
+        private val backupBase = EviloPreferences(
+            readerSettings = backupSettings,
+            readerWorkOverrides = backupOverrides,
+            searchHistories = backupHistories,
+        )
         val local = EviloPreferences(
             selectedKind = MediaKind.FILM, showNsfw = true, mergeDuplicatePlugins = false,
             pluginValues = mapOf("fixture-plugin" to PluginValues(7L, mapOf("keep" to "local-value"))),
@@ -223,8 +236,7 @@ class BackupRestoreCancellationTest {
         suspend fun backup(emptyLists: Boolean = false): PreparedLibraryBackup {
             val source = MemoryMediaLibraryStore(clock)
             source.writeReading(work.copy(title = "Backup Work"), backupPosition)
-            val backupPreferences = EviloPreferencesRepository(MemoryDataStore(EviloPreferences(
-                readerSettings = backupSettings,
+            val backupPreferences = EviloPreferencesRepository(MemoryDataStore(backupBase.copy(
                 readerWorkOverrides = if (emptyLists) emptyList() else backupOverrides,
                 searchHistories = if (emptyLists) emptyList() else backupHistories,
             )))
@@ -235,9 +247,22 @@ class BackupRestoreCancellationTest {
         private fun expectedHistories(mode: BackupRestoreMode) = if (mode == BackupRestoreMode.REPLACE) backupHistories
             else listOf(SearchHistory(SearchHistoryScope.GlobalMedia, listOf("local", "Shared", "backup"))) +
                 local.searchHistories.filterNot { it.scope == SearchHistoryScope.GlobalMedia }
+        private fun expected(mode: BackupRestoreMode, emptyLists: Boolean = false) = local.copy(
+            readerSettings = backupSettings,
+            readerWorkOverrides = expectedOverrides(mode),
+            searchHistories = expectedHistories(mode),
+            themeMode = backupBase.themeMode,
+            themePreset = backupBase.themePreset,
+            customThemeColors = backupBase.customThemeColors,
+            pageTransition = backupBase.pageTransition,
+            motionPace = backupBase.motionPace,
+            themeReveal = backupBase.themeReveal,
+            catalogDisplaySettings = backupBase.catalogDisplaySettings,
+            catalogDisplayOverrides = backupBase.catalogDisplayOverrides,
+        )
         suspend fun assertPreferencesRestored(mode: BackupRestoreMode) {
-            assertEquals(local.copy(readerSettings = backupSettings, readerWorkOverrides = expectedOverrides(mode), searchHistories = expectedHistories(mode)),
-                data.data.first(), "Only the three backup preference fields may change; unrelated settings and plugin KV must survive.")
+            assertEquals(expected(mode), data.data.first(),
+                "Only backup preference fields may change; unrelated settings and plugin KV must survive.")
         }
         fun assertControllersRestored(mode: BackupRestoreMode) {
             assertTrue(settings.state.value.initialized)

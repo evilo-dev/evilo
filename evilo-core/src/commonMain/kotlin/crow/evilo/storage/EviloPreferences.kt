@@ -13,6 +13,7 @@ import crow.evilo.search.SearchHistory
 import crow.evilo.search.SearchHistoryLimits
 import crow.evilo.feature.reader.ReaderSettings
 import crow.evilo.feature.reader.CatalogDisplaySettings
+import crow.evilo.feature.reader.validCatalogDisplayInstallationKey
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -125,10 +126,7 @@ internal fun validFontPreferences(selected: String, digests: Map<String, String>
 
 internal fun validCatalogDisplayPreferences(global: CatalogDisplaySettings, overrides: Map<String, CatalogDisplaySettings>): Boolean =
     global.isValid() && overrides.size <= 256 && overrides.all { (key, settings) ->
-        val sourceId = key.substringBefore(':')
-        val pluginId = key.substringAfter(':', "")
-        settings.isValid() && key.length <= 257 && sourceId.length in 1..128 &&
-            PREFERRED_SOURCE_ID.matches(sourceId) && pluginId.length in 1..128 && PREFERRED_PLUGIN_ID.matches(pluginId)
+        settings.isValid() && validCatalogDisplayInstallationKey(key)
     }
 
 internal fun validFontCache(value: EviloPreferences): Boolean =

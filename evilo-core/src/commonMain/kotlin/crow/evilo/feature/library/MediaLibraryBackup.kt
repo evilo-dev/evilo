@@ -1,10 +1,25 @@
 package crow.evilo.feature.library
 
+import crow.evilo.appearance.AppearanceSettings
+import crow.evilo.appearance.AppearanceSettingsStore
+import crow.evilo.appearance.CustomThemeColors
+import crow.evilo.appearance.MotionPace
+import crow.evilo.appearance.PageTransitionStyle
+import crow.evilo.appearance.ThemeMode
+import crow.evilo.appearance.ThemePreset
+import crow.evilo.appearance.currentPreset
+import crow.evilo.feature.reader.CatalogCardTitleLayout
+import crow.evilo.feature.reader.CatalogDisplayPreferences
+import crow.evilo.feature.reader.CatalogDisplaySettings
+import crow.evilo.feature.reader.CatalogDisplaySettingsStore
+import crow.evilo.feature.reader.CatalogLayout
+import crow.evilo.feature.reader.DetailHeaderMode
 import crow.evilo.feature.reader.ReaderExperienceStore
 import crow.evilo.feature.reader.ReaderSettings
 import crow.evilo.feature.reader.ReaderSettingsStore
 import crow.evilo.feature.reader.ReaderWorkOverride
 import crow.evilo.feature.reader.ReaderWorkOverrideLimits
+import crow.evilo.feature.reader.validCatalogDisplayInstallationKey
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaKind
 import crow.evilo.search.SearchHistory
@@ -21,6 +36,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 @Serializable
@@ -198,6 +214,103 @@ data class BackupReadingStat(
 }
 
 @Serializable
+data class BackupAppearanceSettings(
+    val mode: ThemeMode = ThemeMode.SYSTEM,
+    val preset: ThemePreset = ThemePreset.MONOCHROME,
+    val customColors: CustomThemeColors = CustomThemeColors(),
+    val pageTransition: PageTransitionStyle = PageTransitionStyle.SLIDE_FADE,
+    val motionPace: MotionPace = MotionPace.STANDARD,
+    val themeReveal: Boolean = true,
+) {
+    fun toDomain(): AppearanceSettings {
+        require(customColors.isValid()) {
+            "Invalid custom theme colors: primary, secondary, and tertiary must be RGB values between 0 and 16777215."
+        }
+        return AppearanceSettings(
+            mode = mode,
+            preset = preset.currentPreset(),
+            customColors = customColors,
+            pageTransition = pageTransition,
+            motionPace = motionPace,
+            themeReveal = themeReveal,
+        )
+    }
+
+    companion object {
+        fun from(settings: AppearanceSettings) = BackupAppearanceSettings(
+            mode = settings.mode,
+            preset = settings.preset.currentPreset(),
+            customColors = settings.customColors,
+            pageTransition = settings.pageTransition,
+            motionPace = settings.motionPace,
+            themeReveal = settings.themeReveal,
+        )
+    }
+}
+
+@Serializable
+data class BackupCatalogDisplaySettings(
+    val layout: CatalogLayout = CatalogLayout.GRID,
+    val columns: Int = 2,
+    val preloadCovers: Int = 0,
+    val detailHeaderMode: DetailHeaderMode = DetailHeaderMode.FULL_WIDTH,
+    val cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
+) {
+    fun toDomain(): CatalogDisplaySettings {
+        val value = CatalogDisplaySettings(layout, columns, preloadCovers, detailHeaderMode, cardTitleLayout)
+        require(value.isValid()) { value.validationError() ?: "Invalid catalog display settings." }
+        return value
+    }
+
+    companion object {
+        fun from(value: CatalogDisplaySettings) = BackupCatalogDisplaySettings(
+            layout = value.layout,
+            columns = value.columns,
+            preloadCovers = value.preloadCovers,
+            detailHeaderMode = value.detailHeaderMode,
+            cardTitleLayout = value.cardTitleLayout,
+        )
+    }
+}
+
+@Serializable
+data class BackupCatalogDisplayOverride(
+    val installationKey: String,
+    val settings: BackupCatalogDisplaySettings = BackupCatalogDisplaySettings(),
+)
+
+@Serializable
+data class BackupCatalogDisplayPreferences(
+    val global: BackupCatalogDisplaySettings = BackupCatalogDisplaySettings(),
+    val overrides: List<BackupCatalogDisplayOverride> = emptyList(),
+) {
+    fun toDomain(): CatalogDisplayPreferences {
+        require(overrides.size <= 256) { "Too many catalog display overrides: at most 256 are supported." }
+        val keys = mutableSetOf<String>()
+        val result = linkedMapOf<String, CatalogDisplaySettings>()
+        for (entry in overrides) {
+            require(validCatalogDisplayInstallationKey(entry.installationKey)) {
+                "Invalid catalog display override key: ${entry.installationKey.take(80)}."
+            }
+            require(keys.add(entry.installationKey)) {
+                "Duplicate catalog display override key: ${entry.installationKey.take(80)}."
+            }
+            result[entry.installationKey] = entry.settings.toDomain()
+        }
+        return CatalogDisplayPreferences(global.toDomain(), result)
+    }
+
+    companion object {
+        fun from(value: CatalogDisplayPreferences) = BackupCatalogDisplayPreferences(
+            global = BackupCatalogDisplaySettings.from(value.global),
+            overrides = value.overrides.entries.sortedBy { it.key }.map { (key, settings) ->
+                BackupCatalogDisplayOverride(key, BackupCatalogDisplaySettings.from(settings))
+            },
+        )
+    }
+}
+
+@Serializable
 data class EviloBackupDocument(
     val schemaVersion: Int,
     val exportedAtEpochMillis: Long,
@@ -212,11 +325,15 @@ data class EviloBackupDocument(
     val readerSettings: ReaderSettings,
     val readerWorkOverrides: List<ReaderWorkOverride>,
     val searchHistories: List<SearchHistory>,
+    val appearanceSettings: BackupAppearanceSettings? = null,
+    val catalogDisplayPreferences: BackupCatalogDisplayPreferences? = null,
 )
 
 class PreparedLibraryBackup internal constructor(
     internal val data: MediaLibraryExportData,
     internal val document: EviloBackupDocument,
+    internal val appearanceSettings: AppearanceSettings? = null,
+    internal val catalogDisplayPreferences: CatalogDisplayPreferences? = null,
 ) {
     val favorites = data.favorites.size
     val history = data.history.size
@@ -231,7 +348,7 @@ data class BackupRestoreSummary(
     val searchHistoriesRestored: Int,
 )
 
-const val CURRENT_BACKUP_SCHEMA_VERSION = 2
+const val CURRENT_BACKUP_SCHEMA_VERSION = 3
 private const val MAX_BACKUP_JSON_BYTES = 32 * 1024 * 1024
 
 class MediaLibraryBackupService(
@@ -241,6 +358,8 @@ class MediaLibraryBackupService(
     private val searchHistoryStore: SearchHistoryStore,
     private val clock: Clock = Clock.System,
     private val experienceStore: ReaderExperienceStore? = null,
+    private val appearanceStore: AppearanceSettingsStore? = null,
+    private val catalogDisplayStore: CatalogDisplaySettingsStore? = null,
 ) {
     private val json = Json {
         prettyPrint = true
@@ -252,6 +371,8 @@ class MediaLibraryBackupService(
         val settings = preferences.readerSettings.first().normalized()
         val overrides = ReaderWorkOverrideLimits.normalized(preferences.readerWorkOverrides.first())
         val searchHistories = SearchHistoryLimits.normalized(preferences.searchHistories.first())
+        val appearance = BackupAppearanceSettings.from(preferences.appearanceSettings.first())
+        val catalogDisplay = BackupCatalogDisplayPreferences.from(preferences.catalogDisplayPreferences.first())
         val document = EviloBackupDocument(
             schemaVersion = CURRENT_BACKUP_SCHEMA_VERSION,
             exportedAtEpochMillis = libraryNow(clock),
@@ -290,6 +411,8 @@ class MediaLibraryBackupService(
             readerSettings = settings,
             readerWorkOverrides = overrides,
             searchHistories = searchHistories,
+            appearanceSettings = appearance,
+            catalogDisplayPreferences = catalogDisplay,
         )
         return json.encodeToString(EviloBackupDocument.serializer(), document)
     }
@@ -301,13 +424,22 @@ class MediaLibraryBackupService(
         require(rawJson.encodeToByteArray().size <= MAX_BACKUP_JSON_BYTES) {
             "Backup file exceeds the 32 MiB limit."
         }
-        val document = json.decodeFromString(EviloBackupDocument.serializer(), rawJson)
+        val document = try {
+            json.decodeFromString(EviloBackupDocument.serializer(), rawJson)
+        } catch (failure: SerializationException) {
+            throw IllegalArgumentException(
+                "Invalid backup JSON: ${failure.message?.take(300) ?: "malformed content."}",
+                failure,
+            )
+        }
         require(document.schemaVersion in 1..CURRENT_BACKUP_SCHEMA_VERSION) {
             "Unsupported backup schema version: ${document.schemaVersion}."
         }
         require(mediaLibraryEpochMillis(document.exportedAtEpochMillis)) {
             "Invalid backup export timestamp."
         }
+        val appearanceSettings = document.appearanceSettings?.toDomain()
+        val catalogDisplayPreferences = document.catalogDisplayPreferences?.toDomain()
 
         val works = document.works.map { it.toDomain() }
         val categories = document.categories.map { it.toDomain() }
@@ -362,6 +494,8 @@ class MediaLibraryBackupService(
                 readingStats = stats,
             ),
             document,
+            appearanceSettings,
+            catalogDisplayPreferences,
         )
     }
 
@@ -371,6 +505,8 @@ class MediaLibraryBackupService(
         val validSettings = document.readerSettings.normalized()
         val validOverrides = ReaderWorkOverrideLimits.normalized(document.readerWorkOverrides)
         val validHistories = SearchHistoryLimits.normalized(document.searchHistories)
+        val validAppearance = prepared.appearanceSettings
+        val validCatalogDisplay = prepared.catalogDisplayPreferences
         currentCoroutineContext().ensureActive()
         val summary = withContext(NonCancellable) {
             val importResult = if (mode == BackupRestoreMode.REPLACE && experienceStore != null) {
@@ -403,11 +539,26 @@ class MediaLibraryBackupService(
                         }
                     }
                 },
+                updateAppearance = { current -> validAppearance ?: current },
+                updateCatalogDisplay = { current ->
+                    when {
+                        validCatalogDisplay == null -> current
+                        mode == BackupRestoreMode.REPLACE -> validCatalogDisplay
+                        else -> CatalogDisplayPreferences(
+                            global = validCatalogDisplay.global,
+                            overrides = validCatalogDisplay.overrides + current.overrides.filterKeys {
+                                it !in validCatalogDisplay.overrides
+                            },
+                        )
+                    }
+                },
             )
             // Await one reload after all preference fields commit; dispatch would be
             // ignored during another settings write or return before state catches up.
             readerSettingsStore.initialize()
             if (mode == BackupRestoreMode.REPLACE || validHistories.isNotEmpty()) searchHistoryStore.initialize()
+            if (validAppearance != null) appearanceStore?.initialize()
+            if (validCatalogDisplay != null) catalogDisplayStore?.initialize()
             BackupRestoreSummary(
                 library = importResult,
                 readerSettingsRestored = true,

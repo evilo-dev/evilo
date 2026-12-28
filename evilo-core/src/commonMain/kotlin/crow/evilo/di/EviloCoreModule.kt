@@ -70,7 +70,10 @@ fun eviloCoreModule(
     single { PluginUpdatesStore(get(), get(), appScope) }
     single { AggregatedSearchStore(get(), get<PluginSessionFactory>(), appScope) }
     single { OfflineDownloadManager(get(), appScope) }
-    single { MediaLibraryBackupService(get(), get(), get(), get(), experienceStore = get<ReaderExperienceStore>()) }
+    single {
+        MediaLibraryBackupService(get(), get(), get(), get(), experienceStore = get<ReaderExperienceStore>(),
+            appearanceStore = get(), catalogDisplayStore = get())
+    }
     single { MediaLibraryUpdates(get(), get(), get<PluginSessionFactory>(), appScope) }
     factory { (session: MediaSourceSession, kind: MediaKind, installationKey: String) ->
         val reader = get<ReaderExperienceStore>()

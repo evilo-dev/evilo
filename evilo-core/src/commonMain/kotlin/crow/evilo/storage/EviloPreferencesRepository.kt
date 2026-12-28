@@ -98,17 +98,35 @@ class EviloPreferencesRepository(private val dataStore: DataStore<EviloPreferenc
         dataStore.updateData { it.copy(readerSettings = settings.normalized()) }
     }
 
-    /** Commit only the three reader preference fields contained in a library backup. */
+    /** Commit only the preference fields contained in a library backup. */
     internal suspend fun updateLibraryBackupPreferences(
         settings: ReaderSettings,
         updateOverrides: (List<ReaderWorkOverride>) -> List<ReaderWorkOverride>,
         updateHistories: (List<SearchHistory>) -> List<SearchHistory>,
+        updateAppearance: (AppearanceSettings) -> AppearanceSettings = { it },
+        updateCatalogDisplay: (CatalogDisplayPreferences) -> CatalogDisplayPreferences = { it },
     ) {
         dataStore.updateData { current ->
+            val appearance = updateAppearance(AppearanceSettings(current.themeMode, current.themePreset,
+                current.customThemeColors, current.pageTransition, current.motionPace, current.themeReveal))
+            require(appearance.isValid()) { appearance.validationError() ?: "Invalid appearance settings." }
+            val catalogDisplay = updateCatalogDisplay(
+                CatalogDisplayPreferences(current.catalogDisplaySettings, current.catalogDisplayOverrides))
+            require(validCatalogDisplayPreferences(catalogDisplay.global, catalogDisplay.overrides)) {
+                catalogDisplay.global.validationError() ?: "Invalid catalog display preferences."
+            }
             current.copy(
                 readerSettings = settings.normalized(),
                 readerWorkOverrides = updateOverrides(current.readerWorkOverrides),
                 searchHistories = updateHistories(current.searchHistories),
+                themeMode = appearance.mode,
+                themePreset = appearance.preset,
+                customThemeColors = appearance.customColors,
+                pageTransition = appearance.pageTransition,
+                motionPace = appearance.motionPace,
+                themeReveal = appearance.themeReveal,
+                catalogDisplaySettings = catalogDisplay.global,
+                catalogDisplayOverrides = catalogDisplay.overrides,
             )
         }
     }

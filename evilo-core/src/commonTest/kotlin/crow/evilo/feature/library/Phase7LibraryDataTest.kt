@@ -124,7 +124,7 @@ class Phase7LibraryDataTest {
                     json.replace("\"favorites\"", "\"missingFavorites\""),
                     json.replace("$schemaField,", ""),
                     json.replace(schemaField, "\"schemaVersion\": 99"),
-                    json.replace(schemaField, "\"schemaVersion\": 3"),
+                    json.replace(schemaField, "\"schemaVersion\": ${CURRENT_BACKUP_SCHEMA_VERSION + 1}"),
                 )
                 for (invalid in incomplete) {
                     assertFailsWith<IllegalArgumentException> {

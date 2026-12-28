@@ -52,6 +52,11 @@ data class AppearanceSettings(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
+
+    fun validationError(): String? =
+        if (customColors.isValid()) null else "Custom theme colors must be RGB values between 0 and 16777215."
+
+    fun isValid(): Boolean = validationError() == null
 }
 
 interface AppearanceSettingsRepository {

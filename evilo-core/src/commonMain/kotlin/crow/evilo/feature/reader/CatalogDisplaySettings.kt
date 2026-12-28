@@ -24,7 +24,26 @@ data class CatalogDisplaySettings(
     @ProtoNumber(4) val detailHeaderMode: DetailHeaderMode = DetailHeaderMode.FULL_WIDTH,
     @ProtoNumber(5) val cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
 ) {
-    fun isValid(): Boolean = columns in 2..3 && preloadCovers in setOf(0, 2, 4)
+    fun validationError(): String? = when {
+        columns !in 2..3 -> "Catalog display columns must be 2 or 3."
+        preloadCovers !in setOf(0, 2, 4) -> "Catalog cover lookahead must be 0, 2, or 4."
+        else -> null
+    }
+
+    fun isValid(): Boolean = validationError() == null
+}
+
+private val CATALOG_SOURCE_KEY = Regex("[A-Za-z0-9][A-Za-z0-9._-]*")
+private val CATALOG_PLUGIN_KEY = Regex("[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*")
+
+/** Source-qualified installation keys match the preference store's permitted format. */
+internal fun validCatalogDisplayInstallationKey(key: String): Boolean {
+    val separator = key.indexOf(':')
+    if (separator <= 0 || separator != key.lastIndexOf(':')) return false
+    val sourceId = key.substring(0, separator)
+    val pluginId = key.substring(separator + 1)
+    return key.length <= 257 && sourceId.length in 1..128 && pluginId.length in 1..128 &&
+        CATALOG_SOURCE_KEY.matches(sourceId) && CATALOG_PLUGIN_KEY.matches(pluginId)
 }
 
 data class CatalogDisplayPreferences(

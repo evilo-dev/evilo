@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import crow.evilo.app.DataFileOpenResult
 import crow.evilo.app.DataFileSaveResult
+import crow.evilo.app.DataFileService
 import crow.evilo.app.rememberDataFileService
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.PluginHomeIntent
@@ -75,9 +76,13 @@ internal suspend fun MediaLibraryImportResult.importDoneMessage(): String = getS
 
 @Composable
 internal fun DataSettingsSection(dispatch: (PluginHomeIntent) -> Unit) {
+    DataSettingsContent(dispatch, rememberDataFileService())
+}
+
+@Composable
+internal fun DataSettingsContent(dispatch: (PluginHomeIntent) -> Unit, fileService: DataFileService) {
     val backupService = koinInject<MediaLibraryBackupService>()
     val downloadManager = koinInject<OfflineDownloadManager>()
-    val fileService = rememberDataFileService()
     DisposableEffect(fileService) { onDispose { fileService.close() } }
 
     val downloadedWorks by remember(downloadManager) { downloadManager.store.works() }.collectAsState(emptyList())
