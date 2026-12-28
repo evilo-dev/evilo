@@ -502,6 +502,21 @@ class OfflineDownloadManager(
         return cancelledCount
     }
 
+    /**
+     * Requeues every retryable failed or cancelled task in current queue order.
+     * Paused, active, completed, or task-without-live-session entries remain unchanged.
+     */
+    fun retryAll(): Int {
+        val targets = queueLock.withLock {
+            if (closed || !lifetime.isActive) emptyList()
+            else mutableState.value.tasks
+                .filter { (it.status == OfflineDownloadStatus.FAILED || it.status == OfflineDownloadStatus.CANCELLED) &&
+                    it.taskId != activeTaskId && it.taskId !in pending && it.taskId in retryable }
+                .map { it.workKey to it.chapterId }
+        }
+        return targets.count { (workKey, chapterId) -> retry(workKey, chapterId) }
+    }
+
     fun retry(workKey: MediaLibraryWorkKey, chapterId: String): Boolean {
         val id = downloadTaskId(workKey, chapterId)
         val spec = queueLock.withLock {

@@ -109,6 +109,7 @@ internal fun DownloadsScreen(
     val clearedAllMessage = stringResource(Res.string.downloads_cleared_toast)
     val retrySessionClosedMessage = stringResource(Res.string.downloads_retry_session_closed)
     val resumeUnavailableMessage = stringResource(Res.string.downloads_resume_unavailable)
+    val retryUnavailableMessage = stringResource(Res.string.downloads_retry_unavailable)
     var confirmClearAll by remember { mutableStateOf(false) }
     var pendingDeleteWork by remember { mutableStateOf<OfflineDownloadedWork?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -154,7 +155,12 @@ internal fun DownloadsScreen(
                             val hasFinishedTasks = queue.tasks.any { !it.isActive && !it.isPaused }
                             val canPauseAll = queue.activeCount > 0
                             val canResumeAll = queue.pausedCount > 0
-                            val hasQueueActions = canPauseAll || canResumeAll || unfinishedCount > 1 || hasFinishedTasks
+                            val retryableCount = queue.tasks.count {
+                                it.canRetry && !it.isActive && !it.isPaused &&
+                                    (it.status == OfflineDownloadStatus.FAILED || it.status == OfflineDownloadStatus.CANCELLED)
+                            }
+                            val canRetryAll = retryableCount > 0
+                            val hasQueueActions = canPauseAll || canResumeAll || canRetryAll || unfinishedCount > 1 || hasFinishedTasks
                             Column(
                                 modifier = Modifier.fillMaxWidth().animateItem(),
                                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
@@ -187,6 +193,28 @@ internal fun DownloadsScreen(
                                             ) {
                                                 Icon(EviloIcons.Pause, null, Modifier.size(16.dp))
                                                 Text(stringResource(Res.string.downloads_pause_all),
+                                                    Modifier.padding(start = 6.dp),
+                                                    style = MaterialTheme.typography.labelMedium)
+                                            }
+                                        }
+                                        AnimatedVisibility(
+                                            visible = canRetryAll,
+                                            enter = fadeIn(EviloMotion.componentSpec()),
+                                            exit = fadeOut(EviloMotion.exitSpec()),
+                                        ) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    val retried = manager.retryAll()
+                                                    if (retried < retryableCount) {
+                                                        toasts.show(retryUnavailableMessage, error = true)
+                                                    }
+                                                },
+                                                enabled = enabled,
+                                                contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
+                                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                                            ) {
+                                                Icon(EviloIcons.Refresh, null, Modifier.size(16.dp))
+                                                Text(stringResource(Res.string.downloads_retry_all),
                                                     Modifier.padding(start = 6.dp),
                                                     style = MaterialTheme.typography.labelMedium)
                                             }

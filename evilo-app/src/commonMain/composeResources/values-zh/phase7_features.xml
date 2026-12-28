@@ -144,6 +144,8 @@
     <string name="downloads_resume">继续</string>
     <string name="downloads_resume_all">全部继续</string>
     <string name="downloads_resume_unavailable">部分暂停的下载需要重新打开作品后才能继续。</string>
+    <string name="downloads_retry_all">全部重试</string>
+    <string name="downloads_retry_unavailable">部分失败的下载需要重新打开作品后才能重试。</string>
     <string name="downloads_paused">已暂停</string>
     <string name="downloads_paused_pages">已暂停 · 已下载 %1$d / %2$d 页</string>
     <string name="downloads_clear_finished">清除已完成</string>

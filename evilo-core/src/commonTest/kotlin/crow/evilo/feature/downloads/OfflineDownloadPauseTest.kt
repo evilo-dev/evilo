@@ -409,6 +409,93 @@ class OfflineDownloadPauseTest {
         }
     }
 
+    @Test
+    fun retryAllRequeuesRetryableFailedAndCancelledTasks() = runTest {
+        val store = MemoryOfflineDownloadStore()
+        val manager = OfflineDownloadManager(store, this)
+        val publisher = "4".repeat(64)
+        val mediaId = MediaId("demo.plugin", MediaKind.MANGA, "retry-all")
+        val workKey = MediaLibraryWorkKey("src", mediaId, publisher)
+        val item = MediaItem(mediaId, "Retry Manga", "https://provider.example/retry")
+        val chapters = (1..3).map { index ->
+            MediaChapter(mediaId, "ch$index", "Chapter $index", "https://provider.example/$index", number = index.toDouble())
+        }
+        val session = FailingSession(publisher)
+        try {
+            assertEquals(3, manager.enqueue(workKey, "Demo", item, chapters.mapIndexed { index, chapter -> index to chapter }, session))
+            advanceUntilIdle()
+            assertTrue(manager.queueState.value.tasks.all { it.status == OfflineDownloadStatus.FAILED })
+            assertEquals(3, session.contentCalls, "The first pass must attempt each failed chapter once.")
+
+            assertEquals(3, manager.retryAll())
+            val requeued = manager.queueState.value.tasks
+            assertEquals(3, requeued.size)
+            assertTrue(requeued.all { it.isActive }, "Every retryable failed task must return to the queue.")
+            advanceUntilIdle()
+            assertTrue(session.contentCalls > 3, "Retry all must retry every failed task again.")
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
+    fun retryAllLeavesPausedAndCompletedTasksUntouched() = runTest {
+        val store = MemoryOfflineDownloadStore()
+        val manager = OfflineDownloadManager(store, this)
+        val publisher = "5".repeat(64)
+        val mediaId = MediaId("demo.plugin", MediaKind.MANGA, "retry-skip")
+        val workKey = MediaLibraryWorkKey("src", mediaId, publisher)
+        val item = MediaItem(mediaId, "Skip Manga", "https://provider.example/skip")
+        val completed = MediaChapter(mediaId, "ch1", "Chapter 1", "https://provider.example/1", number = 1.0)
+        val paused = MediaChapter(mediaId, "ch2", "Chapter 2", "https://provider.example/2", number = 2.0)
+        val session = GatedSession(publisher, pageCount = 1)
+        try {
+            assertEquals(2, manager.enqueue(workKey, "Demo", item, listOf(0 to completed, 1 to paused), session))
+            advanceUntilIdle()
+            assertTrue(manager.queueState.value.tasks.all { it.status == OfflineDownloadStatus.COMPLETED })
+            assertEquals(0, manager.retryAll())
+            assertTrue(manager.queueState.value.tasks.all { it.status == OfflineDownloadStatus.COMPLETED })
+
+            manager.clearFinished()
+            assertTrue(manager.queueState.value.tasks.isEmpty())
+            val fresh = OfflineDownloadManager(store, this)
+            try {
+                assertEquals(1, fresh.enqueue(workKey, "Demo", item, listOf(0 to paused), session))
+                assertTrue(fresh.pauseAll() >= 1, "Pause all must park a queued task before its worker starts.")
+                val pausedState = fresh.queueState.value.tasks
+                assertTrue(pausedState.all { it.status == OfflineDownloadStatus.PAUSED })
+                assertEquals(0, fresh.retryAll(), "Paused tasks are not retryable from the queue.")
+                assertTrue(fresh.queueState.value.tasks.all { it.status == OfflineDownloadStatus.PAUSED })
+                assertEquals(1, store.pausedDownloads().size)
+            } finally {
+                fresh.close()
+            }
+        } finally {
+            manager.close()
+        }
+    }
+
+
+    private class FailingSession(private val publisher: String) : MediaSourceSession {
+        var contentCalls = 0
+            private set
+        override val verifiedPublisherId: String = publisher
+        override val source: MediaSource = object : MediaSource {
+            override val descriptor = PluginDescriptor("demo.plugin", "Demo", "1.0", 1L,
+                setOf(MediaKind.MANGA), listOf("en"))
+            override suspend fun execute(operation: PluginOperation): PluginResult {
+                contentCalls++
+                throw IllegalStateException("Network failed")
+            }
+            override suspend fun close() = Unit
+        }
+        override fun approveImageRequest(url: String, headers: Map<String, String>) =
+            SourceRequest(url = url, headers = headers)
+        override suspend fun imageBytes(url: String, headers: Map<String, String>): ByteArray = ByteArray(0)
+        override fun externalStreamUrl(stream: MediaStream): String = stream.url
+        override suspend fun close() = Unit
+    }
+
     private class GatedSession(
         private val publisher: String,
         private val pageCount: Int,
