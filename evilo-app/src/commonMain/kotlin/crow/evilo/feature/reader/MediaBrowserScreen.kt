@@ -802,7 +802,10 @@ internal fun PendingPluginCatalog(loading: Boolean, error: String?, kind: MediaK
                     TextButton(
                         onClick = details,
                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                    ) { Text(stringResource(Res.string.plugin_details)) }
+                    ) {
+                        Icon(EviloIcons.Info, null, Modifier.size(18.dp))
+                        Text(stringResource(Res.string.plugin_details), Modifier.padding(start = 6.dp))
+                    }
                 }
             }
         }

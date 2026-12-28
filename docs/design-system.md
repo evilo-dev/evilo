@@ -853,7 +853,8 @@ and the Installed Plugins updates banner entry is also 48dp.
   destinations with its buttons.
 - AppBar Back, system Back, and Escape dismiss the active overlay before returning
   to the preceding page. A chapter opened from details returns to those details;
-  a direct saved-list launch returns to its original list. Details opened from a
+  a direct saved-list launch returns to its original list. Pending plugin catalog
+  recovery exposes a 48dp Plugin Details text action with an Info icon. Details opened from a
   catalog or search return to that list. Local queries, filters and saveable list
   positions belong to their respective pages.
 - Missing icons use initials; missing covers use a neutral image outline and label.
