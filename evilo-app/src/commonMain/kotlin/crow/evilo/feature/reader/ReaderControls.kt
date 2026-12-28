@@ -102,6 +102,9 @@ internal fun NovelReaderControls(
     ttsSupported: Boolean = false,
     ttsActive: Boolean = false,
     onToggleTts: () -> Unit = {},
+    searchAvailable: Boolean = false,
+    searchActive: Boolean = false,
+    onSearch: () -> Unit = {},
 ) {
     val chapter = state.chapterIndex ?: return
     val adjacent = remember(state.chapters, chapter) {
@@ -226,6 +229,19 @@ internal fun NovelReaderControls(
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                            if (searchAvailable) {
+                                IconButton(
+                                    onClick = onSearch,
+                                    enabled = enabled,
+                                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+                                ) {
+                                    Icon(
+                                        EviloIcons.Search,
+                                        stringResource(Res.string.novel_search_open),
+                                        tint = if (searchActive) scheme.primary else scheme.onSurface,
+                                    )
+                                }
+                            }
                             IconButton(
                                 onClick = onChapters,
                                 enabled = enabled,

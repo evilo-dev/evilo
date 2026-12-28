@@ -64,4 +64,12 @@
     <string name="reader_chapter_order_desc">倒序</string>
     <string name="reader_chapter_filter_empty">没有匹配的章节</string>
     <string name="reader_chapter_filter_empty_hint">没有匹配「%1$s」的章节。</string>
+    <string name="novel_search_open">在本章中搜索</string>
+    <string name="novel_search_hint">搜索本章内容</string>
+    <string name="novel_search_close">关闭搜索</string>
+    <string name="novel_search_previous">上一个匹配</string>
+    <string name="novel_search_next">下一个匹配</string>
+    <string name="novel_search_no_matches">没有匹配结果</string>
+    <string name="novel_search_position">%1$d / %2$d</string>
+    <string name="novel_search_position_truncated">%1$d / %2$d+</string>
 </resources>

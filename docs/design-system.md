@@ -524,6 +524,20 @@ that fit without overflow stay non-clickable.
   viewport. Paged text has no inner chunk scroll; continuous text reports the visible
   source character. Font/viewport changes preserve logical anchors. The SDK order is
   text, streams, then images; no arbitrary inline-image placement is claimed.
+- Novel text chapters expose a Search (Search icon) action in the novel reader controls;
+  chapters without source text omit it. Opening it replaces the top reader toolbar with
+  a rounded top search panel containing the shared neutral search field, a live match
+  count (no-match label, or a trailing `+` when the bounded match/scan limit truncates
+  the result), 48dp Previous match (Up) and Next match (Down) icon buttons, and the
+  field's 48dp Close search action. Queries are non-blank, case-insensitive, non-overlapping
+  UTF-16 source ranges; the current match adds an underline with a primary-tinted
+  background while other matches use the tertiary container, clipped per rendered fragment.
+  Previous/Next wrap around the matches. Paged mode jumps to the match page; continuous
+  vertical mode scrolls to the match line, and the reported position and visible text
+  follow the jumped viewport. While search is open, page-turn keys and volume keys do not
+  turn pages; Escape closes search, and closing, changing chapters, or re-entering the
+  reader clears the query, matches, highlights, and scroll target. The panel wraps without
+  overlapping controls at 360dp and enlarged font scales.
 - Image reading composes visible pages and optional Off/2/4 bounded lookahead; one
   speculative transfer is separated from foreground demand. Decode dimensions remain
   bounded, not `Size.ORIGINAL`; zoom does not imply tiled/subsampled decoding. Width

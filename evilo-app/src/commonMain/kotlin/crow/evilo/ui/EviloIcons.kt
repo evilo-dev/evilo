@@ -17,6 +17,7 @@ internal object EviloIcons {
     val Refresh = glyph("Refresh", "M18.5,15.75a7.5,7.5 0,1 1,0 -7.5 M18.5,4.5v3.75h-3.75")
     val Updates = glyph("Updates", "M12,3v1 M18,10a6,6 0,0 0,-12 0c0,3.2 -0.9,4.7 -1.7,5.7Q3.7,16.5 4.7,17H19.3Q20.3,16.5 19.7,15.7C18.9,14.7 18,13.2 18,10z M9.7,19.8a2.7,2.7 0,0 0,4.6 0")
     val Down = glyph("Down", "M7,9.5L11.3,13.8Q12,14.5 12.7,13.8L17,9.5")
+    val Up = glyph("Up", "M7,14.5L11.3,10.2Q12,9.5 12.7,10.2L17,14.5")
     val ChevronRight = glyph("ChevronRight", "M8.5,6L13.8,11.3Q14.5,12 13.8,12.7L8.5,18", autoMirror = true)
     val ChevronLeft = glyph("ChevronLeft", "M15.5,6L10.2,11.3Q9.5,12 10.2,12.7L15.5,18", autoMirror = true)
     private const val LeftArrowPath = "M10,5.5L4.2,11.3Q3.5,12 4.2,12.7L10,18.5 M4,12H20"

@@ -25,6 +25,7 @@ export const EVILO_ICONS = [
   { name: 'ChevronLeft', path: 'M15.5,6L10.2,11.3Q9.5,12 10.2,12.7L15.5,18' },
   { name: 'ChevronRight', path: 'M8.5,6L13.8,11.3Q14.5,12 13.8,12.7L8.5,18' },
   { name: 'Down', path: 'M7,9.5L11.3,13.8Q12,14.5 12.7,13.8L17,9.5' },
+  { name: 'Up', path: 'M7,14.5L11.3,10.2Q12,9.5 12.7,10.2L17,14.5' },
   { name: 'Check', path: 'M5,12L8.3,15.3Q9,16 9.7,15.3L19,6' },
   { name: 'Close', path: 'M6,6l12,12 M18,6L6,18' },
   { name: 'Info', path: 'M12,3a9,9 0,1 0,0 18a9,9 0,1 0,0 -18z M12,11v6 M12,7v.01' },

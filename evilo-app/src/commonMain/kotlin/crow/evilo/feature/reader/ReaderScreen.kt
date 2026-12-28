@@ -181,6 +181,19 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
         val active = LocalEviloPageActive.current
         val chapterContent = state.content
         val novel = state.kind == MediaKind.NOVEL && !chapterContent?.text.isNullOrEmpty()
+        val chapterText = chapterContent?.text.orEmpty()
+        val novelSearchAvailable = novel && chapterText.isNotEmpty()
+        val novelSearch = remember(chapter.id, chapterText, novelSearchAvailable) {
+            NovelReaderSearchSession(if (novelSearchAvailable) chapterText else "")
+        }
+        val closeNovelSearch: () -> Unit = { novelSearch.close() }
+        val openNovelSearch: () -> Unit = {
+            if (novelSearchAvailable) {
+                novelSearch.openSearch()
+                chrome = true
+            }
+        }
+        val stepNovelSearch: (Int) -> Unit = { delta -> novelSearch.step(delta) }
         var libraryResume by remember(experienceStore, verifiedKey, chapter.id) {
             mutableStateOf<ReaderLibraryResume?>(if (verifiedKey == null) ReaderLibraryResume() else null)
         }
@@ -505,14 +518,18 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 androidx.compose.ui.semantics.CustomAccessibilityAction(nextPageLabel) {
                     if (active && position.intValue + 1 < unitCount) { turnPage(1); true } else false
                 }) }
-            .readerVolumeKeys(active && !chapterPicker && guideEnabled && settings.volumeKeyNavigation) { delta -> turnPage(delta) }
+            .readerVolumeKeys(active && !chapterPicker && !novelSearch.open && guideEnabled && settings.volumeKeyNavigation) { delta -> turnPage(delta) }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (event.key == Key.Escape && novelSearch.open) {
+                    closeNovelSearch()
+                    return@onPreviewKeyEvent true
+                }
                 val delta = resolveReaderPageKeyDelta(
                     key = event.key,
                     direction = settings.direction,
                     active = active,
-                    overlayOpen = chapterPicker || !guideEnabled || imeVisible,
+                    overlayOpen = chapterPicker || !guideEnabled || imeVisible || novelSearch.open,
                     unitCount = unitCount,
                     shiftPressed = event.isShiftPressed,
                     hasModifier = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed,
@@ -615,6 +632,9 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                                 lastNovelRead = character
                             }
                         }) else null, onTap = tap, modifier = Modifier.fillMaxSize(),
+                        searchMatches = if (novelSearch.open) novelSearch.result.matches else emptyList(),
+                        searchCurrent = if (novelSearch.open) novelSearch.result.match(novelSearch.index) else null,
+                        searchTarget = if (novelSearch.open) novelSearch.target else null,
                         trailingUnitCount = chapterContent.streams.size + chapterContent.images.size,
                         trailingUnit = { trailingIndex -> BoxWithConstraints(Modifier.fillMaxSize()) {
                             ReaderUnit(state, state.readerTextBlocks.size + trailingIndex, session, images, settings, maxWidth, maxHeight,
@@ -660,13 +680,33 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 )
             }
             AnimatedVisibility(
-                chrome,
+                chrome && !novelSearch.open,
                 Modifier.align(Alignment.TopCenter),
                 enter = fadeIn(EviloMotion.componentSpec()) + slideInVertically(EviloMotion.componentSpec()) { -it / 3 },
                 exit = fadeOut(EviloMotion.exitSpec()) + slideOutVertically(EviloMotion.exitSpec()) { -it / 3 },
             ) {
                 ReaderToolbar(state.selectedItem?.title.orEmpty(), chapter.title, !imeVisible, onBack, onClose, onSettings,
                     onChapters = { chapterPicker = true }, insets = controlsInsets)
+            }
+            AnimatedVisibility(
+                novelSearch.open,
+                Modifier.align(Alignment.TopCenter),
+                enter = fadeIn(EviloMotion.componentSpec()) + slideInVertically(EviloMotion.componentSpec()) { -it / 3 },
+                exit = fadeOut(EviloMotion.exitSpec()) + slideOutVertically(EviloMotion.exitSpec()) { -it / 3 },
+            ) {
+                NovelReaderSearchPanel(
+                    query = novelSearch.query,
+                    result = novelSearch.result,
+                    currentIndex = novelSearch.index,
+                    enabled = active,
+                    onQueryChange = { novelSearch.updateQuery(it) },
+                    onPrevious = { stepNovelSearch(-1) },
+                    onNext = { stepNovelSearch(1) },
+                    onClose = closeNovelSearch,
+                    modifier = Modifier.windowInsetsPadding(
+                        controlsInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                    ),
+                )
             }
             AnimatedVisibility(
                 chrome,
@@ -707,6 +747,9 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                                         ttsSupported = novel && speechEngine.supported,
                                         ttsActive = ttsState != ReaderTtsState.OFF,
                                         onToggleTts = toggleTts,
+                                        searchAvailable = novelSearchAvailable,
+                                        searchActive = novelSearch.open,
+                                        onSearch = openNovelSearch,
                                     )
                                 }
                             } else {
