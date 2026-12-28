@@ -22,6 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -39,6 +42,7 @@ internal fun EviloButton(
     tone: EviloButtonTone = EviloButtonTone.OUTLINED,
     size: EviloButtonSize = EviloButtonSize.STANDARD,
     iconRotationDegrees: Float = 0f,
+    maxLines: Int = 1,
 ) {
     val colors = MaterialTheme.colorScheme
     val dark = LocalEviloDarkTheme.current
@@ -74,7 +78,8 @@ internal fun EviloButton(
         enabled = enabled,
         modifier = modifier
             .heightIn(min = height)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.45f },
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+            .semantics { role = Role.Button },
         shape = CircleShape,
         color = container,
         contentColor = content,
@@ -98,7 +103,8 @@ internal fun EviloButton(
                 )
                 Spacer(Modifier.width(gap))
             }
-            Text(label, style = labelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = labelStyle, maxLines = maxLines, softWrap = maxLines > 1,
+                overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -119,7 +125,8 @@ internal fun EviloIconButton(
         enabled = enabled,
         modifier = modifier
             .size(EviloLayout.MinimumTouchTarget)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.45f },
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+            .semantics { role = Role.Button },
         shape = CircleShape,
         color = if (tonal) colors.surfaceContainerLow else Color.Transparent,
         contentColor = colors.onSurfaceVariant,

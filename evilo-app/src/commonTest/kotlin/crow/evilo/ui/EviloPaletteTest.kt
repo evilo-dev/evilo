@@ -21,11 +21,11 @@ class EviloPaletteTest {
     @Test
     fun defaultSchemeUsesExplicitCobaltSlateRoles() {
         assertEquals(ThemePreset.MONOCHROME, AppearanceSettings().preset)
-        assertEquals(CustomThemeColors(0x2B5CE6, 0x52607A, 0xA87B32), presetThemeColors(ThemePreset.MONOCHROME))
+        assertEquals(CustomThemeColors(0x2957D2, 0x52607A, 0x805A1E), presetThemeColors(ThemePreset.MONOCHROME))
         for (dark in listOf(false, true)) {
             val scheme = eviloColorScheme(dark)
             val expected = if (dark) mapOf(
-                "primary" to 0x6D9BFF, "onPrimary" to 0x081D4D,
+                "primary" to 0x85ACFF, "onPrimary" to 0x081D4D,
                 "primaryContainer" to 0x1B356B, "onPrimaryContainer" to 0xDAE6FF,
                 "secondary" to 0x9FB1CE, "onSecondary" to 0x1B273D,
                 "secondaryContainer" to 0x242F45, "onSecondaryContainer" to 0xDCE5F5,
@@ -37,17 +37,17 @@ class EviloPaletteTest {
                 "surfaceContainerLowest" to 0x0B0F18, "surfaceContainerLow" to 0x1B2335,
                 "surfaceContainer" to 0x212B40, "surfaceContainerHigh" to 0x29354E,
                 "surfaceContainerHighest" to 0x32405C,
-                "surfaceBright" to 0x32405C, "surfaceDim" to 0x0E131E, "surfaceTint" to 0x6D9BFF,
+                "surfaceBright" to 0x32405C, "surfaceDim" to 0x0E131E, "surfaceTint" to 0x85ACFF,
                 "outline" to 0x6B7A96, "outlineVariant" to 0x364561,
                 "inverseSurface" to 0xE8EEF8, "inverseOnSurface" to 0x182030, "inversePrimary" to 0x2B5CE6,
                 "error" to 0xFF8A8E, "onError" to 0x540B10,
                 "errorContainer" to 0x69151B, "onErrorContainer" to 0xFFDAD9, "scrim" to 0x000000,
             ) else mapOf(
-                "primary" to 0x2B5CE6, "onPrimary" to 0xFFFFFF,
+                "primary" to 0x2957D2, "onPrimary" to 0xFFFFFF,
                 "primaryContainer" to 0xDCE6FF, "onPrimaryContainer" to 0x123280,
                 "secondary" to 0x52607A, "onSecondary" to 0xFFFFFF,
                 "secondaryContainer" to 0xE1E7F3, "onSecondaryContainer" to 0x23304A,
-                "tertiary" to 0xA87B32, "onTertiary" to 0xFFFFFF,
+                "tertiary" to 0x805A1E, "onTertiary" to 0xFFFFFF,
                 "tertiaryContainer" to 0xF5E7CC, "onTertiaryContainer" to 0x4B3308,
                 "background" to 0xE8EDF5, "onBackground" to 0x182030,
                 "surface" to 0xFFFFFF, "onSurface" to 0x182030,
@@ -55,10 +55,10 @@ class EviloPaletteTest {
                 "surfaceContainerLowest" to 0xFFFFFF, "surfaceContainerLow" to 0xF4F7FC,
                 "surfaceContainer" to 0xECF0F8, "surfaceContainerHigh" to 0xE2E8F3,
                 "surfaceContainerHighest" to 0xD7DFEE,
-                "surfaceBright" to 0xFFFFFF, "surfaceDim" to 0xD7DFEE, "surfaceTint" to 0x2B5CE6,
+                "surfaceBright" to 0xFFFFFF, "surfaceDim" to 0xD7DFEE, "surfaceTint" to 0x2957D2,
                 "outline" to 0x7B879E, "outlineVariant" to 0xA9B4C7,
                 "inverseSurface" to 0x242D40, "inverseOnSurface" to 0xEDF1F9, "inversePrimary" to 0x6D9BFF,
-                "error" to 0xD13438, "onError" to 0xFFFFFF,
+                "error" to 0xB8282C, "onError" to 0xFFFFFF,
                 "errorContainer" to 0xFDE4E4, "onErrorContainer" to 0x5C1013, "scrim" to 0x000000,
             )
             val actual = mapOf(
@@ -136,11 +136,9 @@ class EviloPaletteTest {
                     scheme.primaryContainer to scheme.onPrimaryContainer,
                     scheme.secondaryContainer to scheme.onSecondaryContainer,
                     scheme.tertiaryContainer to scheme.onTertiaryContainer)) {
-                    // The curated default keeps the reference accent pair for tertiary; generated presets stay >= 4.5.
-                    if (curatedDefault && background == scheme.tertiary) continue
                     assertTrue(themeContrast(background, foreground) >= 4.5, "$dark/${setting.preset}")
                 }
-                if (!curatedDefault && setting.preset != ThemePreset.TEAL && setting.preset != ThemePreset.DYNAMIC) {
+                if (setting.preset != ThemePreset.TEAL && setting.preset != ThemePreset.DYNAMIC) {
                     for (accent in listOf(scheme.primary, scheme.secondary, scheme.tertiary)) {
                         for (surface in listOf(scheme.background, scheme.surface, scheme.surfaceContainerLowest,
                             scheme.surfaceContainerLow, scheme.surfaceContainer, scheme.surfaceContainerHigh, scheme.surfaceContainerHighest)) {
@@ -149,8 +147,11 @@ class EviloPaletteTest {
                     }
                 }
                 if (curatedDefault) {
-                    assertTrue(themeContrast(scheme.primary, scheme.background) >= 4.5)
-                    assertTrue(themeContrast(scheme.primary, scheme.surface) >= 4.5)
+                    for (surface in listOf(scheme.background, scheme.surface, scheme.surfaceContainerLowest,
+                        scheme.surfaceContainerLow, scheme.surfaceContainer, scheme.surfaceContainerHigh,
+                        scheme.surfaceContainerHighest)) {
+                        assertTrue(themeContrast(scheme.error, surface) >= 4.5, "$dark/${setting.preset}: error on surface")
+                    }
                 }
                 if (setting.preset in setOf(ThemePreset.TEAL, ThemePreset.DYNAMIC, ThemePreset.CUSTOM)) {
                     assertEquals(base.surface, scheme.surface)

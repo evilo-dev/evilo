@@ -323,7 +323,10 @@ function renderSwatches(scheme, dark) {
     ['surfaceContainerHighest', scheme.surfaceContainerHighest, scheme.onSurface],
     ['outline', scheme.outline, themeForeground(hexToRgb(scheme.outline))],
     ['outlineVariant', scheme.outlineVariant, scheme.onSurface],
-    ['installedContainer', dark ? '#163D24' : '#D8F3DE', dark ? '#B9EBC4' : '#164B29'],
+    ['successContainer', dark ? '#143925' : '#D7F2E2', dark ? '#9DE8BA' : '#13532E'],
+    ['warningContainer', dark ? '#46330A' : '#FAECCD', dark ? '#FCD98B' : '#664200'],
+    ['infoContainer', dark ? '#1A3362' : '#DCE6FF', dark ? '#C6DAFF' : '#123280'],
+    ['installedContainer', dark ? '#143925' : '#D7F2E2', dark ? '#9DE8BA' : '#13532E'],
     ['errorContainer', scheme.errorContainer, scheme.onErrorContainer],
   ];
   const grid = $('color-swatch-grid');

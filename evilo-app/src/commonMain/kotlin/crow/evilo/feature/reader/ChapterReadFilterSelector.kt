@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -74,16 +75,13 @@ internal fun ChapterReadFilterSelector(
                 label = "chapter-read-filter-border",
             )
             val labelColor by animateColorAsState(
-                when {
-                    !enabled -> colors.onSurfaceVariant.copy(alpha = 0.38f)
-                    isSelected -> colors.onPrimaryContainer
-                    else -> colors.onSurfaceVariant
-                },
+                if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant,
                 EviloMotion.componentSpec(),
                 label = "chapter-read-filter-fg",
             )
             Row(
                 modifier = Modifier
+                    .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
                     .heightIn(min = EviloLayout.MinimumTouchTarget)
                     .defaultMinSize(minWidth = EviloLayout.MinimumTouchTarget, minHeight = EviloLayout.MinimumTouchTarget)
                     .clip(CircleShape)

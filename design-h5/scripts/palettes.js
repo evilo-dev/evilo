@@ -48,11 +48,11 @@ export const BASE_DARK = {
 // The historical monochrome ID selects Default and keeps its curated cobalt-slate roles.
 const DEFAULT_LIGHT = {
   ...BASE_LIGHT,
-  primary: '#2B5CE6', onPrimary: '#FFFFFF',
+  primary: '#2957D2', onPrimary: '#FFFFFF',
   primaryContainer: '#DCE6FF', onPrimaryContainer: '#123280',
   secondary: '#52607A', onSecondary: '#FFFFFF',
   secondaryContainer: '#E1E7F3', onSecondaryContainer: '#23304A',
-  tertiary: '#A87B32', onTertiary: '#FFFFFF',
+  tertiary: '#805A1E', onTertiary: '#FFFFFF',
   tertiaryContainer: '#F5E7CC', onTertiaryContainer: '#4B3308',
   background: '#E8EDF5', onBackground: '#182030',
   surface: '#FFFFFF', onSurface: '#182030',
@@ -60,16 +60,16 @@ const DEFAULT_LIGHT = {
   surfaceContainerLowest: '#FFFFFF', surfaceContainerLow: '#F4F7FC',
   surfaceContainer: '#ECF0F8', surfaceContainerHigh: '#E2E8F3',
   surfaceContainerHighest: '#D7DFEE',
-  surfaceBright: '#FFFFFF', surfaceDim: '#D7DFEE', surfaceTint: '#2B5CE6',
+  surfaceBright: '#FFFFFF', surfaceDim: '#D7DFEE', surfaceTint: '#2957D2',
   outline: '#7B879E', outlineVariant: '#A9B4C7',
   inverseSurface: '#242D40', inverseOnSurface: '#EDF1F9', inversePrimary: '#6D9BFF',
-  error: '#D13438', onError: '#FFFFFF',
+  error: '#B8282C', onError: '#FFFFFF',
   errorContainer: '#FDE4E4', onErrorContainer: '#5C1013', scrim: '#000000',
 };
 
 const DEFAULT_DARK = {
   ...BASE_DARK,
-  primary: '#6D9BFF', onPrimary: '#081D4D',
+  primary: '#85ACFF', onPrimary: '#081D4D',
   primaryContainer: '#1B356B', onPrimaryContainer: '#DAE6FF',
   secondary: '#9FB1CE', onSecondary: '#1B273D',
   secondaryContainer: '#242F45', onSecondaryContainer: '#DCE5F5',
@@ -81,7 +81,7 @@ const DEFAULT_DARK = {
   surfaceContainerLowest: '#0B0F18', surfaceContainerLow: '#1B2335',
   surfaceContainer: '#212B40', surfaceContainerHigh: '#29354E',
   surfaceContainerHighest: '#32405C',
-  surfaceBright: '#32405C', surfaceDim: '#0E131E', surfaceTint: '#6D9BFF',
+  surfaceBright: '#32405C', surfaceDim: '#0E131E', surfaceTint: '#85ACFF',
   outline: '#6B7A96', outlineVariant: '#364561',
   inverseSurface: '#E8EEF8', inverseOnSurface: '#182030', inversePrimary: '#2B5CE6',
   error: '#FF8A8E', onError: '#540B10',
@@ -89,7 +89,7 @@ const DEFAULT_DARK = {
 };
 
 export const PALETTE_PRESETS = [
-  { id: 'monochrome', zh: '默认', en: 'Default', seeds: [0x2B5CE6, 0x52607A, 0xA87B32] },
+  { id: 'monochrome', zh: '默认', en: 'Default', seeds: [0x2957D2, 0x52607A, 0x805A1E] },
   { id: 'teal', zh: '青绿', en: 'Teal', seeds: [0x0E7471, 0x4B6462, 0x795A30], curated: true },
   { id: 'green_apple', zh: '青苹果', en: 'Green Apple', seeds: [0x386A20, 0x53643D, 0x166B70] },
   { id: 'lavender', zh: '薰衣草', en: 'Lavender', seeds: [0x6750A4, 0x775582, 0x9A405D] },

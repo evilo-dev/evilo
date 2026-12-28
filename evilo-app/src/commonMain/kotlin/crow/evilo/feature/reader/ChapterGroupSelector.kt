@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -87,11 +88,7 @@ internal fun ChapterGroupSelector(
                 label = "chapter-group-border",
             )
             val labelColor by animateColorAsState(
-                when {
-                    !enabled -> colors.onSurfaceVariant.copy(alpha = 0.38f)
-                    selected -> colors.onPrimaryContainer
-                    else -> colors.onSurfaceVariant
-                },
+                if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
                 EviloMotion.componentSpec(),
                 label = "chapter-group-fg",
             )
@@ -102,6 +99,7 @@ internal fun ChapterGroupSelector(
                         placementSpec = EviloMotion.spatialSpec(),
                         fadeOutSpec = EviloMotion.exitSpec(),
                     )
+                    .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
                     .widthIn(max = ChapterGroupMaxWidth)
                     .heightIn(min = EviloLayout.MinimumTouchTarget)
                     .clip(MaterialTheme.shapes.small)

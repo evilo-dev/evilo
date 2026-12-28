@@ -90,7 +90,7 @@
 .ev-btn:active:not(:disabled) { transform: scale(0.97); }
 .ev-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .ev-btn-sm { min-height: 36px; padding: 0 14px; font-size: 13px; }
-.ev-btn-compact { min-height: var(--ev-compact-action-h); padding: 0 16px; }
+.ev-btn-compact { min-height: var(--ev-compact-action-h); padding: 0 16px; gap: 6px; }
 
 .ev-btn-primary { background: var(--ev-primary); color: var(--ev-on-primary); }
 .ev-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ev-primary) 88%, var(--ev-on-primary)); }
@@ -99,12 +99,13 @@
 .ev-btn-tonal:hover:not(:disabled) { background: color-mix(in srgb, var(--ev-secondary-container) 88%, var(--ev-on-secondary-container)); }
 
 .ev-btn-outlined { background: var(--ev-surface); border-color: var(--ev-outline-variant); color: var(--ev-on-surface); }
+:root[data-tone="dark"] .ev-btn-outlined { background: var(--ev-surface-container-low); }
 .ev-btn-outlined:hover:not(:disabled) { background: var(--ev-surface-container-low); border-color: var(--ev-primary); color: var(--ev-primary); }
 
-.ev-btn-text { background: transparent; color: var(--ev-primary); padding: 0 12px; }
+.ev-btn-text { background: transparent; color: var(--ev-primary); padding: 0 18px; }
 .ev-btn-text:hover:not(:disabled) { background: color-mix(in srgb, var(--ev-primary) 8%, transparent); }
 
-.ev-btn-danger { background: var(--ev-error-container); color: var(--ev-on-error-container); }
+.ev-btn-danger { background: var(--ev-error-container); color: var(--ev-on-error-container); border-color: color-mix(in srgb, var(--ev-error) 22%, transparent); }
 .ev-btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--ev-error-container) 88%, var(--ev-on-error-container)); }
 
 .ev-btn-icon {

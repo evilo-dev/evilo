@@ -6,7 +6,7 @@
 
 :root {
   /* Default Light MD3 roles before scripts/palettes.js applies the selected palette. */
-  --ev-primary: #2b5ce6;
+  --ev-primary: #2957d2;
   --ev-on-primary: #ffffff;
   --ev-primary-container: #dce6ff;
   --ev-on-primary-container: #123280;
@@ -14,7 +14,7 @@
   --ev-on-secondary: #ffffff;
   --ev-secondary-container: #e1e7f3;
   --ev-on-secondary-container: #23304a;
-  --ev-tertiary: #a87b32;
+  --ev-tertiary: #805a1e;
   --ev-on-tertiary: #ffffff;
   --ev-tertiary-container: #f5e7cc;
   --ev-on-tertiary-container: #4b3308;
@@ -31,13 +31,13 @@
   --ev-surface-container-highest: #d7dfee;
   --ev-surface-bright: #ffffff;
   --ev-surface-dim: #d7dfee;
-  --ev-surface-tint: #2b5ce6;
+  --ev-surface-tint: #2957d2;
   --ev-outline: #7b879e;
   --ev-outline-variant: #a9b4c7;
   --ev-inverse-surface: #242d40;
   --ev-inverse-on-surface: #edf1f9;
   --ev-inverse-primary: #6d9bff;
-  --ev-error: #d13438;
+  --ev-error: #b8282c;
   --ev-on-error: #ffffff;
   --ev-error-container: #fde4e4;
   --ev-on-error-container: #5c1013;
@@ -134,7 +134,7 @@
 :root[data-tone="dark"] {
   color-scheme: dark;
   /* Default Dark roles before the selected palette is applied. */
-  --ev-primary: #6d9bff;
+  --ev-primary: #85acff;
   --ev-on-primary: #081d4d;
   --ev-primary-container: #1b356b;
   --ev-on-primary-container: #dae6ff;
@@ -159,7 +159,7 @@
   --ev-surface-container-highest: #32405c;
   --ev-surface-bright: #32405c;
   --ev-surface-dim: #0e131e;
-  --ev-surface-tint: #6d9bff;
+  --ev-surface-tint: #85acff;
   --ev-outline: #6b7a96;
   --ev-outline-variant: #364561;
   --ev-inverse-surface: #e8eef8;

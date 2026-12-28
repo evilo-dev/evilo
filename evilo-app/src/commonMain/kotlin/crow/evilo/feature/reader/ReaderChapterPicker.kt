@@ -162,7 +162,7 @@ internal fun ReaderChapterPicker(
             Column(Modifier.fillMaxWidth()) {
                 EviloSectionHeader(
                     title = stringResource(Res.string.plan_chapter_picker),
-                    count = projection.entries.size.toString(),
+                    count = groupEntries.size.toString(),
                     subtitle = headerSubtitle,
                     modifier = Modifier.padding(start = EviloSpacing.Large, end = EviloSpacing.Small,
                         top = EviloSpacing.ExtraSmall, bottom = EviloSpacing.Small),
@@ -312,15 +312,15 @@ internal fun ReaderChapterPicker(
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        Text(
-                                            if (readState != null) {
+                                        if (readState != null) {
+                                            Text(
                                                 stringResource(if (isRead) Res.string.chapter_read_state_read
-                                                    else Res.string.chapter_read_state_unread)
-                                            } else stringResource(Res.string.reader_chapter_number, chapterDisplayNumber(entry)),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (isRead) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                                    else Res.string.chapter_read_state_unread),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = if (isRead) MaterialTheme.colorScheme.primary
+                                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                         if (current) {
                                             Text(
                                                 stringResource(Res.string.reader_current_chapter),

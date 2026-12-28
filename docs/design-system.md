@@ -61,8 +61,8 @@ selections remain unchanged, including missing-field Teal decoding. Only Android
 their deterministic teal fallback.
 
 Default caches one explicit `ColorScheme` per mode and uses curated cobalt-slate
-error and scrim roles. Its preview seeds are `#2B5CE6`, `#52607A`,
-and `#A87B32`; they do not generate its role schemes or change the custom RGB defaults.
+error and scrim roles. Its preview seeds are `#2957D2`, `#52607A`,
+and `#805A1E`; they do not generate its role schemes or change the custom RGB defaults.
 Teal uses aligned explicit teal roles; other color presets retain their 3.5% neutral
 tint and 20-step contrast solver, while Custom and Dynamic keep the shared teal neutral
 base. `design-h5/scripts/palettes.js` and the light/dark startup roles in
@@ -73,7 +73,7 @@ addition to the installed badge pair.
 
 | Role | Light | Dark |
 | --- | --- | --- |
-| `primary` | `#2B5CE6` | `#6D9BFF` |
+| `primary` | `#2957D2` | `#85ACFF` |
 | `onPrimary` | `#FFFFFF` | `#081D4D` |
 | `primaryContainer` | `#DCE6FF` | `#1B356B` |
 | `onPrimaryContainer` | `#123280` | `#DAE6FF` |
@@ -81,7 +81,7 @@ addition to the installed badge pair.
 | `onSecondary` | `#FFFFFF` | `#1B273D` |
 | `secondaryContainer` | `#E1E7F3` | `#242F45` |
 | `onSecondaryContainer` | `#23304A` | `#DCE5F5` |
-| `tertiary` | `#A87B32` | `#E5BE78` |
+| `tertiary` | `#805A1E` | `#E5BE78` |
 | `onTertiary` | `#FFFFFF` | `#412D08` |
 | `tertiaryContainer` | `#F5E7CC` | `#4B3814` |
 | `onTertiaryContainer` | `#4B3308` | `#FAEBCD` |
@@ -92,13 +92,13 @@ addition to the installed badge pair.
 | `onSurfaceVariant` | `#56627A` | `#9AA7BF` |
 | `surfaceBright` | `#FFFFFF` | `#32405C` |
 | `surfaceDim` | `#D7DFEE` | `#0E131E` |
-| `surfaceTint` | `#2B5CE6` | `#6D9BFF` |
+| `surfaceTint` | `#2957D2` | `#85ACFF` |
 | `outline` | `#7B879E` | `#6B7A96` |
 | `outlineVariant` | `#A9B4C7` | `#364561` |
 | `inverseSurface` | `#242D40` | `#E8EEF8` |
 | `inverseOnSurface` | `#EDF1F9` | `#182030` |
 | `inversePrimary` | `#6D9BFF` | `#2B5CE6` |
-| `error` | `#D13438` | `#FF8A8E` |
+| `error` | `#B8282C` | `#FF8A8E` |
 | `onError` | `#FFFFFF` | `#540B10` |
 | `errorContainer` | `#FDE4E4` | `#69151B` |
 | `onErrorContainer` | `#5C1013` | `#FFDAD9` |
@@ -487,9 +487,10 @@ that fit without overflow stay non-clickable.
 - Continuous reading uses lazy vertical/horizontal lists; paged reading uses vertical
   or horizontal pagers with no extra beyond-viewport pages. RTL changes movement,
   not source page order. Text, external streams, and images retain their source order.
-  On Android immersive pages, content extends under the top display cutout while
-  horizontal cutout insets remain protected; toolbars, page indicators, floating
-  controls, and the first-use guide keep cutout-safe insets and do not cover notches.
+  On Android immersive pages, image content extends under the top display cutout while
+  side and bottom cutout insets remain protected; reflowed text chapters keep the full
+  cutout-safe padding. Toolbars, page indicators, floating controls, and the first-use
+  guide keep cutout-safe insets and do not cover notches.
 - Reader starts in full-screen immersive mode: each chapter enters with controls
   and system bars hidden. Tap content to toggle toolbar and chapter/page controls.
   Keyboard arrows and

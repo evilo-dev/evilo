@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -62,9 +63,12 @@ class EviloButtonSceneTest {
             assertEquals(48f, primary.boundsInRoot.height, 1f)
             assertEquals(48f, tonal.boundsInRoot.height, 1f)
             assertEquals(40f, compact.boundsInRoot.height, 1f)
+            assertEquals(Role.Button, primary.config.getOrNull(SemanticsProperties.Role))
+            assertEquals(Role.Button, compact.config.getOrNull(SemanticsProperties.Role))
             assertNotNull(disabled.config.getOrNull(SemanticsProperties.Disabled))
             assertEquals(48f, icon.boundsInRoot.height, 1f)
             assertEquals(48f, icon.boundsInRoot.width, 1f)
+            assertEquals(Role.Button, icon.config.getOrNull(SemanticsProperties.Role))
 
             tap(scene, primary.boundsInRoot.center)
             settle(scene)

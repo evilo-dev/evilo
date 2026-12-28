@@ -13,7 +13,8 @@ internal fun presetThemeColors(preset: ThemePreset): CustomThemeColors = when (p
     ThemePreset.GREEN_APPLE -> CustomThemeColors(0x386A20, 0x53643D, 0x166B70)
     ThemePreset.LAVENDER -> CustomThemeColors(0x6750A4, 0x775582, 0x9A405D)
     ThemePreset.MIDNIGHT_DUSK -> CustomThemeColors(0x475D92, 0x5D537B, 0x98516F)
-    ThemePreset.MONOCHROME -> CustomThemeColors(0x2B5CE6, 0x52607A, 0xA87B32)
+    ThemePreset.MONOCHROME -> CustomThemeColors(0x2957D2, 0x52607A, 0x805A1E)
+    ThemePreset.TEAL -> CustomThemeColors(0x0E7471, 0x4B6462, 0x795A30)
     // Historical enum slots stay decodable, but both now use the single Default palette.
     ThemePreset.BLACK, ThemePreset.WHITE -> presetThemeColors(ThemePreset.MONOCHROME)
     ThemePreset.OCEAN -> CustomThemeColors(0x00639A, 0x006D77, 0x7650A0)
@@ -31,11 +32,11 @@ internal fun presetThemeColors(preset: ThemePreset): CustomThemeColors = when (p
 // including its curated semantic error and scrim roles.
 private val lightDefault by lazy {
     eviloBaseColorScheme(false).copy(
-        primary = Color(0xFF2B5CE6), onPrimary = Color.White,
+        primary = Color(0xFF2957D2), onPrimary = Color.White,
         primaryContainer = Color(0xFFDCE6FF), onPrimaryContainer = Color(0xFF123280),
         secondary = Color(0xFF52607A), onSecondary = Color.White,
         secondaryContainer = Color(0xFFE1E7F3), onSecondaryContainer = Color(0xFF23304A),
-        tertiary = Color(0xFFA87B32), onTertiary = Color.White,
+        tertiary = Color(0xFF805A1E), onTertiary = Color.White,
         tertiaryContainer = Color(0xFFF5E7CC), onTertiaryContainer = Color(0xFF4B3308),
         background = Color(0xFFE8EDF5), onBackground = Color(0xFF182030),
         surface = Color.White, onSurface = Color(0xFF182030),
@@ -44,11 +45,11 @@ private val lightDefault by lazy {
         surfaceContainer = Color(0xFFECF0F8), surfaceContainerHigh = Color(0xFFE2E8F3),
         surfaceContainerHighest = Color(0xFFD7DFEE),
         surfaceBright = Color.White, surfaceDim = Color(0xFFD7DFEE),
-        surfaceTint = Color(0xFF2B5CE6),
+        surfaceTint = Color(0xFF2957D2),
         outline = Color(0xFF7B879E), outlineVariant = Color(0xFFA9B4C7),
         inverseSurface = Color(0xFF242D40), inverseOnSurface = Color(0xFFEDF1F9),
         inversePrimary = Color(0xFF6D9BFF),
-        error = Color(0xFFD13438), onError = Color.White,
+        error = Color(0xFFB8282C), onError = Color.White,
         errorContainer = Color(0xFFFDE4E4), onErrorContainer = Color(0xFF5C1013),
         scrim = Color.Black,
     )
@@ -56,7 +57,7 @@ private val lightDefault by lazy {
 
 private val darkDefault by lazy {
     eviloBaseColorScheme(true).copy(
-        primary = Color(0xFF6D9BFF), onPrimary = Color(0xFF081D4D),
+        primary = Color(0xFF85ACFF), onPrimary = Color(0xFF081D4D),
         primaryContainer = Color(0xFF1B356B), onPrimaryContainer = Color(0xFFDAE6FF),
         secondary = Color(0xFF9FB1CE), onSecondary = Color(0xFF1B273D),
         secondaryContainer = Color(0xFF242F45), onSecondaryContainer = Color(0xFFDCE5F5),
@@ -69,7 +70,7 @@ private val darkDefault by lazy {
         surfaceContainer = Color(0xFF212B40), surfaceContainerHigh = Color(0xFF29354E),
         surfaceContainerHighest = Color(0xFF32405C),
         surfaceBright = Color(0xFF32405C), surfaceDim = Color(0xFF0E131E),
-        surfaceTint = Color(0xFF6D9BFF),
+        surfaceTint = Color(0xFF85ACFF),
         outline = Color(0xFF6B7A96), outlineVariant = Color(0xFF364561),
         inverseSurface = Color(0xFFE8EEF8), inverseOnSurface = Color(0xFF182030),
         inversePrimary = Color(0xFF2B5CE6),

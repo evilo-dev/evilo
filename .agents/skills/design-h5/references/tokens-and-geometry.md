@@ -2,9 +2,9 @@
 
 ## 1. Color System & Palettes (`EviloPalette.kt` ↔ `design-h5/scripts/palettes.js`)
 
-- **13 portable presets**: `Default` (blue-gray, fresh-install default), `Teal` (curated M3 baseline), `Green Apple`, `Lavender`, `Midnight Dusk`, `Ocean`, `Rose`, `Sunset`, `Forest`, `Amber`, `Arctic`, `Plum`, `Sand`, plus **Custom RGB** (3 accent seeds: Primary / Secondary / Tertiary).
-- **Independent Light & Dark tones**: `Default` uses explicit role tables from `docs/design-system.md`, with gray-white light surfaces and layered charcoal-blue dark surfaces. Its historical `MONOCHROME`, `BLACK`, and `WHITE` keys resolve to the same Default scheme. Other portable presets retain the `3.5%` primary neutral tint and 20-step contrast solver; retain readable text and semantic error roles in both modes.
-- **Role discipline**: Never hardcode literal hex colors in UI components; always consume `MaterialTheme.colorScheme` (or `--ev-*` in `design-h5`), `eviloAppBarColor(colors)` (`surface` mixed 8% toward `primary`), and `EviloStatusColors`.
+- **13 portable presets**: `Default` (cobalt-slate, fresh-install default), `Teal` (curated M3 baseline), `Green Apple`, `Lavender`, `Midnight Dusk`, `Ocean`, `Rose`, `Sunset`, `Forest`, `Amber`, `Arctic`, `Plum`, `Sand`, plus **Custom RGB** (3 accent seeds: Primary / Secondary / Tertiary).
+- **Independent Light & Dark tones**: `Default` uses explicit cobalt-slate role tables from `docs/design-system.md`, with cool slate-neutral light surfaces and layered deep-blue dark surfaces; every foreground role pair and accent-on-surface pairing keeps >=4.5:1 contrast. Its historical `MONOCHROME`, `BLACK`, and `WHITE` keys resolve to the same Default scheme. Other portable presets retain the `3.5%` primary neutral tint and 20-step contrast solver; retain readable text and semantic error roles in both modes.
+- **Role discipline**: Never hardcode literal hex colors in UI components; always consume `MaterialTheme.colorScheme` (or `--ev-*` in `design-h5`), `eviloAppBarColor(colors)` (`surface` mixed 8% toward `primary`), and `EviloStatusColors` (success/warning/info/installed container pairs).
 
 ## 2. Typography (`EviloTheme.kt` ↔ `design-h5/styles/tokens.css`)
 
@@ -26,7 +26,7 @@
   - `ContentMaxWidth = 1200dp`, `ReaderMaxWidth = 900dp`
   - `SheetMaxWidth = 640dp`, `ToastMaxWidth = 480dp`, `PageStateMaxWidth = 480dp`
   - `MinimumTouchTarget = 48dp`, `BorderWidth = 1dp`
-- **Radii (`EviloRadius`)**: `8dp` (`ExtraSmall`), `12dp` (`Small`), `16dp` (`Medium`), `24dp` (`Large`), `28dp` (`ExtraLarge`), `CircleShape` / `999px` (`Pill`).
+- **Radii (`EviloRadius`)**: `10dp` (`ExtraSmall`), `14dp` (`Small`), `18dp` (`Medium`), `24dp` (`Large`), `28dp` (`ExtraLarge`), `CircleShape` / `999px` (`Pill`).
 - **Elevation**: `0dp` flat cards with `1dp` `outlineVariant`; `3dp` AppBar; `6dp` floating controls & toasts.
 
 ## 4. Glass & Surface Tiers

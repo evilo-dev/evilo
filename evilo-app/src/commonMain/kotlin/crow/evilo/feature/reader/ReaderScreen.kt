@@ -118,14 +118,20 @@ private enum class ReaderTtsState { OFF, SPEAKING, PAUSED }
 private data class ReaderTtsKey(val chapterId: String, val pageIndex: Int, val ratePercent: Int)
 
 /**
- * Immersive reading content stays full-bleed under the top cutout while side cutouts
- * remain protected in landscape. Non-immersive platforms keep the full safe drawing area.
+ * Immersive image content stays full-bleed under the top cutout while side and bottom
+ * cutouts remain protected. Reflowed text keeps the full cutout-safe padding, and
+ * non-immersive platforms use the complete safe drawing area.
  */
 internal fun readerContentViewportInsets(
     displayCutout: WindowInsets,
     safeDrawing: WindowInsets,
     immersive: Boolean,
-): WindowInsets = if (immersive) displayCutout.only(WindowInsetsSides.Horizontal) else safeDrawing
+    textContent: Boolean = false,
+): WindowInsets = when {
+    !immersive -> safeDrawing
+    textContent -> displayCutout
+    else -> displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+}
 
 private data class ReaderLibraryResume(val position: MediaLibraryPosition? = null, val failed: Boolean = false)
 private data class ReaderMangaViewport(val imageIndex: Int, val offset: Int)
@@ -275,6 +281,7 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             displayCutout = WindowInsets.displayCutout,
             safeDrawing = WindowInsets.safeDrawing,
             immersive = systemBars.immersive,
+            textContent = novel,
         )
         val controlsInsets = readerControlsWindowInsets()
         val guideSaveFailure = stringResource(Res.string.reader_guide_save_failed)

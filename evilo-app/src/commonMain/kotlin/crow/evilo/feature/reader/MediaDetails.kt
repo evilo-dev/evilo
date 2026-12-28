@@ -412,6 +412,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                             label = stringResource(Res.string.library_storage_failed),
                             icon = null,
                             enabled = active,
+                            maxLines = 2,
                             onClick = { favoriteReadFailed = false; favoriteRetry++ },
                         ) else MediaDetailActionButton(
                             label = stringResource(if (selected == true) Res.string.library_favorite_remove else Res.string.library_favorite_add),
@@ -473,6 +474,28 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                         Modifier.fillMaxWidth().padding(EviloSpacing.Medium),
                         verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
                     ) {
+                        if (chapterProjection.groups.size > 1) {
+                            ChapterGroupSelector(chapterProjection.groups, effectiveGroup, { selectedGroup = it },
+                                enabled = active && !state.busy && !selectingDownloads, horizontalPadding = 0.dp)
+                        }
+                        if (showReadFilter) {
+                            ChapterReadFilterSelector(
+                                selected = effectiveReadFilter,
+                                onSelect = { readFilter = it },
+                                enabled = active && !state.busy && !selectingDownloads,
+                                horizontalPadding = 0.dp,
+                            )
+                        }
+                        if (showChapterFilter) {
+                            EviloSearchField(
+                                value = chapterQuery,
+                                onValueChange = { chapterQuery = it },
+                                hint = stringResource(Res.string.reader_chapter_filter_hint),
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = active && !state.busy && !selectingDownloads,
+                                showHistory = false,
+                            )
+                        }
                         if (selectingDownloads) {
                             androidx.compose.foundation.layout.FlowRow(
                                 Modifier.fillMaxWidth(),
@@ -510,69 +533,45 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                     },
                                 )
                             }
-                        } else {
-                            if (chapterProjection.groups.size > 1) {
-                                ChapterGroupSelector(chapterProjection.groups, effectiveGroup, { selectedGroup = it },
-                                    enabled = active && !state.busy, horizontalPadding = 0.dp)
-                            }
-                            if (showReadFilter) {
-                                ChapterReadFilterSelector(
-                                    selected = effectiveReadFilter,
-                                    onSelect = { readFilter = it },
-                                    enabled = active && !state.busy,
-                                    horizontalPadding = 0.dp,
-                                )
-                            }
-                            if (showChapterFilter) {
-                                EviloSearchField(
-                                    value = chapterQuery,
-                                    onValueChange = { chapterQuery = it },
-                                    hint = stringResource(Res.string.reader_chapter_filter_hint),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = active && !state.busy,
-                                    showHistory = false,
-                                )
-                            }
-                            if (chapters.size > 1 || canBatchDownload) {
-                                androidx.compose.foundation.layout.FlowRow(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                                ) {
-                                    if (chapters.size > 1) {
-                                        EviloOrderToggle(
-                                            reversed = chaptersReversed,
-                                            enabled = active && !state.busy,
-                                            onToggle = { chaptersReversed = !chaptersReversed },
-                                        )
-                                    }
-                                    if (canBatchDownload) {
-                                        MediaDetailActionButton(
-                                            label = stringResource(Res.string.downloads_download_all),
-                                            icon = EviloIcons.Download,
-                                            enabled = active && !state.busy,
-                                            tone = EviloButtonTone.TONAL,
-                                            onClick = {
-                                                val missing = chapters
-                                                    .filter { it.chapter.id !in downloadedIds }
-                                                    .map { it.sourceIndex to it.chapter }
-                                                val count = downloadManager.enqueue(
-                                                    work.key, sourceName, item, missing, downloadSession,
-                                                    retainSession = retainDownloadSession,
-                                                )
-                                                if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
-                                            },
-                                        )
-                                        MediaDetailActionButton(
-                                            label = stringResource(Res.string.downloads_select_mode),
-                                            icon = EviloIcons.Check,
-                                            enabled = active && !state.busy,
-                                            onClick = {
-                                                selectingDownloads = true
-                                                selectedDownloadIds = emptySet()
-                                            },
-                                        )
-                                    }
+                        } else if (chapters.size > 1 || canBatchDownload) {
+                            androidx.compose.foundation.layout.FlowRow(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                            ) {
+                                if (chapters.size > 1) {
+                                    EviloOrderToggle(
+                                        reversed = chaptersReversed,
+                                        enabled = active && !state.busy,
+                                        onToggle = { chaptersReversed = !chaptersReversed },
+                                    )
+                                }
+                                if (canBatchDownload) {
+                                    MediaDetailActionButton(
+                                        label = stringResource(Res.string.downloads_download_all),
+                                        icon = EviloIcons.Download,
+                                        enabled = active && !state.busy,
+                                        tone = EviloButtonTone.TONAL,
+                                        onClick = {
+                                            val missing = chapters
+                                                .filter { it.chapter.id !in downloadedIds }
+                                                .map { it.sourceIndex to it.chapter }
+                                            val count = downloadManager.enqueue(
+                                                work.key, sourceName, item, missing, downloadSession,
+                                                retainSession = retainDownloadSession,
+                                            )
+                                            if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
+                                        },
+                                    )
+                                    MediaDetailActionButton(
+                                        label = stringResource(Res.string.downloads_select_mode),
+                                        icon = EviloIcons.Check,
+                                        enabled = active && !state.busy,
+                                        onClick = {
+                                            selectingDownloads = true
+                                            selectedDownloadIds = emptySet()
+                                        },
+                                    )
                                 }
                             }
                         }
@@ -936,6 +935,7 @@ internal fun MediaDetailActionButton(
     primary: Boolean = false,
     tone: EviloButtonTone? = null,
     size: EviloButtonSize? = null,
+    maxLines: Int = 1,
 ) {
     EviloButton(
         label = label,
@@ -945,5 +945,6 @@ internal fun MediaDetailActionButton(
         enabled = enabled,
         tone = tone ?: if (primary) EviloButtonTone.PRIMARY else EviloButtonTone.OUTLINED,
         size = size ?: if (primary) EviloButtonSize.STANDARD else EviloButtonSize.COMPACT,
+        maxLines = maxLines,
     )
 }
