@@ -898,7 +898,8 @@ internal fun ReaderTtsFloatingBar(
                 text = stringResource(if (speaking) Res.string.tts_speaking else Res.string.tts_paused, ratePercent),
                 style = MaterialTheme.typography.labelMedium,
                 color = scheme.onSurface,
-                modifier = Modifier.padding(horizontal = EviloSpacing.ExtraSmall),
+                // Reserve both touch targets before wrapping the status at large font scales.
+                modifier = Modifier.weight(1f, fill = false).padding(horizontal = EviloSpacing.ExtraSmall),
             )
             IconButton(
                 onClick = onPlayPause,
