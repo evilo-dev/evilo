@@ -6,6 +6,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -31,7 +32,7 @@ class AnimeTheatreFallbackSceneTest {
         var copies = 0
         val scene = ImageComposeScene(360, 480, coroutineContext = backgroundScope.coroutineContext) {
             EviloTheme(darkTheme = false) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Surface(Modifier.fillMaxSize(), color = Color.Black) {
                     AnimeTheatreFallback(
                         episodeTitle = "Episode fallback",
                         streamTitle = "Main stream",

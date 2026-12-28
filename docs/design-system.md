@@ -577,7 +577,8 @@ that fit without overflow stay non-clickable.
     starts a finished episode at zero. Switching streams carries the playhead,
     speed, mute and scale settings to the replacement player. Retry uses the
     selected stream and rechecks authorization. The settings sheet's external-player
-    action is a full-width 48dp tonal pill. Automatic advance is enabled
+    action is a full-width 48dp tonal pill. Theatre fallback Retry and Copy stream URL
+    actions also use 48dp pills with Refresh and Link icons beside Open in external player. Automatic advance is enabled
     by default and can be disabled in player settings. It follows source order
     within the current episode group and stops at the end of the group.
   - **Novels** use a typography-first bottom bar (chapter title, page + percentage, MD3

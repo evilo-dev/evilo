@@ -97,7 +97,11 @@ internal fun AnimeTheatreFallback(
                     Button(
                         onClick = onRetry,
                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                    ) { Text(stringResource(Res.string.app_retry)) }
+                    ) {
+                        Icon(EviloIcons.Refresh, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(Res.string.app_retry))
+                    }
                 }
                 if (onOpenExternal != null) {
                     Button(
@@ -114,6 +118,8 @@ internal fun AnimeTheatreFallback(
                         onClick = onCopyUrl,
                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                     ) {
+                        Icon(EviloIcons.Link, null, Modifier.size(16.dp), tint = Color.White)
+                        Spacer(Modifier.width(6.dp))
                         Text(stringResource(Res.string.anime_copy_stream_url), color = Color.White)
                     }
                 }
