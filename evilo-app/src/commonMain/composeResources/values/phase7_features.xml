@@ -27,17 +27,21 @@
     <string name="settings_data_summary">Backup, restore, downloads, and reading statistics</string>
     <string name="backup_section_title">Backup &amp; restore</string>
     <string name="backup_export_title">Export reading data</string>
-    <string name="backup_export_summary">Export library, appearance, catalog display settings, reader settings, stats, and search history as JSON</string>
+    <string name="backup_export_summary">Export library, appearance, selected font, catalog display settings, reader settings, stats, and search history as JSON</string>
     <string name="backup_import_merge_title">Import backup (Merge)</string>
-    <string name="backup_import_merge_summary">Merge appearance, catalog display settings, reader settings, search history, and library data</string>
+    <string name="backup_import_merge_summary">Merge appearance, selected font, catalog display settings, reader settings, search history, and library data</string>
     <string name="backup_import_replace_title">Import backup (Replace)</string>
-    <string name="backup_import_replace_summary">Replace library, stats, appearance, catalog display settings, reader settings, and history</string>
+    <string name="backup_import_replace_summary">Replace library, stats, appearance, selected font, catalog display settings, reader settings, and history</string>
     <string name="backup_replace_confirm_title">Replace existing library data?</string>
-    <string name="backup_replace_confirm_message">This backup contains %1$d favorites, %2$d history items, %3$d positions and %4$d bookmarks. Continuing replaces your library, categories, reading stats, reader settings, search history, appearance, and catalog display settings.</string>
+    <string name="backup_replace_confirm_message">This backup contains %1$d favorites, %2$d history items, %3$d positions and %4$d bookmarks. Continuing replaces your library, categories, reading stats, reader settings, search history, appearance, selected font, and catalog display settings.</string>
     <string name="backup_export_done">Backup saved.</string>
     <string name="backup_export_presented">Choose where to save the backup file.</string>
     <string name="backup_export_failed">Could not export backup.</string>
     <string name="backup_import_done">Restored %1$d favorites, %2$d history items, %3$d positions, and %4$d bookmarks.</string>
+    <string name="backup_import_done_title">Backup restored</string>
+    <string name="backup_font_not_restored_missing">The backup\'s selected font is not installed on this device. Your current font was kept.</string>
+    <string name="backup_font_not_restored_version">The backup\'s selected font differs from this device\'s installed version. Your current font was kept.</string>
+    <string name="backup_font_not_restored_failed">The backup\'s selected font could not be restored. Your current font was kept.</string>
     <string name="backup_import_failed">Could not import backup: %1$s</string>
     <string name="backup_file_unsupported">File picker is not available on this device.</string>
 

@@ -36,6 +36,11 @@ import crow.evilo.feature.reader.CatalogDisplaySettingsStore
 import crow.evilo.feature.reader.CatalogLayout
 import crow.evilo.feature.reader.DetailHeaderMode
 import crow.evilo.feature.reader.ReaderSettingsStore
+import crow.evilo.font.BackupFontRestoreOutcome
+import crow.evilo.font.BackupFontRestorer
+import crow.evilo.font.EviloFont
+import crow.evilo.font.EviloFontFile
+import crow.evilo.font.FontCatalog
 import crow.evilo.search.SearchHistoryStore
 import crow.evilo.storage.EviloPreferences
 import crow.evilo.storage.EviloPreferencesRepository
@@ -55,6 +60,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.jetbrains.skia.EncodedImageFormat
 import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.koinApplication
@@ -128,6 +134,8 @@ class DataSettingsBackupSettingsSceneTest {
                 assertTrue(hasTextContaining(scene, "appearance"), "Export summary must document appearance settings.")
                 assertTrue(hasTextContaining(scene, "catalog display settings"),
                     "Export summary must document catalog display settings.")
+                assertTrue(hasTextContaining(scene, "selected font"),
+                    "Export summary must document the selected font.")
                 assertTrue(hasTextContaining(scene, "catalog display", count = 2),
                     "Merge and replace summaries must state the backup scope.")
                 capture(scene, "data-settings-backup-scope-360")
@@ -136,7 +144,7 @@ class DataSettingsBackupSettingsSceneTest {
                 settle(scene)
                 assertTrue(hasTextContaining(scene, "Continuing replaces your library"),
                     "Replace confirmation must remain explicit and include the expanded scope.")
-                assertTrue(hasTextContaining(scene, "appearance, and catalog display settings"))
+                assertTrue(hasTextContaining(scene, "appearance, selected font, and catalog display settings"))
                 capture(scene, "data-settings-backup-confirm-360")
 
                 val confirm = nodes(scene).last { node ->
@@ -165,6 +173,84 @@ class DataSettingsBackupSettingsSceneTest {
         }
     }
 
+    @Test
+    fun backupImportKeepsCurrentFontAndShowsReadableNoticeWhenFontUnavailable() = runTest {
+        val restorer = FakeFontRestorer(BackupFontRestoreOutcome.NOT_INSTALLED)
+        val source = BackupRuntime(this)
+        val target = BackupRuntime(this, restorer)
+        val offlineStore = MemoryOfflineDownloadStore()
+        val downloadManager = OfflineDownloadManager(offlineStore, backgroundScope)
+        val fileService = FakeDataFileService()
+        val toasts = EviloToastState()
+        try {
+            val font = EviloFont(
+                id = "sample-font",
+                name = "Sample Font",
+                files = listOf(EviloFontFile("Sample.ttf", listOf("https://example.invalid/Sample.ttf"), 64, "a".repeat(64))),
+            )
+            val metadata = Json.encodeToString(EviloFont.serializer(), font)
+            source.preferences.selectFont(font.id, metadata)
+            fileService.openText = DataFileOpenResult.Loaded(source.service.exportJson())
+            target.initializeStores()
+            val container = koinApplication {
+                modules(module {
+                    single { target.service }
+                    single { downloadManager }
+                })
+            }
+            val scene = ImageComposeScene(360, 1000, coroutineContext = backgroundScope.coroutineContext) {
+                KoinIsolatedContext(container) {
+                    val appearance by target.appearance.state.collectAsState()
+                    CompositionLocalProvider(
+                        LocalEviloToastState provides toasts,
+                        LocalDensity provides Density(1f, 1.6f),
+                    ) {
+                        EviloTheme(darkTheme = false, appearance = appearance.settings) {
+                            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                                DataSettingsContent(dispatch = {}, fileService = fileService)
+                            }
+                        }
+                    }
+                }
+            }
+            try {
+                settle(scene)
+                clickable(scene, "Import backup (Merge)").config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+                settle(scene)
+                assertEquals(listOf(font.id to metadata), restorer.calls)
+                assertEquals(FontCatalog.SYSTEM_ID, target.preferences.currentSettings().selectedFontId)
+                assertEquals("", target.preferences.currentFontPreferences().selectedFontMetadata)
+                val missingToast = assertNotNull(toasts.current, "Missing font must show a readable notice.")
+                assertEquals("Backup restored", missingToast.title)
+                assertTrue(missingToast.message.contains("not installed on this device", ignoreCase = true), missingToast.message)
+                assertTrue(missingToast.message.contains("current font was kept", ignoreCase = true), missingToast.message)
+                capture(scene, "data-settings-backup-font-missing-360")
+
+                restorer.outcome = BackupFontRestoreOutcome.VERSION_MISMATCH
+                clickable(scene, "Import backup (Merge)").config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+                settle(scene)
+                val mismatchToast = assertNotNull(toasts.current, "Version mismatch must show a readable notice.")
+                assertEquals("Backup restored", mismatchToast.title)
+                assertTrue(mismatchToast.message.contains("differs from this device", ignoreCase = true), mismatchToast.message)
+                assertTrue(mismatchToast.message.contains("current font was kept", ignoreCase = true), mismatchToast.message)
+            } finally {
+                scene.close()
+            }
+        } finally {
+            downloadManager.close()
+            source.close()
+            target.close()
+        }
+    }
+
+    private class FakeFontRestorer(var outcome: BackupFontRestoreOutcome) : BackupFontRestorer {
+        val calls = mutableListOf<Pair<String, String>>()
+        override suspend fun restoreBackupFont(id: String, metadata: String): BackupFontRestoreOutcome {
+            calls += id to metadata
+            return outcome
+        }
+    }
+
     private class FakeDataFileService : DataFileService {
         var openText: DataFileOpenResult = DataFileOpenResult.Cancelled
         override val canSave: Boolean = true
@@ -175,7 +261,7 @@ class DataSettingsBackupSettingsSceneTest {
         override fun close() = Unit
     }
 
-    private class BackupRuntime(scope: TestScope) {
+    private class BackupRuntime(scope: TestScope, fontRestorer: FakeFontRestorer? = null) {
         val preferences = EviloPreferencesRepository(MemoryDataStore(EviloPreferences()))
         val library = MemoryMediaLibraryStore()
         val readerSettings = ReaderSettingsStore(preferences, scope)
@@ -189,6 +275,7 @@ class DataSettingsBackupSettingsSceneTest {
             searchHistoryStore = searchHistory,
             appearanceStore = appearance,
             catalogDisplayStore = catalogDisplay,
+            fontRestorer = fontRestorer,
         )
 
         suspend fun initializeStores() {

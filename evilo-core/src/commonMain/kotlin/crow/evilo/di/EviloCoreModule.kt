@@ -14,6 +14,7 @@ import crow.evilo.feature.library.MediaLibraryBackupService
 import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryUpdates
 import crow.evilo.feature.reader.ReaderExperienceStore
+import crow.evilo.font.BackupFontRestorer
 import crow.evilo.feature.search.AggregatedSearchStore
 import crow.evilo.storage.MemoryMediaLibraryStore
 import crow.evilo.storage.MemoryOfflineDownloadStore
@@ -72,7 +73,7 @@ fun eviloCoreModule(
     single { OfflineDownloadManager(get(), appScope) }
     single {
         MediaLibraryBackupService(get(), get(), get(), get(), experienceStore = get<ReaderExperienceStore>(),
-            appearanceStore = get(), catalogDisplayStore = get())
+            appearanceStore = get(), catalogDisplayStore = get(), fontRestorer = getOrNull<BackupFontRestorer>())
     }
     single { MediaLibraryUpdates(get(), get(), get<PluginSessionFactory>(), appScope) }
     factory { (session: MediaSourceSession, kind: MediaKind, installationKey: String) ->

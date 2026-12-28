@@ -20,6 +20,10 @@ import crow.evilo.feature.reader.ReaderSettingsStore
 import crow.evilo.feature.reader.ReaderWorkOverride
 import crow.evilo.feature.reader.ReaderWorkOverrideLimits
 import crow.evilo.feature.reader.validCatalogDisplayInstallationKey
+import crow.evilo.font.BackupFontRestoreOutcome
+import crow.evilo.font.BackupFontRestorer
+import crow.evilo.font.EviloFont
+import crow.evilo.font.FontCatalog
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaKind
 import crow.evilo.search.SearchHistory
@@ -274,6 +278,29 @@ data class BackupCatalogDisplaySettings(
 }
 
 @Serializable
+data class BackupFontSelection(
+    val id: String,
+    val metadata: String = "",
+) {
+    /** Returns the decoded revision for downloaded fonts; null means the system font. */
+    fun toDomain(): EviloFont? {
+        require(FontCatalog.isValidFontId(id)) { "Invalid font selection ID: ${id.take(80)}." }
+        if (id == FontCatalog.SYSTEM_ID) {
+            require(metadata.isEmpty()) { "System font selection must not include downloaded font metadata." }
+            return null
+        }
+        require(metadata.isNotEmpty()) { "Downloaded font selection is missing verification metadata." }
+        require(metadata.length <= MAX_BACKUP_FONT_METADATA_CHARS) { "Font selection metadata exceeds its limit." }
+        val font = FontCatalog.decodeStoredFont(metadata)
+            ?: throw IllegalArgumentException("Invalid downloaded font selection metadata.")
+        require(font.id == id) { "Font selection metadata does not match font ID ${id.take(64)}." }
+        return font
+    }
+}
+
+private const val MAX_BACKUP_FONT_METADATA_CHARS = 32 * 1024
+
+@Serializable
 data class BackupCatalogDisplayOverride(
     val installationKey: String,
     val settings: BackupCatalogDisplaySettings = BackupCatalogDisplaySettings(),
@@ -327,13 +354,20 @@ data class EviloBackupDocument(
     val searchHistories: List<SearchHistory>,
     val appearanceSettings: BackupAppearanceSettings? = null,
     val catalogDisplayPreferences: BackupCatalogDisplayPreferences? = null,
+    val fontSelection: BackupFontSelection? = null,
 )
+
+internal sealed interface BackupFontSelectionTarget {
+    data object System : BackupFontSelectionTarget
+    data class Downloaded(val font: EviloFont) : BackupFontSelectionTarget
+}
 
 class PreparedLibraryBackup internal constructor(
     internal val data: MediaLibraryExportData,
     internal val document: EviloBackupDocument,
     internal val appearanceSettings: AppearanceSettings? = null,
     internal val catalogDisplayPreferences: CatalogDisplayPreferences? = null,
+    internal val fontSelection: BackupFontSelectionTarget? = null,
 ) {
     val favorites = data.favorites.size
     val history = data.history.size
@@ -346,9 +380,10 @@ data class BackupRestoreSummary(
     val readerSettingsRestored: Boolean,
     val workOverridesRestored: Int,
     val searchHistoriesRestored: Int,
+    val fontRestore: BackupFontRestoreOutcome? = null,
 )
 
-const val CURRENT_BACKUP_SCHEMA_VERSION = 3
+const val CURRENT_BACKUP_SCHEMA_VERSION = 4
 private const val MAX_BACKUP_JSON_BYTES = 32 * 1024 * 1024
 
 class MediaLibraryBackupService(
@@ -360,6 +395,7 @@ class MediaLibraryBackupService(
     private val experienceStore: ReaderExperienceStore? = null,
     private val appearanceStore: AppearanceSettingsStore? = null,
     private val catalogDisplayStore: CatalogDisplaySettingsStore? = null,
+    private val fontRestorer: BackupFontRestorer? = null,
 ) {
     private val json = Json {
         prettyPrint = true
@@ -373,6 +409,13 @@ class MediaLibraryBackupService(
         val searchHistories = SearchHistoryLimits.normalized(preferences.searchHistories.first())
         val appearance = BackupAppearanceSettings.from(preferences.appearanceSettings.first())
         val catalogDisplay = BackupCatalogDisplayPreferences.from(preferences.catalogDisplayPreferences.first())
+        val fontPrefs = preferences.currentFontPreferences()
+        val fontSelection = when {
+            fontPrefs.selectedFontId == FontCatalog.SYSTEM_ID -> BackupFontSelection(FontCatalog.SYSTEM_ID)
+            FontCatalog.decodeStoredFont(fontPrefs.selectedFontMetadata)?.id == fontPrefs.selectedFontId ->
+                BackupFontSelection(fontPrefs.selectedFontId, fontPrefs.selectedFontMetadata)
+            else -> null
+        }
         val document = EviloBackupDocument(
             schemaVersion = CURRENT_BACKUP_SCHEMA_VERSION,
             exportedAtEpochMillis = libraryNow(clock),
@@ -413,6 +456,7 @@ class MediaLibraryBackupService(
             searchHistories = searchHistories,
             appearanceSettings = appearance,
             catalogDisplayPreferences = catalogDisplay,
+            fontSelection = fontSelection,
         )
         return json.encodeToString(EviloBackupDocument.serializer(), document)
     }
@@ -440,6 +484,10 @@ class MediaLibraryBackupService(
         }
         val appearanceSettings = document.appearanceSettings?.toDomain()
         val catalogDisplayPreferences = document.catalogDisplayPreferences?.toDomain()
+        val fontSelection = document.fontSelection?.let { selection ->
+            val revision = selection.toDomain()
+            if (revision == null) BackupFontSelectionTarget.System else BackupFontSelectionTarget.Downloaded(revision)
+        }
 
         val works = document.works.map { it.toDomain() }
         val categories = document.categories.map { it.toDomain() }
@@ -496,6 +544,7 @@ class MediaLibraryBackupService(
             document,
             appearanceSettings,
             catalogDisplayPreferences,
+            fontSelection,
         )
     }
 
@@ -507,6 +556,7 @@ class MediaLibraryBackupService(
         val validHistories = SearchHistoryLimits.normalized(document.searchHistories)
         val validAppearance = prepared.appearanceSettings
         val validCatalogDisplay = prepared.catalogDisplayPreferences
+        val validFontSelection = prepared.fontSelection
         currentCoroutineContext().ensureActive()
         val summary = withContext(NonCancellable) {
             val importResult = if (mode == BackupRestoreMode.REPLACE && experienceStore != null) {
@@ -553,6 +603,12 @@ class MediaLibraryBackupService(
                     }
                 },
             )
+            val fontRestore = when (validFontSelection) {
+                null -> null
+                BackupFontSelectionTarget.System -> restoreFontSelection(FontCatalog.SYSTEM_ID, "")
+                is BackupFontSelectionTarget.Downloaded ->
+                    restoreFontSelection(validFontSelection.font.id, FontCatalog.encodeStoredFont(validFontSelection.font))
+            }
             // Await one reload after all preference fields commit; dispatch would be
             // ignored during another settings write or return before state catches up.
             readerSettingsStore.initialize()
@@ -564,9 +620,20 @@ class MediaLibraryBackupService(
                 readerSettingsRestored = true,
                 workOverridesRestored = validOverrides.size,
                 searchHistoriesRestored = validHistories.size,
+                fontRestore = fontRestore,
             )
         }
         currentCoroutineContext().ensureActive()
         return summary
+    }
+
+    private suspend fun restoreFontSelection(id: String, metadata: String): BackupFontRestoreOutcome {
+        fontRestorer?.let { return it.restoreBackupFont(id, metadata) }
+        if (id != FontCatalog.SYSTEM_ID) return BackupFontRestoreOutcome.NOT_INSTALLED
+        val current = preferences.currentFontPreferences()
+        if (current.selectedFontId != FontCatalog.SYSTEM_ID || current.selectedFontMetadata.isNotEmpty()) {
+            preferences.selectFont(FontCatalog.SYSTEM_ID, "")
+        }
+        return BackupFontRestoreOutcome.RESTORED
     }
 }

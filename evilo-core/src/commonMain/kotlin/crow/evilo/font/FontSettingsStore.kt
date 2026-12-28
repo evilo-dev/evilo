@@ -64,7 +64,7 @@ class FontSettingsStore(
     parentScope: CoroutineScope,
     private val initialCatalog: FontCatalog.Snapshot = FontCatalog.bundled,
     private val verifyCatalogSignature: (String, ByteArray, String) -> Boolean = FontCatalog::verifySignature,
-) : MviStore<FontSettingsState, FontSettingsIntent> {
+) : MviStore<FontSettingsState, FontSettingsIntent>, BackupFontRestorer {
     private val lifetime = SupervisorJob(parentScope.coroutineContext[Job])
     private val scope = CoroutineScope(parentScope.coroutineContext + lifetime)
     private val mutable = MutableStateFlow(FontSettingsState(catalog = initialCatalog.fonts, releaseUrl = initialCatalog.releaseUrl))
@@ -200,6 +200,44 @@ class FontSettingsStore(
                 unavailableIds = retained.map { font -> font.id }.toSet(), errors = failures, storageError = null) }
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (failure: Exception) { mutable.update { it.copy(initialized = true, storageError = detail(failure)) } }
+    }
+
+    /**
+     * Apply a backup-selected font only when this device already holds the exact verified revision.
+     * Missing or mismatched revisions keep the current font, preferences and files untouched.
+     */
+    override suspend fun restoreBackupFont(id: String, metadata: String): BackupFontRestoreOutcome = operations.withLock {
+        try {
+            currentCoroutineContext().ensureActive()
+            val font: EviloFont
+            val storedMetadata: String
+            if (id == FontCatalog.SYSTEM_ID) {
+                if (metadata.isNotEmpty()) return@withLock BackupFontRestoreOutcome.FAILED
+                font = FontCatalog.find(FontCatalog.SYSTEM_ID)!!
+                storedMetadata = ""
+            } else {
+                val pinned = FontCatalog.decodeStoredFont(metadata)?.takeIf { it.id == id }
+                    ?: return@withLock BackupFontRestoreOutcome.FAILED
+                val ready = mutable.value.readyFonts[id] ?: return@withLock BackupFontRestoreOutcome.NOT_INSTALLED
+                if (!FontCatalog.sameRevision(ready, pinned)) return@withLock BackupFontRestoreOutcome.VERSION_MISMATCH
+                font = ready
+                storedMetadata = FontCatalog.encodeStoredFont(ready)
+            }
+            val current = preferences.currentFontPreferences()
+            withContext(NonCancellable) {
+                if (current.selectedFontId != font.id || current.selectedFontMetadata != storedMetadata) {
+                    preferences.selectFont(font.id, storedMetadata)
+                }
+                loader.activate(font)
+                mutable.update { it.copy(selectedId = font.id, selectedFont = font,
+                    errors = it.errors - font.id, storageError = null) }
+            }
+            BackupFontRestoreOutcome.RESTORED
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (failure: Exception) {
+            mutable.update { it.copy(errors = it.errors + (id to detail(failure))) }
+            BackupFontRestoreOutcome.FAILED
+        }
     }
 
     override fun dispatch(intent: FontSettingsIntent) {

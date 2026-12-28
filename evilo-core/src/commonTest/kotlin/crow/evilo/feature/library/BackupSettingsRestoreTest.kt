@@ -144,12 +144,13 @@ class BackupSettingsRestoreTest {
             val currentJson = source.service.exportJson()
             val document = Json.parseToJsonElement(currentJson).jsonObject
             val oldJson = JsonObject(
-                document - "appearanceSettings" - "catalogDisplayPreferences" +
+                document - "appearanceSettings" - "catalogDisplayPreferences" - "fontSelection" +
                     ("schemaVersion" to JsonPrimitive(2)),
             ).toString()
             val preview = target.service.prepareImport(oldJson)
             assertEquals(null, preview.appearanceSettings)
             assertEquals(null, preview.catalogDisplayPreferences)
+            assertEquals(null, preview.fontSelection)
 
             val localAppearance = AppearanceSettings(mode = ThemeMode.LIGHT, preset = ThemePreset.ROSE,
                 customColors = CustomThemeColors(1, 2, 3), pageTransition = PageTransitionStyle.SLIDE,

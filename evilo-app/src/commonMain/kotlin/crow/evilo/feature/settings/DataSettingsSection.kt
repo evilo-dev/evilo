@@ -37,6 +37,7 @@ import crow.evilo.feature.library.MediaLibraryBackupService
 import crow.evilo.feature.library.MediaLibraryImportResult
 import crow.evilo.feature.library.PreparedLibraryBackup
 import crow.evilo.feature.library.libraryDay
+import crow.evilo.font.BackupFontRestoreOutcome
 import crow.evilo.ui.EviloDialog
 import crow.evilo.ui.EviloDialogButton
 import crow.evilo.ui.EviloDialogTone
@@ -125,7 +126,17 @@ internal fun DataSettingsContent(dispatch: (PluginHomeIntent) -> Unit, fileServi
                     return@launch
                 }
                 val result = backupService.restore(prepared, mode)
-                toasts.show(result.library.importDoneMessage())
+                val fontNotice = when (result.fontRestore) {
+                    BackupFontRestoreOutcome.NOT_INSTALLED -> getString(Res.string.backup_font_not_restored_missing)
+                    BackupFontRestoreOutcome.VERSION_MISMATCH -> getString(Res.string.backup_font_not_restored_version)
+                    BackupFontRestoreOutcome.FAILED -> getString(Res.string.backup_font_not_restored_failed)
+                    else -> null
+                }
+                if (fontNotice != null) {
+                    toasts.show(fontNotice, title = getString(Res.string.backup_import_done_title))
+                } else {
+                    toasts.show(result.library.importDoneMessage())
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
