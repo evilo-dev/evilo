@@ -40,6 +40,11 @@
     <string name="chapter_read_state_read">已读</string>
     <string name="chapter_read_state_unread">未读</string>
     <string name="chapter_read_change_error">无法修改章节已读状态，请重试。</string>
+    <string name="episode_watched_mark_watched">将「%1$s」标为已看</string>
+    <string name="episode_watched_mark_unwatched">将「%1$s」标为未看</string>
+    <string name="episode_watched_state_watched">已看</string>
+    <string name="episode_watched_state_unwatched">未看</string>
+    <string name="episode_watched_change_error">无法修改剧集已看状态，请重试。</string>
     <string name="reader_chapter_number_status">第 %1$s 章 · %2$s</string>
     <string name="anime_tab_episodes">选集</string>
     <string name="anime_tab_comments">评论</string>

@@ -178,11 +178,19 @@ internal fun ChapterReadToggle(
     chapterTitle: String,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    episode: Boolean = false,
 ) {
-    val readLabel = stringResource(Res.string.chapter_read_state_read)
-    val unreadLabel = stringResource(Res.string.chapter_read_state_unread)
+    val readLabel = stringResource(if (episode) Res.string.episode_watched_state_watched
+        else Res.string.chapter_read_state_read)
+    val unreadLabel = stringResource(if (episode) Res.string.episode_watched_state_unwatched
+        else Res.string.chapter_read_state_unread)
     val actionLabel = stringResource(
-        if (read) Res.string.chapter_read_mark_unread else Res.string.chapter_read_mark_read,
+        when {
+            episode && read -> Res.string.episode_watched_mark_unwatched
+            episode -> Res.string.episode_watched_mark_watched
+            read -> Res.string.chapter_read_mark_unread
+            else -> Res.string.chapter_read_mark_read
+        },
         chapterTitle.ifBlank { stringResource(Res.string.my_untitled_chapter) },
     )
     IconToggleButton(

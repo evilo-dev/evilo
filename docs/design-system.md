@@ -639,6 +639,13 @@ that fit without overflow stay non-clickable.
     actions also use 48dp pills with Refresh and Link icons beside Open in external player. Automatic advance is enabled
     by default and can be disabled in player settings. It follows source order
     within the current episode group and stops at the end of the group.
+    For a validated work, each episode cell shows a Watched/Unwatched caption and
+    a 48dp CheckCircle/Circle toggle with Mark ... as watched/unwatched and
+    Watched/Unwatched semantics; compact-width two-column cells keep titles readable,
+    toggles update optimistically and roll back with an error toast on failure, and
+    playback completion records the current episode and refreshes the grid through
+    the shared library store. Unvalidated works keep the original episode grid
+    without read controls.
   - **Novels** use a typography-first bottom bar (chapter title, page + percentage, MD3
     slider, and quick chapter/typography controls) and place text appearance before reading
     mode in settings without manga-only image controls or "区块" labels.

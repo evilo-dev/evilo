@@ -345,11 +345,20 @@ internal fun AnimePlayerScreen(
     val colors = MaterialTheme.colorScheme
     val projection = remember(state.chapters) { chapterGroups(state.chapters) }
     val markReadScope = rememberCoroutineScope()
+    val episodeReadFailure = stringResource(Res.string.episode_watched_change_error)
+    val readState = rememberChapterReadState(
+        library = library,
+        work = libraryWork?.key,
+        scope = markReadScope,
+        onFailure = { toasts.show(episodeReadFailure, error = true) },
+    )
     LaunchedEffect(controller, controller.ended) {
         if (playback.consumeEnd(controller)) {
             val completedChapterId = chapter.id
             markReadScope.launch {
-                recordChapterCompleted(library, libraryWork?.key, completedChapterId)
+                recordChapterCompleted(library, libraryWork?.key, completedChapterId) {
+                    toasts.show(episodeReadFailure, error = true)
+                }
             }
             saveProgress()
             experienceStore.flushLibraryWrites()
@@ -726,6 +735,7 @@ internal fun AnimePlayerScreen(
                                 onSelectEpisode = onChapter,
                                 onSelectStream = selectStream,
                                 modifier = Modifier.fillMaxSize(),
+                                readState = readState,
                             )
                             AnimeInfoTab.COMMENTS -> AnimeCommentsPanel(
                                 comments = comments,

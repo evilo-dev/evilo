@@ -100,6 +100,7 @@ internal fun AnimeEpisodesPanel(
     onSelectEpisode: (Int) -> Unit,
     onSelectStream: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    readState: ChapterReadState? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val gridState = rememberLazyGridState()
@@ -119,7 +120,8 @@ internal fun AnimeEpisodesPanel(
     }
 
     BoxWithConstraints(modifier = modifier) {
-        val columns = animeEpisodeGridColumns(maxWidth - EviloSpacing.Large * 2)
+        val maxColumns = animeEpisodeGridColumns(maxWidth - EviloSpacing.Large * 2)
+        val columns = if (readState != null) maxOf(1, maxColumns - 1) else maxColumns
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = gridState,
@@ -195,34 +197,75 @@ internal fun AnimeEpisodesPanel(
                     label = "episode-border",
                 )
                 val label = if (effectiveGroup == null) entry.chapter.title else entry.displayTitle
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = EviloLayout.MinimumTouchTarget)
-                        .animateItem(
-                            fadeInSpec = EviloMotion.componentSpec(),
-                            placementSpec = EviloMotion.spatialSpec(),
-                            fadeOutSpec = EviloMotion.exitSpec(),
-                        )
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(bg)
-                        .border(EviloLayout.BorderWidth, borderColor, RoundedCornerShape(12.dp))
-                        .selectable(
-                            selected = selected,
-                            enabled = !busy,
-                            role = Role.RadioButton,
-                        ) { if (!selected) onSelectEpisode(entry.sourceIndex) }
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = fg,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
+                val isRead = readState?.isRead(entry.chapter.id) == true
+                val cellModifier = Modifier
+                    .fillMaxWidth()
+                    .animateItem(
+                        fadeInSpec = EviloMotion.componentSpec(),
+                        placementSpec = EviloMotion.spatialSpec(),
+                        fadeOutSpec = EviloMotion.exitSpec(),
                     )
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(bg)
+                    .border(EviloLayout.BorderWidth, borderColor, RoundedCornerShape(12.dp))
+                    .selectable(
+                        selected = selected,
+                        enabled = !busy,
+                        role = Role.RadioButton,
+                    ) { if (!selected) onSelectEpisode(entry.sourceIndex) }
+                if (readState == null) {
+                    Box(
+                        modifier = cellModifier.heightIn(min = EviloLayout.MinimumTouchTarget)
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = fg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = cellModifier.heightIn(min = 64.dp)
+                            .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = fg,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Start,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (isRead) Res.string.episode_watched_state_watched
+                                    else Res.string.episode_watched_state_unwatched,
+                                ),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isRead) colors.primary else colors.onSurfaceVariant,
+                            )
+                            ChapterReadToggle(
+                                read = isRead,
+                                pending = readState.isPending(entry.chapter.id),
+                                enabled = !busy,
+                                chapterTitle = label,
+                                onToggle = { readState.toggle(entry.chapter.id) },
+                                episode = true,
+                            )
+                        }
+                    }
                 }
             }
         }
