@@ -45,12 +45,12 @@ export const SURFACE_TIERS = [
 ];
 
 export const RADIUS_SCALE = [
-  { token: 'EviloRadius.ExtraSmall', css: '--ev-r-xs', px: '8dp', zh: '紧凑标签 / 行内代码', en: 'Compact tags / inline code' },
-  { token: 'EviloRadius.Small', css: '--ev-r-sm', px: '12dp', zh: '头像 / 小芯片 / 关闭按钮', en: 'Avatars / chips / close' },
-  { token: 'EviloRadius.Medium', css: '--ev-r-md', px: '16dp', zh: '封面 / 列表行 / 图标按钮', en: 'Covers / rows / icon buttons' },
+  { token: 'EviloRadius.ExtraSmall', css: '--ev-r-xs', px: '10dp', zh: '紧凑标签 / 行内代码', en: 'Compact tags / inline code' },
+  { token: 'EviloRadius.Small', css: '--ev-r-sm', px: '14dp', zh: '输入框 / 小芯片 / 关闭按钮', en: 'Inputs / chips / close' },
+  { token: 'EviloRadius.Medium', css: '--ev-r-md', px: '18dp', zh: '封面 / 列表行 / 图标按钮', en: 'Covers / rows / icon buttons' },
   { token: 'EviloRadius.Large', css: '--ev-r-lg', px: '24dp', zh: '分组设置 / 卡片 / 横幅', en: 'Settings groups / cards / banners' },
   { token: 'EviloRadius.ExtraLarge', css: '--ev-r-xl', px: '28dp', zh: 'AlertDialog / ModalSheet', en: 'AlertDialog / ModalSheet' },
-  { token: 'CircleShape (Pill)', css: '--ev-r-pill', px: '999px', zh: '胶囊导航 / 搜索栏 / 按钮 / 滑块', en: 'Capsule / search / buttons / sliders' },
+  { token: 'CircleShape (Pill)', css: '--ev-r-pill', px: '999px', zh: '胶囊导航 / 按钮 / 滑块', en: 'Capsule / buttons / sliders' },
 ];
 
 export const BREAKPOINT_SPECS = {

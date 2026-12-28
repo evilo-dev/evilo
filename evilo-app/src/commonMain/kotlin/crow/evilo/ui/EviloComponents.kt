@@ -75,7 +75,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -188,9 +187,19 @@ internal fun EviloSearchField(
         }
     }
     val textStyle = MaterialTheme.typography.bodyMedium
-    // A neutral surface and a restrained outline distinguish the field without a saturated fill.
-    val container = lerp(colors.surface, colors.surfaceContainerLow, 0.45f)
-    val outline = lerp(colors.outlineVariant, colors.onSurfaceVariant, if (focused) 0.4f else 0.2f)
+    val fieldShape = MaterialTheme.shapes.small
+    val controlSurface = if (LocalEviloDarkTheme.current) colors.surfaceContainerLow else colors.surface
+    // A flat control surface and restrained outline match the shared input primitives.
+    val container = when {
+        transparentContainer -> Color.Transparent
+        inputEnabled -> controlSurface
+        else -> colors.surfaceContainerLow
+    }
+    val outline = when {
+        !inputEnabled -> colors.outlineVariant.copy(alpha = 0.55f)
+        focused -> colors.primary
+        else -> colors.outlineVariant
+    }
     SideEffect {
         existingTransfer.fieldStyle = textStyle
         existingTransfer.fieldColor = colors.onSurface
@@ -210,14 +219,10 @@ internal fun EviloSearchField(
         focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
         disabledIndicatorColor = Color.Transparent)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-        Surface(Modifier.fillMaxWidth(), shape = CircleShape,
-            color = when {
-                transparentContainer -> Color.Transparent
-                inputEnabled -> container
-                else -> colors.surfaceContainerLow
-            },
+        Surface(Modifier.fillMaxWidth(), shape = fieldShape,
+            color = container,
             border = BorderStroke(EviloLayout.BorderWidth, outline),
-            shadowElevation = if (transparentContainer) EviloElevation.Flat else EviloElevation.AppBar) {
+            shadowElevation = EviloElevation.Flat) {
             CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(
                 handleColor = colors.primary, backgroundColor = colors.primary.copy(alpha = 0.2f))) {
                 BasicTextField(
@@ -228,7 +233,7 @@ internal fun EviloSearchField(
                             if (editor.edit(next)) onValueChange(next.text)
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = TextFieldDefaults.MinHeight)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget)
                         .then(textFieldModifier)
                         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                         .onFocusChanged { state ->
@@ -258,7 +263,7 @@ internal fun EviloSearchField(
                                     .drawWithContent { if (existingTransfer.flight == null) drawContent() }) { innerTextField() }
                             },
                             enabled = inputEnabled, singleLine = true, visualTransformation = VisualTransformation.None,
-                            interactionSource = interactions, shape = CircleShape, colors = fieldColors,
+                            interactionSource = interactions, shape = fieldShape, colors = fieldColors,
                             placeholder = { EviloAnimatedText(hint, Modifier.drawWithContent {
                                 if (existingTransfer.flight == null) drawContent()
                             }, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis) },

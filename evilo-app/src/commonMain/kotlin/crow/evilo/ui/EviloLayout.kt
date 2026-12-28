@@ -40,9 +40,9 @@ object EviloSpacing {
 }
 
 object EviloRadius {
-    val ExtraSmall = 8.dp
-    val Small = 12.dp
-    val Medium = 16.dp
+    val ExtraSmall = 10.dp
+    val Small = 14.dp
+    val Medium = 18.dp
     val Large = 24.dp
     val ExtraLarge = 28.dp
 }

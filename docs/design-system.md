@@ -4,8 +4,8 @@
 
 Evilo uses one restrained Material Design 3 design system for Android, desktop,
 web, and iOS. Page implementations stay in `evilo-app`; platform launchers do not
-duplicate them. The fresh-install Default palette pairs restrained blue-gray
-accents with layered cool-neutral surfaces. Preset accents identify selection and
+duplicate them. The fresh-install Default palette pairs a clear cobalt primary
+with cool slate neutrals and stronger surface/border contrast. Preset accents identify selection and
 primary actions, neutral surfaces separate groups, and content supplies most of
 the visual detail. Do not mix
 neumorphic shadows, promotional gradients, and unrelated component libraries.
@@ -37,6 +37,7 @@ Implementation owners:
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloMotion.kt` | Motion durations/easing, Material motion scheme, page/content transitions |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloToast.kt` | Single floating notification, timeout, dismissal, optional action |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloComponents.kt` | Search fields, section headings, empty states, settings rows |
+| `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloButton.kt` | Shared primary/tonal/outlined/text/danger action pills and 48dp icon buttons |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloGlassSurface.kt` | Theme-aware translucent cards and soft highlights |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloNavigationGlass.kt` | Backdrop blur, tint, edge, shadow, and selected fill for the capsule and its menus |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloEdgeFade.kt` | Transparent vertical edge masks for works lists |
@@ -49,7 +50,7 @@ Implementation owners:
 ## Colors
 
 Use `MaterialTheme.colorScheme` roles in pages, not literal colors. The tables below
-record Default's explicit blue-gray light/dark schemes. Appearance offers thirteen
+record Default's explicit cobalt-slate light/dark schemes. Appearance offers thirteen
 portable presets: Default, Teal, Green Apple, Lavender, Midnight Dusk, Ocean, Rose,
 Sunset, Forest, Amber, Arctic, Plum, and Sand, plus three custom RGB accents.
 Default is the new-install choice and keeps the serialized `MONOCHROME` enum slot.
@@ -59,65 +60,69 @@ selections remain unchanged, including missing-field Teal decoding. Only Android
 12+ shows the dynamic-color option. Unsupported saved dynamic preferences retain
 their deterministic teal fallback.
 
-Default caches one explicit `ColorScheme` per mode and copies the curated baseline's
-semantic error and scrim roles unchanged. Its preview seeds are `#3E5F8A`, `#546377`,
-and `#6B5C78`; they do not generate its role schemes or change the custom RGB defaults.
-Other color presets retain their 3.5% neutral tint and existing contrast solver;
-Teal, Custom, and Dynamic behavior is unchanged. `design-h5/scripts/palettes.js`
-and the light/dark startup roles in `design-h5/styles/tokens.css` use the same
-Default values. Text uses readable role pairs, while labels, checks, and selection
-semantics convey state in addition to color.
+Default caches one explicit `ColorScheme` per mode and uses curated cobalt-slate
+error and scrim roles. Its preview seeds are `#2B5CE6`, `#52607A`,
+and `#A87B32`; they do not generate its role schemes or change the custom RGB defaults.
+Teal uses aligned explicit teal roles; other color presets retain their 3.5% neutral
+tint and 20-step contrast solver, while Custom and Dynamic keep the shared teal neutral
+base. `design-h5/scripts/palettes.js` and the light/dark startup roles in
+`design-h5/styles/tokens.css` use the same Default and Teal values. Text uses readable
+role pairs, while labels, checks, and selection semantics convey state in addition to color.
+Shared status roles provide success, warning, and info container/on-container pairs in
+addition to the installed badge pair.
 
 | Role | Light | Dark |
 | --- | --- | --- |
-| `primary` | `#3E5F8A` | `#B2C7E6` |
-| `onPrimary` | `#FFFFFF` | `#19304C` |
-| `primaryContainer` | `#DBE7FB` | `#2C4565` |
-| `onPrimaryContainer` | `#1C3555` | `#D8E6FF` |
-| `secondary` | `#546377` | `#BFC8D7` |
-| `onSecondary` | `#FFFFFF` | `#293343` |
-| `secondaryContainer` | `#DFE6F1` | `#3D4655` |
-| `onSecondaryContainer` | `#2A3546` | `#DFE5F0` |
-| `tertiary` | `#6B5C78` | `#D1BEDC` |
-| `onTertiary` | `#FFFFFF` | `#3A2C44` |
-| `tertiaryContainer` | `#EBDDFA` | `#51435B` |
-| `onTertiaryContainer` | `#3E2E4B` | `#EEDFF6` |
-| `background` | `#F4F6FA` | `#11151C` |
-| `surface` | `#FBFCFF` | `#171C24` |
-| `onSurface` / `onBackground` | `#202833` | `#E2E8F2` |
-| `surfaceVariant` | `#E2E8F0` | `#2A3240` |
-| `onSurfaceVariant` | `#5B6574` | `#B2BDCC` |
-| `surfaceBright` | `#FBFCFF` | `#333C4B` |
-| `surfaceDim` | `#D4DDE8` | `#11151C` |
-| `surfaceTint` | `#3E5F8A` | `#B2C7E6` |
-| `outline` | `#768294` | `#8492A6` |
-| `outlineVariant` | `#D0D8E4` | `#3A4658` |
-| `inverseSurface` | `#2C3441` | `#E2E8F2` |
-| `inverseOnSurface` | `#EFF3FA` | `#26313F` |
-| `inversePrimary` | `#B2C7E6` | `#3E5F8A` |
-| `error` | `#BA1A1A` | `#FFB4AB` |
-| `onError` | `#FFFFFF` | `#690005` |
-| `errorContainer` | `#FFDAD6` | `#93000A` |
-| `onErrorContainer` | `#410002` | `#FFDAD6` |
+| `primary` | `#2B5CE6` | `#6D9BFF` |
+| `onPrimary` | `#FFFFFF` | `#081D4D` |
+| `primaryContainer` | `#DCE6FF` | `#1B356B` |
+| `onPrimaryContainer` | `#123280` | `#DAE6FF` |
+| `secondary` | `#52607A` | `#9FB1CE` |
+| `onSecondary` | `#FFFFFF` | `#1B273D` |
+| `secondaryContainer` | `#E1E7F3` | `#242F45` |
+| `onSecondaryContainer` | `#23304A` | `#DCE5F5` |
+| `tertiary` | `#A87B32` | `#E5BE78` |
+| `onTertiary` | `#FFFFFF` | `#412D08` |
+| `tertiaryContainer` | `#F5E7CC` | `#4B3814` |
+| `onTertiaryContainer` | `#4B3308` | `#FAEBCD` |
+| `background` | `#E8EDF5` | `#0E131E` |
+| `surface` | `#FFFFFF` | `#171E2E` |
+| `onSurface` / `onBackground` | `#182030` | `#E8EEF8` |
+| `surfaceVariant` | `#DCE3F0` | `#273248` |
+| `onSurfaceVariant` | `#56627A` | `#9AA7BF` |
+| `surfaceBright` | `#FFFFFF` | `#32405C` |
+| `surfaceDim` | `#D7DFEE` | `#0E131E` |
+| `surfaceTint` | `#2B5CE6` | `#6D9BFF` |
+| `outline` | `#7B879E` | `#6B7A96` |
+| `outlineVariant` | `#A9B4C7` | `#364561` |
+| `inverseSurface` | `#242D40` | `#E8EEF8` |
+| `inverseOnSurface` | `#EDF1F9` | `#182030` |
+| `inversePrimary` | `#6D9BFF` | `#2B5CE6` |
+| `error` | `#D13438` | `#FF8A8E` |
+| `onError` | `#FFFFFF` | `#540B10` |
+| `errorContainer` | `#FDE4E4` | `#69151B` |
+| `onErrorContainer` | `#5C1013` | `#FFDAD9` |
 | `scrim` | `#000000` | `#000000` |
 
-Surface levels provide hierarchy without stacking shadows. `surfaceVariant`
-uses `surfaceContainerHigh`; dark `surfaceBright` uses the highest container and
-`surfaceDim` uses the background. Light `surfaceBright` uses the surface, with a
-separate dim tone:
+Surface levels provide hierarchy without stacking shadows. `surfaceVariant` has
+its own role between `surfaceContainer` and `surfaceContainerHigh`; dark
+`surfaceBright` uses the highest container and `surfaceDim` uses the background.
+Light `surfaceBright` uses the surface, with a separate dim tone:
 
 | Role | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `surfaceContainerLowest` | `#FFFFFF` | `#0D1117` | Lowest neutral level |
-| `surfaceContainerLow` | `#EEF2F8` | `#1D232E` | Search fields, settings details |
-| `surfaceContainer` | `#E8EDF4` | `#232A36` | App bars, neutral badges |
-| `surfaceContainerHigh` | `#E2E8F0` | `#2A3240` | Higher neutral level |
-| `surfaceContainerHighest` | `#DCE3EC` | `#333C4B` | Image placeholders |
+| `surfaceContainerLowest` | `#FFFFFF` | `#0B0F18` | Lowest neutral level |
+| `surfaceContainerLow` | `#F4F7FC` | `#1B2335` | Search fields, settings details |
+| `surfaceContainer` | `#ECF0F8` | `#212B40` | App bars, neutral badges |
+| `surfaceContainerHigh` | `#E2E8F3` | `#29354E` | Higher neutral level |
+| `surfaceContainerHighest` | `#D7DFEE` | `#32405C` | Image placeholders |
 
 Use primary roles for selection and enabled primary actions. Use
 `onSurfaceVariant` for authors, dates, counts, and descriptions. Use error roles
 for failures, HTTP warnings, NSFW warnings, and destructive actions. Installed
-badges use dedicated green status surfaces (`EviloStatusColors`), with a visible installed label. Tertiary is reserved for
+badges use the shared success status pair (`EviloStatusColors`), and the same
+status roles expose warning and info container/on-container pairs, with a visible
+installed label. Tertiary is reserved for
 occasional emphasis, not a different accent for every media type.
 
 `App()` draws a subtle vertical gradient from `surfaceContainerLow` to
@@ -276,11 +281,12 @@ spacing scales.
 | Works metadata gaps | 4 cover-to-title, 4 title-to-author; compact lists use 4 between cover and metadata |
 | Plugin row padding | 16 |
 | Settings row padding | 16 |
-| Radius scale | 8, 12, 16, 24, 28 |
-| Medium shape, 16 | Media covers only, chapter rows, settings groups, source input |
+| Radius scale | 10, 14, 18, 24, 28 |
+| Medium shape, 18 | Media covers only, chapter rows, settings groups, source input |
 | Large shape, 24 | Plugin cards, grouped settings, empty states, selector choices |
 | Extra-large shape, 28 | Material dialogs and sheet top corners |
-| Pill/circle | Search fields and standard Material buttons |
+| Pill/circle | Standard Material buttons, badges, and pills |
+| Control shape, 14 | Search fields, inputs, and choice controls |
 | Outline | 1, using `outlineVariant`; selected choices use `primary` |
 | Elevation | Flat cards at 0; app bars at 3; floating controls at 6 |
 | Icons | 24 viewport/action size, 18 inline size; restored 2.2-unit rounded outlines, no oversized filled silhouettes; settings uses the Wasmline/Lucide rounded gear at 2.1 units; selector has no secondary chevron |
@@ -765,9 +771,11 @@ and the Installed Plugins updates banner entry is also 48dp.
   explains its blocking condition. Names can use two lines with enlarged fonts;
   row height is not fixed. Source catalogs and raw installation management reuse
   the row at higher density, with a short description and installation label.
-- Search fields use a neutral mix of surface/low-container, a restrained outline,
-  readable on-surface text, a small shadow, and space below the app bar; their fill
-  is not a saturated primary container. History uses compact label visuals like
+- Search fields use a flat control surface (`surface` in light mode,
+  `surfaceContainerLow` in dark mode), a 14dp rounded control shape, a restrained
+  `outlineVariant` border that turns `primary` on focus, readable on-surface text,
+  and space below the app bar; their fill is not a saturated primary container and
+  they carry no app-bar elevation. History uses compact label visuals like
   borderless colorful capsules below the full action row. Each CircleShape capsule contains separate
   term-pick and text-sized Close regions with 48dp hit height. Width follows compact content instead
   of two 48dp horizontal slots; local horizontal touch expansion is disabled to prevent overlapping

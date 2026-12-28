@@ -38,7 +38,7 @@ auto-increments if `8081` is occupied).
 - `styles/shell.css`: Reference shell layout, responsive breakpoints, motion lab
   stages, and 1:1 `EviloIcons` gallery styling.
 - `scripts/palettes.js`: Exact port of `EviloPalette.kt` (13 presets + Custom
-  3-seed RGB, explicit blue-gray Default light/dark role tables, and the existing
+  3-seed RGB, explicit cobalt-slate Default light/dark role tables, and the existing
   3.5% neutral tint / 20-step contrast solver for other derived presets).
 - `scripts/icons.js`: Full 1:1 synchronized `EviloIcons.kt` vector path registry
   (`24×24`, `2.2` rounded stroke, dedicated `Updates` bell, tangent-aligned

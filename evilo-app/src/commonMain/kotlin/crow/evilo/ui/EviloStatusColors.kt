@@ -5,10 +5,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
-/** Green installation status is distinct from the teal selection accent. */
+/** Semantic status pairs reserved for badges, notices, and status captions. */
 internal object EviloStatusColors {
+    private val dark: Boolean
+        @Composable get() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
+    val successContainer: Color
+        @Composable get() = if (dark) Color(0xFF143925) else Color(0xFFD7F2E2)
+    val onSuccessContainer: Color
+        @Composable get() = if (dark) Color(0xFF9DE8BA) else Color(0xFF13532E)
+    val warningContainer: Color
+        @Composable get() = if (dark) Color(0xFF46330A) else Color(0xFFFAECCD)
+    val onWarningContainer: Color
+        @Composable get() = if (dark) Color(0xFFFCD98B) else Color(0xFF664200)
+    val infoContainer: Color
+        @Composable get() = if (dark) Color(0xFF1A3362) else Color(0xFFDCE6FF)
+    val onInfoContainer: Color
+        @Composable get() = if (dark) Color(0xFFC6DAFF) else Color(0xFF123280)
+
     val installedContainer: Color
-        @Composable get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF163D24) else Color(0xFFD8F3DE)
+        @Composable get() = successContainer
     val onInstalledContainer: Color
-        @Composable get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFB9EBC4) else Color(0xFF164B29)
+        @Composable get() = onSuccessContainer
 }

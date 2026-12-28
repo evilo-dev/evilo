@@ -70,8 +70,8 @@
 }
 
 .ev-btn {
-  min-height: 44px;
-  padding: 0 20px;
+  min-height: 48px;
+  padding: 0 18px;
   border-radius: var(--ev-r-pill);
   border: 1px solid transparent;
   font-size: 14px;
@@ -98,8 +98,8 @@
 .ev-btn-tonal { background: var(--ev-secondary-container); color: var(--ev-on-secondary-container); }
 .ev-btn-tonal:hover:not(:disabled) { background: color-mix(in srgb, var(--ev-secondary-container) 88%, var(--ev-on-secondary-container)); }
 
-.ev-btn-outlined { background: transparent; border-color: var(--ev-outline); color: var(--ev-primary); }
-.ev-btn-outlined:hover:not(:disabled) { background: color-mix(in srgb, var(--ev-primary) 8%, transparent); }
+.ev-btn-outlined { background: var(--ev-surface); border-color: var(--ev-outline-variant); color: var(--ev-on-surface); }
+.ev-btn-outlined:hover:not(:disabled) { background: var(--ev-surface-container-low); border-color: var(--ev-primary); color: var(--ev-primary); }
 
 .ev-btn-text { background: transparent; color: var(--ev-primary); padding: 0 12px; }
 .ev-btn-text:hover:not(:disabled) { background: color-mix(in srgb, var(--ev-primary) 8%, transparent); }
@@ -112,13 +112,13 @@
   height: 48px;
   min-height: 48px;
   padding: 0;
-  border-radius: var(--ev-r-md);
-  background: var(--ev-surface-container);
-  color: var(--ev-on-surface);
+  border-radius: var(--ev-r-pill);
+  background: var(--ev-surface-container-low);
+  color: var(--ev-on-surface-variant);
   border: 1px solid var(--ev-outline-variant);
 }
 
-.ev-btn-icon:hover:not(:disabled) { background: var(--ev-surface-container-high); }
+.ev-btn-icon:hover:not(:disabled) { background: var(--ev-surface-container-high); color: var(--ev-on-surface); }
 
 .ev-appbar-icon-btn {
   width: 48px;
@@ -289,8 +289,8 @@
 .ev-search-field {
   min-height: 48px;
   padding: 0 12px 0 16px;
-  border-radius: var(--ev-r-pill);
-  background: color-mix(in srgb, var(--ev-surface) 55%, var(--ev-surface-container-low));
+  border-radius: var(--ev-r-sm);
+  background: var(--ev-surface);
   border: 1px solid var(--ev-outline-variant);
   display: flex;
   align-items: center;
@@ -302,6 +302,10 @@
 .ev-search-field:focus-within {
   border-color: var(--ev-primary);
   background: var(--ev-surface);
+}
+
+:root[data-tone="dark"] .ev-search-field {
+  background: var(--ev-surface-container-low);
 }
 
 .ev-search-field input {
