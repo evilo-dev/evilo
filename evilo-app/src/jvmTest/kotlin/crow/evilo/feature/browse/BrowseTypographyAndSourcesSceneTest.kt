@@ -144,6 +144,53 @@ class BrowseTypographyAndSourcesSceneTest {
     }
 
     @Test
+    fun capsuleTriggersIgnoreRapidTapsUntilOpenSwapAndExitFinish() = runTest {
+        val fixture = Fixture(this)
+        var state by mutableStateOf(fixture.browseState)
+        val changes = mutableListOf<HomeOverlay?>()
+        val scene = fixture.scene(width = 360) {
+            PluginHomeScreen(state, fixture.images, HOST) { intent ->
+                when (intent) {
+                    PluginHomeIntent.ShowMore -> state = state.copy(overlay = HomeOverlay.More)
+                    PluginHomeIntent.ShowContentKinds -> state = state.copy(overlay = HomeOverlay.ContentKinds)
+                    is PluginHomeIntent.DismissExpectedOverlay -> state = state.copy(overlay = null)
+                    else -> return@PluginHomeScreen
+                }
+                changes += state.overlay
+            }
+        }
+        try {
+            fixture.settle(scene)
+            fun hit(label: String) {
+                fixture.tap(scene, control(scene, label))
+                fixture.advance(scene, 24)
+            }
+            val moreAction = control(scene, "More").config[SemanticsActions.OnClick].action!!
+            val typeAction = control(scene, "Choose Content Type").config[SemanticsActions.OnClick].action!!
+            moreAction.invoke(); typeAction.invoke(); moreAction.invoke()
+            fixture.advance(scene, 24)
+            hit("Choose Content Type")
+            hit("More")
+            assertEquals(listOf<HomeOverlay?>(HomeOverlay.More), changes)
+            fixture.advance(scene, 500)
+            hit("Choose Content Type")
+            hit("More")
+            fixture.advance(scene, 500)
+            assertEquals(HomeOverlay.ContentKinds, state.overlay)
+            fixture.capture(scene, "capsule-menu-settled-360")
+            hit("Choose Content Type")
+            hit("More")
+            fixture.advance(scene, 500)
+            assertEquals(listOf(HomeOverlay.More, HomeOverlay.ContentKinds, null), changes)
+            hit("More")
+            assertEquals(HomeOverlay.More, state.overlay)
+        } finally {
+            scene.close()
+            fixture.close()
+        }
+    }
+
+    @Test
     fun capsuleMenuScrimFadesInWithoutGrayingPageControls() = runTest {
         val fixture = Fixture(this)
         var state by mutableStateOf(fixture.browseState)

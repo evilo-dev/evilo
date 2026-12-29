@@ -83,6 +83,25 @@ class EviloMotionTest {
     }
 
     @Test
+    fun independentlyDisabledChannelsDoNotDisableOtherEffects() {
+        try {
+            EviloMotion.settings = crow.evilo.appearance.MotionSettings(
+                panel = crow.evilo.appearance.PanelTransitionStyle.NONE,
+                layout = crow.evilo.appearance.LayoutTransitionStyle.NONE)
+            assertEquals(0, EviloMotion.componentSpec<Float>().durationMillis)
+            assertEquals(0, EviloMotion.sheetSpec<Float>().durationMillis)
+            assertEquals(0, EviloMotion.spatialSpec<Float>().durationMillis)
+            assertEquals(240, EviloMotion.iconSpec<Float>().durationMillis)
+            assertEquals(320, EviloMotion.replacementSpec<Float>().durationMillis)
+            assertEquals(400, EviloMotion.pageSlideSpec<Float>().durationMillis)
+            assertEquals(androidx.compose.animation.EnterTransition.None,
+                eviloTextTransform(crow.evilo.appearance.TextTransitionStyle.NONE, 4).targetContentEnter)
+            assertEquals(androidx.compose.animation.EnterTransition.None,
+                eviloIconTransform(crow.evilo.appearance.IconTransitionStyle.NONE, 6).targetContentEnter)
+        } finally { EviloMotion.settings = crow.evilo.appearance.MotionSettings() }
+    }
+
+    @Test
     fun sharedEasingStaysMonotonicWithoutOvershoot() {
         var previous = 0f
         for (step in 0..100) {

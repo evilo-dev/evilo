@@ -416,7 +416,8 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                         onAuthors = { fullTextAuthor = true; fullText = item.authors.joinToString(", ") },
                                         onPluginDetails = onPluginDetails,
                                         modifier = itemModifier,
-                                        cardTitleLayout = displaySettings.cardTitleLayout)
+                                        cardTitleLayout = displaySettings.cardTitleLayout,
+                                        coverRadiusDp = displaySettings.coverRadiusDp)
                                 }
                             }
                             item(key = "catalog-footer", span = { GridItemSpan(maxLineSpan) }) {

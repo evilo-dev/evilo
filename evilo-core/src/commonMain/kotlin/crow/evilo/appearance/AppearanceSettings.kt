@@ -17,16 +17,16 @@ enum class ThemePreset {
 }
 
 @Serializable
-enum class PageTransitionStyle { SLIDE, FADE, SLIDE_FADE, NONE }
+enum class PageTransitionStyle { SLIDE, FADE, SLIDE_FADE, NONE, RISE, ZOOM }
 
 @Serializable
-enum class MotionPace { OFF, QUICK, STANDARD, GENTLE }
+enum class MotionPace { OFF, QUICK, STANDARD, GENTLE, CUSTOM }
 
 val MotionPace.durationScale: Float
     get() = when (this) {
         MotionPace.OFF -> 0f
         MotionPace.QUICK -> 0.65f
-        MotionPace.STANDARD -> 1f
+        MotionPace.STANDARD, MotionPace.CUSTOM -> 1f
         MotionPace.GENTLE -> 1.35f
     }
 
@@ -46,6 +46,7 @@ data class AppearanceSettings(
     val pageTransition: PageTransitionStyle = PageTransitionStyle.SLIDE_FADE,
     val motionPace: MotionPace = MotionPace.STANDARD,
     val themeReveal: Boolean = true,
+    val motion: MotionSettings = MotionSettings(),
 ) {
     fun usesDarkTheme(systemDark: Boolean): Boolean = when (mode) {
         ThemeMode.SYSTEM -> systemDark
@@ -53,8 +54,10 @@ data class AppearanceSettings(
         ThemeMode.DARK -> true
     }
 
-    fun validationError(): String? =
-        if (customColors.isValid()) null else "Custom theme colors must be RGB values between 0 and 16777215."
+    fun validationError(): String? = when {
+        !customColors.isValid() -> "Custom theme colors must be RGB values between 0 and 16777215."
+        else -> motion.validationError()
+    }
 
     fun isValid(): Boolean = validationError() == null
 }

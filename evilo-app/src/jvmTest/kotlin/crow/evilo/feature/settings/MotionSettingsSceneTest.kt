@@ -89,6 +89,12 @@ class MotionSettingsSceneTest {
             assertEquals(MotionPace.QUICK, store.state.value.settings.motionPace)
             assertEquals(0.65f, EviloMotion.durationScale)
 
+            val pageChooser = scene.nodes().first { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Page transitions") == true
+            }
+            tap(scene, pageChooser)
+            settle(scene)
             tap(scene, scene.node(Role.RadioButton, "Slide"))
             settle(scene)
             assertEquals(PageTransitionStyle.SLIDE, store.state.value.settings.pageTransition)

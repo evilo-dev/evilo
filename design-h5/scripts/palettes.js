@@ -89,7 +89,7 @@ const DEFAULT_DARK = {
 };
 
 export const PALETTE_PRESETS = [
-  { id: 'monochrome', zh: '默认', en: 'Default', seeds: [0x2957D2, 0x52607A, 0x805A1E] },
+  { id: 'monochrome', zh: '钴蓝雾灰', en: 'Cobalt slate', seeds: [0x2957D2, 0x52607A, 0x805A1E] },
   { id: 'teal', zh: '青绿', en: 'Teal', seeds: [0x0E7471, 0x4B6462, 0x795A30], curated: true },
   { id: 'green_apple', zh: '青苹果', en: 'Green Apple', seeds: [0x386A20, 0x53643D, 0x166B70] },
   { id: 'lavender', zh: '薰衣草', en: 'Lavender', seeds: [0x6750A4, 0x775582, 0x9A405D] },

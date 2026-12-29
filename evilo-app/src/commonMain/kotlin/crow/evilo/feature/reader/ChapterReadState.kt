@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.stateDescription
 import crow.evilo.app.resources.*
 import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryWorkKey
+import crow.evilo.ui.EviloAnimatedIcon
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import kotlinx.coroutines.CancellationException
@@ -204,7 +205,7 @@ internal fun ChapterReadToggle(
                 stateDescription = if (read) readLabel else unreadLabel
             },
     ) {
-        Icon(
+        EviloAnimatedIcon(
             if (read) EviloIcons.CheckCircle else EviloIcons.Circle,
             contentDescription = null,
             tint = if (read) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,

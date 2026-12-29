@@ -1,7 +1,7 @@
 /* ==========================================================================
    evilo Motion Engine — Matches EviloMotion.kt & EviloThemeReveal.kt
-   450ms soft-edge circular View Transition + disc fallback, character-diff
-   counter, sliding selection indicator, and reduced-motion discipline.
+   450ms soft-edge circular View Transition + disc fallback,
+   sliding selection indicator, and reduced-motion discipline.
    ========================================================================== */
 
 export const MOTION_SPECS = [
@@ -11,7 +11,7 @@ export const MOTION_SPECS = [
   { role: 'Shared Spatial / Bars', duration: '460ms', curve: 'cubic-bezier(0.4, 0, 0.2, 1)', detail: 'Shared layout & chart bar height interpolation' },
   { role: 'Modal Sheet (SheetScheme)', duration: '400ms', curve: 'cubic-bezier(0.4, 0, 0.2, 1)', detail: 'Dedicated show/drag/scrim/hide scheme' },
   { role: 'Content Swap', duration: '380ms', curve: 'cubic-bezier(0.48, 0.19, 0.10, 1)', detail: '56dp incoming / 28dp outgoing asymmetric local slide' },
-  { role: 'Text / Icon Replace', duration: '320ms', curve: 'cubic-bezier(0.4, 0, 0.2, 1)', detail: '4dp text / 6dp icon vertical settle + fade' },
+  { role: 'Text / Icon Replace', duration: '320 / 240ms', curve: 'Standard / pop', detail: 'Discrete updates only; live drag labels stay opaque' },
   { role: 'Capsule Selection & Drag', duration: 'Underdamped springs', curve: 'Lead (0.56/460) + Follow (0.64/290) + Lift (0.50/520) + Squish (0.36/520)', detail: '140ms hold-lift, magnetic pull, edge rubber-band, up to 32% liquid stretch & jelly settle' },
   { role: 'Capsule Press / Release', duration: '80ms + spring', curve: 'damping 0.5, stiffness 550', detail: 'Press to 88%, spring to 108% selected / 100% resting' },
   { role: 'Component Enter / Exit', duration: '220 / 180ms', curve: 'cubic-bezier(0.4, 0, 0.2, 1)', detail: 'Contextual actions, popovers, dialogs, tooltips' },
@@ -37,7 +37,8 @@ export function originFromEvent(event, fallbackEl) {
 }
 
 export function runThemeReveal(commit, origin, direction = 'expand') {
-  if (prefersReducedMotion()) {
+  const effect = document.documentElement.dataset.themeEffect;
+  if (prefersReducedMotion() || effect === 'none') {
     commit();
     return;
   }
@@ -64,9 +65,10 @@ export function runThemeReveal(commit, origin, direction = 'expand') {
     };
     try {
       const vt = document.startViewTransition(() => {
-        root.dataset.vt = direction;
+        root.dataset.vt = effect === 'fade' || effect === 'wipe' ? effect : direction;
         commit();
       });
+      vt.ready?.catch(() => {});
       vt.finished.catch(() => {}).finally(cleanup);
       timer = window.setTimeout(cleanup, 1500);
       return;
@@ -78,6 +80,7 @@ export function runThemeReveal(commit, origin, direction = 'expand') {
   }
 
   commit();
+  if (effect && effect !== 'circle') return;
   const disc = document.createElement('div');
   disc.className = 'ev-theme-disc';
   disc.setAttribute('aria-hidden', 'true');
@@ -87,16 +90,6 @@ export function runThemeReveal(commit, origin, direction = 'expand') {
   disc.addEventListener('animationend', () => disc.remove(), { once: true });
   window.setTimeout(() => disc.remove(), 1100);
   document.body.appendChild(disc);
-}
-
-export function renderCharDiff(container, prevStr, nextStr) {
-  const prevChars = Array.from(prevStr || '');
-  const nextChars = Array.from(nextStr || '');
-  container.innerHTML = nextChars.map((ch, idx) => {
-    const changed = prevChars[idx] !== ch;
-    const safe = ch === ' ' ? '&nbsp;' : ch.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    return `<span class="ev-char-cell${changed ? ' is-changing' : ''}">${safe}</span>`;
-  }).join('');
 }
 
 export function capsuleMagneticPosition(rawPosition, maxIndex) {

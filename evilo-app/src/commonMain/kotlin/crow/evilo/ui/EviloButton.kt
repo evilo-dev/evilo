@@ -1,6 +1,10 @@
 package crow.evilo.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,17 +15,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -31,7 +35,7 @@ import androidx.compose.ui.unit.dp
 internal enum class EviloButtonTone { PRIMARY, TONAL, OUTLINED, TEXT, DANGER }
 internal enum class EviloButtonSize { STANDARD, COMPACT }
 
-/** Shared action pill with a consistent tonal hierarchy and compact/standard geometry. */
+/** Shared action with stable hit geometry, a restrained shape, and in-place state feedback. */
 @Composable
 internal fun EviloButton(
     label: String,
@@ -43,7 +47,11 @@ internal fun EviloButton(
     size: EviloButtonSize = EviloButtonSize.STANDARD,
     iconRotationDegrees: Float = 0f,
     maxLines: Int = 1,
+    contentDescription: String? = null,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(if (enabled && pressed) 0.97f else 1f, EviloMotion.componentSpec(), label = "button-press")
     val colors = MaterialTheme.colorScheme
     val dark = LocalEviloDarkTheme.current
     val containerTarget = when (tone) {
@@ -78,9 +86,10 @@ internal fun EviloButton(
         enabled = enabled,
         modifier = modifier
             .heightIn(min = height)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
-            .semantics { role = Role.Button },
-        shape = CircleShape,
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f; scaleX = pressScale; scaleY = pressScale }
+            .semantics { role = Role.Button; if (contentDescription != null) this.contentDescription = contentDescription },
+        shape = if (size == EviloButtonSize.COMPACT) MaterialTheme.shapes.small else MaterialTheme.shapes.medium,
+        interactionSource = interaction,
         color = container,
         contentColor = content,
         border = if (tone == EviloButtonTone.OUTLINED || tone == EviloButtonTone.DANGER) {
@@ -89,12 +98,12 @@ internal fun EviloButton(
         shadowElevation = if (tone == EviloButtonTone.PRIMARY) 1.dp else 0.dp,
     ) {
         Row(
-            modifier = Modifier.heightIn(min = height).padding(horizontal = horizontalPadding),
+            modifier = Modifier.heightIn(min = height).animateContentSize(EviloMotion.componentSpec()).padding(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                Icon(
+                EviloAnimatedIcon(
                     icon,
                     contentDescription = null,
                     modifier = Modifier
@@ -103,7 +112,7 @@ internal fun EviloButton(
                 )
                 Spacer(Modifier.width(gap))
             }
-            Text(label, style = labelStyle, maxLines = maxLines, softWrap = maxLines > 1,
+            EviloAnimatedText(label, style = labelStyle, maxLines = maxLines, softWrap = maxLines > 1,
                 overflow = TextOverflow.Ellipsis)
         }
     }
@@ -118,6 +127,7 @@ internal fun EviloIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     tonal: Boolean = true,
+    selected: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -127,14 +137,14 @@ internal fun EviloIconButton(
             .size(EviloLayout.MinimumTouchTarget)
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .semantics { role = Role.Button },
-        shape = CircleShape,
-        color = if (tonal) colors.surfaceContainerLow else Color.Transparent,
-        contentColor = colors.onSurfaceVariant,
+        shape = if (tonal) MaterialTheme.shapes.small else CircleShape,
+        color = if (selected) colors.primaryContainer else if (tonal) colors.surfaceContainerLow else Color.Transparent,
+        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
         border = if (tonal) BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant) else null,
         shadowElevation = 0.dp,
     ) {
         Box(Modifier.size(EviloLayout.MinimumTouchTarget), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription, modifier = Modifier.size(EviloLayout.IconSize))
+            EviloAnimatedIcon(icon, contentDescription, modifier = Modifier.size(EviloLayout.IconSize))
         }
     }
 }

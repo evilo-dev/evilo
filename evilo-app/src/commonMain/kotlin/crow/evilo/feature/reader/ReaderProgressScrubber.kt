@@ -9,16 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -39,8 +35,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -55,7 +49,7 @@ import coil3.compose.AsyncImagePainter
 import crow.evilo.app.SessionImages
 import crow.evilo.app.resources.*
 import crow.evilo.ui.EviloIcons
-import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloScrubber
 import crow.evilo.ui.EviloSpacing
 import kotlinx.coroutines.flow.collect
 import org.jetbrains.compose.resources.stringResource
@@ -96,38 +90,31 @@ internal fun ReaderProgressScrubber(
         }
     }
     CompositionLocalProvider(LocalLayoutDirection provides if (reverse) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-        Slider(
+        EviloScrubber(
             value = selected.toFloat(),
-            onValueChange = { raw ->
+            onChange = { raw ->
                 val next = raw.roundToInt().coerceIn(0, count - 1)
                 if (target != next) {
                     target = next
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 }
             },
-            onValueChangeFinished = {
+            onFinish = {
                 val destination = target
                 target = null
                 if (enabled && destination != null) onPage(destination)
             },
-            valueRange = 0f..(count - 1).toFloat(),
+            range = 0f..(count - 1).toFloat(),
             enabled = enabled,
-            interactionSource = interaction,
-            modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget).semantics {
-                contentDescription = seekLabel
-                stateDescription = selectedLabel
-            },
-            thumb = {
-                Box {
-                    SliderDefaults.Thumb(interactionSource = interaction, enabled = enabled)
-                    if (enabled && dragging && target != null) {
-                        // A non-focusable popup follows the thumb without changing the reader's layout.
-                        Popup(popupPositionProvider = popupPosition, properties = PopupProperties(focusable = false)) {
-                            CompositionLocalProvider(LocalLayoutDirection provides textDirection) {
-                                // Removing the previous Coil composition cancels its obsolete request.
-                                key(state.content, state.chapterIndex, images, selected) {
-                                    ReaderScrubPreview(state, selected, count, images, attemptFor)
-                                }
+            interaction = interaction,
+            description = seekLabel,
+            valueText = selectedLabel,
+            thumbOverlay = {
+                if (enabled && dragging && target != null) {
+                    Popup(popupPositionProvider = popupPosition, properties = PopupProperties(focusable = false)) {
+                        CompositionLocalProvider(LocalLayoutDirection provides textDirection) {
+                            key(state.content, state.chapterIndex, images, selected) {
+                                ReaderScrubPreview(state, selected, count, images, attemptFor)
                             }
                         }
                     }

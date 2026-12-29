@@ -112,6 +112,23 @@
   --ev-dur-slow: 560ms;
   --ev-dur-disc: 640ms;
 
+  /* A single perimeter owns every layer of an illustrated tile. */
+  --ev-cover-radius: 16px;
+  --ev-cover-gap: 12px;
+  --ev-cover-shadow: 0 2px 5px color-mix(in srgb, var(--ev-scrim) 12%, transparent);
+  --ev-cover-scrim: linear-gradient(transparent, rgb(0 0 0 / 62%) 44%, rgb(0 0 0 / 84%));
+  --ev-cover-ink: #fff;
+  --ev-hairline: color-mix(in srgb, var(--ev-outline) 32%, transparent);
+  --ev-veil: color-mix(in srgb, var(--ev-surface) 74%, transparent);
+  --ev-rim: color-mix(in srgb, var(--ev-surface) 80%, var(--ev-outline-variant));
+  --ev-panel: color-mix(in srgb, var(--ev-surface-container) 61%, transparent);
+  --ev-control: var(--ev-surface);
+  --ev-sheet-light: inset 0 1px var(--ev-glass-edge);
+  --ev-sheet-depth: 0 10px 26px -14px color-mix(in srgb, var(--ev-on-background) 23%, transparent);
+  --ev-section-fill: linear-gradient(165deg, var(--ev-veil), color-mix(in srgb, var(--ev-surface-container-low) 58%, transparent));
+  --ev-dur-icon: 240ms;
+  --ev-layout-curve: cubic-bezier(0.2, 0, 0, 1);
+
   /* Glass, Edge Highlight & Elevation Tokens */
   --ev-glass-top: color-mix(in srgb, var(--ev-surface) 78%, transparent);
   --ev-glass-mid: color-mix(in srgb, var(--ev-surface) 64%, transparent);
@@ -178,6 +195,12 @@
   --ev-info-fg: #c6daff;
   --ev-installed-bg: #143925;
   --ev-installed-fg: #9de8ba;
+  --ev-veil: color-mix(in srgb, var(--ev-surface-container-high) 66%, transparent);
+  --ev-rim: color-mix(in srgb, var(--ev-outline) 44%, transparent);
+  --ev-control: var(--ev-surface-container-low);
+  --ev-sheet-light: inset 0 1px color-mix(in srgb, var(--ev-on-surface) 8%, transparent);
+  --ev-sheet-depth: 0 12px 32px -16px rgb(0 0 0 / 52%);
+  --ev-cover-shadow: 0 3px 8px rgb(0 0 0 / 38%);
   --ev-glass-top: color-mix(in srgb, var(--ev-surface-container-high) 82%, rgba(255, 255, 255, 0.08));
   --ev-glass-mid: color-mix(in srgb, var(--ev-surface) 72%, transparent);
   --ev-glass-bottom: color-mix(in srgb, var(--ev-surface-container-low) 82%, transparent);
@@ -234,6 +257,11 @@
   mask-image: radial-gradient(circle at var(--ev-vt-x, 90%) var(--ev-vt-y, 32px), #000 calc(var(--ev-vt-r) * 0.6), transparent var(--ev-vt-r));
 }
 
+@keyframes ev-vt-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ev-vt-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+:root[data-vt="wipe"]::view-transition-new(root) { animation: ev-vt-wipe var(--ev-dur-vt) var(--ev-ease-vt) both; }
+:root[data-vt="fade"]::view-transition-new(root) { animation: ev-vt-fade var(--ev-dur-vt) var(--ev-ease-standard) both; }
+
 @keyframes ev-disc-ripple {
   0% { transform: translate(-50%, -50%) scale(0); opacity: 0.42; }
   68% { opacity: 0.22; }
@@ -274,7 +302,10 @@ body {
   font-weight: var(--ev-font-weight);
   letter-spacing: 0;
   color: var(--ev-on-background);
-  background: linear-gradient(180deg, var(--ev-surface-container-low) 0%, var(--ev-background) 34%, var(--ev-background) 100%);
+  background:
+    radial-gradient(ellipse at 2% -15%, color-mix(in srgb, var(--ev-primary) 19%, transparent), transparent 49%),
+    radial-gradient(ellipse at 100% 112%, color-mix(in srgb, var(--ev-tertiary) 14%, transparent), transparent 44%),
+    linear-gradient(115deg, var(--ev-surface-container-low), var(--ev-background) 44%, var(--ev-surface-variant));
   background-attachment: fixed;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -301,17 +332,19 @@ code {
   outline-offset: 2px;
 }
 
+h1, h2, h3 { font-weight: var(--ev-font-weight); text-wrap: balance; }
+:root[data-reduced-motion="true"] { scroll-behavior: auto; }
 :root[data-reduced-motion="true"] *,
 :root[data-reduced-motion="true"] *::before,
 :root[data-reduced-motion="true"] *::after {
-  transition-duration: 0.01ms !important;
-  animation-duration: 0.01ms !important;
+  animation: none !important;
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+  *, *::before, *::after, ::view-transition-old(root), ::view-transition-new(root) {
+    animation: none !important;
+    transition: none !important;
   }
 }

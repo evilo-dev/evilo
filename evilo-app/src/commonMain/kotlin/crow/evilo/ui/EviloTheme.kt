@@ -126,9 +126,9 @@ fun EviloTheme(darkTheme: Boolean = isSystemInDarkTheme(), fontFamily: FontFamil
     val dynamic = if (appearance.preset == ThemePreset.DYNAMIC) platformDynamicColorScheme(dark) else null
     val colors = remember(dark, appearance, dynamic) { dynamic ?: eviloColorScheme(dark, appearance) }
     val typography = remember(fontFamily, fontWeight) { eviloTypography(fontFamily, fontWeight) }
-    val motionScale = appearance.motionPace.durationScale
-    SideEffect { EviloMotion.durationScale = motionScale }
-    DisposableEffect(Unit) { onDispose { EviloMotion.durationScale = 1f } }
+    val motionScale = appearance.durationScale
+    SideEffect { EviloMotion.durationScale = motionScale; EviloMotion.settings = appearance.motion }
+    DisposableEffect(Unit) { onDispose { EviloMotion.durationScale = 1f; EviloMotion.settings = crow.evilo.appearance.MotionSettings() } }
     MaterialTheme(
         colorScheme = colors,
         motionScheme = EviloMotion.Scheme,
@@ -141,7 +141,8 @@ fun EviloTheme(darkTheme: Boolean = isSystemInDarkTheme(), fontFamily: FontFamil
             extraLarge = RoundedCornerShape(EviloRadius.ExtraLarge),
         ),
         content = { CompositionLocalProvider(LocalEviloDarkTheme provides dark,
-            LocalEviloPageTransitionStyle provides appearance.pageTransition, content = content) },
+            LocalEviloPageTransitionStyle provides appearance.pageTransition,
+            LocalEviloMotionSettings provides appearance.motion, content = content) },
     )
 }
 

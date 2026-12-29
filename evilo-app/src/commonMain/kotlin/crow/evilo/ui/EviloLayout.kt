@@ -69,7 +69,7 @@ object EviloLayout {
     val CatalogListVideoCoverWidth = 112.dp
     val CatalogCoverTitleGap = 4.dp
     val CatalogTitleAuthorGap = 4.dp
-    val CatalogGridGap = 8.dp
+    val CatalogGridGap = EviloSpacing.Medium
     val AvatarSize = 48.dp
     val IconSize = 24.dp
     val InlineIconSize = 18.dp

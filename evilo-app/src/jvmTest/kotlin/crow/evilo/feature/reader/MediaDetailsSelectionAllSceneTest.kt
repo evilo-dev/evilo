@@ -242,7 +242,7 @@ class MediaDetailsSelectionAllSceneTest {
     private fun button(scene: ImageComposeScene, label: String): SemanticsNode =
         nodes(scene).single { node ->
             node.config.getOrNull(SemanticsActions.OnClick) != null &&
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+                (node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true || node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true)
         }
 
     private fun hasText(scene: ImageComposeScene, text: String): Boolean = nodes(scene).any { node ->

@@ -56,6 +56,7 @@ import crow.evilo.feature.browse.PluginHomeIntent
 import crow.evilo.feature.browse.mediaKindLabel
 import crow.evilo.feature.browse.selectableMediaKinds
 import crow.evilo.feature.reader.CatalogCardTitleLayout
+import crow.evilo.feature.reader.CatalogDisplaySettings
 import crow.evilo.feature.reader.CatalogDisplaySettingsStore
 import crow.evilo.feature.reader.CoverlessMediaCatalogRow
 import crow.evilo.feature.reader.MediaCatalogCard
@@ -88,7 +89,6 @@ internal fun GlobalSearchScreen(
     val imageLoader = koinInject<EviloImages>()
     val catalogDisplayStore = koinInject<CatalogDisplaySettingsStore>()
     val catalogDisplay by catalogDisplayStore.state.collectAsState()
-    val titleLayout = catalogDisplay.preferences.effective("").cardTitleLayout
     val historyStore = LocalEviloSearchHistory.current
     val state by store.state.collectAsState()
     var onlyWithResults by rememberSaveable { mutableStateOf(false) }
@@ -336,7 +336,7 @@ internal fun GlobalSearchScreen(
                             imageLoader = imageLoader,
                             transitions = transitions,
                             enabled = enabled,
-                            cardTitleLayout = titleLayout,
+                            display = catalogDisplay.preferences.effective(group.installationKey),
                             modifier = Modifier.animateItem(
                                 fadeInSpec = EviloMotion.componentSpec(),
                                 placementSpec = EviloMotion.spatialSpec(),
@@ -368,7 +368,7 @@ private fun AggregatedPluginGroupCard(
     imageLoader: EviloImages,
     transitions: androidx.compose.animation.SharedTransitionScope,
     enabled: Boolean,
-    cardTitleLayout: CatalogCardTitleLayout,
+    display: CatalogDisplaySettings,
     modifier: Modifier = Modifier,
     onOpenItem: (crow.evilo.model.MediaItem) -> Unit,
     onOpenPlugin: () -> Unit,
@@ -508,7 +508,7 @@ private fun AggregatedPluginGroupCard(
                                                 onItem = { if (enabled) onOpenItem(item) },
                                                 onTitle = { if (enabled) onOpenItem(item) },
                                                 onAuthors = { if (enabled) onOpenItem(item) },
-                                                hideAuthors = cardTitleLayout == CatalogCardTitleLayout.OVERLAY,
+                                                hideAuthors = display.cardTitleLayout == CatalogCardTitleLayout.OVERLAY,
                                             )
                                         }
                                     }
@@ -529,7 +529,8 @@ private fun AggregatedPluginGroupCard(
                                                     onTitle = { if (enabled) onOpenItem(item) },
                                                     onAuthors = { if (enabled) onOpenItem(item) },
                                                     onPluginDetails = if (enabled) onManagePlugin else null,
-                                                    cardTitleLayout = cardTitleLayout,
+                                                    cardTitleLayout = display.cardTitleLayout,
+                                                    coverRadiusDp = display.coverRadiusDp,
                                                 )
                                             }
                                         }

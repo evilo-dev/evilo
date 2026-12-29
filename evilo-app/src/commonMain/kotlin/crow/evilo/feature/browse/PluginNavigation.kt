@@ -5,6 +5,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -120,6 +123,9 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaKind
+import crow.evilo.appearance.PanelTransitionStyle
+import crow.evilo.ui.LocalEviloMotionSettings
+import crow.evilo.ui.eviloPanelTransform
 import crow.evilo.ui.EviloAnimatedIcon
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
@@ -128,6 +134,7 @@ import crow.evilo.ui.EviloNavigationBackdrop
 import crow.evilo.ui.eviloHorizontalEdgeFade
 import crow.evilo.ui.eviloNavigationGlass
 import crow.evilo.ui.eviloNavigationSelection
+import crow.evilo.ui.eviloTransitionInput
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -166,11 +173,19 @@ internal fun HomeNavigationCapsule(
     backdrop: EviloNavigationBackdrop? = null,
     onFocus: (Boolean) -> Unit = {},
     onBounds: (Rect) -> Unit = {},
+    menuTransition: Transition<HomeOverlay?>? = null,
 ) {
     val kind = state.displayedKind
     val tabs = kind.homeNavigation.destinations
     val interactive = visibility.targetState && enabled
-    val tabsEnabled = interactive && state.overlay == null
+    var togglePending by remember { mutableStateOf(false) }
+    LaunchedEffect(menuTransition?.currentState, menuTransition?.targetState, menuTransition?.isRunning, state.overlay) {
+        if (menuTransition == null || menuTransition.currentState == state.overlay &&
+            menuTransition.currentState == menuTransition.targetState && !menuTransition.isRunning) togglePending = false
+    }
+    fun menuSettled(): Boolean = !togglePending && (menuTransition == null ||
+        menuTransition.currentState == menuTransition.targetState && !menuTransition.isRunning)
+    val tabsEnabled = interactive && state.overlay == null && menuSettled()
     val typeOpen = interactive && state.overlay == HomeOverlay.ContentKinds
     val moreOpen = interactive && state.overlay == HomeOverlay.More
     val focusReturnAllowed = state.overlay == null
@@ -201,16 +216,16 @@ internal fun HomeNavigationCapsule(
                 Box(Modifier.size(CapsuleDividerWidth, CapsuleDividerHeight)
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f), CircleShape))
                 val dismissMore = { dispatch(PluginHomeIntent.DismissExpectedOverlay(HomeOverlay.More)) }
-                // Both fixed controls stay clickable while the other menu is open, so a click swaps the panel.
+                // Keep the triggers drawn normally while motion runs, but ignore repeat events.
                 HomeCapsuleEdge(interactive, enabled = interactive, open = moreOpen,
                     label = stringResource(Res.string.home_more), restoreFocus = focusReturnAllowed,
-                    onClick = { if (moreOpen) dismissMore() else dispatch(PluginHomeIntent.ShowMore) },
+                    onClick = { if (menuSettled()) { togglePending = true; if (moreOpen) dismissMore() else dispatch(PluginHomeIntent.ShowMore) } },
                     icon = { Icon(EviloIcons.More, null) })
                 val dismissType = { dispatch(PluginHomeIntent.DismissExpectedOverlay(HomeOverlay.ContentKinds)) }
                 HomeCapsuleEdge(interactive, enabled = typeOpen || (interactive && state.canMutate), open = typeOpen,
                     label = stringResource(Res.string.home_select_kind), currentValue = mediaKindLabel(kind),
                     restoreFocus = focusReturnAllowed,
-                    onClick = { if (typeOpen) dismissType() else dispatch(PluginHomeIntent.ShowContentKinds) },
+                    onClick = { if (menuSettled()) { togglePending = true; if (typeOpen) dismissType() else dispatch(PluginHomeIntent.ShowContentKinds) } },
                     icon = { EviloAnimatedIcon(EviloIcons.kind(kind), null, label = "capsule-type") })
             }
         }
@@ -318,18 +333,19 @@ internal fun HomeCapsuleMenu(
     backdrop: EviloNavigationBackdrop?,
     dispatch: (PluginHomeIntent) -> Unit,
     modifier: Modifier = Modifier,
+    menuTransition: Transition<HomeOverlay?>? = null,
 ) {
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
-    val visibility = remember { MutableTransitionState(false) }
-    visibility.targetState = overlay != null
+    val transition = menuTransition ?: updateTransition(overlay, label = "capsule-overlay")
+    val panelStyle = LocalEviloMotionSettings.current.panel
     // Keep the last menu composed while its panel animates out.
     val retained = remember { arrayOfNulls<HomeOverlay>(1) }
     if (overlay != null) retained[0] = overlay
     val menu = overlay ?: retained[0] ?: return
     val bounds = capsuleBounds ?: return
     val container = containerBounds ?: return
-    if (!visibility.currentState && !visibility.targetState) return
+    if (transition.currentState == null && transition.targetState == null && !transition.isRunning) return
     val rtl = layoutDirection == LayoutDirection.Rtl
     // The panel's end edge sits on the capsule's end edge; it grows from the active control's center.
     val triggerCenterFromEnd = when (menu) {
@@ -345,31 +361,34 @@ internal fun HomeCapsuleMenu(
     val maxHeight = with(density) {
         (bounds.top - CapsuleMenuGap.toPx() - topInset - container.top).coerceAtLeast(0f).toDp()
     }.coerceAtLeast(CapsuleMenuRowHeight + 20.dp)
-    AnimatedVisibility(visibleState = visibility,
+    transition.AnimatedVisibility(visible = { it != null },
         modifier = modifier.graphicsLayer {
             val shadowPadPx = CapsuleMenuShadowPad.toPx()
             translationX = if (rtl) bounds.left - container.left - shadowPadPx
                 else bounds.right - container.right + shadowPadPx
             translationY = bounds.top - CapsuleMenuGap.toPx() - container.bottom + shadowPadPx
         },
-        enter = fadeIn(EviloMotion.componentSpec()) +
+        enter = fadeIn(EviloMotion.componentSpec()) + if (panelStyle == PanelTransitionStyle.FADE) androidx.compose.animation.EnterTransition.None else
             scaleIn(EviloMotion.componentSpec(), initialScale = 0.94f, transformOrigin = transformOrigin),
-        exit = fadeOut(EviloMotion.exitSpec()) +
+        exit = fadeOut(EviloMotion.exitSpec()) + if (panelStyle == PanelTransitionStyle.FADE) androidx.compose.animation.ExitTransition.None else
             scaleOut(EviloMotion.exitSpec(), targetScale = 0.94f, transformOrigin = transformOrigin)) {
         Box(Modifier.padding(CapsuleMenuShadowPad)) {
-            CapsuleMenuPanel(menu, state, maxHeight, backdrop, dispatch)
+            CapsuleMenuPanel(menu, state, maxHeight, backdrop, dispatch, transition)
         }
     }
 }
 
 @Composable
 private fun CapsuleMenuPanel(menu: HomeOverlay, state: PluginHomeState, maxHeight: Dp,
-    backdrop: EviloNavigationBackdrop?, dispatch: (PluginHomeIntent) -> Unit) {
+    backdrop: EviloNavigationBackdrop?, dispatch: (PluginHomeIntent) -> Unit,
+    transition: Transition<HomeOverlay?>) {
     val focus = LocalFocusManager.current
     val inputMode = LocalInputModeManager.current
     val initialFocus = remember { FocusRequester() }
-    LaunchedEffect(menu) {
-        if (inputMode.inputMode == InputMode.Keyboard) initialFocus.requestFocus()
+    val panelStyle = LocalEviloMotionSettings.current.panel
+    LaunchedEffect(menu, transition.isRunning) {
+        if (transition.currentState == transition.targetState && !transition.isRunning &&
+            state.overlay == menu && inputMode.inputMode == InputMode.Keyboard) initialFocus.requestFocus()
     }
     Box(Modifier.width(CapsuleMenuWidth).eviloNavigationGlass(CapsulePanelShape, backdrop, panel = true)
         .onPreviewKeyEvent { event ->
@@ -383,11 +402,14 @@ private fun CapsuleMenuPanel(menu: HomeOverlay, state: PluginHomeState, maxHeigh
                 else -> false
             }
         }) {
-        AnimatedContent(targetState = menu,
-            transitionSpec = { fadeIn(EviloMotion.componentSpec()) togetherWith fadeOut(EviloMotion.exitSpec()) },
-            label = "capsule-menu") { shown ->
-            val current = shown == menu
-            Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState()).padding(10.dp),
+        transition.AnimatedContent(
+            transitionSpec = {
+                eviloPanelTransform(panelStyle).using(SizeTransform(clip = false) { _, _ -> EviloMotion.componentSpec() })
+            }) { shown ->
+            val current = shown != null && shown == state.overlay
+            val settled = transition.currentState == transition.targetState && !transition.isRunning
+            if (shown != null) Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState()).padding(10.dp)
+                .eviloTransitionInput(current && settled),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 when (shown) {
                     HomeOverlay.More -> {

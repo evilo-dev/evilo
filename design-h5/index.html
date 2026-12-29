@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="styles/tokens.css">
   <link rel="stylesheet" href="styles/components.css">
   <link rel="stylesheet" href="styles/shell.css">
+  <link rel="stylesheet" href="styles/studio.css">
 </head>
 <body>
   <div id="ev-shell" class="ev-shell">
@@ -17,10 +18,10 @@
     <aside id="ev-sidebar" class="ev-sidebar" aria-label="Design system navigation">
       <div class="ev-sidebar-header">
         <a href="#foundations" class="ev-brand" data-nav-view="foundations">
-          <span class="ev-brand-mark" aria-hidden="true">e</span>
+          <span class="ev-brand-mark" aria-hidden="true" data-ev-icon="Book" data-ev-size="22"></span>
           <span class="ev-brand-text">
             <span class="ev-brand-title">evilo</span>
-            <span class="ev-brand-sub">KMP · Web · Desktop Reference</span>
+            <span class="ev-brand-sub">Design System</span>
           </span>
         </a>
         <button id="mobile-drawer-close" class="ev-appbar-icon-btn ev-mobile-close" type="button" aria-label="Close navigation">
@@ -37,7 +38,7 @@
           </div>
           <a href="#foundations" class="ev-nav-item is-active" data-nav-view="foundations">
             <span data-ev-icon="Palette" data-ev-size="18"></span>
-            <span class="ev-nav-label" data-zh="主题、色彩与排版" data-en="Theme, Colors & Type">主题、色彩与排版</span>
+            <span class="ev-nav-label" data-zh="主题与外观" data-en="Theme and appearance">主题与外观</span>
           </a>
           <a href="#motion" class="ev-nav-item" data-nav-view="motion">
             <span data-ev-icon="Refresh" data-ev-size="18"></span>
@@ -47,7 +48,7 @@
 
         <div class="ev-sidebar-group">
           <div class="ev-sidebar-group-head">
-            <span class="ev-sidebar-group-label" data-zh="共享组件原语" data-en="Shared Components">共享组件原语</span>
+            <span class="ev-sidebar-group-label" data-zh="共享组件" data-en="Shared Components">共享组件</span>
           </div>
           <a href="#actions-inputs" class="ev-nav-item" data-nav-view="actions-inputs">
             <span data-ev-icon="Tune" data-ev-size="18"></span>
@@ -59,11 +60,11 @@
           </a>
           <a href="#media-reader" class="ev-nav-item" data-nav-view="media-reader">
             <span data-ev-icon="Book" data-ev-size="18"></span>
-            <span class="ev-nav-label" data-zh="媒体与阅读原语" data-en="Media & Reader">媒体与阅读原语</span>
+            <span class="ev-nav-label" data-zh="媒体与阅读" data-en="Media & Reader">媒体与阅读</span>
           </a>
           <a href="#feedback-icons" class="ev-nav-item" data-nav-view="feedback-icons">
             <span data-ev-icon="Updates" data-ev-size="18"></span>
-            <span class="ev-nav-label" data-zh="反馈、浮层与图标" data-en="Feedback & Icons">反馈、浮层与图标</span>
+            <span class="ev-nav-label" data-zh="反馈与图标" data-en="Feedback & Icons">反馈与图标</span>
           </a>
         </div>
       </nav>
@@ -99,12 +100,12 @@
             </button>
 
             <div id="palette-wrap" class="ev-palette-wrap">
-              <button id="topbar-palette-trigger" class="ev-palette-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+              <button id="topbar-palette-trigger" aria-label="Palette" class="ev-palette-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
                 <span id="topbar-palette-dots" class="ev-palette-dots"><span></span><span></span><span></span></span>
                 <span id="topbar-palette-label">默认</span>
                 <span class="ev-palette-chevron" data-ev-icon="Down" data-ev-size="14"></span>
               </button>
-              <div id="topbar-palette-popover" class="ev-palette-popover ev-panel-glass" role="menu" aria-hidden="true"></div>
+              <div id="topbar-palette-popover" inert class="ev-palette-popover ev-panel-glass" role="menu" aria-hidden="true"></div>
             </div>
 
             <button id="topbar-tone-btn" class="ev-tone-btn" type="button" aria-label="Toggle light/dark mode">
@@ -120,14 +121,8 @@
         <section class="ev-view is-active" data-view="foundations">
           <div class="ev-page-head">
             <div>
-              <div class="ev-eyebrow">evilo Design System Reference</div>
-              <h1 class="ev-page-title" data-zh="主题、色彩、排版与表面规范" data-en="Theme, Colors, Typography & Surfaces">主题、色彩、排版与表面规范</h1>
-              <p class="ev-page-desc" data-zh="为 KMP App（Android / iOS）、Desktop（Windows / Linux / macOS）与 Web 提供统一的主题、配色、字体、圆角、玻璃材质、组件与动效参考；不实现具体业务页面。" data-en="Unified visual, token, component, and motion baseline for KMP App (Android / iOS), Desktop (Windows / Linux / macOS), and Web. Pure design reference — no app business routes.">为 KMP App（Android / iOS）、Desktop（Windows / Linux / macOS）与 Web 提供统一的主题、配色、字体、圆角、玻璃材质、组件与动效参考；不实现具体业务页面。</p>
-            </div>
-            <div class="ev-btn-row">
-              <span class="ev-badge ev-badge-primary">13 Presets + RGB</span>
-              <span class="ev-badge ev-badge-installed">WCAG 4.5:1</span>
-              <span class="ev-badge ev-badge-neutral">Zero Dependencies</span>
+              <h1 class="ev-page-title" data-zh="主题与外观" data-en="Theme and appearance">主题与外观</h1>
+              <p class="ev-page-desc" data-zh="选择配色，再切换日间和夜间，查看同一组控件的变化。" data-en="Choose a palette and switch between light and dark to compare the same controls.">选择配色，再切换日间和夜间，查看同一组控件的变化。</p>
             </div>
           </div>
 
@@ -135,12 +130,12 @@
           <div class="ev-card">
             <div class="ev-section-head">
               <div>
-                <h2 class="ev-section-title" data-zh="13 套便携配色预设与自定义 3 种子色" data-en="13 Portable Presets & Custom 3-Seed RGB">13 套便携配色预设与自定义 3 种子色</h2>
-                <p class="ev-section-sub" data-zh="对应 EviloPalette.kt：新装默认采用钴蓝主色与冷灰蓝中性表面，明暗角色显式定义；其余彩色预设保留 3.5% 中性微染与 20 步对比度迭代（>= 4.5:1）。" data-en="Matches EviloPalette.kt: Default pairs a clear cobalt primary with cool slate-neutral surfaces and explicit light/dark roles. Other color presets retain 3.5% neutral tint and the 20-step WCAG >= 4.5:1 solver.">对应 EviloPalette.kt：新装默认采用钴蓝主色与冷灰蓝中性表面，明暗角色显式定义；其余彩色预设保留 3.5% 中性微染与 20 步对比度迭代（>= 4.5:1）。</p>
+                <h2 class="ev-section-title" data-zh="主题配色" data-en="Color palettes">主题配色</h2>
+                <p class="ev-section-sub" data-zh="13 套预设，也可以在下方自定义三种颜色。" data-en="13 presets, or pick three custom colors below.">13 套预设，也可以在下方自定义三种颜色。</p>
               </div>
               <div class="ev-seg" role="group" aria-label="Tone selector">
-                <button class="ev-seg-btn is-active" type="button" data-tone-pick="light" data-zh="日间 Light" data-en="Light">日间 Light</button>
-                <button class="ev-seg-btn" type="button" data-tone-pick="dark" data-zh="夜间 Dark" data-en="Dark">夜间 Dark</button>
+                <button class="ev-seg-btn is-active" type="button" data-tone-pick="light" data-zh="日间" data-en="Light">日间</button>
+                <button class="ev-seg-btn" type="button" data-tone-pick="dark" data-zh="夜间" data-en="Dark">夜间</button>
               </div>
             </div>
             <div id="palette-grid" class="ev-palette-grid"></div>
@@ -167,7 +162,7 @@
               <button id="token-table-toggle" class="ev-btn ev-btn-outlined ev-btn-sm" type="button" aria-expanded="false" data-zh="展开全部 CSS / Compose Token 映射" data-en="Toggle Full Token Map">展开全部 CSS / Compose Token 映射</button>
             </div>
             <div id="color-swatch-grid" class="ev-swatch-grid"></div>
-            <div id="token-table-reveal" class="ev-reveal" style="margin-top:14px;">
+            <div id="token-table-reveal" class="ev-reveal ev-token-map" style="margin-top:14px;">
               <div class="ev-reveal-inner">
                 <table class="ev-motion-table">
                   <thead><tr><th>CSS Token</th><th>Compose Role</th><th>Hex</th></tr></thead>
@@ -216,57 +211,33 @@
         <section class="ev-view" data-view="motion">
           <div class="ev-page-head">
             <div>
-              <div class="ev-eyebrow">EviloMotion.kt &amp; EviloThemeReveal.kt</div>
-              <h1 class="ev-page-title" data-zh="动效参数与零跳帧过渡实验室" data-en="Motion Tokens & Zero-Jump Transition Lab">动效参数与零跳帧过渡实验室</h1>
-              <p class="ev-page-desc" data-zh="所有状态切换、主题切换、页面推入/返回、数值更新与浮层退场均保留完整过渡，禁止生硬跳帧；同时严格遵守减弱动态效果降级。" data-en="Every theme switch, route stack push/pop, counter change, and overlay exit retains smooth motion with full reduced-motion fallback.">所有状态切换、主题切换、页面推入/返回、数值更新与浮层退场均保留完整过渡，禁止生硬跳帧；同时严格遵守减弱动态效果降级。</p>
-            </div>
-            <label style="display:inline-flex;align-items:center;gap:10px;cursor:pointer;">
-              <button id="motion-reduced-switch" class="ev-switch" type="button" role="switch" aria-checked="false" aria-label="Simulate reduced motion"></button>
-              <span class="ev-row-sub" data-zh="模拟减弱动态效果" data-en="Simulate reduced motion">模拟减弱动态效果</span>
-            </label>
-          </div>
-
-          <div class="ev-grid-2">
-            <div class="ev-card" style="display:flex;flex-direction:column;gap:16px;">
-              <div class="ev-section-head" style="margin-bottom:0;">
-                <div>
-                  <h2 class="ev-section-title" data-zh="EviloPageTransition · 页面栈推入/返回" data-en="EviloPageTransition · Stack Push / Pop">EviloPageTransition · 页面栈推入/返回</h2>
-                  <p class="ev-section-sub" data-zh="400ms 微过冲滑入 + 300ms 淡入淡出 + 500ms 缩放落位。" data-en="400ms overshoot slide + 300ms fade + 500ms scale settle.">400ms 微过冲滑入 + 300ms 淡入淡出 + 500ms 缩放落位。</p>
-                </div>
-                <button id="motion-page-toggle" class="ev-btn ev-btn-tonal ev-btn-sm" type="button" data-zh="推入 / 返回" data-en="Push / Pop">推入 / 返回</button>
-              </div>
-              <div class="ev-motion-stage">
-                <div id="motion-layer-root" class="ev-motion-layer is-current">
-                  <div class="ev-row-title" data-zh="底层场景（深度 0）" data-en="Base Layer (Depth 0)">底层场景（深度 0）</div>
-                  <div class="ev-row-sub" data-zh="推入上层时左移并缩放到 0.95 同时淡出。" data-en="Recedes left to 0.95 scale and fades out on push.">推入上层时左移并缩放到 0.95 同时淡出。</div>
-                </div>
-                <div id="motion-layer-detail" class="ev-motion-layer is-next">
-                  <div class="ev-row-title" data-zh="入栈场景（深度 1）" data-en="Pushed Layer (Depth 1)">入栈场景（深度 1）</div>
-                  <div class="ev-row-sub" data-zh="全宽带微过冲滑入并从 1.08 平滑落位至 1.0。" data-en="Enters with slight overshoot and settles from 1.08 to 1.0.">全宽带微过冲滑入并从 1.08 平滑落位至 1.0。</div>
-                </div>
-              </div>
-            </div>
-
-            <div class="ev-card" style="display:flex;flex-direction:column;gap:16px;justify-content:space-between;">
-              <div class="ev-section-head" style="margin-bottom:0;">
-                <div>
-                  <h2 class="ev-section-title" data-zh="软边圆形主题过渡 & 字符级差分计数" data-en="Soft-Edge Circular Reveal & Char-Diff Text">软边圆形主题过渡 &amp; 字符级差分计数</h2>
-                  <p class="ev-section-sub" data-zh="450ms 40% 羽化径向遮罩；EviloChangingText 仅替换变化的数字位。" data-en="450ms 40% radial feather mask; EviloChangingText animates only changed glyphs.">450ms 40% 羽化径向遮罩；EviloChangingText 仅替换变化的数字位。</p>
-                </div>
-              </div>
-              <div class="ev-btn-row">
-                <button id="motion-theme-btn" class="ev-btn ev-btn-primary ev-btn-sm" type="button" data-zh="触发 450ms 昼夜过渡" data-en="Trigger 450ms Reveal">触发 450ms 昼夜过渡</button>
-                <button id="motion-counter-next" class="ev-btn ev-btn-tonal ev-btn-sm" type="button" data-zh="递进差分计数" data-en="Step Counter">递进差分计数</button>
-              </div>
-              <div class="ev-sim-tile" style="flex-direction:row;align-items:center;justify-content:space-between;">
-                <span class="ev-row-sub">EviloChangingText</span>
-                <span id="motion-counter-text" class="ev-char-diff"></span>
-              </div>
+              <h1 class="ev-page-title" data-zh="动效与过渡" data-en="Motion and transitions">动效与过渡</h1>
+              <p class="ev-page-desc" data-zh="调整速度，选择过渡方式，点击预览查看效果。设置只保存在本浏览器。" data-en="Adjust the speed and try a transition. Changes stay in this browser.">调整速度，选择过渡方式，点击预览查看效果。设置只保存在本浏览器。</p>
             </div>
           </div>
+
+          <div class="ev-card ev-speed">
+            <div class="ev-section-head">
+              <h2 class="ev-section-title" data-zh="动画速度" data-en="Animation speed">动画速度</h2>
+              <button id="motion-reset" class="ev-btn ev-btn-outlined ev-btn-sm" type="button">
+                <span data-ev-icon="Refresh" data-ev-size="16"></span><span data-zh="恢复默认" data-en="Reset motion">恢复默认</span>
+              </button>
+            </div>
+            <div id="motion-paces" class="ev-pace-options"></div>
+            <div class="ev-slider-head">
+              <label for="motion-speed" data-zh="自定义速度" data-en="Custom speed">自定义速度</label>
+              <output for="motion-speed" id="motion-speed-value" class="ev-slider-val"></output>
+            </div>
+            <input id="motion-speed" class="ev-range" type="range" min="50" max="200" value="100">
+            <div class="ev-reduced-row">
+              <span class="ev-row-sub" id="motion-status" role="status"></span>
+              <label><button id="motion-reduced-switch" class="ev-switch" type="button" role="switch" aria-checked="false" aria-labelledby="reduced-label"></button><span id="reduced-label" data-zh="模拟减少动态效果" data-en="Simulate reduced motion">模拟减少动态效果</span></label>
+            </div>
+          </div>
+          <div id="motion-studio" class="ev-grid-2"></div>
 
           <div class="ev-card">
-            <h2 class="ev-section-title" style="margin-bottom:12px;" data-zh="EviloMotion 时长与缓动规范表" data-en="EviloMotion Duration & Curve Matrix">EviloMotion 时长与缓动规范表</h2>
+            <h2 class="ev-section-title" style="margin-bottom:12px;" data-zh="标准速度下的过渡参数" data-en="Timings at standard speed">标准速度下的过渡参数</h2>
             <div style="overflow-x:auto;">
               <table class="ev-motion-table">
                 <thead><tr><th>Role</th><th>Duration</th><th>Curve</th><th>Behavior</th></tr></thead>
@@ -280,23 +251,26 @@
         <section class="ev-view" data-view="actions-inputs">
           <div class="ev-page-head">
             <div>
-              <div class="ev-eyebrow">Shared Primitives · Actions &amp; Inputs</div>
-              <h1 class="ev-page-title" data-zh="按钮、筛选、滑块、搜索与设置分组" data-en="Buttons, Chips, Sliders, Search & Settings Groups">按钮、筛选、滑块、搜索与设置分组</h1>
-              <p class="ev-page-desc" data-zh="覆盖 Primary / Tonal / Outlined / Text / Destructive / IconButton、分段控件、MD3 Expressive 滑块、彩色历史胶囊与 EviloSettingsGroup。" data-en="Covers button hierarchy, segmented controls, filter chips, MD3 Expressive sliders, colorful search history chips, and EviloSettingsGroup.">覆盖 Primary / Tonal / Outlined / Text / Destructive / IconButton、分段控件、MD3 Expressive 滑块、彩色历史胶囊与 EviloSettingsGroup。</p>
+              <h1 class="ev-page-title" data-zh="操作与输入" data-en="Actions and inputs">操作与输入</h1>
+              <p class="ev-page-desc" data-zh="主操作突出下一步。切换状态时，文字和图标在原位更新。" data-en="The primary action leads. Labels and icons change in place.">主操作突出下一步。切换状态时，文字和图标在原位更新。</p>
             </div>
           </div>
 
           <div class="ev-grid-2">
             <div class="ev-card" style="display:flex;flex-direction:column;gap:20px;">
               <div>
-                <h2 class="ev-section-title" style="margin-bottom:10px;" data-zh="按钮层级 · Buttons (48dp 最小触控)" data-en="Button Hierarchy (48dp Min Touch)">按钮层级 · Buttons (48dp 最小触控)</h2>
-                <div class="ev-btn-row">
-                  <button class="ev-btn ev-btn-primary" type="button" data-toast-demo="Primary button">Primary</button>
-                  <button class="ev-btn ev-btn-tonal" type="button" data-toast-demo="Tonal button">Tonal</button>
-                  <button class="ev-btn ev-btn-outlined" type="button" data-toast-demo="Outlined button">Outlined</button>
-                  <button class="ev-btn ev-btn-text" type="button" data-toast-demo="Text button">Text</button>
-                  <button class="ev-btn ev-btn-danger" type="button" data-toast-demo="Destructive action">Delete</button>
-                  <button class="ev-btn ev-btn-icon" type="button" aria-label="Settings" data-toast-demo="IconButton 48dp"><span data-ev-icon="Settings" data-ev-size="22"></span></button>
+                <h2 class="ev-section-title" data-zh="主要操作与工具" data-en="Primary action and tools">主要操作与工具</h2>
+                <p class="ev-section-sub" data-zh="只保留一个主操作，常用工具靠在一起。" data-en="One main action, with related tools alongside it.">只保留一个主操作，常用工具靠在一起。</p>
+                <div class="ev-action-strip">
+                  <button type="button" class="ev-btn ev-btn-primary" data-toast-demo="12 / 48"><span data-ev-icon="Book" data-ev-size="20"></span><span data-zh="继续阅读" data-en="Resume">继续阅读</span></button>
+                  <button type="button" class="ev-btn ev-btn-icon" id="demo-bookmark" aria-pressed="false" aria-label="Bookmark"><span data-ev-icon="Bookmark"></span></button>
+                  <button type="button" class="ev-btn ev-btn-icon" data-toast-demo="Download" aria-label="Download"><span data-ev-icon="Download"></span></button>
+                </div>
+                <div class="ev-btn-row" style="margin-top:var(--ev-sp-md)">
+                  <button class="ev-btn ev-btn-tonal" type="button" data-toast-demo="Saved" data-zh="保存" data-en="Save">保存</button>
+                  <button class="ev-btn ev-btn-outlined" type="button" data-toast-demo="Retry" data-zh="重试" data-en="Retry">重试</button>
+                  <button class="ev-btn ev-btn-text" type="button" data-toast-demo="Cancel" data-zh="取消" data-en="Cancel">取消</button>
+                  <button class="ev-btn ev-btn-danger" type="button" data-toast-demo="Remove" data-zh="移除" data-en="Remove">移除</button>
                 </div>
               </div>
 
@@ -337,8 +311,8 @@
                 <h2 class="ev-section-title" style="margin-bottom:10px;" data-zh="搜索栏与彩色历史胶囊（回车新增）" data-en="EviloSearchField & Colorful History Chips">搜索栏与彩色历史胶囊（回车新增）</h2>
                 <div class="ev-search-field">
                   <span data-ev-icon="Search" data-ev-size="18"></span>
-                  <input id="demo-search-input" type="text" placeholder="输入关键词按回车写入胶囊 / Press Enter to add chip" aria-label="Search demo">
-                  <button id="demo-search-clear" class="ev-search-clear" type="button" aria-label="Clear"><span data-ev-icon="Close" data-ev-size="16"></span></button>
+                  <input id="demo-search-input" type="text" placeholder="搜索关键词" aria-label="Search demo">
+                  <button id="demo-search-clear" disabled class="ev-search-clear" type="button" aria-label="Clear"><span data-ev-icon="Close" data-ev-size="16"></span></button>
                 </div>
                 <div id="demo-history-chips" class="ev-history-chips"></div>
               </div>
@@ -396,9 +370,8 @@
         <section class="ev-view" data-view="navigation-surfaces">
           <div class="ev-page-head">
             <div>
-              <div class="ev-eyebrow">PluginNavigation.kt · EviloLayout.kt · EviloAppBarTitle.kt</div>
-              <h1 class="ev-page-title" data-zh="浮层导航胶囊、顶栏过渡与全端断点" data-en="Floating Glass Capsule, AppBar & Breakpoints">浮层导航胶囊、顶栏过渡与全端断点</h1>
-              <p class="ev-page-desc" data-zh="展示 68dp 液态玻璃胶囊导航（长按抬起高光、拖拽磁吸、边缘橡皮筋拉伸与果冻弹簧回弹、88%/108% 图标弹性按压、Updates 铃铛图标、锚定玻璃弹窗）及 Android / iOS / Desktop / Web 自适应断点。" data-en="Showcases the 68dp liquid-glass navigation capsule (hold-lift specular highlight, magnetic drag, edge rubber-band, jelly spring bounce, 88%/108% icon spring, Updates bell, anchored glass popover) and cross-platform breakpoints.">展示 68dp 液态玻璃胶囊导航（长按抬起高光、拖拽磁吸、边缘橡皮筋拉伸与果冻弹簧回弹、88%/108% 图标弹性按压、Updates 铃铛图标、锚定玻璃弹窗）及 Android / iOS / Desktop / Web 自适应断点。</p>
+              <h1 class="ev-page-title" data-zh="导航与布局" data-en="Navigation and layout">导航与布局</h1>
+              <p class="ev-page-desc" data-zh="拖动选中项或切换菜单，检查不同宽度下的触控和过渡。" data-en="Drag the selection or switch menus to check interactions at different widths.">拖动选中项或切换菜单，检查不同宽度下的触控和过渡。</p>
             </div>
           </div>
 
@@ -412,7 +385,7 @@
               <button id="cap-scroll-toggle" class="ev-btn ev-btn-outlined ev-btn-sm" type="button" data-zh="模拟滚动收起/显示 (260ms)" data-en="Toggle Scroll Hide (260ms)">模拟滚动收起/显示 (260ms)</button>
             </div>
             <div class="ev-capsule-stage">
-              <div id="capsule-popover" class="ev-capsule-popover ev-panel-glass"></div>
+              <div id="capsule-popover" inert class="ev-capsule-popover ev-panel-glass"></div>
               <div id="demo-capsule" class="ev-capsule ev-nav-glass" role="toolbar" aria-label="Floating navigation capsule">
                 <div class="ev-capsule-tabs">
                   <div id="capsule-pill" class="ev-capsule-pill" aria-hidden="true"></div>
@@ -422,8 +395,8 @@
                   <button class="ev-capsule-btn" type="button" data-cap-idx="3" aria-label="Favorites"><span data-ev-icon="Favorite" data-ev-size="24"></span></button>
                 </div>
                 <span class="ev-capsule-divider" aria-hidden="true"></span>
-                <button id="cap-more-btn" class="ev-capsule-btn" type="button" aria-label="More"><span data-ev-icon="More" data-ev-size="24"></span></button>
-                <button id="cap-kind-btn" class="ev-capsule-btn" type="button" aria-label="Media kind"><span data-ev-icon="Book" data-ev-size="24"></span></button>
+                <button id="cap-more-btn" aria-controls="capsule-popover" aria-expanded="false" class="ev-capsule-btn" type="button" aria-label="More"><span data-ev-icon="More" data-ev-size="24"></span></button>
+                <button id="cap-kind-btn" aria-controls="capsule-popover" aria-expanded="false" class="ev-capsule-btn" type="button" aria-label="Media kind"><span data-ev-icon="Book" data-ev-size="24"></span></button>
               </div>
             </div>
           </div>
@@ -485,67 +458,57 @@
         <section class="ev-view" data-view="media-reader">
           <div class="ev-page-head">
             <div>
-              <div class="ev-eyebrow">MediaCatalogCard.kt · AnimeStreamPlayer.kt · ReaderProgressScrubber.kt</div>
-              <h1 class="ev-page-title" data-zh="作品卡片、播放器控件、进度条与统计原语" data-en="Work Cards, Player Chrome, Scrubber & Stats">作品卡片、播放器控件、进度条与统计原语</h1>
-              <p class="ev-page-desc" data-zh="仅展示可复用的媒体视觉原语（封面网格/无封面标签行平滑切换、16:9 播放区与选集/评论过渡、阅读进度滑块与柱状图过渡）。" data-en="Reusable media UI primitives only: cover vs. coverless smooth crossfade, 16:9 player chrome, reader scrubber, and animated bar chart.">仅展示可复用的媒体视觉原语（封面网格/无封面标签行平滑切换、16:9 播放区与选集/评论过渡、阅读进度滑块与柱状图过渡）。</p>
+              <h1 class="ev-page-title" data-zh="媒体与阅读" data-en="Media and reading">媒体与阅读</h1>
+              <p class="ev-page-desc" data-zh="试用封面、标题和进度条，检查不同圆角下的边界。" data-en="Compare cover edges, title placement and scrubber feedback.">试用封面、标题和进度条，检查不同圆角下的边界。</p>
             </div>
           </div>
 
           <div class="ev-grid-2">
             <div class="ev-card" style="display:flex;flex-direction:column;gap:18px;">
               <div class="ev-section-head" style="margin-bottom:0;">
-                <h2 class="ev-section-title" data-zh="封面网格 ↔ 无封面动态标签行" data-en="Cover Grid ↔ Coverless Tag Row">封面网格 ↔ 无封面动态标签行</h2>
-                <div class="ev-seg" role="group">
-                  <button class="ev-seg-btn is-active" type="button" data-work-mode="coverless" data-zh="无封面行" data-en="Coverless">无封面行</button>
-                  <button class="ev-seg-btn" type="button" data-work-mode="cover" data-zh="封面网格" data-en="Cover Grid">封面网格</button>
+                <h2 class="ev-section-title" data-zh="封面与标题" data-en="Cover and title">封面与标题</h2>
+                <div class="ev-seg" role="group" aria-label="Caption">
+                  <button class="ev-seg-btn is-active" type="button" data-work-mode="overlay" data-zh="叠放" data-en="Overlay">叠放</button>
+                  <button class="ev-seg-btn" type="button" data-work-mode="below" data-zh="下方" data-en="Below">下方</button>
+                  <button class="ev-seg-btn" type="button" data-work-mode="coverless" data-zh="无封面" data-en="No cover">无封面</button>
                 </div>
               </div>
-
               <div class="ev-swap-stage">
-                <div id="pane-coverless" class="ev-swap-pane is-active">
+                <div id="pane-coverless" class="ev-swap-pane">
                   <div class="ev-coverless-row">
-                    <div class="ev-row-title" data-zh="示例条目标题（CoverlessMediaCatalogRow）" data-en="Sample Entry Title (CoverlessMediaCatalogRow)">示例条目标题（CoverlessMediaCatalogRow）</div>
+                    <div class="ev-row-title" data-zh="群山以北" data-en="North of the peaks">群山以北</div>
                     <div class="ev-tag-flow">
-                      <span class="ev-meta-tag is-author">Author</span>
-                      <span class="ev-meta-tag is-stat">Completed</span>
-                      <span class="ev-meta-tag is-stat">12 Chapters</span>
-                      <span class="ev-meta-tag is-tag">Sci-Fi</span>
-                      <span class="ev-meta-tag is-tag">Anthology</span>
+                      <span class="ev-meta-tag is-author" data-zh="林野" data-en="Lin Ye">林野</span>
+                      <span class="ev-meta-tag is-stat" data-zh="已完结" data-en="Completed">已完结</span>
+                      <span class="ev-meta-tag is-tag" data-zh="旅行" data-en="Travel">旅行</span>
                     </div>
-                    <div class="ev-row-sub" data-zh="当插件声明 coverless 时以 24dp 卡片与 FlowRow 元信息胶囊呈现，切换无跳帧。" data-en="24dp row with FlowRow metadata pills when coverless is declared; zero-snap mode switch.">当插件声明 coverless 时以 24dp 卡片与 FlowRow 元信息胶囊呈现，切换无跳帧。</div>
                   </div>
                 </div>
-                <div id="pane-cover" class="ev-swap-pane">
-                  <div class="ev-cover-grid">
-                    <div class="ev-cover-card">
-                      <div class="ev-cover-art">4:5 Cover</div>
-                      <div class="ev-row-title" style="font-size:13px;">Two-Line Title Slot</div>
-                      <div class="ev-row-sub" style="font-size:12px;">Author</div>
-                    </div>
-                    <div class="ev-cover-card">
-                      <div class="ev-cover-art">4:5 Cover</div>
-                      <div class="ev-row-title" style="font-size:13px;">18dp Rounded Cover</div>
-                      <div class="ev-row-sub" style="font-size:12px;">Unpainted Caption</div>
-                    </div>
+                <div id="pane-cover" class="ev-cover-grid ev-swap-pane is-active" data-placement="overlay">
+                  <div class="ev-cover-card">
+                    <div class="ev-cover-art ev-peaks" aria-hidden="true"></div>
+                    <span class="ev-cover-caption" data-zh="群山以北" data-en="North of the peaks">群山以北</span>
+                    <span class="ev-row-sub" data-zh="林野" data-en="Lin Ye">林野</span>
+                  </div>
+                  <div class="ev-cover-card">
+                    <div class="ev-cover-art ev-orbit" aria-hidden="true"></div>
+                    <span class="ev-cover-caption" data-zh="星海漂流：月影之后" data-en="Star tides: beyond the moon">星海漂流：月影之后</span>
+                    <span class="ev-row-sub" data-zh="秋白" data-en="Qiu Bai">秋白</span>
                   </div>
                 </div>
               </div>
-
-              <div class="ev-slider-block" style="padding:12px 0 0;">
-                <div class="ev-slider-head">
-                  <span data-zh="阅读器进度滑块（ReaderProgressScrubber）" data-en="Reader Progress Scrubber">阅读器进度滑块（ReaderProgressScrubber）</span>
-                  <span id="demo-reader-val" class="ev-slider-val">18 / 48</span>
-                </div>
-                <div id="demo-reader-slider" class="ev-md3-slider" role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="48" aria-valuenow="18" data-min="1" data-max="48" data-step="1" data-value="18">
-                  <div class="ev-md3-slider-track"><div class="ev-md3-slider-active"></div><div class="ev-md3-slider-inactive"></div></div>
-                  <div class="ev-md3-slider-thumb"></div>
-                  <div class="ev-md3-slider-bubble">18 / 48</div>
-                </div>
+              <div id="demo-corner-size">
+                <div class="ev-slider-head"><label for="demo-radius" data-zh="封面圆角" data-en="Cover radius">封面圆角</label><output id="demo-radius-value" for="demo-radius" class="ev-slider-val">16 dp</output></div>
+                <input class="ev-range" id="demo-radius" type="range" min="0" max="28" value="16">
+              </div>
+              <div class="ev-slider-block" style="padding:16px 0 0;gap:0">
+                <div class="ev-slider-head"><label for="demo-reader-slider" data-zh="阅读进度" data-en="Reading progress">阅读进度</label><output id="demo-reader-val" for="demo-reader-slider" class="ev-slider-val">18 / 48</output></div>
+                <input class="ev-range ev-scrubber" id="demo-reader-slider" type="range" min="1" max="48" value="18">
               </div>
             </div>
 
             <div class="ev-card" style="display:flex;flex-direction:column;gap:18px;">
-              <h2 class="ev-section-title" data-zh="视频播放控件与 14 天柱状图原语" data-en="Video Chrome & 14-Day Bar Chart Primitives">视频播放控件与 14 天柱状图原语</h2>
+              <h2 class="ev-section-title" data-zh="播放控件与活动记录" data-en="Playback and activity">播放控件与活动记录</h2>
               <div class="ev-player-stage">
                 <div class="ev-player-video">
                   <div class="ev-player-bar"><span>16:9 Stage</span><span>1.0x · HD</span></div>
@@ -588,9 +551,8 @@
         <section class="ev-view" data-view="feedback-icons">
           <div class="ev-page-head">
             <div>
-              <div class="ev-eyebrow">EviloIcons.kt · EviloSheetAppearance.kt · EviloLoadState.kt · EviloToast.kt</div>
-              <h1 class="ev-page-title" data-zh="浮层、加载状态、长按提示与完整图标集" data-en="Overlays, Loading States, Tooltips & EviloIcons">浮层、加载状态、长按提示与完整图标集</h1>
-              <p class="ev-page-desc" data-zh="弹框、模态底部表单、下拉刷新、进度环、长按玻璃提示与浮层 Toast 均保留退场动画；图标库与 EviloIcons.kt 1:1 同步。" data-en="Dialogs, modal bottom sheets, pull-to-refresh, progress rings, long-press tooltips, and toasts all retain exit transitions; icons sync 1:1 with EviloIcons.kt.">弹框、模态底部表单、下拉刷新、进度环、长按玻璃提示与浮层 Toast 均保留退场动画；图标库与 EviloIcons.kt 1:1 同步。</p>
+              <h1 class="ev-page-title" data-zh="反馈与图标" data-en="Feedback and icons">反馈与图标</h1>
+              <p class="ev-page-desc" data-zh="试用通知、对话框和提示，或选择图标复制名称。" data-en="Try notices, dialogs and hints, or select an icon to copy its name.">试用通知、对话框和提示，或选择图标复制名称。</p>
             </div>
           </div>
 
@@ -660,7 +622,7 @@
             <div class="ev-section-head">
               <div>
                 <h2 class="ev-section-title" data-zh="EviloIcons 圆角线框图标库（点击复制符号名）" data-en="EviloIcons Rounded Outline Gallery (Click to Copy)">EviloIcons 圆角线框图标库（点击复制符号名）</h2>
-                <p class="ev-section-sub" data-zh="统一 24×24 视口、2.2 圆角描边（Settings 采用 Wasmline/Lucide 圆角齿轮，2.1 描边）；包含专用 Updates 铃铛与切线对齐 Refresh。" data-en="Uniform 24x24 viewport, 2.2 rounded outline stroke (Settings uses the Wasmline/Lucide rounded gear at 2.1); includes dedicated Updates bell and tangent-aligned Refresh.">统一 24×24 视口、2.2 圆角描边（Settings 采用 Wasmline/Lucide 圆角齿轮，2.1 描边）；包含专用 Updates 铃铛与切线对齐 Refresh。</p>
+                <p class="ev-section-sub" data-zh="统一 24×24 视口、2.2 圆角描边（Settings 采用 圆角齿轮，2.1 描边）；包含专用 Updates 铃铛与切线对齐 Refresh。" data-en="Uniform 24x24 viewport, 2.2 rounded outline stroke (Settings uses the rounded gear at 2.1); includes dedicated Updates bell and tangent-aligned Refresh.">统一 24×24 视口、2.2 圆角描边（Settings 采用 圆角齿轮，2.1 描边）；包含专用 Updates 铃铛与切线对齐 Refresh。</p>
               </div>
               <div class="ev-btn-row">
                 <div class="ev-seg" role="group" aria-label="Icon size">
@@ -682,7 +644,7 @@
   </div>
 
   <!-- Retained-Exit AlertDialog -->
-  <div id="demo-dialog" class="ev-backdrop" role="alertdialog" aria-modal="true" aria-hidden="true">
+  <div id="demo-dialog" inert class="ev-backdrop" role="alertdialog" aria-modal="true" aria-hidden="true">
     <div class="ev-dialog-card">
       <div class="ev-dialog-header">
         <span class="ev-dialog-icon is-danger" aria-hidden="true"><span data-ev-icon="Delete" data-ev-size="18"></span></span>
@@ -700,7 +662,7 @@
   </div>
 
   <!-- Retained-Exit ModalBottomSheet (EviloSheetAppearance) -->
-  <div id="demo-sheet" class="ev-backdrop is-sheet" role="dialog" aria-modal="true" aria-hidden="true">
+  <div id="demo-sheet" inert class="ev-backdrop is-sheet" role="dialog" aria-modal="true" aria-hidden="true">
     <div class="ev-sheet-card">
       <div class="ev-sheet-handle" aria-hidden="true"></div>
       <div class="ev-section-head">

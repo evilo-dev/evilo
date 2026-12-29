@@ -23,10 +23,17 @@ data class CatalogDisplaySettings(
     @ProtoNumber(3) val preloadCovers: Int = 0,
     @ProtoNumber(4) val detailHeaderMode: DetailHeaderMode = DetailHeaderMode.FULL_WIDTH,
     @ProtoNumber(5) val cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
+    @ProtoNumber(6) val coverRadiusDp: Int = DefaultCoverRadiusDp,
 ) {
+    companion object {
+        const val DefaultCoverRadiusDp = 16
+        const val MaxCoverRadiusDp = 28
+    }
+
     fun validationError(): String? = when {
         columns !in 2..3 -> "Catalog display columns must be 2 or 3."
         preloadCovers !in setOf(0, 2, 4) -> "Catalog cover lookahead must be 0, 2, or 4."
+        coverRadiusDp !in 0..MaxCoverRadiusDp -> "Cover radius must be between 0 and $MaxCoverRadiusDp dp."
         else -> null
     }
 

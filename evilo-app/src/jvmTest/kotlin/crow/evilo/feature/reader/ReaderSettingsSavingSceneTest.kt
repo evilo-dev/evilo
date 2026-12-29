@@ -15,6 +15,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.getOrNull
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaKind
@@ -190,6 +192,29 @@ class ReaderSettingsSavingSceneTest {
             settle(fixture.scene)
             assertEquals(1, fixture.clearCalls, "Clear work override must fire once.")
             assertTrue(fixture.store.state.value.workOverrides.isEmpty())
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun fastPageSpacingDragKeepsLiveDigitsOpaqueAndCommitsOnce() = runTest {
+        val fixture = Fixture(this)
+        try {
+            fixture.store.initialize()
+            settle(fixture.scene)
+            val slider = bringIntoView(fixture) { fixture.slider(Res.string.reader_page_gap) }
+            startDrag(fixture.scene, slider, from = 0.06f, to = 0.88f)
+            val label = fixture.slider(Res.string.reader_page_gap).config[SemanticsProperties.StateDescription]
+            val bounds = allNodes(fixture.scene).first { it.hasText(label) }.boundsInRoot
+            capture(fixture.scene, "reader-live-spacing")
+            val map = fixture.scene.render(testScheduler.currentTime * 1_000_000L).use { it.toComposeImageBitmap().toPixelMap() }
+            val darkPixels = (bounds.top.toInt() until bounds.bottom.toInt()).sumOf { y ->
+                (bounds.left.toInt() until bounds.right.toInt()).count { x -> map[x, y].green < 0.38f }
+            }
+            assertTrue(darkPixels > 12, "Live value $label at $bounds was faded during drag ($darkPixels pixels).")
+            assertTrue(fixture.intents.isEmpty())
+            fixture.scene.sendPointerEvent(PointerEventType.Release, point(slider, 0.88f))
+            settle(fixture.scene)
+            assertIs<ReaderSettingsIntent.PageGap>(fixture.intents.single())
         } finally { fixture.close() }
     }
 
@@ -372,7 +397,7 @@ class ReaderSettingsSavingSceneTest {
         val resources = listOf(Res.string.settings_plan_reader_reset_defaults, Res.string.reader_paged, Res.string.reader_continuous, Res.string.reader_direction,
             Res.string.reader_ltr, Res.string.reader_work_override, Res.string.reader_work_override_clear,
             Res.string.reader_experience_indicator_title, Res.string.reader_dark, Res.string.reader_orientation_landscape,
-            Res.string.reader_experience_text_size, Res.string.source_retry)
+            Res.string.reader_experience_text_size, Res.string.reader_page_gap, Res.string.source_retry)
         fun descendants(root: SemanticsNode): List<SemanticsNode> = buildList {
             fun visit(node: SemanticsNode) { add(node); node.children.forEach(::visit) }
             visit(root)

@@ -28,6 +28,7 @@ import crow.evilo.feature.library.MediaLibraryWorkSnapshot
 import crow.evilo.feature.library.libraryBookmarkFor
 import crow.evilo.model.MediaChapter
 import crow.evilo.model.MediaKind
+import crow.evilo.ui.EviloAnimatedIcon
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import kotlinx.coroutines.CancellationException
@@ -176,7 +177,7 @@ internal fun ChapterBookmarkButton(
             stateDescription = stateLabel
         },
     ) {
-        Icon(
+        EviloAnimatedIcon(
             if (selected) EviloIcons.BookmarkChecked else EviloIcons.Bookmark,
             contentDescription = null,
         )

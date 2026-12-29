@@ -1,8 +1,8 @@
 <resources>
     <string name="motion_settings_title">动效</string>
-    <string name="motion_settings_summary">动效节奏、页面过渡与主题切换</string>
+    <string name="motion_settings_summary">速度及文字、图标、布局、页面、面板与主题预览</string>
     <string name="motion_pace_title">动效节奏</string>
-    <string name="motion_pace_description">统一调整页面、组件与列表过渡的速度。关闭后立即切换，仍遵循系统减少动画设置。</string>
+    <string name="motion_pace_description">选择效果并点击播放图标预览。速度数值越大，动画越快。关闭与系统减少动画设置优先。</string>
     <string name="motion_pace_off">关闭</string>
     <string name="motion_pace_quick">轻快</string>
     <string name="motion_pace_standard">标准</string>
@@ -18,4 +18,30 @@
     <string name="motion_theme_reveal_description">切换主题或明暗时从点击位置展开新主题。关闭后直接切换。</string>
     <string name="motion_reset">恢复默认动效</string>
     <string name="motion_reset_done">已恢复默认动效。</string>
+    <string name="motion_custom_speed">自定义速度</string>
+    <string name="motion_speed_value">%1$d%</string>
+    <string name="motion_preview_named">预览%1$s</string>
+    <string name="motion_page_rise">上浮</string>
+    <string name="motion_page_zoom">缩放</string>
+    <string name="motion_theme_circle">圆形展开</string>
+    <string name="motion_theme_wipe">横向展开</string>
+    <string name="motion_theme_enabled">主题动画</string>
+    <string name="motion_text_title">文字过渡</string>
+    <string name="motion_text_roll">上下滚动</string>
+    <string name="motion_icon_title">图标过渡</string>
+    <string name="motion_icon_pop">弹出</string>
+    <string name="motion_layout_title">布局变化</string>
+    <string name="motion_layout_smooth">平滑</string>
+    <string name="motion_layout_snappy">快速停靠</string>
+    <string name="motion_layout_spring">轻弹</string>
+    <string name="motion_layout_linear">匀速</string>
+    <string name="motion_panel_title">面板与状态</string>
+    <string name="motion_sample_first">等待下载</string>
+    <string name="motion_sample_second">已准备好阅读</string>
+    <string name="motion_sample_text_first">第 12 章：星夜</string>
+    <string name="motion_sample_text_second">第 13 章：日出</string>
+    <string name="motion_sample_light">日间示例</string>
+    <string name="motion_sample_dark">夜间示例</string>
+    <string name="motion_sample_page_first">前一页</string>
+    <string name="motion_sample_page_second">后一页</string>
 </resources>

@@ -53,10 +53,14 @@ class BackupSettingsRestoreTest {
         pageTransition = PageTransitionStyle.FADE,
         motionPace = MotionPace.GENTLE,
         themeReveal = false,
+        motion = crow.evilo.appearance.MotionSettings(133,
+            text = crow.evilo.appearance.TextTransitionStyle.FADE,
+            icon = crow.evilo.appearance.IconTransitionStyle.SLIDE,
+            theme = crow.evilo.appearance.ThemeTransitionStyle.WIPE),
     )
     private val sourceCatalogOverrideA = CatalogDisplaySettings(
         layout = CatalogLayout.GRID, columns = 3, preloadCovers = 2,
-        detailHeaderMode = DetailHeaderMode.COMPACT, cardTitleLayout = CatalogCardTitleLayout.BELOW,
+        detailHeaderMode = DetailHeaderMode.COMPACT, cardTitleLayout = CatalogCardTitleLayout.BELOW, coverRadiusDp = 24,
     )
     private val sourceCatalogOverrideB = CatalogDisplaySettings(
         layout = CatalogLayout.LIST, columns = 2, preloadCovers = 4,
@@ -197,6 +201,11 @@ class BackupSettingsRestoreTest {
             val badColorJson = JsonObject(document + ("appearanceSettings" to JsonObject(appearance + ("customColors" to badColors)))).toString()
             val colorFailure = assertFailsWith<IllegalArgumentException> { source.service.prepareImport(badColorJson) }
             assertTrue(colorFailure.message!!.contains("custom theme colors", ignoreCase = true), colorFailure.message)
+
+            val badSpeedJson = JsonObject(document + ("appearanceSettings" to JsonObject(appearance +
+                ("motion" to JsonObject(appearance["motion"]!!.jsonObject + ("speedPercent" to JsonPrimitive(205))))))).toString()
+            val speedFailure = assertFailsWith<IllegalArgumentException> { source.service.prepareImport(badSpeedJson) }
+            assertTrue(speedFailure.message!!.contains("speed", ignoreCase = true), speedFailure.message)
 
             val badModeJson = JsonObject(document + ("appearanceSettings" to JsonObject(appearance + ("mode" to JsonPrimitive("BOGUS"))))).toString()
             val modeFailure = assertFailsWith<IllegalArgumentException> { source.service.prepareImport(badModeJson) }

@@ -1,6 +1,6 @@
 /* ==========================================================================
    evilo Icon Registry — 1:1 synchronized with EviloIcons.kt
-   Uniform 24x24 viewport, 2.2 rounded outline stroke (2.1 Wasmline gear).
+   Uniform 24x24 viewport, 2.2 rounded outline stroke (2.1 gear).
    ========================================================================== */
 
 export const EVILO_ICONS = [

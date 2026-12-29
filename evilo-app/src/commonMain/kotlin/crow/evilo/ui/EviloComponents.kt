@@ -1,5 +1,7 @@
 package crow.evilo.ui
 
+import androidx.compose.animation.animateColorAsState
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -201,6 +203,8 @@ internal fun EviloSearchField(
         focused -> colors.primary
         else -> colors.outlineVariant
     }
+    val animatedOutline by animateColorAsState(outline, EviloMotion.componentSpec(), label = "search-outline")
+    val animatedContainer by animateColorAsState(container, EviloMotion.componentSpec(), label = "search-container")
     SideEffect {
         existingTransfer.fieldStyle = textStyle
         existingTransfer.fieldColor = colors.onSurface
@@ -212,8 +216,8 @@ internal fun EviloSearchField(
     DisposableEffect(existingTransfer, editor) { onDispose { existingTransfer.cancel() } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
         Surface(Modifier.fillMaxWidth(), shape = fieldShape,
-            color = container,
-            border = BorderStroke(EviloLayout.BorderWidth, outline),
+            color = animatedContainer,
+            border = BorderStroke(EviloLayout.BorderWidth, animatedOutline),
             shadowElevation = EviloElevation.Flat) {
             CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(
                 handleColor = colors.primary, backgroundColor = colors.primary.copy(alpha = 0.2f))) {
@@ -225,7 +229,7 @@ internal fun EviloSearchField(
                             if (editor.edit(next)) onValueChange(next.text)
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(EviloLayout.MinimumTouchTarget)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget)
                         .then(textFieldModifier)
                         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                         .onFocusChanged { state ->
@@ -249,7 +253,7 @@ internal fun EviloSearchField(
                     keyboardActions = KeyboardActions(onSearch = { submit() }, onDone = { submit() }),
                     decorationBox = { innerTextField ->
                         Row(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
@@ -515,7 +519,7 @@ internal fun EviloSectionHeading(title: String, description: String? = null, mod
     }
 }
 
-/** Compact pill count, matching the Wasmline section-head scale. */
+/** Compact neutral count using the shared section-head typography and geometry. */
 @Composable
 internal fun EviloCountBadge(text: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -634,11 +638,11 @@ internal fun EviloSettingSwitch(title: String, checked: Boolean, enabled: Boolea
 
 @Composable
 internal fun EviloSettingsGroup(title: String, modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surface, icon: ImageVector? = null,
+    color: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), icon: ImageVector? = null,
     content: @Composable ColumnScope.() -> Unit) {
     Surface(modifier, shape = MaterialTheme.shapes.large, color = color,
-        border = BorderStroke(EviloLayout.BorderWidth, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.fillMaxWidth()) {
+        border = BorderStroke(EviloLayout.BorderWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))) {
+        Column(Modifier.fillMaxWidth().eviloGlassHighlight(MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.1f))) {
             Row(Modifier.fillMaxWidth().padding(start = EviloSpacing.Large, end = EviloSpacing.Large, top = EviloSpacing.Large),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                 if (icon != null) Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize), tint = MaterialTheme.colorScheme.primary)

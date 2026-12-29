@@ -199,4 +199,5 @@
     <!-- Desktop / Web video notices -->
     <string name="video_desktop_vlc_missing">VLC runtime was not found on this computer. Install VLC for built-in playback, or use External player.</string>
     <string name="video_web_headers_unsupported">This stream requires custom HTTP headers that browsers cannot attach to HTML5 video.</string>
+    <string name="downloads_select_mode_compact">Select</string>
 </resources>

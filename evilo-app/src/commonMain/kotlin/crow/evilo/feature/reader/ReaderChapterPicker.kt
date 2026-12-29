@@ -3,6 +3,8 @@ package crow.evilo.feature.reader
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -92,7 +94,7 @@ internal fun filterAndOrderChapters(
 }
 
 /** Retains original chapter indices. Selection dispatches once, after ordinary sheet dismissal. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ReaderChapterPicker(
     state: MediaBrowserState,
@@ -180,12 +182,12 @@ internal fun ReaderChapterPicker(
                     modifier = Modifier.padding(start = EviloSpacing.Large, end = EviloSpacing.Small,
                         top = EviloSpacing.ExtraSmall, bottom = EviloSpacing.Small),
                     trailing = {
-                        EviloButton(
-                            label = stringResource(Res.string.home_cancel),
+                        EviloIconButton(
+                            icon = EviloIcons.Close,
+                            contentDescription = stringResource(Res.string.home_cancel),
                             onClick = onDismiss,
                             enabled = !selecting,
-                            tone = EviloButtonTone.TEXT,
-                            size = EviloButtonSize.STANDARD,
+                            tonal = false,
                         )
                     },
                     titleMaxLines = 1,
@@ -225,7 +227,7 @@ internal fun ReaderChapterPicker(
                         selected = effectiveReadFilter,
                         onSelect = { readFilter = it },
                         enabled = !selecting && !state.busy,
-                        modifier = Modifier.padding(vertical = EviloSpacing.ExtraSmall),
+                        modifier = Modifier.padding(bottom = EviloSpacing.Small),
                     )
                 }
                 if (showDownloadedFilter) {
@@ -282,10 +284,11 @@ internal fun ReaderChapterPicker(
                             val displayTitle = if (effectiveGroup == null) chapter.title else entry.displayTitle
                             val isRead = readState?.isRead(chapter.id) == true
                             Surface(
-                                color = if (current) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                color = if (current) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                                     else Color.Transparent,
                                 shape = MaterialTheme.shapes.medium,
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Small)
+                                    .animateItem(fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())
                                     .heightIn(min = 64.dp)
                                     .clickable(
                                         enabled = !state.busy && !selecting,
@@ -338,19 +341,17 @@ internal fun ReaderChapterPicker(
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        if (readState != null) {
-                                            Text(
-                                                stringResource(if (isRead) Res.string.chapter_read_state_read
-                                                    else Res.string.chapter_read_state_unread),
+                                        if (readState != null || current) FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            if (readState != null) Text(
+                                                stringResource(if (isRead) Res.string.chapter_read_state_read else Res.string.chapter_read_state_unread),
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = if (isRead) MaterialTheme.colorScheme.primary
-                                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = if (isRead) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
-                                        }
-                                        if (current) {
-                                            Text(
+                                            if (current) Text(
                                                 stringResource(Res.string.reader_current_chapter),
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.primary,
                                             )
                                         }
@@ -377,7 +378,7 @@ internal fun ReaderChapterPicker(
                             }
                             if (rowIndex < entries.lastIndex) {
                                 HorizontalDivider(
-                                    Modifier.padding(horizontal = EviloSpacing.Large),
+                                    Modifier.padding(start = 56.dp, end = EviloSpacing.Large),
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                                 )
                             }

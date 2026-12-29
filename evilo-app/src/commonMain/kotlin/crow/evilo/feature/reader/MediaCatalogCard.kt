@@ -3,6 +3,7 @@ package crow.evilo.feature.reader
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -249,13 +251,16 @@ internal fun listRowCatalogPills(item: MediaItem): List<CoverlessCatalogPill> = 
         .forEach { tag -> add(CoverlessCatalogPill(tag, CoverlessTagTone.TAG)) }
 }
 
-/** Only the image owns a rounded clip in grid mode; vertical list rows use a refined MD3 card with left-aligned 2-line title and tag pills. */
+/** An overlaid caption shares its cover edge; below-cover metadata remains outside the clip. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transitions: SharedTransitionScope,
     shareCovers: Boolean, listLayout: Boolean, onItem: () -> Unit, onTitle: () -> Unit, onAuthors: () -> Unit,
     onPluginDetails: (() -> Unit)?, modifier: Modifier = Modifier,
-    cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY) {
+    cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
+    coverRadiusDp: Int = CatalogDisplaySettings.DefaultCoverRadiusDp) {
+    val coverShape = RoundedCornerShape(coverRadiusDp.dp)
+    val rim = MaterialTheme.colorScheme.outline.copy(alpha = 0.32f)
     val active = LocalEviloPageActive.current
     val colors = MaterialTheme.colorScheme
     val video = item.id.kind == MediaKind.FILM || item.id.kind == MediaKind.ANIME
@@ -304,7 +309,7 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
                     shareCovers,
                     Modifier.width(if (video) EviloLayout.CatalogListVideoCoverWidth else EviloLayout.CatalogListCoverWidth)
                         .aspectRatio(if (video) 16f / 9f else 0.8f),
-                    onPluginDetails,
+                    onPluginDetails, shape = coverShape,
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -340,28 +345,30 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
             }
         }
     } else if (cardTitleLayout == CatalogCardTitleLayout.OVERLAY) {
-        Box(activation) {
+        Box(activation.border(EviloLayout.BorderWidth, rim, coverShape).clip(coverShape)) {
             MediaCover(item, images, transitions, shareCovers,
-                Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 0.8f), onPluginDetails)
+                Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 0.8f), onPluginDetails, shape = coverShape)
             Box(
                 Modifier.fillMaxWidth().align(Alignment.BottomStart)
                     .background(Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.35f to Color.Black.copy(alpha = 0.55f),
-                        1f to Color.Black.copy(alpha = 0.82f),
+                        0.32f to Color.Black.copy(alpha = 0.64f),
+                        1f to Color.Black.copy(alpha = 0.84f),
                     ))
-                    .padding(EviloSpacing.Medium),
+                    .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small)
+                    .padding(top = EviloSpacing.Large),
             ) {
                 EviloEllipsisText(item.title, Modifier.fillMaxWidth(),
                     color = Color.White,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     maxLines = 2, identity = item.id)
             }
         }
     } else {
         Column(activation, verticalArrangement = Arrangement.spacedBy(EviloLayout.CatalogCoverTitleGap)) {
             MediaCover(item, images, transitions, shareCovers,
-                Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 0.8f), onPluginDetails)
+                Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 0.8f)
+                    .border(EviloLayout.BorderWidth, rim, coverShape), onPluginDetails, shape = coverShape)
             Column(Modifier.fillMaxWidth().padding(bottom = EviloSpacing.ExtraSmall),
                 verticalArrangement = Arrangement.spacedBy(EviloLayout.CatalogTitleAuthorGap),
                 horizontalAlignment = Alignment.CenterHorizontally) {

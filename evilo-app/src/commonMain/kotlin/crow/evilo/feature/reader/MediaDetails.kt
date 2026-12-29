@@ -10,6 +10,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
@@ -46,6 +49,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -90,6 +94,7 @@ import crow.evilo.ui.EviloButtonSize
 import crow.evilo.ui.EviloButtonTone
 import crow.evilo.ui.EviloEllipsisText
 import crow.evilo.ui.EviloEmptyState
+import crow.evilo.ui.EviloIconButton
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
@@ -155,7 +160,7 @@ internal data class OrderedDetailChapter(
     val ordinal: Int,
 )
 
-internal const val DETAIL_CHAPTER_FILTER_THRESHOLD = 8
+internal const val DETAIL_CHAPTER_FILTER_THRESHOLD = 1
 
 internal fun orderDetailChapters(
     entries: List<ChapterEntry>,
@@ -239,6 +244,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             queue.tasks.asSequence().filter { it.workKey == work.key && it.isActive }.map { it.chapterId }.toSet()
         }.distinctUntilChanged()
     }.collectAsState(emptySet())
+    var pendingFavorite by remember(work?.key) { mutableStateOf<Boolean?>(null) }
     val favorited by key(work?.key) {
         produceState<Boolean?>(null, library, work?.key, favoriteRetry) {
             val workKey = work?.key ?: return@produceState
@@ -247,6 +253,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             catch (_: Exception) { value = null; favoriteReadFailed = true }
         }
     }
+    LaunchedEffect(favorited) { if (favorited == pendingFavorite) pendingFavorite = null }
     val toasts = LocalEviloToastState.current
     val favoriteFailure = stringResource(Res.string.library_favorite_save_failed)
     val readFailure = stringResource(Res.string.chapter_read_change_error)
@@ -293,6 +300,9 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
         visibleSelectableChapterIds.all { it in selectedDownloadIds }
     val showResume = work != null && resume != null && state.detailsLoaded && !needsAccess &&
         state.resumePositionFailure == null && !state.savedChapterMissing && !state.savedChapterListIncomplete
+    val firstChapter = chapters.firstOrNull()?.sourceIndex
+    val showStart = !showResume && state.detailsLoaded && firstChapter != null && !needsAccess &&
+        state.resumePositionFailure == null && !state.savedChapterMissing && !state.savedChapterListIncomplete
     val chapterHeaderTitle = stringResource(if (video) Res.string.anime_tab_episodes else Res.string.plan_chapter_picker)
     val showChapterControls = chapters.isNotEmpty() && (
         chapterProjection.groups.size > 1 || showReadFilter || showChapterFilter || canBatchDownload ||
@@ -306,7 +316,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
         LazyColumn(Modifier.fillMaxSize().eviloVerticalEdgeFade(top = listState.canScrollBackward,
             bottom = listState.canScrollForward), state = listState,
             contentPadding = PaddingValues(bottom = pagePadding),
-            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
             item(key = "work-header") {
                 headerTransition.AnimatedContent(transitionSpec = {
                     (fadeIn(EviloMotion.spatialSpec()) togetherWith
@@ -389,76 +399,91 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     )
                 }
             }
-            if (work != null || pluginEntries.isNotEmpty() || showResume) item(key = "work-actions") {
-                val selected = favorited
-                val resumeWork = if (showResume) work else null
-                val resumePosition = if (showResume) resume else null
-                androidx.compose.foundation.layout.FlowRow(
-                    Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
-                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
-                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+            if (work != null || pluginEntries.isNotEmpty() || showResume || showStart) item(key = "work-actions") {
+                val selected = pendingFavorite ?: favorited
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = pagePadding).animateItem(
+                        fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
+                        fadeOutSpec = EviloMotion.exitSpec()),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                 ) {
-                    if (resumeWork != null && resumePosition != null) {
+                    if (showResume || showStart) {
                         MediaDetailActionButton(
                             label = stringResource(when {
+                                showStart && video -> Res.string.reader_start_watch_action
+                                showStart -> Res.string.reader_start_action
                                 !video -> Res.string.reader_resume_action
-                                resumePosition.videoCompleted == true -> Res.string.video_replay
+                                resume?.videoCompleted == true -> Res.string.video_replay
                                 else -> Res.string.video_resume
                             }),
                             icon = if (video) EviloIcons.Play else EviloIcons.Book,
                             enabled = active && !state.busy,
-                            onClick = { onResume(resumeWork.key) },
+                            onClick = {
+                                if (showResume && work != null) onResume(work.key)
+                                else firstChapter?.let(onChapter)
+                            },
                             primary = true,
+                            maxLines = 2,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                     if (work != null) {
                         if (favoriteReadFailed) MediaDetailActionButton(
                             label = stringResource(Res.string.library_storage_failed),
-                            icon = null,
-                            enabled = active,
-                            maxLines = 2,
+                            icon = EviloIcons.Refresh, enabled = active, maxLines = 3,
+                            modifier = Modifier.fillMaxWidth(),
                             onClick = { favoriteReadFailed = false; favoriteRetry++ },
-                        ) else MediaDetailActionButton(
-                            label = stringResource(if (selected == true) Res.string.library_favorite_remove else Res.string.library_favorite_add),
-                            icon = if (selected == true) EviloIcons.Check else EviloIcons.Favorite,
-                            enabled = active && selected != null && !savingFavorite,
-                            tone = EviloButtonTone.TONAL,
-                            onClick = {
-                                if (selected != null && active && !savingFavorite) {
-                                    savingFavorite = true
-                                    detailScope.launch {
-                                        try { library.setFavorite(work, !selected) }
-                                        catch (cancelled: CancellationException) { throw cancelled }
-                                        catch (_: Exception) { toasts.show(favoriteFailure, error = true) }
-                                        finally { savingFavorite = false }
-                                    }
-                                }
-                            },
-                        )
-                        if (selected == true) {
+                        ) else Row(Modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
+                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                            verticalAlignment = Alignment.CenterVertically) {
                             MediaDetailActionButton(
-                                label = stringResource(Res.string.category_assign_action),
-                                icon = EviloIcons.Folder,
-                                enabled = active,
-                                onClick = { categoriesDialogOpen = true },
+                                label = stringResource(if (selected == true) Res.string.library_favorited_label else Res.string.library_favorite_label),
+                                contentDescription = stringResource(if (selected == true) Res.string.library_favorite_remove else Res.string.library_favorite_add),
+                                icon = if (selected == true) EviloIcons.Check else EviloIcons.Favorite,
+                                enabled = active && selected != null && !savingFavorite,
+                                tone = if (selected == true) EviloButtonTone.TONAL else EviloButtonTone.OUTLINED,
+                                size = EviloButtonSize.STANDARD,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    if (selected != null && active && !savingFavorite) {
+                                        pendingFavorite = !selected
+                                        savingFavorite = true
+                                        detailScope.launch {
+                                            try { library.setFavorite(work, !selected) }
+                                            catch (cancelled: CancellationException) { pendingFavorite = null; throw cancelled }
+                                            catch (_: Exception) { pendingFavorite = null; toasts.show(favoriteFailure, error = true) }
+                                            finally { savingFavorite = false }
+                                        }
+                                    }
+                                },
                             )
+                            AnimatedVisibility(selected == true,
+                                modifier = Modifier.weight(1f),
+                                enter = fadeIn(EviloMotion.componentSpec()) + expandHorizontally(EviloMotion.componentSpec()),
+                                exit = fadeOut(EviloMotion.exitSpec()) + shrinkHorizontally(EviloMotion.exitSpec())) {
+                                MediaDetailActionButton(
+                                    label = stringResource(Res.string.category_assign_action), icon = EviloIcons.Folder,
+                                    enabled = active && selected == true, size = EviloButtonSize.STANDARD,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = { categoriesDialogOpen = true },
+                                )
+                            }
                         }
                     }
-                    pluginEntries.forEach { entry ->
-                        MediaDetailActionButton(
-                            label = entry.label.text(),
-                            icon = null,
-                            enabled = active && !state.busy,
-                            onClick = { onInteraction(entry.id) },
-                        )
+                    if (pluginEntries.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                        pluginEntries.forEach { entry ->
+                            MediaDetailActionButton(entry.label.text(), null, active && !state.busy,
+                                onClick = { onInteraction(entry.id) })
+                        }
                     }
                 }
             }
             if (chapters.isNotEmpty()) item(key = "chapter-header") {
                 EviloSectionHeader(
                     title = chapterHeaderTitle,
-                    count = chapters.size.toString(),
+                    count = displayedChapters.size.toString(),
                     modifier = Modifier.padding(horizontal = pagePadding).animateItem(
                         fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
                         fadeOutSpec = EviloMotion.exitSpec()),
@@ -471,13 +496,13 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     modifier = Modifier.fillMaxWidth().padding(horizontal = pagePadding).animateItem(
                         fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
                         fadeOutSpec = EviloMotion.exitSpec()),
-                    shape = MaterialTheme.shapes.large,
-                    color = colors.surface,
+                    shape = MaterialTheme.shapes.medium,
+                    color = colors.surfaceContainerLow.copy(alpha = 0.75f),
                     border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant.copy(alpha = 0.55f)),
                 ) {
                     Column(
                         Modifier.fillMaxWidth().padding(EviloSpacing.Medium),
-                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                     ) {
                         if (chapterProjection.groups.size > 1) {
                             ChapterGroupSelector(chapterProjection.groups, effectiveGroup, { selectedGroup = it },
@@ -492,14 +517,23 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                             )
                         }
                         if (showChapterFilter) {
-                            EviloSearchField(
-                                value = chapterQuery,
-                                onValueChange = { chapterQuery = it },
-                                hint = stringResource(Res.string.reader_chapter_filter_hint),
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = active && !state.busy && !selectingDownloads,
-                                showHistory = false,
-                            )
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                                EviloSearchField(
+                                    value = chapterQuery,
+                                    onValueChange = { chapterQuery = it },
+                                    hint = stringResource(Res.string.reader_chapter_filter_hint),
+                                    modifier = Modifier.weight(1f),
+                                    enabled = active && !state.busy && !selectingDownloads,
+                                    showHistory = false,
+                                )
+                                EviloIconButton(
+                                    icon = if (chaptersReversed) EviloIcons.Up else EviloIcons.Down,
+                                    contentDescription = stringResource(if (chaptersReversed) Res.string.reader_chapter_order_desc else Res.string.reader_chapter_order_asc),
+                                    onClick = { chaptersReversed = !chaptersReversed },
+                                    enabled = active && !state.busy && !selectingDownloads,
+                                )
+                            }
                         }
                         if (selectingDownloads) {
                             androidx.compose.foundation.layout.FlowRow(
@@ -559,7 +593,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                             ) {
-                                if (chapters.size > 1) {
+                                if (chapters.size > 1 && !showChapterFilter) {
                                     EviloOrderToggle(
                                         reversed = chaptersReversed,
                                         enabled = active && !state.busy,
@@ -584,7 +618,8 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                         },
                                     )
                                     MediaDetailActionButton(
-                                        label = stringResource(Res.string.downloads_select_mode),
+                                        label = stringResource(Res.string.downloads_select_mode_compact),
+                                        contentDescription = stringResource(Res.string.downloads_select_mode),
                                         icon = EviloIcons.Check,
                                         enabled = active && !state.busy,
                                         onClick = {
@@ -668,8 +703,8 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                 val canDownloadChapter = !video && work != null && downloadSession != null && downloadManager != null && !needsAccess
                 Surface(Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
                     placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
-                    shape = MaterialTheme.shapes.medium, color = colors.surface,
-                    border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant.copy(alpha = 0.55f))) {
+                    shape = MaterialTheme.shapes.small, color = colors.surface.copy(alpha = 0.65f),
+                    border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant.copy(alpha = 0.35f))) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         val showChevron = bookmark == null && !canDownloadChapter
                         if (selectingDownloads && canDownloadChapter) {
@@ -956,6 +991,7 @@ internal fun MediaDetailActionButton(
     tone: EviloButtonTone? = null,
     size: EviloButtonSize? = null,
     maxLines: Int = 1,
+    contentDescription: String? = null,
 ) {
     EviloButton(
         label = label,
@@ -966,5 +1002,6 @@ internal fun MediaDetailActionButton(
         tone = tone ?: if (primary) EviloButtonTone.PRIMARY else EviloButtonTone.OUTLINED,
         size = size ?: if (primary) EviloButtonSize.STANDARD else EviloButtonSize.COMPACT,
         maxLines = maxLines,
+        contentDescription = contentDescription,
     )
 }

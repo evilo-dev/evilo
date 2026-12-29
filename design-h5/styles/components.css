@@ -2,7 +2,7 @@
    evilo Shared UI Component Primitives
    ========================================================================== */
 
-/* Rounded Outline Icons (EviloIcons.kt: 24x24, 2.2 stroke, 2.1 Wasmline gear) */
+/* Rounded Outline Icons (EviloIcons.kt: 24x24, 2.2 stroke, 2.1 gear) */
 .ev-icon {
   width: 24px;
   height: 24px;
@@ -32,10 +32,23 @@
 
 /* Surface & Glass Tiers */
 .ev-card {
-  background: var(--ev-surface);
-  border: 1px solid var(--ev-outline-variant);
+  min-width: 0;
+  background: var(--ev-section-fill);
+  border: 1px solid var(--ev-rim);
+  box-shadow: var(--ev-sheet-light), var(--ev-sheet-depth);
   border-radius: var(--ev-r-lg);
-  padding: 20px;
+  padding: clamp(var(--ev-sp-lg), 2vw, var(--ev-sp-xl));
+}
+
+.ev-card > *, .ev-grid-2 > *, .ev-grid-3 > *, .ev-grid-4 > * { min-width: 0; }
+.ev-card .ev-card { background: var(--ev-control); border-color: var(--ev-hairline); box-shadow: none; }
+.ev-card code { overflow-wrap: anywhere; }
+.ev-card .ev-motion-table code { white-space: nowrap; }
+.ev-section-head, .ev-page-head { overflow-wrap: anywhere; }
+.ev-section-head > *, .ev-page-head > * { min-width: 0; max-width: 100%; }
+
+@supports not (background: color-mix(in srgb, white, black)) {
+  .ev-card { background: var(--ev-surface); border-color: var(--ev-outline-variant); }
 }
 
 .ev-surface-glass {
@@ -72,7 +85,7 @@
 .ev-btn {
   min-height: 48px;
   padding: 0 18px;
-  border-radius: var(--ev-r-pill);
+  border-radius: var(--ev-r-md);
   border: 1px solid transparent;
   font-size: 14px;
   line-height: 20px;
@@ -87,12 +100,23 @@
               transform var(--ev-dur-exit) var(--ev-ease-settle);
 }
 
-.ev-btn:active:not(:disabled) { transform: scale(0.97); }
+.ev-btn:active:not(:disabled) { transform: scale(0.97); transition-duration: 60ms; }
 .ev-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.ev-btn-sm { min-height: 36px; padding: 0 14px; font-size: 13px; }
-.ev-btn-compact { min-height: var(--ev-compact-action-h); padding: 0 16px; gap: 6px; }
+.ev-btn-sm { min-height: var(--ev-touch-min); padding: 0 14px; font-size: 13px; }
+.ev-btn-compact { min-height: var(--ev-compact-action-h); padding: 0 16px; gap: 6px; border-radius: var(--ev-r-sm); }
 
-.ev-btn-primary { background: var(--ev-primary); color: var(--ev-on-primary); }
+.ev-btn-primary { background: var(--ev-primary); color: var(--ev-on-primary); box-shadow: inset 0 1px rgb(255 255 255 / 18%); }
+.ev-action-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, var(--ev-touch-min));
+  gap: var(--ev-sp-sm);
+  margin-top: var(--ev-sp-lg);
+}
+.ev-action-strip .ev-btn { border-radius: var(--ev-r-md); padding-inline: var(--ev-sp-sm); }
+.ev-action-strip .ev-btn-icon { border-color: var(--ev-hairline); background: var(--ev-control); }
+.ev-action-strip .ev-btn[aria-pressed="true"] { background: var(--ev-primary-container); color: var(--ev-on-primary-container); border-color: transparent; }
+.ev-action-strip .ev-btn > span { display: inline-flex; align-items: center; }
+
 .ev-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ev-primary) 88%, var(--ev-on-primary)); }
 
 .ev-btn-tonal { background: var(--ev-secondary-container); color: var(--ev-on-secondary-container); }
@@ -143,18 +167,22 @@
 /* Segmented Controls */
 .ev-seg {
   display: inline-flex;
-  border: 1px solid var(--ev-outline);
-  border-radius: var(--ev-r-pill);
-  overflow: hidden;
-  background: var(--ev-surface);
+  flex-wrap: wrap;
+  border: 1px solid var(--ev-hairline);
+  border-radius: var(--ev-r-md);
+  gap: 2px;
+  padding: 3px;
+  background: var(--ev-panel);
   max-width: 100%;
 }
 
 .ev-seg-btn {
-  min-height: 40px;
-  padding: 0 14px;
+  min-height: var(--ev-touch-min);
+  padding: 0 12px;
   border: 0;
-  border-right: 1px solid var(--ev-outline-variant);
+  flex: auto;
+  justify-content: center;
+  border-radius: var(--ev-r-sm);
   background: transparent;
   color: var(--ev-on-surface-variant);
   font-size: 13px;
@@ -170,8 +198,9 @@
 .ev-seg-btn:last-child { border-right: 0; }
 .ev-seg-btn:hover:not(.is-active) { background: var(--ev-surface-container-low); }
 .ev-seg-btn.is-active {
-  background: var(--ev-secondary-container);
-  color: var(--ev-on-secondary-container);
+  background: var(--ev-control);
+  box-shadow: 0 1px 3px var(--ev-hairline);
+  color: var(--ev-primary);
 }
 
 /* EviloSingleChoice: native radio semantics, content-aware row/stack layout. */
@@ -231,11 +260,11 @@
 .ev-filter-chip {
   min-height: 48px;
   padding: 0 12px;
-  border-radius: var(--ev-r-pill);
-  border: 1px solid var(--ev-outline-variant);
-  background: var(--ev-surface-container-low);
+  border-radius: var(--ev-r-sm);
+  border: 1px solid var(--ev-hairline);
+  background: var(--ev-control);
   color: var(--ev-on-surface-variant);
-  font-size: 12px;
+  font-size: .8125rem;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -254,17 +283,18 @@
 }
 
 .ev-chip-check {
-  width: 0;
+  width: 16px;
+  transform: scale(.7);
   opacity: 0;
   overflow: hidden;
   display: inline-flex;
   align-items: center;
-  transition: width var(--ev-dur-component) var(--ev-ease-standard),
-              opacity var(--ev-dur-component) var(--ev-ease-standard);
+  transition: transform var(--ev-dur-icon) var(--ev-ease-standard),
+              opacity var(--ev-dur-icon) var(--ev-ease-standard);
 }
 
 .ev-filter-chip.is-active .ev-chip-check {
-  width: 16px;
+  transform: scale(1);
   opacity: 1;
 }
 
@@ -302,6 +332,7 @@
 
 .ev-search-field:focus-within {
   border-color: var(--ev-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ev-primary) 13%, transparent);
   background: var(--ev-surface);
 }
 
@@ -363,6 +394,7 @@
 /* The interaction row is 48px tall; only the centered 32px pill paints color. */
 .ev-history-chip {
   position: relative;
+  max-width: 100%;
   height: 48px;
   border-radius: var(--ev-r-pill);
   background: transparent;
@@ -401,20 +433,23 @@
   align-items: center;
 }
 
-.ev-history-chip-pick { padding: 0 6px 0 12px; font-size: 13px; }
+.ev-history-chip-pick span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ev-history-chip-pick { min-width: 0; padding: 0 6px 0 12px; font-size: 13px; }
 .ev-history-chip-remove { padding: 0 9px 0 4px; opacity: 0.72; }
 .ev-history-chip-remove:hover { opacity: 1; }
 
 /* EviloSettingsGroup & MD3 Switch */
 .ev-settings-group {
+  align-self: start;
+  box-shadow: var(--ev-sheet-light);
   border-radius: var(--ev-r-lg);
-  border: 1px solid var(--ev-outline-variant);
-  background: var(--ev-surface);
+  border: 1px solid var(--ev-hairline);
+  background: color-mix(in srgb, var(--ev-surface) 80%, transparent);
   overflow: hidden;
 }
 
 .ev-settings-head {
-  padding: 16px 16px 0;
+  padding: 16px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -522,9 +557,8 @@
 
 .ev-md3-slider {
   --pct: 50%;
-  --thumb-x: 50%;
   position: relative;
-  height: 40px;
+  height: var(--ev-touch-min);
   display: flex;
   align-items: center;
   cursor: pointer;
@@ -589,7 +623,7 @@
 
 .ev-md3-slider-bubble {
   position: absolute;
-  left: var(--pct);
+  left: clamp(34px, var(--pct), 100% - 34px);
   bottom: calc(100% + 4px);
   transform: translate(-50%, 6px) scale(0.86);
   padding: 4px 10px;
@@ -614,7 +648,7 @@
 /* Floating Navigation Capsule & Anchored Glass Popover */
 .ev-capsule-stage {
   position: relative;
-  min-height: 340px;
+  min-height: 350px;
   border-radius: var(--ev-r-lg);
   padding: 20px 12px;
   display: flex;
@@ -643,6 +677,9 @@
               transform var(--ev-dur-component) var(--ev-ease-standard);
 }
 
+:root[data-panel-effect="fade"] .ev-capsule-popover { transform: none; }
+:root[data-panel-effect="none"] .ev-capsule-popover { transition: none; }
+:root[data-panel-effect="zoom"] .ev-capsule-popover:not(.is-open) { transform: scale(.88); }
 .ev-capsule-popover.is-open {
   opacity: 1;
   transform: translateY(0) scale(1);
@@ -651,7 +688,7 @@
 
 .ev-capsule-menu-row {
   width: 100%;
-  height: 46px;
+  min-height: var(--ev-touch-min);
   padding: 0 12px;
   border-radius: var(--ev-r-md);
   border: 0;
@@ -697,6 +734,9 @@
 }
 
 .ev-capsule-tabs {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
   --ev-cap-fade-left: 0px;
   --ev-cap-fade-right: 0px;
   position: relative;
@@ -811,6 +851,7 @@ html[data-tone="dark"] .ev-capsule-pill::after {
 }
 
 .ev-capsule-btn {
+  flex-shrink: 0;
   position: relative;
   z-index: 1;
   width: 52px;
@@ -875,7 +916,7 @@ html[data-tone="dark"] .ev-capsule-pill::after {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows var(--ev-dur-spatial) var(--ev-ease-standard),
+  transition: grid-template-rows var(--ev-dur-spatial) var(--ev-layout-curve),
               opacity var(--ev-dur-component) var(--ev-ease-standard);
 }
 
@@ -888,7 +929,7 @@ html[data-tone="dark"] .ev-capsule-pill::after {
 
 .ev-swap-stage {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .ev-swap-pane {
@@ -967,27 +1008,75 @@ html[data-tone="dark"] .ev-capsule-pill::after {
 .ev-cover-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--ev-cover-gap);
+  align-content: start;
 }
-
 .ev-cover-card {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  gap: var(--ev-sp-xs);
   text-align: center;
-  gap: 4px;
+  position: relative;
 }
-
 .ev-cover-art {
-  width: 100%;
   aspect-ratio: 4 / 5;
-  border-radius: var(--ev-r-md);
-  background: linear-gradient(135deg, var(--ev-primary-container), var(--ev-secondary-container));
-  color: var(--ev-on-primary-container);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
+  border-radius: var(--ev-cover-radius);
+  overflow: hidden;
+  position: relative;
+  background-color: var(--ev-surface-container-high);
+  box-shadow: var(--ev-cover-shadow);
+}
+.ev-cover-caption {
+  font-size: .9375rem;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.ev-cover-grid[data-placement="overlay"] .ev-cover-card {
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--ev-cover-radius);
+  box-shadow: var(--ev-cover-shadow);
+  text-align: start;
+}
+.ev-cover-grid[data-placement="overlay"] .ev-cover-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--ev-hairline);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.ev-cover-grid[data-placement="overlay"] .ev-cover-art { border-radius: 0; box-shadow: none; }
+.ev-cover-grid[data-placement="overlay"] .ev-cover-art::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: min(100%, 7rem);
+  background: var(--ev-cover-scrim);
+}
+.ev-cover-grid[data-placement="overlay"] .ev-cover-caption {
+  position: absolute;
+  inset: auto var(--ev-sp-md) var(--ev-sp-md);
+  color: var(--ev-cover-ink);
+}
+.ev-cover-grid[data-placement="overlay"] .ev-row-sub { display: none; }
+
+/* Two local, theme-colored paper cutouts; no image requests or bundled artwork. */
+.ev-peaks { background: radial-gradient(circle at 68% 26%, var(--ev-tertiary-container) 0 11%, transparent 11.5%), linear-gradient(165deg, var(--ev-primary-container), var(--ev-secondary-container)); }
+.ev-peaks::before, .ev-orbit::before { content: ""; position: absolute; inset: 0; }
+.ev-peaks::before {
+  background: linear-gradient(146deg, var(--ev-secondary), var(--ev-primary));
+  clip-path: polygon(0 47%, 21% 30%, 54% 57%, 79% 36%, 100% 50%, 100% 100%, 0 100%);
+}
+.ev-orbit { background: linear-gradient(145deg, var(--ev-secondary), var(--ev-primary) 55%, var(--ev-on-primary-container)); }
+.ev-orbit::before {
+  background: radial-gradient(circle at 50% 36%, var(--ev-tertiary-container) 0 18%, transparent 18.4% 23%, var(--ev-primary-container) 23.3% 23.6%, transparent 24% 32%, var(--ev-secondary-container) 32.3% 32.6%, transparent 33%);
+  transform: skewY(-16deg);
 }
 
 .ev-player-stage {
@@ -1120,7 +1209,7 @@ html[data-tone="dark"] .ev-capsule-pill::after {
   pointer-events: auto;
 }
 
-/* Wasmline-style dialog: 460dp panel, 28dp corners, tinted icon tile, close action,
+/* Dialog: 460dp panel, 28dp corners, tinted icon tile, close action,
    scrollable secondary body and a divided right-aligned footer. */
 .ev-dialog-card {
   width: 100%;
@@ -1338,4 +1427,15 @@ html[data-tone="dark"] .ev-capsule-pill::after {
   background: var(--ev-inverse-primary);
   transform-origin: left center;
   transform: scaleX(0);
+}
+
+@media (max-width: 600px) {
+  .ev-seg-btn { padding-inline: 9px; }
+  .ev-filter-chip { padding-inline: var(--ev-sp-sm); }
+  .ev-capsule-stage { margin-inline: -12px; padding-inline: var(--ev-sp-xs); }
+  .ev-capsule { padding-inline: var(--ev-sp-xs); }
+  .ev-capsule-tabs { scroll-snap-type: x proximity; }
+  .ev-capsule-tabs .ev-capsule-btn { scroll-snap-align: center; }
+  .ev-cover-caption { font-size: .875rem; }
+  .ev-action-strip .ev-btn-primary > span:first-child { display: none; }
 }

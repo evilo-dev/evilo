@@ -207,6 +207,46 @@ class MediaLoadingPresentationSceneTest {
     }
 
     @Test
+    fun offlineThemeOwnerMatchesTheWorkAndRestoresAppModeOnReturn() = runTest {
+        val id = MediaId("test.plugin", MediaKind.MANGA, "offline-work")
+        val key = crow.evilo.feature.library.MediaLibraryWorkKey("local", id, "b".repeat(64))
+        val session = object : MediaSourceSession {
+            override val verifiedPublisherId = key.publisherId
+            override val source: MediaSource get() = error("Theme ownership must not load a plugin")
+            override fun approveImageRequest(url: String, headers: Map<String, String>): SourceRequest = error("Not used")
+            override suspend fun imageBytes(url: String, headers: Map<String, String>): ByteArray = error("Not used")
+            override fun externalStreamUrl(stream: MediaStream): String = error("Not used")
+            override suspend fun close() = Unit
+        }
+        val state = MediaBrowserState(MediaKind.MANGA, page = MediaBrowserPage.READER,
+            selectedItem = crow.evilo.model.MediaItem(id, "Offline", "https://example.invalid/work"),
+            chapters = listOf(MediaChapter(id, "first", "First", "https://example.invalid/first")), chapterIndex = 0)
+        val connected = MutableStateFlow(true)
+        val registration = ReaderThemeRegistration("local:test.plugin", session, MediaKind.MANGA, MutableStateFlow(state), connected)
+        val owner = ReaderThemeOwner()
+        owner.register(registration)
+        owner.register(ReaderThemeRegistration(registration.installationKey, session, MediaKind.MANGA,
+            MutableStateFlow(state.copy(selectedItem = state.selectedItem!!.copy(id = id.copy(value = "another-work")))), MutableStateFlow(true)))
+        val home = mutableStateOf(PluginHomeState(pages = listOf(HomePage.Downloads, HomePage.OfflineBrowser(key))))
+        var dark = false
+        val scene = ImageComposeScene(100, 100, coroutineContext = backgroundScope.coroutineContext) {
+            dark = readerSystemBarsDark(owner, home.value, ReaderBackground.DARK, appDark = false)
+        }
+        try {
+            frame(scene)
+            kotlin.test.assertSame(registration, owner.current(home.value))
+            assertTrue(dark)
+            connected.value = false
+            frame(scene)
+            assertFalse(dark)
+            connected.value = true
+            home.value = home.value.copy(pages = listOf(HomePage.Downloads))
+            frame(scene)
+            assertFalse(dark)
+        } finally { scene.close() }
+    }
+
+    @Test
     fun readerFooterAvoidsSafeBottomOnceAndShrinksAfterParentConsumesIme() = runTest {
         val keyboard = mutableStateOf(false)
         val bottom = WindowInsets(bottom = 24)

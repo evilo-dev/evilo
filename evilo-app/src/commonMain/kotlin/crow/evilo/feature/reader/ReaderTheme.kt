@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.Alignment
+import crow.evilo.ui.eviloCanvas
 import crow.evilo.ui.EviloBarTransition
 import crow.evilo.feature.browse.HomePage
 import crow.evilo.feature.browse.PluginHomeState
@@ -46,9 +47,10 @@ internal fun ReaderTheme(background: ReaderBackground, content: @Composable () -
 }
 
 @Composable
-internal fun ReaderPageSurface(background: ReaderBackground, content: @Composable () -> Unit) {
+internal fun ReaderPageSurface(background: ReaderBackground, canvas: Boolean = false, content: @Composable () -> Unit) {
     ReaderTheme(background) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background,
+        Surface(Modifier.fillMaxSize().then(if (canvas) Modifier.eviloCanvas() else Modifier),
+            color = if (canvas) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
             contentColor = MaterialTheme.colorScheme.onBackground, content = content)
     }
 }
@@ -76,6 +78,13 @@ internal class ReaderThemeOwner {
 
     fun current(home: PluginHomeState?): ReaderThemeRegistration? {
         val currentHome = home ?: return null
+        val offline = currentHome.page as? HomePage.OfflineBrowser
+        if (offline != null) {
+            val key = offline.workKey
+            return registrations.lastOrNull { it.installationKey == "${key.sourceId}:${key.mediaId.pluginId}" &&
+                it.kind == key.mediaId.kind && it.session.verifiedPublisherId == key.publisherId &&
+                it.state.value.selectedItem?.id == key.mediaId && it.connected.value }
+        }
         val page = currentHome.page as? HomePage.PluginBrowser ?: return null
         val active = currentHome.connection.active?.takeIf { it.installationKey == page.key } ?: return null
         return registrations.lastOrNull { it.installationKey == page.key && it.session === active.session &&

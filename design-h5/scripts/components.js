@@ -5,12 +5,12 @@
    ========================================================================== */
 
 export const NAV_VIEWS = [
-  { id: 'foundations', group: 'system', icon: 'Palette', zh: '主题、色彩与排版', en: 'Theme, Colors & Type', groupZh: '设计基础', groupEn: 'Foundations' },
+  { id: 'foundations', group: 'system', icon: 'Palette', zh: '主题与外观', en: 'Theme and appearance', groupZh: '设计基础', groupEn: 'Foundations' },
   { id: 'motion', group: 'system', icon: 'Refresh', zh: '动效与过渡', en: 'Motion & Transitions', groupZh: '设计基础', groupEn: 'Foundations' },
   { id: 'actions-inputs', group: 'components', icon: 'Tune', zh: '操作与输入', en: 'Actions & Inputs', groupZh: '共享组件', groupEn: 'Components' },
   { id: 'navigation-surfaces', group: 'components', icon: 'Browse', zh: '导航与响应式', en: 'Navigation & Layout', groupZh: '共享组件', groupEn: 'Components' },
-  { id: 'media-reader', group: 'components', icon: 'Book', zh: '媒体与阅读原语', en: 'Media & Reader', groupZh: '共享组件', groupEn: 'Components' },
-  { id: 'feedback-icons', group: 'components', icon: 'Updates', zh: '反馈、浮层与图标', en: 'Feedback & Icons', groupZh: '共享组件', groupEn: 'Components' },
+  { id: 'media-reader', group: 'components', icon: 'Book', zh: '媒体与阅读', en: 'Media & Reader', groupZh: '共享组件', groupEn: 'Components' },
+  { id: 'feedback-icons', group: 'components', icon: 'Updates', zh: '反馈与图标', en: 'Feedback & Icons', groupZh: '共享组件', groupEn: 'Components' },
 ];
 
 export const SURFACE_TIERS = [

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.reader_chapter_downloaded_filter
+import crow.evilo.ui.EviloAnimatedIcon
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
@@ -47,7 +48,7 @@ internal fun ChapterDownloadedFilterSelector(
 ) {
     val colors = MaterialTheme.colorScheme
     val containerColor by animateColorAsState(
-        if (selected) colors.primaryContainer else colors.surfaceContainerLow,
+        if (selected) colors.primaryContainer.copy(alpha = 0.6f) else androidx.compose.ui.graphics.Color.Transparent,
         EviloMotion.componentSpec(),
         label = "chapter-downloaded-filter-bg",
     )
@@ -71,9 +72,9 @@ internal fun ChapterDownloadedFilterSelector(
                 .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
                 .heightIn(min = EviloLayout.MinimumTouchTarget)
                 .defaultMinSize(minWidth = EviloLayout.MinimumTouchTarget, minHeight = EviloLayout.MinimumTouchTarget)
-                .clip(CircleShape)
+                .clip(MaterialTheme.shapes.small)
                 .background(containerColor)
-                .border(EviloLayout.BorderWidth, borderColor, CircleShape)
+                .border(EviloLayout.BorderWidth, borderColor, MaterialTheme.shapes.small)
                 .selectable(
                     selected = selected,
                     enabled = enabled,
@@ -84,7 +85,7 @@ internal fun ChapterDownloadedFilterSelector(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
         ) {
-            Icon(
+            EviloAnimatedIcon(
                 if (selected) EviloIcons.Check else EviloIcons.Download,
                 contentDescription = null,
                 tint = labelColor,

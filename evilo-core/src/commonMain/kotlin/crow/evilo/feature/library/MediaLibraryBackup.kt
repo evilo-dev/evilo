@@ -227,11 +227,13 @@ data class BackupAppearanceSettings(
     val pageTransition: PageTransitionStyle = PageTransitionStyle.SLIDE_FADE,
     val motionPace: MotionPace = MotionPace.STANDARD,
     val themeReveal: Boolean = true,
+    val motion: crow.evilo.appearance.MotionSettings = crow.evilo.appearance.MotionSettings(),
 ) {
     fun toDomain(): AppearanceSettings {
         require(customColors.isValid()) {
             "Invalid custom theme colors: primary, secondary, and tertiary must be RGB values between 0 and 16777215."
         }
+        require(motion.isValid()) { motion.validationError() ?: "Invalid motion settings." }
         return AppearanceSettings(
             mode = mode,
             preset = preset.currentPreset(),
@@ -239,6 +241,7 @@ data class BackupAppearanceSettings(
             pageTransition = pageTransition,
             motionPace = motionPace,
             themeReveal = themeReveal,
+            motion = motion,
         )
     }
 
@@ -250,6 +253,7 @@ data class BackupAppearanceSettings(
             pageTransition = settings.pageTransition,
             motionPace = settings.motionPace,
             themeReveal = settings.themeReveal,
+            motion = settings.motion,
         )
     }
 }
@@ -261,9 +265,10 @@ data class BackupCatalogDisplaySettings(
     val preloadCovers: Int = 0,
     val detailHeaderMode: DetailHeaderMode = DetailHeaderMode.FULL_WIDTH,
     val cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
+    val coverRadiusDp: Int = CatalogDisplaySettings.DefaultCoverRadiusDp,
 ) {
     fun toDomain(): CatalogDisplaySettings {
-        val value = CatalogDisplaySettings(layout, columns, preloadCovers, detailHeaderMode, cardTitleLayout)
+        val value = CatalogDisplaySettings(layout, columns, preloadCovers, detailHeaderMode, cardTitleLayout, coverRadiusDp)
         require(value.isValid()) { value.validationError() ?: "Invalid catalog display settings." }
         return value
     }
@@ -275,6 +280,7 @@ data class BackupCatalogDisplaySettings(
             preloadCovers = value.preloadCovers,
             detailHeaderMode = value.detailHeaderMode,
             cardTitleLayout = value.cardTitleLayout,
+            coverRadiusDp = value.coverRadiusDp,
         )
     }
 }
@@ -387,7 +393,7 @@ data class BackupRestoreSummary(
     val fontRestore: BackupFontRestoreOutcome? = null,
 )
 
-const val CURRENT_BACKUP_SCHEMA_VERSION = 5
+const val CURRENT_BACKUP_SCHEMA_VERSION = 6
 private const val MAX_BACKUP_JSON_BYTES = 32 * 1024 * 1024
 
 class MediaLibraryBackupService(

@@ -14,12 +14,12 @@ import {
 } from './palettes.js';
 import { EVILO_ICONS, iconSvg } from './icons.js';
 import { createToastController } from './toast.js';
+import { bindRange, replaceGlyph, setupStudio, showPage, showPanel } from './studio.js';
 import {
   MOTION_SPECS,
   prefersReducedMotion,
   originFromEvent,
   runThemeReveal,
-  renderCharDiff,
   capsuleMagneticPosition,
   capsuleOverscroll,
   syncSlidingIndicator,
@@ -39,6 +39,7 @@ const STORAGE = {
   locale: 'evilo_ref_locale',
   view: 'evilo_ref_view',
   collapsed: 'evilo_ref_sidebar_collapsed',
+  seeds: 'evilo_ref_seeds',
 };
 
 const state = {
@@ -49,7 +50,7 @@ const state = {
   customSeeds: [...DEFAULT_CUSTOM_SEEDS],
   iconPx: 24,
   iconGrid: false,
-  historyTerms: ['星海漂流', 'CopyManga', '科幻', '已完结'],
+  historyTerms: ['星海漂流', '群山以北', '科幻', '已完结'],
   capsuleKind: 'manga',
   capsuleMenu: null,
 };
@@ -121,6 +122,7 @@ function syncAdaptiveChoices() {
   });
 }
 
+let renderStudio;
 function applyLocale() {
   document.documentElement.lang = state.locale === 'zh' ? 'zh-CN' : 'en';
   document.querySelectorAll('[data-zh][data-en]').forEach((el) => {
@@ -131,6 +133,9 @@ function applyLocale() {
   renderTypeScale();
   renderSurfacesAndRadii();
   renderMotionTable();
+  renderStudio();
+  $('demo-search-input').placeholder = state.locale === 'zh' ? '搜索关键词' : 'Search keywords';
+  $('demo-bookmark').setAttribute('aria-label', state.locale === 'zh' ? '书签' : 'Bookmark');
   updateBreakpointMeta();
   syncAppearanceUI();
   try { localStorage.setItem(STORAGE.locale, state.locale); } catch (_) {}
@@ -142,16 +147,19 @@ function applyLocale() {
    ========================================================================== */
 function updateBreadcrumb() {
   const meta = NAV_VIEWS.find((v) => v.id === state.view) || NAV_VIEWS[0];
-  $('bc-icon').innerHTML = iconSvg(meta.icon, 16);
+  replaceGlyph($('bc-icon'), meta.icon, 16);
   $('bc-group').textContent = state.locale === 'zh' ? meta.groupZh : meta.groupEn;
   $('bc-current').textContent = state.locale === 'zh' ? meta.zh : meta.en;
 }
 
 function setActiveView(viewId, updateHash = true) {
   const valid = NAV_VIEWS.some((v) => v.id === viewId) ? viewId : 'foundations';
+  const previous = state.view;
+  const index = id => NAV_VIEWS.findIndex(view => view.id === id);
   state.view = valid;
   document.querySelectorAll('[data-view]').forEach((pane) => {
     pane.classList.toggle('is-active', pane.dataset.view === valid);
+    if (pane.dataset.view === valid && previous !== valid) showPage(pane, index(valid) < index(previous));
   });
   document.querySelectorAll('[data-nav-view]').forEach((link) => {
     const active = link.dataset.navView === valid;
@@ -162,6 +170,7 @@ function setActiveView(viewId, updateHash = true) {
   updateBreadcrumb();
   requestAnimationFrame(() => syncSlidingIndicator($('sidebar-nav'), $('sidebar-indicator'), '.ev-nav-item.is-active'));
   closeMobileDrawer();
+  if (previous !== valid) window.scrollTo({ top: 0, behavior: 'instant' });
   if (updateHash && location.hash !== `#${valid}`) {
     history.replaceState(null, '', `#${valid}`);
   }
@@ -207,6 +216,7 @@ function syncAppearanceUI() {
 
   document.querySelectorAll('[data-tone-pick]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.tonePick === state.tone);
+    btn.setAttribute('aria-pressed', String(btn.dataset.tonePick === state.tone));
   });
 
   renderPaletteGrid();
@@ -218,6 +228,7 @@ function syncAppearanceUI() {
   try {
     localStorage.setItem(STORAGE.palette, state.palette);
     localStorage.setItem(STORAGE.tone, state.tone);
+    localStorage.setItem(STORAGE.seeds, JSON.stringify(state.customSeeds));
   } catch (_) {}
 }
 
@@ -243,37 +254,21 @@ function setAppearance(nextPalette, nextTone, origin, announce = true) {
 
 function renderPaletteGrid() {
   const grid = $('palette-grid');
-  grid.innerHTML = PALETTE_PRESETS.map((preset) => {
-    const light = computeEviloScheme(preset.id, false, state.customSeeds);
-    const dark = computeEviloScheme(preset.id, true, state.customSeeds);
+  const focused = grid.contains(document.activeElement) && document.activeElement.dataset.palettePick;
+  grid.innerHTML = PALETTE_PRESETS.map(preset => {
+    const colors = computeEviloScheme(preset.id, state.tone === 'dark');
     const active = state.palette === preset.id;
+    const name = paletteLabel(preset.id);
     return `
-      <button class="ev-palette-card${active ? ' is-active' : ''}" type="button" data-palette-pick="${preset.id}" aria-pressed="${active}">
-        <div class="ev-palette-halves">
-          <div class="ev-palette-half" style="background:${light.background};color:${light.onSurface};border:1px solid ${light.outlineVariant}">
-            <span>Light</span>
-            <div class="ev-palette-half-dots">
-              <span style="background:${light.primary}"></span>
-              <span style="background:${light.secondary}"></span>
-              <span style="background:${light.tertiary}"></span>
-            </div>
-          </div>
-          <div class="ev-palette-half" style="background:${dark.background};color:${dark.onSurface};border:1px solid ${dark.outlineVariant}">
-            <span>Dark</span>
-            <div class="ev-palette-half-dots">
-              <span style="background:${dark.primary}"></span>
-              <span style="background:${dark.secondary}"></span>
-              <span style="background:${dark.tertiary}"></span>
-            </div>
-          </div>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-          <span class="ev-row-title">${preset.zh} · ${preset.en}</span>
-          ${active ? iconSvg('Check', 16) : ''}
-        </div>
-        <div class="ev-row-sub">${light.primary} / ${dark.primary}</div>
+      <button class="ev-palette-card${active ? ' is-active' : ''}" type="button" data-palette-pick="${preset.id}"
+        style="--ev-sample:${colors.primary}" aria-pressed="${active}" title="${name} · ${colors.primary}">
+        <span class="ev-palette-dots" aria-hidden="true">${[colors.primary, colors.tertiary, colors.secondary]
+          .map(color => `<span style="background:${color}"></span>`).join('')}</span>
+        <span class="ev-row-title">${name} <small>${colors.primary}</small></span>
+        ${active ? iconSvg('Check', 20) : ''}
       </button>`;
   }).join('');
+  if (focused) grid.querySelector(`[data-palette-pick="${focused}"]`)?.focus({ preventScroll: true });
   grid.querySelectorAll('[data-palette-pick]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       setAppearance(btn.dataset.palettePick, state.tone, originFromEvent(e, btn), true);
@@ -293,7 +288,7 @@ function renderPalettePopover() {
         <button class="ev-palette-option${active ? ' is-active' : ''}" type="button" role="menuitemradio" aria-checked="${active}" data-pop-palette="${item.id}">
           <span style="display:inline-flex;align-items:center;gap:8px;">
             <span class="ev-palette-swatch-dot" style="background:${preview.primary}"></span>
-            <span>${item.zh} · ${item.en}</span>
+            <span>${paletteLabel(item.id)}</span>
           </span>
           ${active ? iconSvg('Check', 15) : ''}
         </button>`;
@@ -430,6 +425,7 @@ function bindMd3Slider(el, formatValue, onUpdate) {
     el.style.setProperty('--pct', `${pct}%`);
     el.setAttribute('aria-valuenow', String(val));
     const label = formatValue(val);
+    el.setAttribute('aria-valuetext', label);
     if (bubble) bubble.textContent = label;
     if (onUpdate) onUpdate(val, label);
   }
@@ -456,6 +452,7 @@ function bindMd3Slider(el, formatValue, onUpdate) {
   };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
+  el.addEventListener('lostpointercapture', end);
   el.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); render(val + step); }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); render(val - step); }
@@ -469,20 +466,35 @@ function bindMd3Slider(el, formatValue, onUpdate) {
 function renderHistoryChips() {
   const host = $('demo-history-chips');
   const palette = HISTORY_CHIP_PALETTES[state.tone] || HISTORY_CHIP_PALETTES.light;
-  host.innerHTML = state.historyTerms.map((term) => {
+  host.replaceChildren();
+  for (const term of state.historyTerms) {
     const [bg, fg] = palette[historyChipRole(term)];
-    return `
-      <span class="ev-history-chip" style="--chip-bg:${bg};--chip-fg:${fg}">
-        <button class="ev-history-chip-pick" type="button" data-pick-term="${term}">${term}</button>
-        <button class="ev-history-chip-remove" type="button" data-rm-term="${term}" aria-label="Remove ${term}">${iconSvg('Close', 13)}</button>
-      </span>`;
-  }).join('');
+    const chip = document.createElement('span');
+    chip.className = 'ev-history-chip';
+    chip.style.setProperty('--chip-bg', bg);
+    chip.style.setProperty('--chip-fg', fg);
+    const pick = document.createElement('button');
+    pick.className = 'ev-history-chip-pick';
+    pick.type = 'button';
+    pick.dataset.pickTerm = term;
+    const label = document.createElement('span');
+    label.textContent = term;
+    pick.append(label);
+    const remove = document.createElement('button');
+    remove.className = 'ev-history-chip-remove';
+    remove.type = 'button';
+    remove.dataset.rmTerm = term;
+    remove.setAttribute('aria-label', `${state.locale === 'zh' ? '移除' : 'Remove'} ${term}`);
+    remove.innerHTML = iconSvg('Close', 13);
+    chip.append(pick, remove);
+    host.append(chip);
+  }
 
   host.querySelectorAll('[data-pick-term]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const input = $('demo-search-input');
       input.value = btn.dataset.pickTerm;
-      $('demo-search-clear').classList.add('is-visible');
+      input.dispatchEvent(new Event('input'));
       showToast(`${state.locale === 'zh' ? '已填入搜索词' : 'Selected query'}: ${btn.dataset.pickTerm}`);
     });
   });
@@ -514,18 +526,21 @@ function updateBreakpointMeta() {
    Popover & Modal Helpers
    ========================================================================== */
 function openPalettePopover() {
+  $('topbar-palette-popover').inert = false;
   $('topbar-palette-popover').classList.add('is-open');
   $('topbar-palette-popover').setAttribute('aria-hidden', 'false');
   $('topbar-palette-trigger').setAttribute('aria-expanded', 'true');
 }
 
 function closePalettePopover() {
+  $('topbar-palette-popover').inert = true;
   $('topbar-palette-popover').classList.remove('is-open');
   $('topbar-palette-popover').setAttribute('aria-hidden', 'true');
   $('topbar-palette-trigger').setAttribute('aria-expanded', 'false');
 }
 
 function setBackdropOpen(el, open) {
+  el.inert = !open;
   el.classList.toggle('is-open', open);
   el.setAttribute('aria-hidden', String(!open));
 }
@@ -545,6 +560,10 @@ function init() {
     if (l === 'zh' || l === 'en') state.locale = l;
     if (v && NAV_VIEWS.some((x) => x.id === v)) state.view = v;
     if (c === 'true') $('ev-shell').classList.add('is-collapsed');
+    const seeds = JSON.parse(localStorage.getItem(STORAGE.seeds));
+    if (Array.isArray(seeds) && seeds.length === 3 && seeds.every(n => Number.isInteger(n) && n >= 0 && n <= 0xffffff)) {
+      state.customSeeds = seeds;
+    }
   } catch (_) {}
 
   const hashView = location.hash.replace(/^#/, '');
@@ -596,6 +615,8 @@ function init() {
   const seedInputs = [0, 1, 2].map((i) => $(`custom-seed-${i}`));
   const seedLabels = [0, 1, 2].map((i) => $(`custom-seed-hex-${i}`));
   seedInputs.forEach((input, idx) => {
+    input.value = `#${state.customSeeds[idx].toString(16).padStart(6, '0')}`;
+    seedLabels[idx].textContent = input.value.toUpperCase();
     input.addEventListener('input', () => {
       seedLabels[idx].textContent = input.value.toUpperCase();
       state.customSeeds[idx] = parseInt(input.value.slice(1), 16);
@@ -644,33 +665,16 @@ function init() {
     $('token-table-toggle').setAttribute('aria-expanded', String(open));
   });
 
-  // Motion Lab demos
-  $('motion-theme-btn').addEventListener('click', (e) => {
-    setAppearance(state.palette, state.tone === 'dark' ? 'light' : 'dark', originFromEvent(e, e.currentTarget), true);
+  renderStudio = setupStudio({
+    locale: () => state.locale,
+    toggleTheme: origin => setAppearance(state.palette, state.tone === 'dark' ? 'light' : 'dark', origin),
   });
-  let pagePushed = false;
-  $('motion-page-toggle').addEventListener('click', () => {
-    pagePushed = !pagePushed;
-    $('motion-layer-root').className = `ev-motion-layer ${pagePushed ? 'is-under' : 'is-current'}`;
-    $('motion-layer-detail').className = `ev-motion-layer ${pagePushed ? 'is-current' : 'is-next'}`;
-  });
-  const counterSamples = ['12 / 48', '13 / 48', '24 / 48', '36 / 48', '48 / 48'];
-  let counterIdx = 0;
-  let prevCounter = counterSamples[0];
-  renderCharDiff($('motion-counter-text'), '', prevCounter);
-  $('motion-counter-next').addEventListener('click', () => {
-    counterIdx = (counterIdx + 1) % counterSamples.length;
-    renderCharDiff($('motion-counter-text'), prevCounter, counterSamples[counterIdx]);
-    prevCounter = counterSamples[counterIdx];
-  });
-  $('motion-reduced-switch').addEventListener('click', () => {
-    const next = document.documentElement.dataset.reducedMotion !== 'true';
-    document.documentElement.dataset.reducedMotion = next ? 'true' : 'false';
-    $('motion-reduced-switch').classList.toggle('is-on', next);
-    $('motion-reduced-switch').setAttribute('aria-checked', String(next));
-    showToast(next
-      ? (state.locale === 'zh' ? '已开启减弱动态效果模拟' : 'Reduced motion enabled')
-      : (state.locale === 'zh' ? '已恢复完整 EviloMotion 过渡' : 'Full EviloMotion restored'));
+
+  const bookmark = $('demo-bookmark');
+  bookmark.addEventListener('click', () => {
+    const selected = bookmark.getAttribute('aria-pressed') !== 'true';
+    bookmark.setAttribute('aria-pressed', String(selected));
+    replaceGlyph(bookmark.firstElementChild, selected ? 'BookmarkChecked' : 'Bookmark');
   });
 
   // Actions & Inputs: Switches, Filter chips, Segmented demos, Sliders, Search
@@ -682,7 +686,15 @@ function init() {
     });
   });
   document.querySelectorAll('[data-ev-chip]').forEach((chip) => {
-    chip.addEventListener('click', () => chip.classList.toggle('is-active'));
+    chip.setAttribute('aria-pressed', String(chip.classList.contains('is-active')));
+    chip.addEventListener('click', () => chip.setAttribute('aria-pressed', String(chip.classList.toggle('is-active'))));
+  });
+  document.querySelectorAll('.ev-seg').forEach(group => {
+    const syncSelection = () => group.querySelectorAll('button').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.classList.contains('is-active')));
+    });
+    syncSelection();
+    group.addEventListener('click', syncSelection);
   });
   document.querySelectorAll('[data-ev-seg] .ev-seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -700,14 +712,16 @@ function init() {
   bindMd3Slider($('demo-hue-slider'), (v) => `${Math.round(v)}°`, (_, label) => {
     $('demo-hue-val').textContent = label;
   });
-  bindMd3Slider($('demo-reader-slider'), (v) => `${Math.round(v)} / 48`, (_, label) => {
-    $('demo-reader-val').textContent = label;
+  bindRange($('demo-reader-slider'), $('demo-reader-val'), v => `${v} / 48`);
+  bindRange($('demo-radius'), $('demo-radius-value'), v => `${v} dp`, v => {
+    $('pane-cover').style.setProperty('--ev-cover-radius', `${v}px`);
   });
 
   const searchInput = $('demo-search-input');
   const searchClear = $('demo-search-clear');
   searchInput.addEventListener('input', () => {
-    searchClear.classList.toggle('is-visible', searchInput.value.length > 0);
+    searchClear.disabled = !searchInput.value;
+    searchClear.classList.toggle('is-visible', !searchClear.disabled);
   });
   searchInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && searchInput.value.trim()) {
@@ -719,7 +733,7 @@ function init() {
   });
   searchClear.addEventListener('click', () => {
     searchInput.value = '';
-    searchClear.classList.remove('is-visible');
+    searchInput.dispatchEvent(new Event('input'));
     searchInput.focus();
   });
 
@@ -837,8 +851,8 @@ function init() {
     const overscroll = capPhysics.dragging ? capPhysics.overscroll : 0;
     const edgeFade = Math.min(CAP_EDGE_FADE_PX,
       Math.abs(overscroll) / CAP_OVERSCROLL_FADE_RANGE * CAP_EDGE_FADE_PX);
-    const pillLeft = 2 + tx + CAP_PILL_WIDTH / 2 - CAP_PILL_WIDTH * sx / 2;
-    const pillRight = 2 + tx + CAP_PILL_WIDTH / 2 + CAP_PILL_WIDTH * sx / 2;
+    const pillLeft = 2 + tx - capTabsEl.scrollLeft + CAP_PILL_WIDTH / 2 - CAP_PILL_WIDTH * sx / 2;
+    const pillRight = 2 + tx - capTabsEl.scrollLeft + CAP_PILL_WIDTH / 2 + CAP_PILL_WIDTH * sx / 2;
     const tabsWidth = capTabsEl.clientWidth;
     const overflowFade = (overflow) => tabsWidth > 0
       ? Math.min(CAP_EDGE_FADE_PX, overflow / CAP_OVERFLOW_FADE_RANGE_PX * CAP_EDGE_FADE_PX)
@@ -927,6 +941,7 @@ function init() {
     capPhysics.dragging = false;
     capPhysics.overscroll = 0;
     setCapsuleHighlight(clamped);
+    capBtns[clamped].scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
     closeCapsulePop();
 
     if (prefersReducedMotion()) {
@@ -953,26 +968,38 @@ function init() {
     startCapsuleLoop();
   };
 
+  const menuPanel = $('capsule-popover');
+  function syncMenuButtons() {
+    for (const key of ['more', 'kind']) {
+      const trigger = $(`cap-${key}-btn`);
+      const active = state.capsuleMenu === key;
+      trigger.classList.toggle('is-edge-open', active);
+      trigger.setAttribute('aria-expanded', String(active));
+    }
+    menuPanel.inert = !state.capsuleMenu;
+  }
   const closeCapsulePop = () => {
+    if (!state.capsuleMenu) return;
+    if (menuPanel.contains(document.activeElement)) $(`cap-${state.capsuleMenu}-btn`).focus({ preventScroll: true });
     state.capsuleMenu = null;
     $('capsule-popover').classList.remove('is-open');
-    $('cap-more-btn').classList.remove('is-edge-open');
-    $('cap-kind-btn').classList.remove('is-edge-open');
+    syncMenuButtons();
   };
 
   const KIND_LIST = [
     { id: 'manga', icon: 'Book', label: '漫画 · Manga', count: 4 },
     { id: 'novel', icon: 'Novel', label: '小说 · Novel', count: 2 },
     { id: 'anime', icon: 'Anime', label: '番剧 · Anime', count: 1 },
-    { id: 'film', icon: 'Film', label: '影视 · Film', count: 1 },
   ];
 
   const openCapsulePop = (which) => {
+    // Ignore repeat triggers until the real panel transition finishes. Dismissal is independent.
+    if (!prefersReducedMotion() && menuPanel.getAnimations().some(a => a.playState === 'running')) return;
+    const swap = state.capsuleMenu != null;
     if (state.capsuleMenu === which) { closeCapsulePop(); return; }
     state.capsuleMenu = which;
-    $('cap-more-btn').classList.toggle('is-edge-open', which === 'more');
-    $('cap-kind-btn').classList.toggle('is-edge-open', which === 'kind');
-    const pop = $('capsule-popover');
+    syncMenuButtons();
+    const pop = menuPanel;
     if (which === 'more') {
       pop.innerHTML = [
         ['Settings', '设置 · Settings'],
@@ -999,13 +1026,14 @@ function init() {
         b.addEventListener('click', () => {
           state.capsuleKind = b.dataset.capKind;
           const matched = KIND_LIST.find((x) => x.id === state.capsuleKind);
-          if (matched) $('cap-kind-btn').innerHTML = iconSvg(matched.icon, 24);
+          if (matched) replaceGlyph($('cap-kind-btn'), matched.icon, 24);
           showToast(matched.label);
           closeCapsulePop();
         });
       });
     }
     pop.classList.add('is-open');
+    if (swap) showPanel(pop);
   };
 
   // Pointer drag + 140ms hold-lift + magnetic snap + rubber-band overscroll
@@ -1020,7 +1048,7 @@ function init() {
 
   const rawPosFromClientX = (clientX) => {
     const rect = capTabsEl.getBoundingClientRect();
-    const localX = clientX - rect.left;
+    const localX = clientX - rect.left + capTabsEl.scrollLeft;
     return (localX - CAP_SLOT_PX * 0.5) / CAP_STRIDE_PX;
   };
 
@@ -1044,6 +1072,7 @@ function init() {
     }
   };
 
+  capTabsEl.addEventListener('scroll', paintCapsulePill);
   capTabsEl.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || CAP_MAX_INDEX <= 0) return;
     activePointerId = e.pointerId;
@@ -1136,12 +1165,15 @@ function init() {
       const coverless = btn.dataset.workMode === 'coverless';
       $('pane-coverless').classList.toggle('is-active', coverless);
       $('pane-cover').classList.toggle('is-active', !coverless);
+      $('pane-cover').dataset.placement = btn.dataset.workMode;
+      $('demo-radius').disabled = coverless;
+      if (!coverless) showPanel($('pane-cover'));
     });
   });
   let playing = false;
   $('demo-play-btn').addEventListener('click', () => {
     playing = !playing;
-    $('demo-play-btn').innerHTML = iconSvg(playing ? 'Pause' : 'Play', 22);
+    replaceGlyph($('demo-play-btn'), playing ? 'Pause' : 'Play', 22);
   });
   document.querySelectorAll('[data-player-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1251,6 +1283,7 @@ function init() {
   // Global outside click & Escape key handling
   document.addEventListener('pointerdown', (e) => {
     if (!$('palette-wrap').contains(e.target)) closePalettePopover();
+    if (!menuPanel.contains(e.target) && !$('demo-capsule').contains(e.target)) closeCapsulePop();
     if (!held && tip.classList.contains('is-visible') && !trigger.contains(e.target) && !tip.contains(e.target)) hideTip();
   });
   document.addEventListener('keydown', (e) => {

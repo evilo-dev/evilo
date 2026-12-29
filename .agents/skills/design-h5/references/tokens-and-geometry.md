@@ -29,9 +29,11 @@
 - **Radii (`EviloRadius`)**: `10dp` (`ExtraSmall`), `14dp` (`Small`), `18dp` (`Medium`), `24dp` (`Large`), `28dp` (`ExtraLarge`), `CircleShape` / `999px` (`Pill`).
 - **Elevation**: `0dp` flat cards with `1dp` `outlineVariant`; `3dp` AppBar; `6dp` floating controls & toasts.
 
+- **Media geometry**: `--ev-cover-radius` defaults to 16px, independent of the general radius scale. `--ev-cover-gap` is 12px. The stroke stays inside the common perimeter, not on a separate square caption layer.
+
 ## 4. Glass & Surface Tiers
 
-1. **Flat Opaque**: `surface` / `surfaceContainerLow` + `1dp` `outlineVariant`, `0dp` shadow.
+1. **Ordinary canvas & panels**: `surfaceContainerLow` → `background` with a subtle 5%-primary veil on ordinary pages only. Settings groups use an 80%-surface fill with a quiet outline and inset highlight; opaque `surface` / `surfaceContainerLow` controls remain readable with `0dp` shadow.
 2. **`EviloGlassSurface`**: Single-layer `92%` `surfaceContainer` with interior top vertical highlight (`0dp` shadow).
 3. **`EviloNavigationGlass`**: `16dp` backdrop `BlurEffect` (dense gradient fallback where unsupported), bright top rim highlight, and `dropShadow` isolated outside the clipped `graphicsLayer`.
 4. **`EviloSheetAppearance`**: `94%` `surfaceContainerLow` container, `24%` scrim, `24%` nested group fill, `18%` top handle highlight, `28dp` top corners.
@@ -40,5 +42,5 @@
 
 - Uniform `24 × 24` viewport (`18dp` inline, `24dp` standard, `32dp` state emblem).
 - `2.2` rounded stroke (`StrokeCap.Round`, `StrokeJoin.Round`, quadratic `Q/q` corner softening).
-- `EviloIcons.Updates` is a dedicated rounded outline bell (`HomeDestination.UPDATES`); `EviloIcons.Refresh` is a tangent-aligned circular refresh arrow; `EviloIcons.Settings` is the shared Wasmline/Lucide rounded gear at `2.1` stroke.
+- `EviloIcons.Updates` is a dedicated rounded outline bell (`HomeDestination.UPDATES`); `EviloIcons.Refresh` is a tangent-aligned circular refresh arrow; `EviloIcons.Settings` is the shared rounded gear at `2.1` stroke.
 - All glyphs in `design-h5/scripts/icons.js` stay 1:1 synchronized with `EviloIcons.kt`.

@@ -28,7 +28,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -37,7 +36,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,13 +44,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import crow.evilo.ui.EviloAnimatedText
+import crow.evilo.ui.EviloValueSlider
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaKind
 import crow.evilo.ui.EviloIcons
@@ -67,7 +64,6 @@ import crow.evilo.ui.LocalEviloToastState
 import crow.evilo.ui.eviloSheetProperties
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -450,31 +446,6 @@ private fun ReaderSettingSlider(
     enabled: Boolean,
     onCommit: (Int) -> Unit,
 ) {
-    // Persistence remains authoritative, including after a failed write disables the controls.
-    var pending by remember(value, enabled) { mutableFloatStateOf(value.toFloat()) }
-    val valueText = stringResource(valueFormat, pending.roundToInt())
-    val titleText = stringResource(title)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-        Text(titleText, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            EviloAnimatedText(valueText, Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurface, identity = title)
-        }
-    }
-    Slider(
-        value = pending.coerceIn(range.start, range.endInclusive),
-        onValueChange = { pending = it },
-        onValueChangeFinished = {
-            val next = pending.roundToInt().coerceIn(range.start.toInt(), range.endInclusive.toInt())
-            if (enabled && next != value) onCommit(next)
-        },
-        valueRange = range,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget).semantics {
-            contentDescription = titleText
-            stateDescription = valueText
-        },
-    )
+    EviloValueSlider(stringResource(title), value, range, enabled,
+        format = { stringResource(valueFormat, it) }, onCommit = onCommit)
 }

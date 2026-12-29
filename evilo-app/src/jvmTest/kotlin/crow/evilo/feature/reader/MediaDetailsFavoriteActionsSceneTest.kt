@@ -201,7 +201,8 @@ class MediaDetailsFavoriteActionsSceneTest {
     private fun textActionOrNull(scene: ImageComposeScene, label: String): SemanticsNode? =
         nodes(scene).firstOrNull { node ->
             node.config.getOrNull(SemanticsActions.OnClick) != null &&
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+                (node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true ||
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true)
         }
 
     private fun assertDisjoint(first: SemanticsNode, second: SemanticsNode, labels: String) {

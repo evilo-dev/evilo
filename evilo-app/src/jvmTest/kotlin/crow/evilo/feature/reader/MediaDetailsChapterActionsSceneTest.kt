@@ -203,7 +203,7 @@ class MediaDetailsChapterActionsSceneTest {
             capture(scene, "media-details-select-done-360")
             tap(scene, doneBounds.center)
             settle(scene)
-            assertEquals("Select chapters", sceneTextButton(scene, "Select chapters").let { node ->
+            assertEquals("Select", sceneTextButton(scene, "Select chapters").let { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text
             }, "Done must return to selection mode button once.")
         } finally {
@@ -218,7 +218,7 @@ class MediaDetailsChapterActionsSceneTest {
     private fun sceneTextButton(scene: ImageComposeScene, label: String): SemanticsNode =
         nodes(scene).single { node ->
             node.config.getOrNull(SemanticsActions.OnClick) != null &&
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+                (node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true || node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true)
         }
 
     @Test

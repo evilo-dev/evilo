@@ -8,6 +8,7 @@
     <string name="catalog_display_grid">网格</string>
     <string name="catalog_display_list">列表</string>
     <string name="catalog_display_columns">每行卡片数</string>
+    <string name="catalog_display_cover_radius">封面圆角</string>
     <string name="catalog_display_column_count">%1$d 列</string>
     <string name="catalog_display_preload">封面预加载</string>
     <string name="catalog_display_preload_hint">预加载可见作品后方的少量封面，不加载下一页目录</string>

@@ -53,6 +53,19 @@ class CatalogDisplaySettingsTest {
     }
 
     @Test
+    fun coverRadiusDefaultsAndRoundTripsPerInstallationWithBounds() {
+        assertEquals(16, EviloPreferencesCodec.decode(byteArrayOf()).catalogDisplaySettings.coverRadiusDp)
+        val stored = EviloPreferences(catalogDisplaySettings = CatalogDisplaySettings(coverRadiusDp = 28),
+            catalogDisplayOverrides = mapOf("source-a:one" to CatalogDisplaySettings(coverRadiusDp = 0)))
+        val restored = EviloPreferencesCodec.decode(EviloPreferencesCodec.encode(stored))
+        assertEquals(28, restored.catalogDisplaySettings.coverRadiusDp)
+        assertEquals(0, restored.catalogDisplayOverrides.getValue("source-a:one").coverRadiusDp)
+        for (invalid in listOf(-1, 29)) assertFailsWith<IllegalArgumentException> {
+            EviloPreferencesCodec.encode(stored.copy(catalogDisplaySettings = CatalogDisplaySettings(coverRadiusDp = invalid)))
+        }
+    }
+
+    @Test
     fun overridesAreSourceQualifiedAndRoundTrip() {
         val global = CatalogDisplaySettings(CatalogLayout.GRID, 3, 2)
         val local = CatalogDisplaySettings(CatalogLayout.LIST, 2, 4)

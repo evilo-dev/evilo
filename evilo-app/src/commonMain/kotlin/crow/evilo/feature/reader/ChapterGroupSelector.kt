@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.reader_chapter_group_ungrouped
+import crow.evilo.ui.EviloSelectionMark
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
@@ -110,9 +111,7 @@ internal fun ChapterGroupSelector(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (selected) {
-                    Icon(EviloIcons.Check, null, Modifier.size(16.dp), tint = labelColor)
-                }
+                EviloSelectionMark(selected, tint = labelColor)
                 Text(
                     "${group.name ?: stringResource(Res.string.reader_chapter_group_ungrouped)} · ${group.chapterCount}",
                     modifier = Modifier.weight(1f, fill = false),

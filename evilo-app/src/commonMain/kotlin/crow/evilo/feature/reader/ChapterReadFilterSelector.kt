@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import crow.evilo.ui.EviloSelectionMark
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -58,24 +59,27 @@ internal fun ChapterReadFilterSelector(
         modifier = modifier
             .fillMaxWidth()
             .selectableGroup()
-            .padding(horizontal = horizontalPadding),
+            .padding(horizontal = horizontalPadding)
+            .clip(MaterialTheme.shapes.small)
+            .background(colors.surfaceContainerHigh.copy(alpha = 0.4f))
+            .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
         verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
     ) {
         labels.forEach { (filter, label) ->
             val isSelected = selected == filter
             val containerColor by animateColorAsState(
-                if (isSelected) colors.primaryContainer else colors.surfaceContainerLow,
+                if (isSelected) colors.surface else androidx.compose.ui.graphics.Color.Transparent,
                 EviloMotion.componentSpec(),
                 label = "chapter-read-filter-bg",
             )
             val borderColor by animateColorAsState(
-                if (isSelected) colors.primary else colors.outlineVariant,
+                if (isSelected) colors.primary.copy(alpha = 0.5f) else androidx.compose.ui.graphics.Color.Transparent,
                 EviloMotion.componentSpec(),
                 label = "chapter-read-filter-border",
             )
             val labelColor by animateColorAsState(
-                if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                if (isSelected) colors.primary else colors.onSurfaceVariant,
                 EviloMotion.componentSpec(),
                 label = "chapter-read-filter-fg",
             )
@@ -84,9 +88,9 @@ internal fun ChapterReadFilterSelector(
                     .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
                     .heightIn(min = EviloLayout.MinimumTouchTarget)
                     .defaultMinSize(minWidth = EviloLayout.MinimumTouchTarget, minHeight = EviloLayout.MinimumTouchTarget)
-                    .clip(CircleShape)
+                    .clip(MaterialTheme.shapes.small)
                     .background(containerColor)
-                    .border(EviloLayout.BorderWidth, borderColor, CircleShape)
+                    .border(EviloLayout.BorderWidth, borderColor, MaterialTheme.shapes.small)
                     .selectable(
                         selected = isSelected,
                         enabled = enabled,
@@ -97,14 +101,7 @@ internal fun ChapterReadFilterSelector(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
             ) {
-                if (isSelected) {
-                    Icon(
-                        EviloIcons.Check,
-                        contentDescription = null,
-                        tint = labelColor,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
+                EviloSelectionMark(isSelected, tint = labelColor)
                 Text(
                     label,
                     style = MaterialTheme.typography.labelMedium,

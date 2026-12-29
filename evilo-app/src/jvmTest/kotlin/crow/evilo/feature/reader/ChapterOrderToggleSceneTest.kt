@@ -216,13 +216,14 @@ class ChapterOrderToggleSceneTest {
             val toggle = button(scene, "Oldest first")
             val downloadAll = button(scene, "Download all")
             val selectChapters = button(scene, "Select chapters")
-            assertTrue(toggle.boundsInRoot.height >= 39f && toggle.boundsInRoot.height <= 41f)
+            assertTrue(toggle.boundsInRoot.height >= 47.5f && toggle.boundsInRoot.height <= 49f)
             assertTrue(downloadAll.boundsInRoot.height >= 39f)
             assertTrue(selectChapters.boundsInRoot.height >= 39f)
-            assertTrue(kotlin.math.abs(toggle.boundsInRoot.top - downloadAll.boundsInRoot.top) <= 1.5f,
-                "Order toggle and Download all must sit on the same aligned row.")
-            assertTrue(kotlin.math.abs(toggle.boundsInRoot.height - downloadAll.boundsInRoot.height) <= 1.5f,
-                "Order toggle and Download all must share the compact height.")
+            val search = nodes(scene).first { it.config.getOrNull(SemanticsActions.SetText) != null }
+            assertTrue(kotlin.math.abs(toggle.boundsInRoot.top - search.boundsInRoot.top) <= 1.5f,
+                "Sort must align with its search field, not occupy another tool row.")
+            assertTrue(kotlin.math.abs(selectChapters.boundsInRoot.top - downloadAll.boundsInRoot.top) <= 1.5f,
+                "The compact selection and download tools must share one row.")
             assertTrue(textTop(scene, "First") < textTop(scene, "Third"))
             capture(scene, "detail-order-asc-360")
 

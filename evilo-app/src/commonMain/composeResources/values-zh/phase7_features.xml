@@ -199,4 +199,5 @@
     <!-- Desktop / Web video notices -->
     <string name="video_desktop_vlc_missing">未在当前电脑检测到 VLC 运行时。安装 VLC 可启用内置播放，或使用外部播放器。</string>
     <string name="video_web_headers_unsupported">此视频流需要自定义 HTTP 请求头，浏览器 HTML5 视频无法携带。</string>
+    <string name="downloads_select_mode_compact">多选</string>
 </resources>
