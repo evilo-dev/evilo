@@ -33,6 +33,8 @@ import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.chapter_read_state_read
 import crow.evilo.app.resources.chapter_read_state_unread
 import crow.evilo.app.resources.reader_chapter_read_filter_all
+import crow.evilo.app.resources.episode_watched_state_watched
+import crow.evilo.app.resources.episode_watched_state_unwatched
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
@@ -48,11 +50,12 @@ internal fun ChapterReadFilterSelector(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     horizontalPadding: Dp = EviloSpacing.Large,
+    episode: Boolean = false,
 ) {
     val labels = listOf(
         ChapterReadFilter.ALL to stringResource(Res.string.reader_chapter_read_filter_all),
-        ChapterReadFilter.UNREAD to stringResource(Res.string.chapter_read_state_unread),
-        ChapterReadFilter.READ to stringResource(Res.string.chapter_read_state_read),
+        ChapterReadFilter.UNREAD to stringResource(if (episode) Res.string.episode_watched_state_unwatched else Res.string.chapter_read_state_unread),
+        ChapterReadFilter.READ to stringResource(if (episode) Res.string.episode_watched_state_watched else Res.string.chapter_read_state_read),
     )
     val colors = MaterialTheme.colorScheme
     FlowRow(
@@ -97,9 +100,9 @@ internal fun ChapterReadFilterSelector(
                         role = Role.RadioButton,
                         onClick = { if (!isSelected) onSelect(filter) },
                     )
-                    .padding(horizontal = EviloSpacing.Medium),
+                    .padding(horizontal = if (episode) EviloSpacing.ExtraSmall else EviloSpacing.Medium),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                horizontalArrangement = Arrangement.spacedBy(if (episode) EviloSpacing.ExtraSmall else EviloSpacing.Small),
             ) {
                 EviloSelectionMark(isSelected, tint = labelColor)
                 Text(

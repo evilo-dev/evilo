@@ -1,0 +1,6 @@
+<resources>
+    <string name="episode_filter_search_hint">搜索剧集</string>
+    <string name="episode_filter_no_matches">没有符合当前筛选的剧集</string>
+    <string name="episode_filter_empty_hint">请尝试其它标题或集数，或清除筛选。</string>
+    <string name="episode_filter_empty_group">暂无剧集</string>
+</resources>

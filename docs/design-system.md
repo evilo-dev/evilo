@@ -720,8 +720,15 @@ that fit without overflow stay non-clickable.
     Watched/Unwatched semantics; compact-width two-column cells keep titles readable,
     toggles update optimistically and roll back with an error toast on failure, and
     playback completion records the current episode and refreshes the grid through
-    the shared library store. Unvalidated works keep the original episode grid
-    without read controls.
+    the shared library store. A fixed panel header keeps Search episodes and
+    All/Unwatched/Watched choices reachable while the grid follows a distant current
+    episode. Title/episode-number search combines with the current group and watched
+    filter without changing source order, playback indices or stored watched state.
+    Pending toggles update filtered rows immediately and failed writes restore them.
+    Empty filter results provide Clear filters without changing the group or stream.
+    Focused episode editors do not trigger player keyboard shortcuts.
+    Unvalidated works allow local search but keep the episode grid without watched
+    choices or toggles.
   - **Novels** use a typography-first bottom bar (chapter title, page + percentage, MD3
     slider, and quick chapter/typography controls) and place text appearance before reading
     mode in settings without manga-only image controls or "区块" labels.

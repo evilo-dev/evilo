@@ -226,7 +226,8 @@ class AnimeEpisodeReadStateSceneTest {
 
     private fun episodeItems(scene: ImageComposeScene): List<SemanticsNode> = nodes(scene).filter { node ->
         node.config.getOrNull(SemanticsActions.OnClick) != null &&
-            node.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton
+            node.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton &&
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith("Episode ") } == true
     }
 
     private fun episode(scene: ImageComposeScene, title: String): SemanticsNode =
@@ -246,7 +247,7 @@ class AnimeEpisodeReadStateSceneTest {
             node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == description } == true
         }
 
-    private fun textCount(scene: ImageComposeScene, text: String): Int = nodes(scene).count { node ->
+    private fun textCount(scene: ImageComposeScene, text: String): Int = episodeItems(scene).count { node ->
         node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
     }
 

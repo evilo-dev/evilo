@@ -68,7 +68,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -84,6 +83,7 @@ import crow.evilo.ui.EviloRetryState
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloToastState
+import crow.evilo.ui.eviloTransitionInput
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -107,8 +107,9 @@ internal fun resolveAnimePlayerKeyAction(
     overlayOpen: Boolean,
     fullscreen: Boolean,
     hasModifier: Boolean = false,
+    textInputFocused: Boolean = false,
 ): AnimePlayerKeyAction? {
-    if (!active || overlayOpen || hasModifier) return null
+    if (!active || overlayOpen || hasModifier || textInputFocused) return null
     return when (key) {
         Key.Escape -> if (fullscreen) AnimePlayerKeyAction.EXIT_FULLSCREEN else null
         Key.Spacebar, Key.K -> AnimePlayerKeyAction.TOGGLE_PLAY_PAUSE
@@ -203,6 +204,7 @@ internal fun AnimePlayerScreen(
     val toggleControlsLabel = stringResource(Res.string.reader_toggle_controls)
     var settingsSheetOpen by remember { mutableStateOf(false) }
     var episodesSheetOpen by remember { mutableStateOf(false) }
+    var episodeSearchFocused by remember { mutableStateOf(false) }
     var keepScreenOn by rememberSaveable(settings.keepScreenOn) { mutableStateOf(settings.keepScreenOn) }
     var seekFeedback by remember { mutableStateOf<Int?>(null) }
     var seekFeedbackToken by remember { mutableIntStateOf(0) }
@@ -399,6 +401,7 @@ internal fun AnimePlayerScreen(
                     overlayOpen = settingsSheetOpen || episodesSheetOpen,
                     fullscreen = fullscreen,
                     hasModifier = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed,
+                    textInputFocused = episodeSearchFocused,
                 ) ?: return@onPreviewKeyEvent false
                 when (action) {
                     AnimePlayerKeyAction.EXIT_FULLSCREEN -> fullscreen = false
@@ -664,7 +667,6 @@ internal fun AnimePlayerScreen(
                             Text(
                                 text = workTitle.ifBlank { chapter.title },
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
@@ -734,8 +736,9 @@ internal fun AnimePlayerScreen(
                                 onSelectGroup = { selectedGroup = it },
                                 onSelectEpisode = onChapter,
                                 onSelectStream = selectStream,
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier.fillMaxSize().eviloTransitionInput(active && tab == activeTab),
                                 readState = readState,
+                                onSearchFocusChange = { episodeSearchFocused = it && tab == activeTab },
                             )
                             AnimeInfoTab.COMMENTS -> AnimeCommentsPanel(
                                 comments = comments,
