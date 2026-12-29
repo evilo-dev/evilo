@@ -37,6 +37,31 @@ import org.jetbrains.skia.EncodedImageFormat
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class AnimePlayerControlsSemanticsSceneTest {
     @Test
+    fun bufferingButtonPausesAndResumesBeforeNativePlaybackStarts() = runTest {
+        val commands = mutableListOf<String>()
+        val controller = AnimeVideoController().apply {
+            onPause = { commands += "pause" }
+            onPlay = { commands += "play" }
+        }
+        val scene = overlayScene(controller, dark = true)
+        try {
+            settle(scene)
+            capture(scene, "anime-buffering-pause-360")
+            tap(scene, clickableControl(scene, "Pause").boundsInRoot.center)
+            settle(scene)
+            assertEquals(listOf("pause"), commands)
+            capture(scene, "anime-buffering-resume-360")
+            tap(scene, clickableControl(scene, "Play").boundsInRoot.center)
+            settle(scene)
+            assertEquals(listOf("pause", "play"), commands)
+            assertTrue(controller.isBuffering)
+            clickableControl(scene, "Pause")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun scrubberExposesProgressRangeAndSeeksThroughSemantics() = runTest {
         for (dark in listOf(false, true)) {
             val controller = AnimeVideoController(startPositionMs = 50_000L).apply {

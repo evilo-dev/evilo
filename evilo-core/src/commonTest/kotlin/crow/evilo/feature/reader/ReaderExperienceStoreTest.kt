@@ -217,6 +217,28 @@ class ReaderExperienceStoreTest {
     }
 
     @Test
+    fun replayAtZeroSurvivesFlushAndLateProgressFromThePreviousPlayback() = runTest {
+        val library = MemoryMediaLibraryStore()
+        val store = ReaderExperienceStore(Repository(), this, library = library)
+        try {
+            val video = libraryWork(MediaKind.ANIME)
+            store.recordVideo(video, "episode", 100L, 2_000L, 2_000L, true)
+            store.flushLibraryWrites()
+            runCurrent()
+            assertEquals(true, library.position(video.key).first()?.videoCompleted)
+
+            store.recordVideo(video, "episode", 200L, 0L, 2_000L, false)
+            store.recordVideo(video, "episode", 150L, 1_900L, 2_000L, false)
+            assertEquals(0L, store.loadLibraryPosition(video.key)?.videoPositionMs)
+            store.flushLibraryWrites()
+            runCurrent()
+            val saved = library.position(video.key).first()
+            assertEquals(0L, saved?.videoPositionMs)
+            assertEquals(false, saved?.videoCompleted)
+        } finally { store.close() }
+    }
+
+    @Test
     fun clearingStatsBeforeFlushDoesNotRestoreQueuedActivityOrDeleteReadingPositions() = runTest {
         val clock = StatsClock(2500L)
         val library = MemoryMediaLibraryStore(clock)

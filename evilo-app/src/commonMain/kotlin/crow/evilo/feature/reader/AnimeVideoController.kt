@@ -3,6 +3,7 @@ package crow.evilo.feature.reader
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,17 +11,24 @@ import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import crow.evilo.model.MediaStream
 import kotlinx.coroutines.CancellationException
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 internal enum class VideoScaleMode { FIT, FILL, ZOOM }
 
 @Stable
-internal class AnimeVideoController(val startPositionMs: Long = 0L, val startPlaying: Boolean = true) {
+internal class AnimeVideoController(
+    val startPositionMs: Long = 0L,
+    val startPlaying: Boolean = true,
+    private val clock: TimeSource = TimeSource.Monotonic,
+) {
     var ended by mutableStateOf(false)
         private set
 
     fun markEnded() {
         if (ended || errorMessage != null) return
         ended = true
+        requestedPlay = false
         isPlaying = false
         isBuffering = false
         if (durationMs > 0) positionMs = durationMs
@@ -28,7 +36,15 @@ internal class AnimeVideoController(val startPositionMs: Long = 0L, val startPla
 
     var isPlaying by mutableStateOf(false)
     var isBuffering by mutableStateOf(true)
+    // A player can stop producing frames while it is still trying to play.
+    private var requestedPlay by mutableStateOf<Boolean?>(null)
+    val playWhenReady: Boolean
+        get() = !ended && (requestedPlay ?: (isPlaying || (isBuffering || errorMessage != null) && startPlaying))
     var positionMs by mutableLongStateOf(startPositionMs)
+        private set
+    var seekRevision by mutableIntStateOf(0)
+        private set
+    private var pendingSeek: TimeMark? = null
     var durationMs by mutableLongStateOf(0L)
     var bufferedMs by mutableLongStateOf(0L)
     var playbackSpeed by mutableFloatStateOf(1f)
@@ -42,9 +58,20 @@ internal class AnimeVideoController(val startPositionMs: Long = 0L, val startPla
     var inlineSupported by mutableStateOf(false)
     var usesNativeControls by mutableStateOf(false)
     var overlayObscured by mutableStateOf(false)
+    var controlsVisible by mutableStateOf(false)
+    val activePollingMode: PlaybackPolling
+        get() = if (controlsVisible && !overlayObscured) PlaybackPolling.VISIBLE else PlaybackPolling.HIDDEN
+    // Wait for the backend to stop before taking the final sample of an asynchronous pause.
+    val pollingMode: PlaybackPolling
+        get() = when {
+            ended || errorMessage != null -> PlaybackPolling.IDLE
+            isPlaying || (playWhenReady && isBuffering) -> activePollingMode
+            else -> PlaybackPolling.IDLE
+        }
 
     internal var onPlay: (() -> Unit)? = null
     internal var onPause: (() -> Unit)? = null
+    internal var onSamplePosition: (() -> Unit)? = null
     internal var onSeekTo: ((Long) -> Unit)? = null
     internal var onSetSpeed: ((Float) -> Unit)? = null
     internal var onSetMuted: ((Boolean) -> Unit)? = null
@@ -52,22 +79,49 @@ internal class AnimeVideoController(val startPositionMs: Long = 0L, val startPla
 
     fun play() {
         if (ended) seekTo(0L)
+        requestedPlay = true
         onPlay?.invoke()
     }
 
     fun pause() {
+        requestedPlay = false
         onPause?.invoke()
     }
 
     fun togglePlayPause() {
-        if (isPlaying) pause() else play()
+        if (playWhenReady) pause() else play()
+    }
+
+    fun reportPlayWhenReady(play: Boolean) {
+        requestedPlay = play
+    }
+
+    fun reportPosition(ms: Long) {
+        // Native players can report zero before restoring the episode's start position.
+        if (ended || errorMessage != null || isBuffering || ms < 0L) return
+        pendingSeek?.let { request ->
+            // A synchronous read right after an asynchronous seek can still see the old frame.
+            // Allow normal playback drift and release the guard if the backend clamps the seek.
+            val elapsed = request.elapsedNow().inWholeMilliseconds
+            val advance = if (playWhenReady) (elapsed * playbackSpeed).toLong() else 0L
+            if (elapsed < 1_500L && ms - positionMs !in 0L..(advance + 100L)) return
+            pendingSeek = null
+        }
+        if (ms > 0L) positionMs = ms
     }
 
     fun seekTo(ms: Long) {
+        reportSeek(ms)
+        val seek = onSeekTo ?: return
+        pendingSeek = clock.markNow()
+        seek(positionMs)
+    }
+
+    fun reportSeek(ms: Long) {
+        pendingSeek = null
         ended = false
-        val target = if (durationMs > 0L) ms.coerceIn(0L, durationMs) else ms.coerceAtLeast(0L)
-        positionMs = target
-        onSeekTo?.invoke(target)
+        positionMs = if (durationMs > 0L) ms.coerceIn(0L, durationMs) else ms.coerceAtLeast(0L)
+        seekRevision++
     }
 
     fun seekBy(deltaMs: Long) {
@@ -91,6 +145,8 @@ internal class AnimeVideoController(val startPositionMs: Long = 0L, val startPla
     }
 
     fun resetForSource() {
+        pendingSeek = null
+        requestedPlay = null
         isPlaying = false
         isBuffering = true
         ended = false

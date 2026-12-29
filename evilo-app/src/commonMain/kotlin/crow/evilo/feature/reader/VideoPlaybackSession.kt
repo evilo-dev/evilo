@@ -5,6 +5,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import crow.evilo.feature.library.MediaLibraryPosition
+import kotlin.time.Clock
+
+private const val VIDEO_PROGRESS_INTERVAL_MS = 3_000L
 
 /** One episode owns the resume point. Each native player gets a fresh controller. */
 internal class VideoPlaybackSession {
@@ -18,6 +21,8 @@ internal class VideoPlaybackSession {
     private var lastPosition = 0L
     private var completed = false
     private var endHandled = false
+    private var lastWriteMs: Long? = null
+    private var lastSeekRevision = 0
 
     fun restore(chapterId: String, saved: MediaLibraryPosition?, writable: Boolean = true) {
         if (ready) return
@@ -31,29 +36,42 @@ internal class VideoPlaybackSession {
     fun select(index: Int) {
         if (index < 0 || index == streamIndex) return
         streamIndex = index
-        replace(controller.isPlaying || controller.errorMessage != null ||
-            (controller.isBuffering && controller.startPlaying))
+        replace(controller.playWhenReady)
     }
 
     fun retry() = replace(true)
 
     private fun replace(play: Boolean) {
         val old = controller
-        val start = if (old.ended) 0L else old.positionMs.takeIf { it > 0 } ?: lastPosition
+        val start = if (old.ended) 0L else old.positionMs
         controller = AnimeVideoController(start, play).apply {
             setSpeed(old.playbackSpeed)
             setMuted(old.muted)
             setScaleMode(old.scaleMode)
         }
         endHandled = false
+        lastSeekRevision = 0
+        lastWriteMs = null
     }
 
-    fun takeProgress(source: AnimeVideoController): Boolean {
+    fun takeProgress(
+        source: AnimeVideoController,
+        nowMs: Long = Clock.System.now().toEpochMilliseconds(),
+        force: Boolean = false,
+    ): Boolean {
         if (!writable || source !== controller || source.errorMessage != null) return false
-        if (!source.ended && (source.positionMs <= 0 || source.isBuffering)) return false
+        val sought = source.seekRevision != lastSeekRevision
+        lastSeekRevision = source.seekRevision
+        if (!sought && !source.ended && source.positionMs <= 0L) return false
         if (lastPosition == source.positionMs && completed == source.ended) return false
+        val previous = lastWriteMs
+        if (!force && !sought && !source.ended && source.playWhenReady) {
+            if (source.isBuffering) return false
+            if (source.isPlaying && previous != null && nowMs - previous in 0L until VIDEO_PROGRESS_INTERVAL_MS) return false
+        }
         lastPosition = source.positionMs
         completed = source.ended
+        lastWriteMs = nowMs
         return true
     }
 

@@ -8,9 +8,10 @@ internal actual fun browserVideoMount(
     muted: Boolean,
     playbackRate: Double,
     objectFit: String,
-    onPlaying: () -> Unit,
+    onPlay: (Boolean) -> Unit,
     onPaused: () -> Unit,
     onBuffering: (Boolean) -> Unit,
+    onSeek: (Double) -> Unit,
     onProgress: (Double, Double, Double) -> Unit,
     onEnded: () -> Unit,
     onError: (String) -> Unit,
@@ -52,8 +53,14 @@ internal actual fun browserVideoMount(
             }
             reportProgress();
         });
-        video.addEventListener('playing', () => { onBuffering(false); onPlaying(); });
-        video.addEventListener('pause', () => { onPaused(); });
+        video.addEventListener('play', () => { if (!video.paused) onPlay(false); });
+        video.addEventListener('playing', () => {
+            if (!video.paused) { onBuffering(false); onPlay(true); }
+        });
+        video.addEventListener('pause', () => {
+            if (video.paused) { reportProgress(); onPaused(); }
+        });
+        video.addEventListener('seeking', () => { onSeek(video.currentTime); });
         video.addEventListener('waiting', () => { onBuffering(true); });
         video.addEventListener('canplay', () => { onBuffering(false); });
         video.addEventListener('timeupdate', reportProgress);
@@ -68,7 +75,7 @@ internal actual fun browserVideoMount(
         map[id] = video;
         if (autoPlay) {
             const p = video.play();
-            if (p && typeof p.catch === 'function') p.catch(() => {});
+            if (p && typeof p.catch === 'function') p.catch(() => { if (video.paused) onPaused(); });
         }
         return true;
     } catch (_) {
