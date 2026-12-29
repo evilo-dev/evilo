@@ -30,7 +30,8 @@ auto-increments if `8081` is occupied).
   typography, `EviloMotion` tokens, and `450ms` soft-edge circular View
   Transition rules.
 - `styles/components.css`: Reusable Evilo component primitives (Buttons,
-  Segmented Controls, Filter Chips, MD3 Expressive & HSV Sliders,
+  Segmented Controls, Filter Chips, `EviloSortMenu` with a native single-choice
+  picker, MD3 Expressive & HSV Sliders,
   `EviloSearchField` + Colorful History Capsules, `EviloSettingsGroup` +
   `Switch`, Floating Glass Navigation Capsule + Anchored Popover, Smooth
   `0fr↔1fr` Reveal & Crossfade Swaps, Cover vs. Coverless Work Cards, Player

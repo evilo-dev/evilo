@@ -1,0 +1,7 @@
+<resources>
+    <string name="downloads_sort_title">Sort downloaded works</string>
+    <string name="downloads_sort_updated">Recently updated</string>
+    <string name="downloads_sort_name">Title</string>
+    <string name="downloads_sort_size">Largest size</string>
+    <string name="downloads_sort_chapters">Most chapters</string>
+</resources>

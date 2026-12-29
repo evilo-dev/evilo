@@ -78,6 +78,7 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSectionHeader
 import crow.evilo.ui.EviloSpacing
+import crow.evilo.ui.EviloSortMenu
 import crow.evilo.ui.LocalEviloToastState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -118,6 +119,7 @@ internal fun DownloadsScreen(
     var chapterBusy by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var filterQuery by rememberSaveable { mutableStateOf("") }
+    var workSort by rememberSaveable { mutableStateOf(DownloadedWorkSort.UPDATED) }
     var queueFilterName by rememberSaveable { mutableStateOf(DownloadQueueFilter.ALL.name) }
     val queueFilter = DownloadQueueFilter.entries.firstOrNull { it.name == queueFilterName } ?: DownloadQueueFilter.ALL
     val queueFilterCounts = remember(queue.tasks) { downloadQueueFilterCounts(queue.tasks) }
@@ -129,8 +131,9 @@ internal fun DownloadsScreen(
         managedWork?.let { manager.store.chapters(it.workKey) } ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsState(initial = emptyList<OfflineDownloadedChapter>())
     val totalBytes = remember(works) { works.sumOf { it.totalBytes.coerceAtLeast(0L) } }
-    val filteredWorks = remember(works, filterQuery) {
-        if (filterQuery.isBlank()) works else works.filter { matchesDownloadedWork(it, filterQuery) }
+    val filteredWorks = remember(works, filterQuery, workSort) {
+        val matches = if (filterQuery.isBlank()) works else works.filter { matchesDownloadedWork(it, filterQuery) }
+        sortDownloadedWorks(matches, workSort)
     }
     val isEmpty = queue.tasks.isEmpty() && works.isEmpty()
 
@@ -344,10 +347,22 @@ internal fun DownloadsScreen(
                         item(key = "downloads-saved-header") {
                             DownloadSectionHeader(
                                 title = stringResource(Res.string.downloads_saved_title),
-                                count = works.size.toString(),
+                                count = filteredWorks.size.toString(),
                                 subtitle = stringResource(Res.string.downloads_storage_size, formatDownloadBytes(totalBytes)),
                                 modifier = Modifier.animateItem(),
                                 actions = {
+                                    EviloSortMenu(
+                                        description = stringResource(Res.string.downloads_sort_title),
+                                        current = workSort,
+                                        choices = listOf(
+                                            DownloadedWorkSort.UPDATED to stringResource(Res.string.downloads_sort_updated),
+                                            DownloadedWorkSort.TITLE to stringResource(Res.string.downloads_sort_name),
+                                            DownloadedWorkSort.SIZE to stringResource(Res.string.downloads_sort_size),
+                                            DownloadedWorkSort.CHAPTERS to stringResource(Res.string.downloads_sort_chapters),
+                                        ),
+                                        enabled = enabled && !busy,
+                                        onSelect = { workSort = it },
+                                    )
                                     FilledTonalButton(
                                         onClick = { confirmClearAll = true },
                                         enabled = enabled && !busy,
@@ -355,7 +370,7 @@ internal fun DownloadsScreen(
                                             containerColor = colors.errorContainer,
                                             contentColor = colors.onErrorContainer,
                                         ),
-                                        contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
+                                        contentPadding = PaddingValues(horizontal = EviloSpacing.Small),
                                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                                     ) {
                                         Icon(EviloIcons.Delete, null, Modifier.size(16.dp))

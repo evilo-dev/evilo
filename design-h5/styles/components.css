@@ -203,6 +203,54 @@
   color: var(--ev-primary);
 }
 
+/* EviloSortMenu: keep native single-choice input and reserve the longest label's space. */
+.ev-sort-menu { display: inline-grid; align-items: center; position: relative; max-inline-size: 100%; }
+.ev-sort-menu > span {
+  position: absolute;
+  inset-inline-start: var(--ev-sp-lg);
+  display: flex;
+  z-index: 1;
+  pointer-events: none;
+}
+.ev-sort-menu:has(:disabled) > span { opacity: 0.45; }
+.ev-sort-menu select {
+  inline-size: 11.5em;
+  max-inline-size: 100%;
+  min-block-size: var(--ev-touch-min);
+  padding-inline-start: calc(var(--ev-sp-xl) + var(--ev-sp-lg));
+  justify-content: start;
+}
+@supports (appearance: base-select) and selector(select:open::picker(select)) {
+  .ev-sort-menu select, .ev-sort-menu select::picker(select) { appearance: base-select; }
+  .ev-sort-menu select::picker-icon { display: none; }
+  .ev-sort-menu select::picker(select) {
+    color: var(--ev-on-surface);
+    background: var(--ev-surface-container);
+    border: 1px solid var(--ev-hairline);
+    border-radius: var(--ev-r-xs);
+    padding-block: var(--ev-sp-sm);
+    box-shadow: var(--ev-shadow-panel);
+  }
+  .ev-sort-menu option { min-block-size: var(--ev-touch-min); padding-inline: var(--ev-sp-md); cursor: pointer; }
+  .ev-sort-menu option:hover { background: var(--ev-surface-container-high); }
+  .ev-sort-menu option:focus-visible { outline-offset: -2px; }
+  .ev-sort-menu option::checkmark { order: 1; margin-inline-start: auto; color: var(--ev-primary); }
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-reduced-motion="true"]) .ev-sort-menu select::picker(select) {
+      opacity: 0;
+      transition: opacity var(--ev-dur-exit) var(--ev-ease-standard), display var(--ev-dur-exit), overlay var(--ev-dur-exit);
+      transition-behavior: allow-discrete;
+    }
+    :root:not([data-reduced-motion="true"]) .ev-sort-menu select:open::picker(select) {
+      opacity: 1;
+      transition-duration: var(--ev-dur-component);
+    }
+    @starting-style {
+      :root:not([data-reduced-motion="true"]) .ev-sort-menu select:open::picker(select) { opacity: 0; }
+    }
+  }
+}
+
 /* EviloSingleChoice: native radio semantics, content-aware row/stack layout. */
 .ev-choice-set { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
 .ev-choice-set legend { padding: 0; margin-block-end: 8px; font-size: 14px; line-height: 20px; }

@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 
 internal enum class EviloButtonTone { PRIMARY, TONAL, OUTLINED, TEXT, DANGER }
 internal enum class EviloButtonSize { STANDARD, COMPACT }
+internal val StandardButtonHorizontalPadding = 18.dp
 
 /** Shared action with stable hit geometry, a restrained shape, and in-place state feedback. */
 @Composable
@@ -77,7 +78,7 @@ internal fun EviloButton(
     val content by animateColorAsState(contentTarget, EviloMotion.componentSpec(), label = "evilo-button-fg")
     val border by animateColorAsState(borderTarget, EviloMotion.componentSpec(), label = "evilo-button-border")
     val height = if (size == EviloButtonSize.COMPACT) EviloLayout.CompactActionHeight else EviloLayout.MinimumTouchTarget
-    val horizontalPadding = if (size == EviloButtonSize.COMPACT) EviloSpacing.Large else 18.dp
+    val horizontalPadding = if (size == EviloButtonSize.COMPACT) EviloSpacing.Large else StandardButtonHorizontalPadding
     val gap = if (size == EviloButtonSize.COMPACT) 6.dp else EviloSpacing.Small
     val labelStyle = if (size == EviloButtonSize.COMPACT) MaterialTheme.typography.labelMedium
         else MaterialTheme.typography.labelLarge

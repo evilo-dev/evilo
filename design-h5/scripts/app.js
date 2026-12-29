@@ -570,7 +570,8 @@ function init() {
   if (NAV_VIEWS.some((v) => v.id === hashView)) state.view = hashView;
 
   hydrateStaticIcons();
-  const choiceObserver = new ResizeObserver(syncAdaptiveChoices);
+  // Stacking the choices resizes the observed group. Let the current resize delivery finish first.
+  const choiceObserver = new ResizeObserver(() => requestAnimationFrame(syncAdaptiveChoices));
   document.querySelectorAll('[data-adaptive-choice]').forEach((group) => choiceObserver.observe(group));
 
   // Navigation items
