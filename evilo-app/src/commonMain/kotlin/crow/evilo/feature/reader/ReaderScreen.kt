@@ -117,7 +117,6 @@ private enum class ReaderTtsState { OFF, SPEAKING, PAUSED }
 private data class ReaderTtsKey(val chapterId: String, val pageIndex: Int, val ratePercent: Int)
 
 private data class ReaderLibraryResume(val position: MediaLibraryPosition? = null, val failed: Boolean = false)
-private data class ReaderMangaViewport(val imageIndex: Int, val offset: Int)
 private data class ReaderContinuousAnchor(val unit: Int, val offset: Int, val horizontal: Boolean)
 private enum class ReaderImageReadiness { DECODED, UNAVAILABLE }
 private class ReaderImageLoad(unavailable: Boolean) {
@@ -196,17 +195,25 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             !state.busy && state.error == null && state.access.none { it.status != PluginAccessStatus.READY } &&
             libraryResume?.failed == false
         val latestReadingWork by rememberUpdatedState(verifiedWork.takeIf { readingVisible && libraryResume?.failed == false })
+        val mangaProgress = remember(experienceStore, verifiedWork, chapter.id) {
+            MangaProgressRecorder { viewport, observedAt ->
+                experienceStore.recordReading(verifiedWork, chapter.id, observedAt,
+                    imageIndex = viewport.imageIndex, offset = viewport.offset)
+            }
+        }
         if (active && verifiedKey != null) {
             val lifecycle = LocalLifecycleOwner.current.lifecycle
-            DisposableEffect(experienceStore, verifiedKey, chapter.id, lifecycle) {
+            DisposableEffect(experienceStore, mangaProgress, lifecycle) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                        mangaProgress.flush()
                         experienceStore.flushLibraryWrites()
                     }
                 }
                 lifecycle.addObserver(observer)
                 onDispose {
                     lifecycle.removeObserver(observer)
+                    mangaProgress.flush()
                     experienceStore.flushLibraryWrites()
                 }
             }
@@ -236,7 +243,6 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
         val unitCount = if (novel) novelPosition.pageCount else baseUnitCount
         val position = remember(work, verifiedKey, chapter.id) { mutableIntStateOf(0) }
         var continuousAnchor by remember(work, verifiedKey, chapter.id) { mutableStateOf<ReaderContinuousAnchor?>(null) }
-        var lastMangaRead by remember(verifiedKey, chapter.id) { mutableStateOf<ReaderMangaViewport?>(null) }
         var lastNovelRead by remember(verifiedKey, chapter.id) { mutableStateOf<Int?>(null) }
         LaunchedEffect(novelPosition) { if (novel) position.intValue = novelPosition.pageIndex }
         val toasts = LocalEviloToastState.current
@@ -462,7 +468,7 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 }
             }
         }
-        LaunchedEffect(viewportPositioned, imageReadiness, readingVisible, viewportReady) {
+        LaunchedEffect(viewportPositioned, imageReadiness, readingVisible, viewportReady, mangaProgress) {
             if (imageReadiness == null || !readingVisible || !viewportReady) return@LaunchedEffect
             snapshotFlow {
                 if (!viewportPositioned.value) null else if (paged) {
@@ -481,17 +487,17 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                         val image = readerUnitPosition(state, item.index)?.takeIf { it.kind == ReaderUnitKind.IMAGE }?.index
                         if (image != null && imageReadiness[image]?.visibleContent == true &&
                             readerIntersectsViewport(item.offset, item.size, layout.viewportStartOffset, layout.viewportEndOffset))
-                            ReaderMangaViewport(image, (layout.viewportStartOffset - item.offset).coerceAtLeast(0)) else null
+                            ReaderMangaViewport(image, (layout.viewportStartOffset - item.offset).coerceAtLeast(0),
+                                list.isScrollInProgress) else null
                     }
                 }
-            }.filterNotNull().collect { next ->
-                val workToSave = latestReadingWork ?: return@collect
-                if (next != lastMangaRead) {
-                    experienceStore.recordReading(workToSave, chapter.id, Clock.System.now().toEpochMilliseconds(),
-                        imageIndex = next.imageIndex, offset = next.offset)
-                    lastMangaRead = next
-                }
+            }.collect { next ->
+                if (next == null) mangaProgress.flush()
+                else if (latestReadingWork != null) mangaProgress.observe(next, Clock.System.now().toEpochMilliseconds())
             }
+        }
+        DisposableEffect(mangaProgress, readingVisible, viewportPositioned) {
+            onDispose { mangaProgress.flush() }
         }
         val previousPageLabel = stringResource(Res.string.reader_previous_page)
         val nextPageLabel = stringResource(Res.string.reader_next_page)
