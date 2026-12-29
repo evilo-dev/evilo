@@ -104,6 +104,34 @@ class ImageTransfersTest {
         } finally { transfers.close() }
     }
 
+    @Test fun visibleCoverKeepsSharedDownloadWhenPreloadWindowCloses() = runTest {
+        val transfers = ImageTransfers()
+        val url = "https://example.invalid/cover"
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        try {
+            val preload = async {
+                transfers.obtain("cover", url, background = true) {
+                    started.complete(Unit)
+                    finish.await()
+                    pngHeader()
+                }
+            }
+            started.await()
+            // Join before the scrolling grid cancels its speculative request.
+            val visible = async(start = CoroutineStart.UNDISPATCHED) {
+                transfers.obtain("cover", url, background = false) { error("Duplicate cover download") }
+            }
+            preload.cancelAndJoin()
+            transfers.obtain("other", "https://example.invalid/other", background = false) { pngHeader() }
+            finish.complete(Unit)
+            assertEquals(24L, visible.await().metadata.byteSize)
+        } finally {
+            finish.complete(Unit)
+            transfers.close()
+        }
+    }
+
     @Test fun thumbnailAndPageJoinRawTransferUntilDecodeLeaseReleases() = runTest {
         val transfers = ImageTransfers()
         val started = CompletableDeferred<Unit>()
