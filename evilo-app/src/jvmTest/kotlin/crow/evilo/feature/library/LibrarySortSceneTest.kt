@@ -2,20 +2,28 @@
 
 package crow.evilo.feature.library
 
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaKind
 import crow.evilo.storage.MemoryMediaLibraryStore
@@ -36,6 +44,27 @@ import kotlinx.coroutines.test.runTest
 import org.jetbrains.skia.EncodedImageFormat
 
 class LibrarySortSceneTest {
+    @Test
+    fun rowOrderExcludesFullyClippedItemsButKeepsPartiallyVisibleOnes() = runTest {
+        val scene = ImageComposeScene(100, 100, coroutineContext = backgroundScope.coroutineContext) {
+            Box(Modifier.fillMaxSize().clipToBounds()) {
+                for ((title, top) in listOf("Zeta 04" to 100, "Beta" to 90, "Alpha" to 10)) {
+                    Box(Modifier.offset(y = top.dp).size(20.dp).semantics {
+                        text = AnnotatedString(title)
+                        onClick { true }
+                    })
+                }
+            }
+        }
+        try {
+            settle(scene)
+            assertTrue(nodes(scene).any { "Zeta 04" in it.texts() && it.boundsInRoot.isEmpty })
+            assertEquals(listOf("Alpha", "Beta"), visibleRows(scene).map { it.texts().single() })
+        } finally {
+            scene.close()
+        }
+    }
+
     @Test
     fun sortingFindsOlderWorksBeforePagingAndKeepsSearchCategoriesAndActions() = runTest {
         var time = 1000L
@@ -72,15 +101,15 @@ class LibrarySortSceneTest {
             }
             try {
                 settle(scene)
-                assertFalse(rows(scene).any { "Alpha" in it.texts() }, "The default recent prefix must not include the oldest work.")
+                assertFalse(nodes(scene).any { "Alpha" in it.texts() }, "The default recent prefix must not include the oldest work.")
                 assertTrue(nodes(scene).any { it.texts() == listOf("30+") }, "The initial window has more rows.")
                 capture(scene, "library-sort-initial-$section-$width-$scale")
                 choose(scene, width, description,"Title")
                 assertEquals("Alpha", firstTitle(scene))
-                assertTrue("Beta" in rows(scene)[1].texts(), "A date header must not reorder the second title.")
+                assertTrue("Beta" in visibleRows(scene)[1].texts(), "A date header must not reorder the second title.")
                 assertTrue(nodes(scene).any { it.texts() == listOf("30+") }, "Reordering must not change the badge.")
                 capture(scene, "library-sort-title-$section-$width-$scale")
-                assertTrue(rows(scene).first { "Alpha" in it.texts() }.config[SemanticsActions.OnClick].action!!.invoke())
+                assertTrue(visibleRows(scene).first { "Alpha" in it.texts() }.config[SemanticsActions.OnClick].action!!.invoke())
                 settle(scene)
                 assertEquals(listOf(works[0].key), opened)
                 choose(scene, width, description,"Oldest first")
@@ -129,9 +158,13 @@ class LibrarySortSceneTest {
     private fun sort(scene: ImageComposeScene, description: String) = nodes(scene).singleOrNull { it.config.getOrNull(SemanticsActions.OnClick) != null &&
         it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(description) == true }
         ?: error("Missing $description: ${nodes(scene).filter { it.config.getOrNull(SemanticsActions.OnClick) != null }.map { it.texts() to it.config.getOrNull(SemanticsProperties.ContentDescription) }}")
-    private fun rows(scene: ImageComposeScene) = nodes(scene).filter { it.config.getOrNull(SemanticsActions.OnClick) != null && it.texts().any { text ->
-        text == "Alpha" || text == "Beta" || text.startsWith("Zeta ") } }.sortedBy { it.boundsInRoot.top }
-    private fun firstTitle(scene: ImageComposeScene) = rows(scene).first().texts().first { it == "Alpha" || it == "Beta" || it.startsWith("Zeta ") }
+    private fun visibleRows(scene: ImageComposeScene) = nodes(scene).filter { node ->
+        // Fully clipped rows can remain in the semantics tree with a top coordinate of zero.
+        node.config.getOrNull(SemanticsActions.OnClick) != null && !node.boundsInRoot.isEmpty &&
+            node.texts().any { it == "Alpha" || it == "Beta" || it.startsWith("Zeta ") }
+    }.sortedBy { it.boundsInRoot.top }
+
+    private fun firstTitle(scene: ImageComposeScene) = visibleRows(scene).first().texts().first { it == "Alpha" || it == "Beta" || it.startsWith("Zeta ") }
     private fun SemanticsNode.texts() = config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
     private fun nodes(scene: ImageComposeScene): List<SemanticsNode> = buildList {
         fun visit(n: SemanticsNode) { add(n); n.children.forEach(::visit) }
