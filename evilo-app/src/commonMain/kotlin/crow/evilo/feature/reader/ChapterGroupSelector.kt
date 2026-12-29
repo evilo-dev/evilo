@@ -4,18 +4,19 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,18 +25,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.reader_chapter_group_ungrouped
+import crow.evilo.ui.EviloSelectionMark
+import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import org.jetbrains.compose.resources.stringResource
 
-/** Long plugin-provided group names truncate instead of creating an oversized pill. */
+/** Long plugin-provided group names truncate instead of creating an oversized chip. */
 private val ChapterGroupMaxWidth = 280.dp
 
 /**
@@ -75,7 +79,7 @@ internal fun ChapterGroupSelector(
         items(groups, key = { "${it.id.namespace.length}:${it.id.namespace}${it.id.value}" }) { group ->
             val selected = group.id == effectiveGroup
             val containerColor by animateColorAsState(
-                if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+                if (selected) colors.primaryContainer else colors.surfaceContainerLow,
                 EviloMotion.componentSpec(),
                 label = "chapter-group-bg",
             )
@@ -89,24 +93,33 @@ internal fun ChapterGroupSelector(
                 EviloMotion.componentSpec(),
                 label = "chapter-group-fg",
             )
-            Box(Modifier
-                .animateItem(
-                    fadeInSpec = EviloMotion.componentSpec(),
-                    placementSpec = EviloMotion.spatialSpec(),
-                    fadeOutSpec = EviloMotion.exitSpec(),
-                )
-                .widthIn(max = ChapterGroupMaxWidth)
-                .heightIn(min = 48.dp)
-                .clip(CircleShape)
-                .background(containerColor)
-                .border(EviloLayout.BorderWidth, borderColor, CircleShape)
-                .selectable(selected, enabled = enabled, role = Role.Tab) { onSelect(group.id) }
-                .padding(horizontal = EviloSpacing.Medium),
-                contentAlignment = Alignment.Center) {
-                Text("${group.name ?: stringResource(Res.string.reader_chapter_group_ungrouped)} · ${group.chapterCount}",
-                    style = MaterialTheme.typography.labelMedium, maxLines = 1,
+            Row(
+                modifier = Modifier
+                    .animateItem(
+                        fadeInSpec = EviloMotion.componentSpec(),
+                        placementSpec = EviloMotion.spatialSpec(),
+                        fadeOutSpec = EviloMotion.exitSpec(),
+                    )
+                    .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+                    .widthIn(max = ChapterGroupMaxWidth)
+                    .heightIn(min = EviloLayout.MinimumTouchTarget)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(containerColor)
+                    .border(EviloLayout.BorderWidth, borderColor, MaterialTheme.shapes.small)
+                    .selectable(selected, enabled = enabled, role = Role.Tab) { onSelect(group.id) }
+                    .padding(horizontal = EviloSpacing.Medium),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                EviloSelectionMark(selected, tint = labelColor)
+                Text(
+                    "${group.name ?: stringResource(Res.string.reader_chapter_group_ungrouped)} · ${group.chapterCount}",
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = labelColor)
+                    color = labelColor,
+                )
             }
         }
     }

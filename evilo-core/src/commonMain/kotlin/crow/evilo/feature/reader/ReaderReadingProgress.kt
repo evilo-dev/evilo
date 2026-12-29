@@ -76,9 +76,22 @@ data class ReaderWorkOverride(
     @ProtoNumber(3) val direction: ReaderDirection? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     @ProtoNumber(4) val fit: ReaderFit? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @ProtoNumber(5) val background: ReaderBackground? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @ProtoNumber(6) val textLineHeightPercent: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @ProtoNumber(7) val pageGapDp: Int? = null,
 ) {
     fun applyTo(global: ReaderSettings): ReaderSettings = global.copy(layout = layout ?: global.layout,
-        direction = direction ?: global.direction, fit = fit ?: global.fit).normalized()
+        direction = direction ?: global.direction, fit = fit ?: global.fit,
+        background = background ?: global.background,
+        textLineHeightPercent = textLineHeightPercent ?: global.textLineHeightPercent,
+        pageGapDp = pageGapDp ?: global.pageGapDp).normalized()
+
+    fun isValid(): Boolean = work.isValid() &&
+        (textLineHeightPercent == null || textLineHeightPercent in 120..200) &&
+        (pageGapDp == null || pageGapDp in 0..32)
 }
 
 interface ReaderWorkSettingsRepository {
@@ -90,9 +103,9 @@ interface ReaderWorkSettingsRepository {
 object ReaderWorkOverrideLimits {
     const val MAX_ENTRIES = 100
     fun normalized(values: List<ReaderWorkOverride>): List<ReaderWorkOverride> = values
-        .filter { it.work.isValid() }.distinctBy { it.work }.take(MAX_ENTRIES)
+        .filter { it.isValid() }.distinctBy { it.work }.take(MAX_ENTRIES)
     fun save(values: List<ReaderWorkOverride>, value: ReaderWorkOverride): List<ReaderWorkOverride> {
-        require(value.work.isValid()) { "Invalid reader work identifiers." }
+        require(value.isValid()) { "Invalid reader work identifiers or appearance settings." }
         return normalized(listOf(value) + values.filterNot { it.work == value.work })
     }
 }

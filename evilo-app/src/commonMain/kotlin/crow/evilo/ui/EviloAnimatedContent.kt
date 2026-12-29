@@ -3,19 +3,12 @@ package crow.evilo.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -89,6 +82,7 @@ private fun <T> EviloReplacementTransition(
     content: @Composable (T) -> Unit,
 ) {
     val active = LocalEviloPageActive.current
+    val styleChoice = LocalEviloMotionSettings.current.icon
     val distance = with(LocalDensity.current) { (if (scaleIcon) 6.dp else 4.dp).roundToPx() }
     AnimatedContent(
         targetState = targetState,
@@ -98,18 +92,8 @@ private fun <T> EviloReplacementTransition(
         transitionSpec = {
             val transform = if (!active) {
                 EnterTransition.None togetherWith ExitTransition.None
-            } else {
-                val enter = fadeIn(EviloMotion.replacementSpec()) +
-                    slideInVertically(EviloMotion.replacementSpec()) { distance }
-                val exit = fadeOut(EviloMotion.replacementSpec()) +
-                    slideOutVertically(EviloMotion.replacementSpec()) { -distance } +
-                    ExitTransition.KeepUntilTransitionsFinished
-                if (scaleIcon) {
-                    (enter + scaleIn(EviloMotion.replacementSpec(), initialScale = 0.82f)) togetherWith
-                        (exit + scaleOut(EviloMotion.replacementSpec(), targetScale = 0.82f))
-                } else enter togetherWith exit
-            }
-            transform.using(if (active) SizeTransform { _, _ -> EviloMotion.replacementSpec() } else null)
+            } else eviloIconTransform(styleChoice, distance)
+            transform.using(null)
         },
     ) { content(it) }
 }

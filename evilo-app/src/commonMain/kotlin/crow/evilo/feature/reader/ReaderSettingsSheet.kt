@@ -28,7 +28,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -37,7 +36,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,13 +44,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import crow.evilo.ui.EviloAnimatedText
+import crow.evilo.ui.EviloValueSlider
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaKind
 import crow.evilo.ui.EviloIcons
@@ -67,7 +64,6 @@ import crow.evilo.ui.LocalEviloToastState
 import crow.evilo.ui.eviloSheetProperties
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -243,13 +239,13 @@ internal fun ReaderSettingsSheet(
                     displayGroup()
                     readingGroup()
                     if (work != null && onWorkSettings != null && onClearWorkSettings != null) {
-                        ReaderWorkSettingsGroup(state, work, showImageControls, enabled, onWorkSettings, onClearWorkSettings)
+                        ReaderWorkSettingsGroup(state, work, showImageControls, hasText || isNovel, enabled, onWorkSettings, onClearWorkSettings)
                     }
                     imagesGroup()
                 } else {
                     readingGroup()
                     if (work != null && onWorkSettings != null && onClearWorkSettings != null) {
-                        ReaderWorkSettingsGroup(state, work, showImageControls, enabled, onWorkSettings, onClearWorkSettings)
+                        ReaderWorkSettingsGroup(state, work, showImageControls, hasText || isNovel, enabled, onWorkSettings, onClearWorkSettings)
                     }
                     imagesGroup()
                     displayGroup()
@@ -304,9 +300,9 @@ internal fun ReaderSettingsSheet(
     }
 }
 
-/** Work overrides persist only mode, direction and fit; all other rows above remain global. */
+/** Work-local controls are explicit; missing historical fields continue to inherit global values. */
 @Composable
-private fun ReaderWorkSettingsGroup(state: ReaderSettingsState, work: ReaderWorkKey, hasImages: Boolean, enabled: Boolean,
+internal fun ReaderWorkSettingsGroup(state: ReaderSettingsState, work: ReaderWorkKey, hasImages: Boolean, hasText: Boolean, enabled: Boolean,
     onWorkSettings: (ReaderSettings) -> Unit, onClearWorkSettings: () -> Unit) {
     val applied = state.forWork(work)
     val hasOverride = state.workOverrides.any { it.work == work }
@@ -329,6 +325,17 @@ private fun ReaderWorkSettingsGroup(state: ReaderSettingsState, work: ReaderWork
                 if (hasImages) ReaderSegmentedChoices(Res.string.reader_fit, applied.fit, enabled,
                     listOf(ReaderFit.PAGE to Res.string.reader_fit_page, ReaderFit.WIDTH to Res.string.reader_fit_width)) {
                     onWorkSettings(applied.copy(fit = it))
+                }
+                ReaderSegmentedChoices(Res.string.reader_work_background, applied.background, enabled && hasOverride,
+                    listOf(ReaderBackground.THEME to Res.string.reader_theme, ReaderBackground.LIGHT to Res.string.reader_light,
+                        ReaderBackground.DARK to Res.string.reader_dark)) { onWorkSettings(applied.copy(background = it)) }
+                if (hasText) ReaderSettingSlider(Res.string.reader_work_line_height, applied.textLineHeightPercent, 120f..200f,
+                    Res.string.reader_experience_value_percent, enabled && hasOverride) {
+                    onWorkSettings(applied.copy(textLineHeightPercent = it))
+                }
+                if (hasImages) ReaderSettingSlider(Res.string.reader_work_page_gap, applied.pageGapDp, 0f..32f,
+                    Res.string.reader_experience_value_dp, enabled && hasOverride) {
+                    onWorkSettings(applied.copy(pageGapDp = it))
                 }
                 TextButton(
                     onClick = onClearWorkSettings,
@@ -450,31 +457,6 @@ private fun ReaderSettingSlider(
     enabled: Boolean,
     onCommit: (Int) -> Unit,
 ) {
-    // Persistence remains authoritative, including after a failed write disables the controls.
-    var pending by remember(value, enabled) { mutableFloatStateOf(value.toFloat()) }
-    val valueText = stringResource(valueFormat, pending.roundToInt())
-    val titleText = stringResource(title)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-        Text(titleText, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            EviloAnimatedText(valueText, Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurface, identity = title)
-        }
-    }
-    Slider(
-        value = pending.coerceIn(range.start, range.endInclusive),
-        onValueChange = { pending = it },
-        onValueChangeFinished = {
-            val next = pending.roundToInt().coerceIn(range.start.toInt(), range.endInclusive.toInt())
-            if (enabled && next != value) onCommit(next)
-        },
-        valueRange = range,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget).semantics {
-            contentDescription = titleText
-            stateDescription = valueText
-        },
-    )
+    EviloValueSlider(stringResource(title), value, range, enabled,
+        format = { stringResource(valueFormat, it) }, onCommit = onCommit)
 }

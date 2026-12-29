@@ -78,6 +78,18 @@ class EviloThemeRevealTest {
     }
 
     @Test
+    fun wipeFeatherStartsAndEndsOutsideTheViewportInBothDirections() {
+        for (direction in ThemeRevealDirection.entries) {
+            val start = themeWipeBoundary(0f, direction)
+            val end = themeWipeBoundary(1f, direction)
+            assertEquals(if (direction == ThemeRevealDirection.EXPAND) -0.06f else 1.06f, start, 0.0001f)
+            assertEquals(if (direction == ThemeRevealDirection.EXPAND) 1.06f else -0.06f, end, 0.0001f)
+            val values = (0..100).map { themeWipeBoundary(it / 100f, direction) }
+            assertTrue(values.zipWithNext().all { (a, b) -> if (direction == ThemeRevealDirection.EXPAND) b >= a else b <= a })
+        }
+    }
+
+    @Test
     fun animatedRadiusExpandsAndContractsBetweenZeroAndCoverRadius() {
         val size = Size(1080f, 2400f)
         val origin = Offset(900f, 320f)

@@ -241,8 +241,10 @@ object FontCatalog {
         first.fileName == second.fileName && first.size == second.size && first.sha256 == second.sha256 &&
         first.weight == second.weight
 
+    fun isValidFontId(id: String): Boolean = ID.matches(id)
+
     /** Validate a host-owned file identity, including revisions removed from the live catalog. */
-    fun validStoredFont(font: EviloFont): Boolean = ID.matches(font.id) && !font.isSystem &&
+    fun validStoredFont(font: EviloFont): Boolean = isValidFontId(font.id) && !font.isSystem &&
         font.primaryFile?.let { file -> FILE_NAME.matches(file.fileName) && !file.fileName.contains("..") &&
             file.size in 4..MAX_FONT_BYTES.toLong() && SHA256.matches(file.sha256) && file.weight in 100..900 } == true
 

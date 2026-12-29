@@ -366,11 +366,14 @@ internal fun MediaDetailMetadataCapsules(metadata: List<MediaDetailMetadata>, ch
 
 @Composable
 private fun MediaDetailMetadataCapsule(text: String, identity: Any, entering: Boolean) {
-    val colors = crow.evilo.ui.historyCapsuleColors("work-metadata", LocalEviloDarkTheme.current)
     val alpha = remember { androidx.compose.animation.core.Animatable(if (entering) 0f else 1f) }
     LaunchedEffect(Unit) { alpha.animateTo(1f, crow.evilo.ui.EviloMotion.componentSpec()) }
-    Surface(Modifier.graphicsLayer { this.alpha = alpha.value }, shape = androidx.compose.foundation.shape.CircleShape,
-        color = colors.container, contentColor = colors.content) {
+    Surface(
+        Modifier.graphicsLayer { this.alpha = alpha.value },
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
         crow.evilo.ui.EviloEllipsisText(text = text,
             modifier = Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
             style = MaterialTheme.typography.labelSmall, maxLines = 1, identity = identity,

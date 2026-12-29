@@ -1,5 +1,7 @@
 package crow.evilo.ui
 
+import androidx.compose.animation.animateColorAsState
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -56,6 +58,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -67,6 +70,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -75,7 +79,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -83,7 +86,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -188,9 +190,21 @@ internal fun EviloSearchField(
         }
     }
     val textStyle = MaterialTheme.typography.bodyMedium
-    // A neutral surface and a restrained outline distinguish the field without a saturated fill.
-    val container = lerp(colors.surface, colors.surfaceContainerLow, 0.45f)
-    val outline = lerp(colors.outlineVariant, colors.onSurfaceVariant, if (focused) 0.4f else 0.2f)
+    val fieldShape = MaterialTheme.shapes.small
+    val controlSurface = if (LocalEviloDarkTheme.current) colors.surfaceContainerLow else colors.surface
+    // A flat control surface and restrained outline match the shared input primitives.
+    val container = when {
+        transparentContainer -> Color.Transparent
+        inputEnabled -> controlSurface
+        else -> colors.surfaceContainerLow
+    }
+    val outline = when {
+        !inputEnabled -> colors.outlineVariant.copy(alpha = 0.55f)
+        focused -> colors.primary
+        else -> colors.outlineVariant
+    }
+    val animatedOutline by animateColorAsState(outline, EviloMotion.componentSpec(), label = "search-outline")
+    val animatedContainer by animateColorAsState(container, EviloMotion.componentSpec(), label = "search-container")
     SideEffect {
         existingTransfer.fieldStyle = textStyle
         existingTransfer.fieldColor = colors.onSurface
@@ -200,24 +214,11 @@ internal fun EviloSearchField(
     LaunchedEffect(focused, inputEnabled) { if (focused && inputEnabled) editor.enterFocus() }
     LaunchedEffect(inputEnabled) { if (!inputEnabled) existingTransfer.cancel() }
     DisposableEffect(existingTransfer, editor) { onDispose { existingTransfer.cancel() } }
-    val fieldColors = TextFieldDefaults.colors(
-        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-        disabledContainerColor = Color.Transparent,
-        focusedTextColor = colors.onSurface, unfocusedTextColor = colors.onSurface,
-        focusedPlaceholderColor = colors.onSurfaceVariant, unfocusedPlaceholderColor = colors.onSurfaceVariant,
-        focusedLeadingIconColor = colors.onSurfaceVariant, unfocusedLeadingIconColor = colors.onSurfaceVariant,
-        focusedTrailingIconColor = colors.onSurfaceVariant, unfocusedTrailingIconColor = colors.onSurfaceVariant,
-        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-        disabledIndicatorColor = Color.Transparent)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-        Surface(Modifier.fillMaxWidth(), shape = CircleShape,
-            color = when {
-                transparentContainer -> Color.Transparent
-                inputEnabled -> container
-                else -> colors.surfaceContainerLow
-            },
-            border = BorderStroke(EviloLayout.BorderWidth, outline),
-            shadowElevation = if (transparentContainer) EviloElevation.Flat else EviloElevation.AppBar) {
+        Surface(Modifier.fillMaxWidth(), shape = fieldShape,
+            color = animatedContainer,
+            border = BorderStroke(EviloLayout.BorderWidth, animatedOutline),
+            shadowElevation = EviloElevation.Flat) {
             CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(
                 handleColor = colors.primary, backgroundColor = colors.primary.copy(alpha = 0.2f))) {
                 BasicTextField(
@@ -228,7 +229,7 @@ internal fun EviloSearchField(
                             if (editor.edit(next)) onValueChange(next.text)
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = TextFieldDefaults.MinHeight)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget)
                         .then(textFieldModifier)
                         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                         .onFocusChanged { state ->
@@ -251,38 +252,50 @@ internal fun EviloSearchField(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { submit() }, onDone = { submit() }),
                     decorationBox = { innerTextField ->
-                        TextFieldDefaults.DecorationBox(
-                            value = editor.value.text, innerTextField = {
-                                // Capture the editable text slot, not the pill including its icons/padding.
-                                Box(Modifier.onGloballyPositioned { existingTransfer.positionField(it) }
-                                    .drawWithContent { if (existingTransfer.flight == null) drawContent() }) { innerTextField() }
-                            },
-                            enabled = inputEnabled, singleLine = true, visualTransformation = VisualTransformation.None,
-                            interactionSource = interactions, shape = CircleShape, colors = fieldColors,
-                            placeholder = { EviloAnimatedText(hint, Modifier.drawWithContent {
-                                if (existingTransfer.flight == null) drawContent()
-                            }, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            leadingIcon = {
-                                if (searchIconActionable) {
-                                    IconButton(onClick = submit, enabled = inputEnabled,
-                                        modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
-                                        Icon(EviloIcons.Search,
-                                            searchContentDescription ?: stringResource(Res.string.plan_visual_search_submit))
-                                    }
-                                } else Icon(EviloIcons.Search, null)
-                            },
-                            trailingIcon = {
-                                AnimatedVisibility(value.isNotEmpty() || onClose != null,
-                                    enter = fadeIn(EviloMotion.componentSpec()) + scaleIn(EviloMotion.componentSpec(), initialScale = 0.92f),
-                                    exit = fadeOut(EviloMotion.exitSpec()) + scaleOut(EviloMotion.exitSpec(), targetScale = 0.92f)) {
-                                    IconButton(onClick = close,
-                                        enabled = inputEnabled && (value.isNotEmpty() || onClose != null),
-                                        modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
-                                        Icon(EviloIcons.Close, closeContentDescription ?: stringResource(
-                                            if (onClose != null) Res.string.plan_visual_search_close else Res.string.home_clear_search))
-                                    }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (searchIconActionable) {
+                                IconButton(onClick = submit, enabled = inputEnabled,
+                                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
+                                    Icon(EviloIcons.Search,
+                                        searchContentDescription ?: stringResource(Res.string.plan_visual_search_submit),
+                                        tint = colors.onSurfaceVariant)
                                 }
-                            })
+                            } else {
+                                Box(Modifier.size(EviloLayout.MinimumTouchTarget),
+                                    contentAlignment = Alignment.Center) {
+                                    Icon(EviloIcons.Search, null, tint = colors.onSurfaceVariant)
+                                }
+                            }
+                            Box(
+                                Modifier.weight(1f)
+                                    .onGloballyPositioned { existingTransfer.positionField(it) }
+                                    .drawWithContent { if (existingTransfer.flight == null) drawContent() },
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (editor.value.text.isEmpty()) {
+                                    EviloAnimatedText(hint, Modifier.drawWithContent {
+                                        if (existingTransfer.flight == null) drawContent()
+                                    }, style = textStyle.copy(color = colors.onSurfaceVariant), maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis)
+                                }
+                                innerTextField()
+                            }
+                            AnimatedVisibility(editor.value.text.isNotEmpty() || onClose != null,
+                                enter = fadeIn(EviloMotion.componentSpec()) + scaleIn(EviloMotion.componentSpec(), initialScale = 0.92f),
+                                exit = fadeOut(EviloMotion.exitSpec()) + scaleOut(EviloMotion.exitSpec(), targetScale = 0.92f)) {
+                                IconButton(onClick = close,
+                                    enabled = inputEnabled && (editor.value.text.isNotEmpty() || onClose != null),
+                                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
+                                    Icon(EviloIcons.Close, closeContentDescription ?: stringResource(
+                                        if (onClose != null) Res.string.plan_visual_search_close else Res.string.home_clear_search),
+                                        tint = colors.onSurfaceVariant)
+                                }
+                            }
+                        }
                     })
             }
         }
@@ -506,7 +519,7 @@ internal fun EviloSectionHeading(title: String, description: String? = null, mod
     }
 }
 
-/** Compact pill count, matching the Wasmline section-head scale. */
+/** Compact neutral count using the shared section-head typography and geometry. */
 @Composable
 internal fun EviloCountBadge(text: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -526,18 +539,21 @@ internal fun EviloSectionHeader(
     subtitle: String? = null,
     count: String? = null,
     trailing: (@Composable () -> Unit)? = null,
+    titleMaxLines: Int = Int.MAX_VALUE,
+    subtitleMaxLines: Int = Int.MAX_VALUE,
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                 EviloAnimatedText(title, Modifier.weight(1f, fill = false).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium)
+                    style = MaterialTheme.typography.titleMedium, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis)
                 if (count != null) EviloCountBadge(count)
             }
             subtitle?.let {
                 EviloAnimatedText(it, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = subtitleMaxLines, overflow = TextOverflow.Ellipsis)
             }
         }
         trailing?.invoke()
@@ -550,19 +566,26 @@ internal fun EviloEmptyState(
     title: String,
     description: String,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     action: @Composable () -> Unit = {},
 ) {
-    Box(modifier.fillMaxWidth().padding(EviloSpacing.ExtraLarge), contentAlignment = Alignment.Center) {
+    val outerPadding = if (compact) EviloSpacing.Medium else EviloSpacing.ExtraLarge
+    val contentGap = if (compact) EviloSpacing.Medium else EviloSpacing.Large
+    val iconShape = if (compact) MaterialTheme.shapes.medium else MaterialTheme.shapes.extraLarge
+    val iconPadding = if (compact) EviloSpacing.Small else EviloSpacing.Large
+    val titleStyle = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge
+    val descriptionStyle = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
+    Box(modifier.fillMaxWidth().padding(outerPadding), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = EviloLayout.PageStateMaxWidth).fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer) {
-                Icon(icon, null, Modifier.padding(EviloSpacing.Large).size(EviloLayout.IconSize),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(contentGap)) {
+            Surface(shape = iconShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                Icon(icon, null, Modifier.padding(iconPadding).size(EviloLayout.IconSize),
                     tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                EviloAnimatedText(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-                EviloAnimatedText(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center)
+                EviloAnimatedText(title, style = titleStyle, textAlign = TextAlign.Center)
+                EviloAnimatedText(description, style = descriptionStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             }
             action()
         }
@@ -615,11 +638,11 @@ internal fun EviloSettingSwitch(title: String, checked: Boolean, enabled: Boolea
 
 @Composable
 internal fun EviloSettingsGroup(title: String, modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surface, icon: ImageVector? = null,
+    color: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), icon: ImageVector? = null,
     content: @Composable ColumnScope.() -> Unit) {
     Surface(modifier, shape = MaterialTheme.shapes.large, color = color,
-        border = BorderStroke(EviloLayout.BorderWidth, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.fillMaxWidth()) {
+        border = BorderStroke(EviloLayout.BorderWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))) {
+        Column(Modifier.fillMaxWidth().eviloGlassHighlight(MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.1f))) {
             Row(Modifier.fillMaxWidth().padding(start = EviloSpacing.Large, end = EviloSpacing.Large, top = EviloSpacing.Large),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                 if (icon != null) Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize), tint = MaterialTheme.colorScheme.primary)

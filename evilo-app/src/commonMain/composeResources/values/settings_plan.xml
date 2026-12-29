@@ -29,7 +29,7 @@
     <string name="settings_plan_reader_platform">Device controls</string>
     <string name="settings_plan_reader_custom_brightness">Override brightness while reading</string>
     <string name="settings_plan_reader_work">This work</string>
-    <string name="settings_plan_reader_work_scope">Only reading mode, direction and image fit are saved for this work. Other settings above remain global.</string>
+    <string name="settings_plan_reader_work_scope">Save reading mode, direction, image fit, background, line height and image page spacing for this work. Other settings remain global. Turn this off to follow all global settings.</string>
     <string name="settings_plan_reader_reset_defaults">Reset defaults</string>
     <string name="settings_plan_reader_reset_done">Reader settings restored to defaults.</string>
 </resources>

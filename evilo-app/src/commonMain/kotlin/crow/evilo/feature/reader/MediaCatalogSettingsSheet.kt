@@ -7,6 +7,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -41,6 +45,7 @@ import crow.evilo.ui.EviloSettingsGroup
 import crow.evilo.ui.EviloSheetAppearance
 import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloSpacing
+import crow.evilo.ui.EviloValueSlider
 import crow.evilo.ui.LocalEviloDarkTheme
 import crow.evilo.ui.eviloSheetProperties
 import org.jetbrains.compose.resources.stringResource
@@ -150,6 +155,20 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                                         onSelect = { update(settings.copy(cardTitleLayout = it)) },
                                     )
                                 }
+                            }
+                            HorizontalDivider(Modifier.padding(horizontal = EviloSpacing.Large), color = MaterialTheme.colorScheme.outlineVariant)
+                            CatalogSettingsChoices {
+                                EviloValueSlider(
+                                    title = stringResource(Res.string.catalog_display_cover_radius),
+                                    value = settings.coverRadiusDp,
+                                    range = 0f..CatalogDisplaySettings.MaxCoverRadiusDp.toFloat(),
+                                    enabled = enabled,
+                                    format = { stringResource(Res.string.reader_experience_value_dp, it) },
+                                    preview = { radius ->
+                                        Box(Modifier.size(40.dp, 48.dp).background(MaterialTheme.colorScheme.primary,
+                                            RoundedCornerShape((radius / 2f).dp)))
+                                    },
+                                ) { update(settings.copy(coverRadiusDp = it)) }
                             }
                         }
                         EviloSettingsGroup(stringResource(Res.string.catalog_display_preload), color = EviloSheetAppearance.groupColor) {

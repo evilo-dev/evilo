@@ -13,6 +13,7 @@ import crow.evilo.feature.downloads.OfflineChapterPage
 import crow.evilo.feature.downloads.OfflineDownloadStore
 import crow.evilo.feature.downloads.OfflineDownloadedChapter
 import crow.evilo.feature.downloads.OfflineDownloadedWork
+import crow.evilo.feature.downloads.OfflinePausedDownload
 import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.model.MediaChapter
 import crow.evilo.model.MediaItem
@@ -125,6 +126,28 @@ data class OfflineChapterPageEntity(
     }
 }
 
+@Entity(tableName = "offline_paused_downloads", primaryKeys = ["workKey", "chapterId"])
+data class OfflinePausedDownloadEntity(
+    val workKey: String,
+    val chapterId: String,
+    val pluginName: String,
+    val itemJson: String,
+    val chapterJson: String,
+    val chapterIndex: Int,
+    val completedPages: Int,
+    val totalPages: Int,
+) {
+    fun toModel(): OfflinePausedDownload = OfflinePausedDownload(
+        workKey = libraryWorkKey(workKey),
+        pluginName = pluginName,
+        item = PluginJson.decodeFromString<MediaItem>(itemJson),
+        chapter = PluginJson.decodeFromString<MediaChapter>(chapterJson),
+        chapterIndex = chapterIndex,
+        completedPages = completedPages,
+        totalPages = totalPages,
+    )
+}
+
 data class OfflineWorkSummaryRow(
     @Embedded val work: OfflineWorkEntity,
     val chapterCount: Int,
@@ -188,6 +211,21 @@ abstract class RoomOfflineDownloadStore : OfflineDownloadStore {
 
     @Query("SELECT coverBytes FROM offline_works WHERE workKey = :workKey")
     protected abstract suspend fun existingCoverBytes(workKey: String): ByteArray?
+
+    @Query("SELECT * FROM offline_paused_downloads ORDER BY workKey ASC, chapterIndex ASC, chapterId ASC")
+    protected abstract suspend fun pausedDownloadRows(): List<OfflinePausedDownloadEntity>
+
+    @Upsert
+    protected abstract suspend fun upsertPausedDownload(entity: OfflinePausedDownloadEntity)
+
+    @Query("DELETE FROM offline_paused_downloads WHERE workKey = :workKey AND chapterId = :chapterId")
+    protected abstract suspend fun deletePausedDownloadRow(workKey: String, chapterId: String)
+
+    @Query("DELETE FROM offline_paused_downloads WHERE workKey = :workKey")
+    protected abstract suspend fun deletePausedDownloadsForWork(workKey: String)
+
+    @Query("DELETE FROM offline_paused_downloads")
+    protected abstract suspend fun deleteAllPausedDownloads()
 
     @Upsert
     protected abstract suspend fun upsertWork(work: OfflineWorkEntity)
@@ -286,6 +324,7 @@ abstract class RoomOfflineDownloadStore : OfflineDownloadStore {
                 updatedAtEpochMillis = now,
             ),
         )
+        deletePausedDownloadRow(key, chapter.id)
         deletePagesForChapter(key, chapter.id)
         upsertChapter(
             OfflineChapterEntity(
@@ -312,6 +351,7 @@ abstract class RoomOfflineDownloadStore : OfflineDownloadStore {
         val key = workKey.storageKey()
         deletePagesForChapter(key, chapterId)
         deleteChapterRow(key, chapterId)
+        deletePausedDownloadRow(key, chapterId)
         if (remainingChapterCount(key) == 0) {
             deleteWorkRow(key)
         }
@@ -322,6 +362,7 @@ abstract class RoomOfflineDownloadStore : OfflineDownloadStore {
         val key = workKey.storageKey()
         deletePagesForWork(key)
         deleteChaptersForWork(key)
+        deletePausedDownloadsForWork(key)
         deleteWorkRow(key)
     }
 
@@ -330,5 +371,34 @@ abstract class RoomOfflineDownloadStore : OfflineDownloadStore {
         deleteAllPages()
         deleteAllChapters()
         deleteAllWorks()
+        deleteAllPausedDownloads()
+    }
+
+    override suspend fun pausedDownloads(): List<OfflinePausedDownload> =
+        pausedDownloadRows().map { it.toModel() }
+
+    override suspend fun savePausedDownload(download: OfflinePausedDownload) {
+        require(download.workKey.mediaId.kind == MediaKind.MANGA || download.workKey.mediaId.kind == MediaKind.NOVEL) {
+            "Offline downloads only support manga and novel works."
+        }
+        require(download.chapterIndex >= 0 && download.completedPages >= 0 && download.totalPages >= 0) {
+            "Invalid paused download progress."
+        }
+        upsertPausedDownload(
+            OfflinePausedDownloadEntity(
+                workKey = download.workKey.storageKey(),
+                chapterId = download.chapter.id,
+                pluginName = download.pluginName.ifBlank { download.workKey.mediaId.pluginId },
+                itemJson = PluginJson.encodeToString(download.item),
+                chapterJson = PluginJson.encodeToString(download.chapter),
+                chapterIndex = download.chapterIndex,
+                completedPages = download.completedPages,
+                totalPages = download.totalPages,
+            ),
+        )
+    }
+
+    override suspend fun deletePausedDownload(workKey: MediaLibraryWorkKey, chapterId: String) {
+        deletePausedDownloadRow(workKey.storageKey(), chapterId)
     }
 }

@@ -17,6 +17,7 @@ internal object EviloIcons {
     val Refresh = glyph("Refresh", "M18.5,15.75a7.5,7.5 0,1 1,0 -7.5 M18.5,4.5v3.75h-3.75")
     val Updates = glyph("Updates", "M12,3v1 M18,10a6,6 0,0 0,-12 0c0,3.2 -0.9,4.7 -1.7,5.7Q3.7,16.5 4.7,17H19.3Q20.3,16.5 19.7,15.7C18.9,14.7 18,13.2 18,10z M9.7,19.8a2.7,2.7 0,0 0,4.6 0")
     val Down = glyph("Down", "M7,9.5L11.3,13.8Q12,14.5 12.7,13.8L17,9.5")
+    val Up = glyph("Up", "M7,14.5L11.3,10.2Q12,9.5 12.7,10.2L17,14.5")
     val ChevronRight = glyph("ChevronRight", "M8.5,6L13.8,11.3Q14.5,12 13.8,12.7L8.5,18", autoMirror = true)
     val ChevronLeft = glyph("ChevronLeft", "M15.5,6L10.2,11.3Q9.5,12 10.2,12.7L15.5,18", autoMirror = true)
     private const val LeftArrowPath = "M10,5.5L4.2,11.3Q3.5,12 4.2,12.7L10,18.5 M4,12H20"
@@ -30,12 +31,15 @@ internal object EviloIcons {
     val ArrowBack = Back
     val ArrowForward = Forward
     val Check = glyph("Check", "M5,12L8.3,15.3Q9,16 9.7,15.3L19,6")
+    val Circle = glyph("Circle", "M12,3.5a8.5,8.5 0,1 0,0 17a8.5,8.5 0,1 0,0 -17z")
+    val CheckCircle = glyph("CheckCircle", "M12,3.5a8.5,8.5 0,1 0,0 17a8.5,8.5 0,1 0,0 -17z M8.5,12.2L11,14.7Q11.7,15.4 12.4,14.7L15.5,9.4")
     val Close = glyph("Close", "M6,6l12,12 M18,6L6,18")
     private const val SearchPath = "M10.5,3.5a7,7 0,1 0,0 14a7,7 0,1 0,0 -14z M16,16l5,5"
     val Search = glyph("Search", SearchPath)
     val Link = glyph("Link", "M10,13a5,5 0,0 0,7 0l3,-3a5,5 0,0 0,-7 -7l-1.7,1.7 M14,11a5,5 0,0 0,-7 0l-3,3a5,5 0,0 0,7 7l1.7,-1.7")
     val Copy = glyph("Copy", "M9,9h10a1,1 0 0 1,1,1v10a1,1 0 0 1,-1,1H9a1,1 0 0 1,-1,-1V10a1,1 0 0 1,1,-1z M5,15H4a1,1 0 0 1,-1,-1V4a1,1 0 0 1,1,-1h10a1,1 0 0 1,1,1v1")
     val Tune = glyph("Tune", "M4,6h8 M16,6h4 M4,12h2 M10,12h10 M4,18h10 M18,18h2 M14,4v4 M8,10v4 M16,16v4")
+    val PageJump = glyph("PageJump", "M9.5,5L7,19 M17,5L14.5,19 M5,9.5h15 M4,14.5h15")
     // Lucide-style rounded gear, adopted from the Wasmline UI settings glyph.
     val Settings = glyph("Settings", "M12.22,2h-.44a2,2 0,0 0,-2 2v.18a2,2 0,0 1,-1 1.73l-.43.25a2,2 0,0 1,-2 0l-.15-.08a2,2 0,0 0,-2.73.73l-.22.38a2,2 0,0 0,.73 2.73l.15.1a2,2 0,0 1,1 1.72v.51a2,2 0,0 1,-1 1.74l-.15.09a2,2 0,0 0,-.73 2.73l.22.38a2,2 0,0 0,2.73.73l.15-.08a2,2 0,0 1,2 0l.43.25a2,2 0,0 1,1 1.73V20a2,2 0,0 0,2 2h.44a2,2 0,0 0,2-2v-.18a2,2 0,0 1,1-1.73l.43-.25a2,2 0,0 1,2 0l.15.08a2,2 0,0 0,2.73-.73l.22-.39a2,2 0,0 0,-.73-2.73l-.15-.08a2,2 0,0 1,-1-1.74v-.5a2,2 0,0 1,1-1.74l.15-.09a2,2 0,0 0,.73-2.73l-.22-.38a2,2 0,0 0,-2.73-.73l-.15.08a2,2 0,0 1,-2 0l-.43-.25a2,2 0,0 1,-1-1.73V4a2,2 0,0 0,-2-2z M12,9a3,3 0,1 0,0 6a3,3 0,1 0,0 -6z", strokeWidth = 2.1f)
     val Shield = glyph("Shield", "M11.2,3.6q.8,-.4 1.6,0l6.4,2.4q.8,.3 .8,1.2V12c0,4.2 -5.8,7.7 -7.2,8.5q-.8,.5 -1.6,0C9.8,19.7 4,16.2 4,12V7.2q0,-.9 .8,-1.2z M8,12l2.3,2.3q.7,.7 1.4,-.1L16,9")

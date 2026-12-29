@@ -56,6 +56,7 @@ import crow.evilo.feature.browse.PluginHomeIntent
 import crow.evilo.feature.browse.mediaKindLabel
 import crow.evilo.feature.browse.selectableMediaKinds
 import crow.evilo.feature.reader.CatalogCardTitleLayout
+import crow.evilo.feature.reader.CatalogDisplaySettings
 import crow.evilo.feature.reader.CatalogDisplaySettingsStore
 import crow.evilo.feature.reader.CoverlessMediaCatalogRow
 import crow.evilo.feature.reader.MediaCatalogCard
@@ -88,10 +89,18 @@ internal fun GlobalSearchScreen(
     val imageLoader = koinInject<EviloImages>()
     val catalogDisplayStore = koinInject<CatalogDisplaySettingsStore>()
     val catalogDisplay by catalogDisplayStore.state.collectAsState()
-    val titleLayout = catalogDisplay.preferences.effective("").cardTitleLayout
     val historyStore = LocalEviloSearchHistory.current
     val state by store.state.collectAsState()
     var onlyWithResults by rememberSaveable { mutableStateOf(false) }
+    var selectedSourceKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val allSourcesLabel = stringResource(Res.string.browse_all_sources)
+    val sourceFilterLabel = stringResource(Res.string.global_search_source_filter)
+    val sourceChoices = remember(state.groups, allSourcesLabel) { aggregatedSourceChoices(state.groups, allSourcesLabel) }
+    val activeSourceKey = effectiveSourceKey(selectedSourceKey, state.groups)
+    val sourceKeys = remember(state.groups) { state.groups.map { it.installationKey } }
+    LaunchedEffect(selectedSourceKey, sourceKeys) {
+        if (selectedSourceKey != null && selectedSourceKey !in sourceKeys) selectedSourceKey = null
+    }
 
     LaunchedEffect(initialKind) {
         if (state.submittedQuery.isEmpty() && state.query.isEmpty()) {
@@ -99,9 +108,8 @@ internal fun GlobalSearchScreen(
         }
     }
 
-    val displayedGroups = remember(state.groups, onlyWithResults) {
-        if (!onlyWithResults) state.groups
-        else state.groups.filter { it.items.isNotEmpty() || it.status == AggregatedPluginSearchStatus.LOADING }
+    val displayedGroups = remember(state.groups, onlyWithResults, activeSourceKey) {
+        visibleAggregatedGroups(state.groups, activeSourceKey, onlyWithResults)
     }
 
     SharedTransitionLayout(modifier = modifier.fillMaxSize()) {
@@ -142,6 +150,20 @@ internal fun GlobalSearchScreen(
                             enabled = enabled,
                             onSelect = { store.setKind(it) },
                         )
+
+                        AnimatedVisibility(
+                            visible = state.submittedQuery.isNotEmpty() && state.groups.isNotEmpty(),
+                            enter = expandVertically(EviloMotion.spatialSpec()) + fadeIn(EviloMotion.componentSpec()),
+                            exit = shrinkVertically(EviloMotion.spatialSpec()) + fadeOut(EviloMotion.exitSpec()),
+                        ) {
+                            GlobalSearchSourceFilter(
+                                choices = sourceChoices,
+                                selectedKey = activeSourceKey,
+                                onSelect = { selectedSourceKey = it },
+                                enabled = enabled,
+                                contentDescription = sourceFilterLabel,
+                            )
+                        }
 
                         val showProgress = state.searching && state.totalPlugins > 0
                         val showSummary = !state.searching && state.submittedQuery.isNotEmpty() && state.totalPlugins > 0
@@ -191,6 +213,7 @@ internal fun GlobalSearchScreen(
                                             enabled = enabled,
                                             onClick = {
                                                 onlyWithResults = false
+                                                selectedSourceKey = null
                                                 store.clear(state.kind)
                                             },
                                             modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
@@ -226,6 +249,7 @@ internal fun GlobalSearchScreen(
                                         enabled = enabled,
                                         onClick = {
                                             onlyWithResults = false
+                                            selectedSourceKey = null
                                             store.clear(state.kind)
                                         },
                                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
@@ -280,7 +304,11 @@ internal fun GlobalSearchScreen(
                         EviloEmptyState(
                             icon = EviloIcons.Search,
                             title = stringResource(Res.string.global_search_no_matches),
-                            description = stringResource(Res.string.global_search_filtered_empty, state.submittedQuery),
+                            description = if (activeSourceKey != null) {
+                                stringResource(Res.string.global_search_source_filtered_empty)
+                            } else {
+                                stringResource(Res.string.global_search_filtered_empty, state.submittedQuery)
+                            },
                             modifier = Modifier.animateItem(
                                 fadeInSpec = EviloMotion.componentSpec(),
                                 placementSpec = EviloMotion.spatialSpec(),
@@ -289,7 +317,10 @@ internal fun GlobalSearchScreen(
                             action = {
                                 OutlinedButton(
                                     enabled = enabled,
-                                    onClick = { onlyWithResults = false },
+                                    onClick = {
+                                        onlyWithResults = false
+                                        selectedSourceKey = null
+                                    },
                                     modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                                 ) {
                                     Icon(EviloIcons.Browse, null, Modifier.size(18.dp))
@@ -305,7 +336,7 @@ internal fun GlobalSearchScreen(
                             imageLoader = imageLoader,
                             transitions = transitions,
                             enabled = enabled,
-                            cardTitleLayout = titleLayout,
+                            display = catalogDisplay.preferences.effective(group.installationKey),
                             modifier = Modifier.animateItem(
                                 fadeInSpec = EviloMotion.componentSpec(),
                                 placementSpec = EviloMotion.spatialSpec(),
@@ -337,7 +368,7 @@ private fun AggregatedPluginGroupCard(
     imageLoader: EviloImages,
     transitions: androidx.compose.animation.SharedTransitionScope,
     enabled: Boolean,
-    cardTitleLayout: CatalogCardTitleLayout,
+    display: CatalogDisplaySettings,
     modifier: Modifier = Modifier,
     onOpenItem: (crow.evilo.model.MediaItem) -> Unit,
     onOpenPlugin: () -> Unit,
@@ -477,7 +508,7 @@ private fun AggregatedPluginGroupCard(
                                                 onItem = { if (enabled) onOpenItem(item) },
                                                 onTitle = { if (enabled) onOpenItem(item) },
                                                 onAuthors = { if (enabled) onOpenItem(item) },
-                                                hideAuthors = cardTitleLayout == CatalogCardTitleLayout.OVERLAY,
+                                                hideAuthors = display.cardTitleLayout == CatalogCardTitleLayout.OVERLAY,
                                             )
                                         }
                                     }
@@ -498,7 +529,8 @@ private fun AggregatedPluginGroupCard(
                                                     onTitle = { if (enabled) onOpenItem(item) },
                                                     onAuthors = { if (enabled) onOpenItem(item) },
                                                     onPluginDetails = if (enabled) onManagePlugin else null,
-                                                    cardTitleLayout = cardTitleLayout,
+                                                    cardTitleLayout = display.cardTitleLayout,
+                                                    coverRadiusDp = display.coverRadiusDp,
                                                 )
                                             }
                                         }

@@ -105,7 +105,7 @@ internal fun settingsLazyKeys(section: crow.evilo.feature.browse.SettingsSection
     crow.evilo.feature.browse.SettingsSection.IMAGES -> listOf("images")
     crow.evilo.feature.browse.SettingsSection.APPEARANCE -> listOf("appearance.theming", "appearance.fonts", "appearance.motion")
     crow.evilo.feature.browse.SettingsSection.THEMING -> listOf("appearance.theming")
-    crow.evilo.feature.browse.SettingsSection.MOTION -> listOf("motion.pace", "motion.page", "motion.theme")
+    crow.evilo.feature.browse.SettingsSection.MOTION -> listOf("motion.pace", "motion.page", "motion.theme", "motion.text", "motion.icon", "motion.layout", "motion.panel")
     crow.evilo.feature.browse.SettingsSection.SECURITY -> listOf("security")
     crow.evilo.feature.browse.SettingsSection.ABOUT -> listOf("about", "about.licenses")
     crow.evilo.feature.browse.SettingsSection.FONTS -> listOf("fonts")

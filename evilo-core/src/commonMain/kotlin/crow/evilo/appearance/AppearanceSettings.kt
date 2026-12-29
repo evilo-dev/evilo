@@ -17,16 +17,16 @@ enum class ThemePreset {
 }
 
 @Serializable
-enum class PageTransitionStyle { SLIDE, FADE, SLIDE_FADE, NONE }
+enum class PageTransitionStyle { SLIDE, FADE, SLIDE_FADE, NONE, RISE, ZOOM }
 
 @Serializable
-enum class MotionPace { OFF, QUICK, STANDARD, GENTLE }
+enum class MotionPace { OFF, QUICK, STANDARD, GENTLE, CUSTOM }
 
 val MotionPace.durationScale: Float
     get() = when (this) {
         MotionPace.OFF -> 0f
         MotionPace.QUICK -> 0.65f
-        MotionPace.STANDARD -> 1f
+        MotionPace.STANDARD, MotionPace.CUSTOM -> 1f
         MotionPace.GENTLE -> 1.35f
     }
 
@@ -46,12 +46,20 @@ data class AppearanceSettings(
     val pageTransition: PageTransitionStyle = PageTransitionStyle.SLIDE_FADE,
     val motionPace: MotionPace = MotionPace.STANDARD,
     val themeReveal: Boolean = true,
+    val motion: MotionSettings = MotionSettings(),
 ) {
     fun usesDarkTheme(systemDark: Boolean): Boolean = when (mode) {
         ThemeMode.SYSTEM -> systemDark
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
+
+    fun validationError(): String? = when {
+        !customColors.isValid() -> "Custom theme colors must be RGB values between 0 and 16777215."
+        else -> motion.validationError()
+    }
+
+    fun isValid(): Boolean = validationError() == null
 }
 
 interface AppearanceSettingsRepository {
@@ -59,7 +67,7 @@ interface AppearanceSettingsRepository {
     suspend fun updateAppearanceSettings(update: (AppearanceSettings) -> AppearanceSettings): AppearanceSettings
 }
 
-/** Retain historical enum indices, but present one Default blue-gray palette. */
+/** Retain historical enum indices, but present one Default cobalt-slate palette. */
 fun ThemePreset.currentPreset(): ThemePreset = when (this) {
     ThemePreset.BLACK, ThemePreset.WHITE -> ThemePreset.MONOCHROME
     else -> this

@@ -129,8 +129,10 @@ abstract class RoomPluginCatalogStore : PluginCatalogStore {
         MediaLibraryHistoryEntity::class, MediaLibraryChapterEntity::class, MediaLibraryStateEntity::class,
         MediaLibraryBookmarkEntity::class, MediaLibraryCategoryEntity::class,
         MediaLibraryFavoriteCategoryEntity::class, MediaLibraryReadingStatEntity::class,
-        OfflineWorkEntity::class, OfflineChapterEntity::class, OfflineChapterPageEntity::class],
-    version = 6,
+        MediaLibraryChapterReadEntity::class,
+        OfflineWorkEntity::class, OfflineChapterEntity::class, OfflineChapterPageEntity::class,
+        OfflinePausedDownloadEntity::class],
+    version = 8,
     exportSchema = true,
 )
 @ConstructedBy(EviloDatabaseConstructor::class)
@@ -288,6 +290,34 @@ abstract class EviloDatabase : RoomDatabase() {
                         `imageUrl` TEXT NOT NULL,
                         `bytes` BLOB NOT NULL,
                         PRIMARY KEY(`workKey`, `chapterId`, `pageIndex`))
+                """)
+            }
+        }
+
+        val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `media_library_chapter_reads` (
+                        `workKey` TEXT NOT NULL,
+                        `chapterId` TEXT NOT NULL,
+                        PRIMARY KEY(`workKey`, `chapterId`))
+                """)
+            }
+        }
+
+        val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `offline_paused_downloads` (
+                        `workKey` TEXT NOT NULL,
+                        `chapterId` TEXT NOT NULL,
+                        `pluginName` TEXT NOT NULL,
+                        `itemJson` TEXT NOT NULL,
+                        `chapterJson` TEXT NOT NULL,
+                        `chapterIndex` INTEGER NOT NULL,
+                        `completedPages` INTEGER NOT NULL,
+                        `totalPages` INTEGER NOT NULL,
+                        PRIMARY KEY(`workKey`, `chapterId`))
                 """)
             }
         }

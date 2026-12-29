@@ -3,6 +3,7 @@ package crow.evilo.feature.reader
 import androidx.compose.runtime.Composable
 import crow.evilo.app.SessionImages
 import crow.evilo.feature.library.installationKey
+import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryWorkSnapshot
 import crow.evilo.model.MediaContent
 import crow.evilo.model.MediaKind
@@ -15,7 +16,8 @@ internal fun MediaContentRoute(state: MediaBrowserState, session: MediaSourceSes
     installationKey: String = "", onAccess: () -> Unit = {}, guideSession: ReaderGuideSession? = null,
     guideEnabled: Boolean = true, onAccessInteraction: (String, String) -> Unit = { _, _ -> },
     libraryWork: MediaLibraryWorkSnapshot? = null,
-    downloadedChapterIds: Set<String> = emptySet()) {
+    downloadedChapterIds: Set<String> = emptySet(),
+    library: MediaLibraryStore? = null) {
     val index = state.chapterIndex ?: return
     val chapter = state.chapters.getOrNull(index) ?: return
     val matchedWork = libraryWork?.takeIf {
@@ -35,13 +37,14 @@ internal fun MediaContentRoute(state: MediaBrowserState, session: MediaSourceSes
             onRetry = onRetry,
             onAccess = onAccess,
             onAccessInteraction = onAccessInteraction,
+            library = library,
         )
         return
     }
     ReaderScreen(state, session, images, settings, onChapter, onBack, onClose,
         onSettings, onPluginDetails, onRetry, installationKey, onAccess, guideSession,
         guideEnabled, onAccessInteraction, matchedWork, experienceStore,
-        downloadedChapterIds = downloadedChapterIds)
+        downloadedChapterIds = downloadedChapterIds, library = library)
 }
 
 internal fun usesVideoPlayer(kind: MediaKind, content: MediaContent?): Boolean =

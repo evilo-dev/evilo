@@ -230,6 +230,7 @@ class GlobalSearchControlsSceneTest {
         try {
             fixture.initialize()
             settle(fixture.scene)
+            assertTrue(fixture.sourceTabs().isEmpty(), "Source filter must wait for a submitted query.")
             val segments = fixture.segments()
             assertEquals(setOf("Manga", "Novels", "Anime"), segments.map { fixture.label(it) }.toSet())
             assertTrue(segments.all { it.boundsInRoot.height >= 48f })
@@ -341,7 +342,160 @@ class GlobalSearchControlsSceneTest {
         } finally { fixture.close() }
     }
 
-    private data class SearchCall(val pluginId: String, val kind: MediaKind, val query: String)
+    @Test
+    fun sourceFilterFiltersGroupsLocallyAndCombinesWithMatchesOnly() = runTest {
+        val fixture = Fixture(this, 360, false)
+        try {
+            fixture.initialize()
+            fixture.store.search(MediaKind.MANGA, "first")
+            fixture.store.awaitIdle()
+            settle(fixture.scene)
+            val tabs = fixture.sourceTabs()
+            assertEquals(listOf("All sources", "Alpha", "Beta"), tabs.map { fixture.label(it) })
+            tabs.forEach { node ->
+                val bounds = node.boundsInRoot
+                assertTrue(bounds.width >= 47.5f && bounds.height >= 47.5f,
+                    "Source chip needs a 48dp touch target: ${fixture.label(node)} $bounds")
+                assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f,
+                    "Source chip must stay inside 360dp: ${fixture.label(node)} $bounds")
+            }
+            assertTrue(fixture.sourceTab("All sources").config.getOrNull(SemanticsProperties.Selected) == true)
+            assertTrue(fixture.sourceTab("Alpha").config.getOrNull(SemanticsProperties.Selected) != true)
+            val searchesBefore = fixture.searches.size
+            capture(fixture.scene, "global-search-source-filter-360")
+
+            tap(fixture.scene, fixture.sourceTab("Alpha"))
+            settle(fixture.scene)
+            assertTrue(fixture.sourceTab("Alpha").config.getOrNull(SemanticsProperties.Selected) == true)
+            assertTrue(fixture.hasText("Alpha Result"))
+            assertFalse(fixture.hasText("Beta"))
+            assertEquals(searchesBefore, fixture.searches.size,
+                "Local source filtering must not restart plugin searches.")
+            assertEquals("first", fixture.store.state.value.query)
+            assertEquals("first", fixture.store.state.value.submittedQuery)
+
+            tap(fixture.scene, fixture.matchesOnlySwitch())
+            settle(fixture.scene)
+            assertEquals(ToggleableState.On, fixture.matchesOnlySwitch().config.getOrNull(SemanticsProperties.ToggleableState))
+            assertTrue(fixture.hasText("Alpha Result"))
+
+            tap(fixture.scene, fixture.sourceTab("Beta"))
+            settle(fixture.scene)
+            assertFalse(fixture.hasText("Beta"))
+            assertTrue(fixture.hasText("No matches"))
+            assertTrue(fixture.hasText("No matching items from the selected source."))
+            val showAll = fixture.button(fixture.showAllLabel)
+            assertTrue(showAll.boundsInRoot.height >= 47.5f,
+                "Source-filter empty recovery needs a 48dp touch target: ${showAll.boundsInRoot}")
+            capture(fixture.scene, "global-search-source-filter-empty-360")
+            tap(fixture.scene, showAll)
+            settle(fixture.scene)
+            assertEquals(ToggleableState.Off, fixture.matchesOnlySwitch().config.getOrNull(SemanticsProperties.ToggleableState))
+            assertTrue(fixture.sourceTab("All sources").config.getOrNull(SemanticsProperties.Selected) == true)
+            assertTrue(fixture.hasText("Alpha Result"))
+            assertTrue(fixture.hasText("Beta"))
+            assertEquals(searchesBefore, fixture.searches.size,
+                "Clearing local filters must not restart plugin searches.")
+
+            tap(fixture.scene, fixture.sourceTab("Beta"))
+            settle(fixture.scene)
+            assertFalse(fixture.hasText("Alpha Result"))
+            assertTrue(fixture.hasText("No matches"),
+                "A source without matches remains visible when Matches only is off.")
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun sourceFilterKeepsLoadMoreAndRetryWorkingOnVisibleGroups() = runTest {
+        val fixture = Fixture(this, 360, false, alphaHasNextPage = true, betaFailsOnce = true)
+        try {
+            fixture.initialize()
+            fixture.store.search(MediaKind.MANGA, "first")
+            fixture.store.awaitIdle()
+            settle(fixture.scene)
+            assertTrue(fixture.hasText("Temporary beta failure."))
+            assertEquals(1, fixture.searches.count { it.pluginId == "alpha.plugin" && it.page == 1 })
+
+            tap(fixture.scene, fixture.sourceTab("Beta"))
+            settle(fixture.scene)
+            assertFalse(fixture.hasText("Alpha Result 1"))
+            val retry = fixture.button("Retry")
+            assertTrue(retry.boundsInRoot.height >= 47.5f,
+                "Retry on a filtered error group needs a 48dp touch target: ${retry.boundsInRoot}")
+            tap(fixture.scene, retry)
+            settle(fixture.scene)
+            fixture.store.awaitIdle()
+            settle(fixture.scene)
+            assertTrue(fixture.hasText("No matches"))
+            assertFalse(fixture.hasText("Temporary beta failure."))
+            assertEquals(2, fixture.searches.count { it.pluginId == "beta.plugin" })
+
+            tap(fixture.scene, fixture.sourceTab("Alpha"))
+            settle(fixture.scene)
+            assertTrue(fixture.hasText("Alpha Result 1"))
+            val loadMore = fixture.button("Load more")
+            assertTrue(loadMore.boundsInRoot.height >= 47.5f,
+                "Load more on a filtered group needs a 48dp touch target: ${loadMore.boundsInRoot}")
+            tap(fixture.scene, loadMore)
+            settle(fixture.scene)
+            fixture.store.awaitIdle()
+            settle(fixture.scene)
+            assertTrue(fixture.searches.any { it.pluginId == "alpha.plugin" && it.page == 2 })
+            assertTrue(fixture.hasText("Alpha Result 2"))
+            assertFalse(fixture.hasText("Beta"))
+            assertEquals("first", fixture.store.state.value.query)
+            assertEquals(MediaKind.MANGA, fixture.store.state.value.kind)
+            assertEquals(1, fixture.searches.count { it.pluginId == "alpha.plugin" && it.page == 1 })
+            assertEquals(2, fixture.searches.count { it.pluginId == "beta.plugin" })
+
+            tap(fixture.scene, fixture.sourceTab("All sources"))
+            settle(fixture.scene)
+            assertTrue(fixture.hasText("Alpha Result 2"))
+            assertTrue(fixture.hasText("Beta"))
+            assertEquals(1, fixture.searches.count { it.pluginId == "alpha.plugin" && it.page == 1 },
+                "Filtering must not restart completed plugin searches.")
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun sourceFilterFits360WithLargeTextAndKeeps48dpTargets() = runTest {
+        val fixture = Fixture(this, 360, false, fontScale = 1.6f)
+        try {
+            fixture.initialize()
+            fixture.store.search(MediaKind.MANGA, "first")
+            fixture.store.awaitIdle()
+            settle(fixture.scene)
+            val tabs = fixture.sourceTabs()
+            assertEquals(listOf("All sources", "Alpha", "Beta"), tabs.map { fixture.label(it) })
+            tabs.forEach { node ->
+                val bounds = node.boundsInRoot
+                assertTrue(bounds.width >= 47.5f && bounds.height >= 47.5f,
+                    "Source chip needs a 48dp touch target at large text: ${fixture.label(node)} $bounds")
+                assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f,
+                    "Source chip must fit inside 360dp: ${fixture.label(node)} $bounds")
+            }
+            for (i in tabs.indices) for (j in i + 1 until tabs.size) {
+                val a = tabs[i].boundsInRoot
+                val b = tabs[j].boundsInRoot
+                assertTrue(
+                    a.right <= b.left + 0.5f || b.right <= a.left + 0.5f ||
+                        a.bottom <= b.top + 0.5f || b.bottom <= a.top + 0.5f,
+                    "Source chips must not overlap: ${fixture.label(tabs[i])} $a / ${fixture.label(tabs[j])} $b",
+                )
+            }
+            val segments = fixture.segments()
+            val sourceTop = tabs.minOf { it.boundsInRoot.top }
+            val segmentsBottom = segments.maxOf { it.boundsInRoot.bottom }
+            assertTrue(sourceTop >= segmentsBottom - 0.5f,
+                "Source filter must stay below the type selector: $sourceTop vs $segmentsBottom")
+            val matchesSwitch = fixture.matchesOnlySwitch()
+            assertTrue(tabs.maxOf { it.boundsInRoot.bottom } <= matchesSwitch.boundsInRoot.top + 0.5f,
+                "Source filter must stay above the Matches only row.")
+            capture(fixture.scene, "global-search-source-filter-360-large")
+        } finally { fixture.close() }
+    }
+
+    private data class SearchCall(val pluginId: String, val kind: MediaKind, val query: String, val page: Int = 1)
 
     private class FakeSession(override val source: MediaSource) : MediaSourceSession {
         override val verifiedManifestSha256 = "d".repeat(64)
@@ -358,11 +512,14 @@ class GlobalSearchControlsSceneTest {
         fontScale: Float = 1f,
         private val installPlugins: Boolean = true,
         private val coverlessItems: Boolean = false,
+        private val alphaHasNextPage: Boolean = false,
+        private val betaFailsOnce: Boolean = false,
     ) {
         val searches = mutableListOf<SearchCall>()
         val intents = mutableListOf<PluginHomeIntent>()
         var enabled by mutableStateOf(true)
         var showAllLabel = ""
+        private var betaFailures = if (betaFailsOnce) 1 else 0
         private val toasts = EviloToastState()
         private val transport = BoundedHttpTransport(HttpClient(MockEngine {
             error("This scene uses cached catalog metadata and must not send HTTP requests.")
@@ -377,14 +534,27 @@ class GlobalSearchControlsSceneTest {
                     release.kinds, release.languages, protocol = release.protocol)
                 override suspend fun execute(operation: PluginOperation): PluginResult {
                     check(operation.operation == PluginOperationKind.SEARCH)
-                    searches += SearchCall(plugin.id, operation.kind, operation.query)
+                    searches += SearchCall(plugin.id, operation.kind, operation.query, operation.page)
+                    if (plugin.id == "beta.plugin" && betaFailures > 0) {
+                        betaFailures--
+                        error("Temporary beta failure.")
+                    }
+                    val page = operation.page
                     val items = if (plugin.id == "alpha.plugin" && operation.query != "none") {
-                        listOf(MediaItem(MediaId(plugin.id, operation.kind, "work-1"), "Alpha Result",
-                            "https://example.invalid/alpha",
-                            coverUrl = if (coverlessItems) null else "https://example.invalid/alpha-cover.png",
-                            authors = listOf("Hana Sato")))
+                        if (alphaHasNextPage) {
+                            listOf(MediaItem(MediaId(plugin.id, operation.kind, "work-$page"), "Alpha Result $page",
+                                "https://example.invalid/alpha-$page",
+                                coverUrl = if (coverlessItems) null else "https://example.invalid/alpha-cover.png",
+                                authors = listOf("Hana Sato")))
+                        } else {
+                            listOf(MediaItem(MediaId(plugin.id, operation.kind, "work-1"), "Alpha Result",
+                                "https://example.invalid/alpha",
+                                coverUrl = if (coverlessItems) null else "https://example.invalid/alpha-cover.png",
+                                authors = listOf("Hana Sato")))
+                        }
                     } else emptyList()
-                    return PluginResult(items = items)
+                    val hasNext = alphaHasNextPage && plugin.id == "alpha.plugin" && operation.query != "none" && page == 1
+                    return PluginResult(items = items, hasNextPage = hasNext)
                 }
                 override suspend fun close() = Unit
             }
@@ -439,6 +609,12 @@ class GlobalSearchControlsSceneTest {
 
         fun segment(label: String): SemanticsNode = segments().first { label(it) == label }
 
+        fun sourceTabs(): List<SemanticsNode> = nodes()
+            .filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Tab }
+            .sortedWith(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left }))
+
+        fun sourceTab(label: String): SemanticsNode = sourceTabs().first { label(it) == label }
+
         fun label(node: SemanticsNode): String = node.config.getOrNull(SemanticsProperties.Text)
             ?.joinToString("") { it.text }.orEmpty()
 
@@ -453,7 +629,8 @@ class GlobalSearchControlsSceneTest {
         }
 
         fun hasText(text: String): Boolean = nodes().any { node ->
-            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
+            node.config.getOrNull(SemanticsProperties.Role) != Role.Tab &&
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
         }
 
         suspend fun close() {

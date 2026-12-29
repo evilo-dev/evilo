@@ -1,0 +1,5 @@
+<resources>
+    <string name="reader_work_background">Work background</string>
+    <string name="reader_work_line_height">Work line height</string>
+    <string name="reader_work_page_gap">Work image page spacing</string>
+</resources>

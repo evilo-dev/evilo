@@ -31,9 +31,10 @@ Keep provider implementations outside evilo and the provider-neutral template.
 Third-party repositories use `evilo-plugin-<provider>` with guest/core modules.
 The SDK is maintained once in evilo, not copied into each provider.
 
-The common app code supplies Browse/More, JSON sources, and image/text viewing;
-library/history/downloads remain unimplemented. Distinguish code/configuration
-from observed builds, installs, signed loading, and runtime behavior.
+The common app code supplies Browse/More, JSON sources, media reading, saved
+library/history/bookmarks and offline downloads. Keep new work within the current
+task; do not infer missing features from historical plans. Distinguish source and
+configuration from observed builds, installs, signed loading and runtime behavior.
 
 ## Use the existing application frameworks
 
@@ -48,6 +49,8 @@ in Room3; KSP generates Room implementations. Framework versions belong only in
 `gradle/libs.versions.toml`. Read `docs/design-system.md` and `.agents/skills/design-h5/SKILL.md`
 before changing shared UI tokens, palettes, glass surfaces, icons, components, or theme
 transitions; `design-h5/index.html` is the standalone global visual reference for `evilo-app`.
+Start with the shared primitive there, then apply it in Compose. Keep the reference
+free of business pages, external project names, paths, copied code and assets.
 Do not replace the established MD3 theme or font.
 
 ## Locate code
@@ -66,7 +69,7 @@ Do not replace it with the rejected oversized filled silhouettes. Use the existi
 2.2-unit rounded stroke for ordinary icons, simple regular recognizable geometry,
 and a 24-unit viewport. Preserve useful interior openings at inline sizes.
 
-All settings gears use one six-tooth Outline icon: uniform 2.8-unit stroke,
+All settings gears use one six-tooth Outline icon: uniform 2.1-unit stroke,
 rounded teeth/joins and a large hollow circular center.
 Do not use a solid gear or a separate page-local variant.
 

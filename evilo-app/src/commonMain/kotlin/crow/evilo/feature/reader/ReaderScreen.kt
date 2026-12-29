@@ -88,6 +88,7 @@ import crow.evilo.app.resources.*
 import crow.evilo.app.SessionImages
 import crow.evilo.feature.library.installationKey
 import crow.evilo.feature.library.MediaLibraryPosition
+import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryWorkSnapshot
 import crow.evilo.font.FontSettingsStore
 import crow.evilo.model.MediaKind
@@ -115,6 +116,22 @@ import org.koin.compose.koinInject
 
 private enum class ReaderTtsState { OFF, SPEAKING, PAUSED }
 private data class ReaderTtsKey(val chapterId: String, val pageIndex: Int, val ratePercent: Int)
+
+/**
+ * Immersive image content stays full-bleed under the top cutout while side and bottom
+ * cutouts remain protected. Reflowed text keeps the full cutout-safe padding, and
+ * non-immersive platforms use the complete safe drawing area.
+ */
+internal fun readerContentViewportInsets(
+    displayCutout: WindowInsets,
+    safeDrawing: WindowInsets,
+    immersive: Boolean,
+    textContent: Boolean = false,
+): WindowInsets = when {
+    !immersive -> safeDrawing
+    textContent -> displayCutout
+    else -> displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+}
 
 private data class ReaderLibraryResume(val position: MediaLibraryPosition? = null, val failed: Boolean = false)
 private data class ReaderContinuousAnchor(val unit: Int, val offset: Int, val horizontal: Boolean)
@@ -159,7 +176,8 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
     installationKey: String = "", onAccess: () -> Unit = {}, guideSession: ReaderGuideSession? = null,
     guideEnabled: Boolean = true, onAccessInteraction: (String, String) -> Unit = { _, _ -> },
     verifiedWork: MediaLibraryWorkSnapshot?, experienceStore: ReaderExperienceStore,
-    downloadedChapterIds: Set<String> = emptySet()) {
+    downloadedChapterIds: Set<String> = emptySet(),
+    library: MediaLibraryStore? = null) {
     val index = state.chapterIndex ?: return
     val chapter = state.chapters.getOrNull(index) ?: return
     val imageSettingsStore = koinInject<ImageSettingsStore>()
@@ -173,6 +191,7 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
     var guideSaveAttempted by remember { mutableStateOf(false) }
     var guideSaveNoticeShown by remember { mutableStateOf(false) }
     var chapterPicker by remember { mutableStateOf(false) }
+    var pageJumpOpen by remember(work, verifiedKey, chapter.id) { mutableStateOf(false) }
     ReaderPageSurface(settings.background) {
         val scheme = MaterialTheme.colorScheme
         val imeVisible = eviloImeVisible()
@@ -180,6 +199,19 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
         val active = LocalEviloPageActive.current
         val chapterContent = state.content
         val novel = state.kind == MediaKind.NOVEL && !chapterContent?.text.isNullOrEmpty()
+        val chapterText = chapterContent?.text.orEmpty()
+        val novelSearchAvailable = novel && chapterText.isNotEmpty()
+        val novelSearch = remember(chapter.id, chapterText, novelSearchAvailable) {
+            NovelReaderSearchSession(if (novelSearchAvailable) chapterText else "")
+        }
+        val closeNovelSearch: () -> Unit = { novelSearch.close() }
+        val openNovelSearch: () -> Unit = {
+            if (novelSearchAvailable) {
+                novelSearch.openSearch()
+                chrome = true
+            }
+        }
+        val stepNovelSearch: (Int) -> Unit = { delta -> novelSearch.step(delta) }
         var libraryResume by remember(experienceStore, verifiedKey, chapter.id) {
             mutableStateOf<ReaderLibraryResume?>(if (verifiedKey == null) ReaderLibraryResume() else null)
         }
@@ -191,9 +223,9 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { ReaderLibraryResume(failed = true) }
         }
-        val readingVisible = active && guideEnabled && !chapterPicker && !imeVisible && chapterContent != null &&
-            !state.busy && state.error == null && state.access.none { it.status != PluginAccessStatus.READY } &&
-            libraryResume?.failed == false
+        val readingVisible = active && guideEnabled && !chapterPicker && !pageJumpOpen && !imeVisible &&
+            chapterContent != null && !state.busy && state.error == null &&
+            state.access.none { it.status != PluginAccessStatus.READY } && libraryResume?.failed == false
         val latestReadingWork by rememberUpdatedState(verifiedWork.takeIf { readingVisible && libraryResume?.failed == false })
         val mangaProgress = remember(experienceStore, verifiedWork, chapter.id) {
             MangaProgressRecorder { viewport, observedAt ->
@@ -252,10 +284,16 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             toasts.show(platformFailure, error = true)
         }
         val viewportInsets = if (systemBars.immersive) WindowInsets.displayCutout else WindowInsets.safeDrawing
+        val contentInsets = readerContentViewportInsets(
+            displayCutout = WindowInsets.displayCutout,
+            safeDrawing = WindowInsets.safeDrawing,
+            immersive = systemBars.immersive,
+            textContent = novel,
+        )
         val controlsInsets = readerControlsWindowInsets()
         val guideSaveFailure = stringResource(Res.string.reader_guide_save_failed)
-        val guideEligible = active && guideEnabled && !imeVisible && !chapterPicker && chapterContent != null &&
-            experience.initialized && unitCount > 0 && state.access.isEmpty()
+        val guideEligible = active && guideEnabled && !imeVisible && !chapterPicker && !pageJumpOpen &&
+            chapterContent != null && experience.initialized && unitCount > 0 && state.access.isEmpty()
         if (active) ReaderGuideLifecycle(guide, ReaderGuideNavigation(settings.layout, settings.direction), guideEligible,
             needsFirstUse = experience.guide.needsGuide() && !experience.storageError, onDismiss = {
                 if (experience.guide.needsGuide() && !experience.storageError && !guideSaveAttempted) {
@@ -270,7 +308,8 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             }
         }
         if (chapterPicker && active) ReaderChapterPicker(state, onSelect = { chapterPicker = false; onChapter(it) },
-            onDismiss = { chapterPicker = false }, downloadedChapterIds = downloadedChapterIds)
+            onDismiss = { chapterPicker = false }, downloadedChapterIds = downloadedChapterIds,
+            library = library, work = verifiedWork?.key)
         val speechEngine = rememberReaderSpeechEngine()
         var ttsState by remember { mutableStateOf(ReaderTtsState.OFF) }
         var ttsSpokenKey by remember { mutableStateOf<ReaderTtsKey?>(null) }
@@ -279,6 +318,16 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
         val list = rememberLazyListState()
         val pager = rememberPagerState { if (novel) unitCount else displayGroups.size }
         val scope = rememberCoroutineScope()
+        val bookmarkTarget = chapterBookmarkTarget(state, verifiedWork, chapter)
+        val bookmarkFailure = stringResource(Res.string.my_chapter_bookmark_change_error)
+        val bookmarkState = rememberChapterBookmarkState(
+            library = library,
+            work = bookmarkTarget?.first,
+            chapter = bookmarkTarget?.second,
+            chapterTitle = chapter.title,
+            scope = scope,
+            onFailure = { toasts.show(bookmarkFailure, error = true) },
+        )
         val paged = settings.layout == ReaderLayout.PAGED
         val horizontal = readerUsesHorizontalAxis(settings)
         val latestPaged by rememberUpdatedState(paged)
@@ -287,8 +336,9 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 val page = target.coerceIn(0, unitCount - 1)
                 zoomRevision++
                 zoomedPages.clear()
-                if (novel) novelSeek = page
-                else if (latestPaged) {
+                if (novel) {
+                    if (page != novelPosition.pageIndex) novelSeek = page
+                } else if (latestPaged) {
                     pager.scrollToPage(displayGroups.displayIndex(page))
                     position.intValue = page
                 } else list.scrollToItem(page)
@@ -468,6 +518,30 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 }
             }
         }
+        var continuousListAtEnd by remember(chapter.id, paged, novel) { mutableStateOf(false) }
+        LaunchedEffect(chapter.id, paged, novel, viewportPositioned.value, readingVisible, viewportReady, unitCount) {
+            if (novel || paged || !readingVisible || !viewportReady || !viewportPositioned.value || unitCount <= 0) {
+                continuousListAtEnd = false
+                return@LaunchedEffect
+            }
+            snapshotFlow {
+                val info = list.layoutInfo
+                info.visibleItemsInfo.isNotEmpty() && !list.canScrollForward
+            }.collect { continuousListAtEnd = it }
+        }
+        ChapterCompletionRecorder(
+            library = library,
+            work = verifiedWork?.key,
+            chapterId = chapter.id,
+            completed = readingVisible && viewportReady && readerChapterEndReached(
+                novel = novel,
+                paged = paged,
+                unitCount = unitCount,
+                position = position.intValue,
+                displayGroups = displayGroups,
+                continuousListAtEnd = continuousListAtEnd,
+            ),
+        )
         LaunchedEffect(viewportPositioned, imageReadiness, readingVisible, viewportReady, mangaProgress) {
             if (imageReadiness == null || !readingVisible || !viewportReady) return@LaunchedEffect
             snapshotFlow {
@@ -511,14 +585,22 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 androidx.compose.ui.semantics.CustomAccessibilityAction(nextPageLabel) {
                     if (active && position.intValue + 1 < unitCount) { turnPage(1); true } else false
                 }) }
-            .readerVolumeKeys(active && !chapterPicker && guideEnabled && settings.volumeKeyNavigation) { delta -> turnPage(delta) }
+            .readerVolumeKeys(active && !chapterPicker && !pageJumpOpen && !novelSearch.open && guideEnabled && settings.volumeKeyNavigation) { delta -> turnPage(delta) }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (event.key == Key.Escape && pageJumpOpen) {
+                    pageJumpOpen = false
+                    return@onPreviewKeyEvent true
+                }
+                if (event.key == Key.Escape && novelSearch.open) {
+                    closeNovelSearch()
+                    return@onPreviewKeyEvent true
+                }
                 val delta = resolveReaderPageKeyDelta(
                     key = event.key,
                     direction = settings.direction,
                     active = active,
-                    overlayOpen = chapterPicker || !guideEnabled || imeVisible,
+                    overlayOpen = chapterPicker || pageJumpOpen || !guideEnabled || imeVisible || novelSearch.open,
                     unitCount = unitCount,
                     shiftPressed = event.isShiftPressed,
                     hasModifier = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed,
@@ -531,8 +613,9 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
             // Reader direction is explicit and must not be reversed a second time by UI language.
             val entrance = mediaContentEntrance(state.content != null)
             // Content keeps the same bounds when Android bars appear, including transient swipes.
+            // Immersive content reaches the top cutout edge; controls and overlays stay safe.
             BoxWithConstraints(Modifier.width(readerWidth).fillMaxSize()
-                .windowInsetsPadding(viewportInsets)
+                .windowInsetsPadding(contentInsets)
                 .then(if (state.content != null) entrance else Modifier)) {
             val viewportWidth = maxWidth
             val viewportHeight = maxHeight
@@ -621,6 +704,9 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                                 lastNovelRead = character
                             }
                         }) else null, onTap = tap, modifier = Modifier.fillMaxSize(),
+                        searchMatches = if (novelSearch.open) novelSearch.result.matches else emptyList(),
+                        searchCurrent = if (novelSearch.open) novelSearch.result.match(novelSearch.index) else null,
+                        searchTarget = if (novelSearch.open) novelSearch.target else null,
                         trailingUnitCount = chapterContent.streams.size + chapterContent.images.size,
                         trailingUnit = { trailingIndex -> BoxWithConstraints(Modifier.fillMaxSize()) {
                             ReaderUnit(state, state.readerTextBlocks.size + trailingIndex, session, images, settings, maxWidth, maxHeight,
@@ -647,7 +733,8 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                         items(unitCount, key = { it }, contentType = { readerUnitPosition(state, it)?.kind }) { content(it, viewportWidth) }
                     }
                 }
-                ReaderGuideOverlay(settings, guide.visible && guideEligible, Modifier.matchParentSize(),
+                ReaderGuideOverlay(settings, guide.visible && guideEligible,
+                    Modifier.matchParentSize().windowInsetsPadding(WindowInsets.displayCutout),
                     pageNavigationAvailable = zoomedPages.isEmpty())
             }
             }
@@ -666,13 +753,33 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                 )
             }
             AnimatedVisibility(
-                chrome,
+                chrome && !novelSearch.open,
                 Modifier.align(Alignment.TopCenter),
                 enter = fadeIn(EviloMotion.componentSpec()) + slideInVertically(EviloMotion.componentSpec()) { -it / 3 },
                 exit = fadeOut(EviloMotion.exitSpec()) + slideOutVertically(EviloMotion.exitSpec()) { -it / 3 },
             ) {
                 ReaderToolbar(state.selectedItem?.title.orEmpty(), chapter.title, !imeVisible, onBack, onClose, onSettings,
-                    onChapters = { chapterPicker = true }, insets = controlsInsets)
+                    onChapters = { chapterPicker = true }, insets = controlsInsets, bookmarkState = bookmarkState)
+            }
+            AnimatedVisibility(
+                novelSearch.open,
+                Modifier.align(Alignment.TopCenter),
+                enter = fadeIn(EviloMotion.componentSpec()) + slideInVertically(EviloMotion.componentSpec()) { -it / 3 },
+                exit = fadeOut(EviloMotion.exitSpec()) + slideOutVertically(EviloMotion.exitSpec()) { -it / 3 },
+            ) {
+                NovelReaderSearchPanel(
+                    query = novelSearch.query,
+                    result = novelSearch.result,
+                    currentIndex = novelSearch.index,
+                    enabled = active,
+                    onQueryChange = { novelSearch.updateQuery(it) },
+                    onPrevious = { stepNovelSearch(-1) },
+                    onNext = { stepNovelSearch(1) },
+                    onClose = closeNovelSearch,
+                    modifier = Modifier.windowInsetsPadding(
+                        controlsInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                    ),
+                )
             }
             AnimatedVisibility(
                 chrome,
@@ -713,6 +820,11 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                                         ttsSupported = novel && speechEngine.supported,
                                         ttsActive = ttsState != ReaderTtsState.OFF,
                                         onToggleTts = toggleTts,
+                                        searchAvailable = novelSearchAvailable,
+                                        searchActive = novelSearch.open,
+                                        onSearch = openNovelSearch,
+                                        onJump = { pageJumpOpen = true },
+                                        jumpEnabled = viewportReady,
                                     )
                                 }
                             } else {
@@ -723,7 +835,9 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                                             chapterContent.text.isNullOrEmpty() && chapterContent.images.isEmpty()),
                                     novel = novel,
                                     attemptFor = { attempts[it] ?: 0 },
-                                    onReload = { attempts[it] = (attempts[it] ?: 0) + 1 })
+                                    onReload = { attempts[it] = (attempts[it] ?: 0) + 1 },
+                                    onJump = { pageJumpOpen = true },
+                                    jumpEnabled = viewportReady)
                             }
                         }
                     }
@@ -760,6 +874,17 @@ internal fun ReaderScreen(state: MediaBrowserState, session: MediaSourceSession,
                     Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
                     style = MaterialTheme.typography.labelMedium, identity = listOf(work, chapter.id))
             }
+        }
+        if (pageJumpOpen) {
+            ReaderPageJumpDialog(
+                currentPage = (position.intValue + 1).coerceIn(1, unitCount.coerceAtLeast(1)),
+                pageCount = unitCount,
+                onDismiss = { pageJumpOpen = false },
+                onConfirm = { page ->
+                    pageJumpOpen = false
+                    goTo(page - 1)
+                },
+            )
         }
     }
 }

@@ -109,6 +109,7 @@ class NovelReaderControlsSceneTest {
             chapterIndex = 2,
         )
         val selected = mutableListOf<Int>()
+        var jumps = 0
         val scene = ImageComposeScene(640, 220, coroutineContext = backgroundScope.coroutineContext) {
             EviloTheme(darkTheme = false) {
                 val pos = remember { mutableIntStateOf(3) }
@@ -125,6 +126,7 @@ class NovelReaderControlsSceneTest {
                     ttsSupported = true,
                     ttsActive = false,
                     onToggleTts = {},
+                    onJump = { jumps++ },
                 )
             }
         }
@@ -140,9 +142,9 @@ class NovelReaderControlsSceneTest {
             val iconActions = nodes(scene).filter { node ->
                 node.config.getOrNull(SemanticsActions.OnClick) != null &&
                     node.config.getOrNull(SemanticsProperties.ContentDescription)
-                        ?.any { it in setOf("Chapters", "Read aloud", "Appearance") } == true
+                        ?.any { it in setOf("Chapters", "Read aloud", "Appearance", "Jump to page") } == true
             }
-            assertEquals(3, iconActions.size)
+            assertEquals(4, iconActions.size)
             val rowActions = listOf(prev, next) + iconActions
             for (i in rowActions.indices) for (j in i + 1 until rowActions.size) {
                 val a = rowActions[i].boundsInRoot
@@ -156,8 +158,12 @@ class NovelReaderControlsSceneTest {
             capture(scene, "novel-reader-wide-chapter-actions-640")
             prev.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             next.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            iconActions.first { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Jump to page" } == true
+            }.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             settle(scene)
             assertEquals(listOf(1, 3), selected, "Previous and Next must each fire once.")
+            assertEquals(1, jumps, "Jump to page must fire once.")
         } finally {
             scene.close()
         }

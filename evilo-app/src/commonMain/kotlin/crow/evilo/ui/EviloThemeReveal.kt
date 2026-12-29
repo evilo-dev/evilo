@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import crow.evilo.appearance.AppearanceSettings
 import crow.evilo.appearance.ThemePreset
+import crow.evilo.appearance.ThemeTransitionStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -53,6 +54,12 @@ private const val ThemeRevealMinRadius = 0.01f
 private const val ThemeRevealMaxPixels = 8_000_000L
 
 internal enum class ThemeRevealDirection { EXPAND, CONTRACT }
+
+/** Move the whole feather past both edges so the last frame leaves no old-theme strip. */
+internal fun themeWipeBoundary(progress: Float, direction: ThemeRevealDirection): Float {
+    val fraction = progress.coerceIn(0f, 1f)
+    return (if (direction == ThemeRevealDirection.EXPAND) fraction else 1f - fraction) * 1.12f - 0.06f
+}
 
 /** Presentation only: the preference store still decides whether a theme is committed. */
 internal class EviloThemeRevealState {
@@ -137,7 +144,7 @@ private class ThemeDrawRequest(
 )
 
 /**
- * Soft-edge circular reveal over a single live app/session composition.
+ * Drawing-only theme reveal over a single live app/session composition.
  *
  * Captures one old-theme frame using alternating display-list layers and optional
  * bitmap readback, then masks the retained old frame with a 40% radial gradient
@@ -171,6 +178,7 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
     var drawRequest by remember { mutableStateOf<ThemeDrawRequest?>(null) }
     var center by remember { mutableStateOf(Offset.Zero) }
     var direction by remember { mutableStateOf(ThemeRevealDirection.EXPAND) }
+    var revealStyle by remember { mutableStateOf(ThemeTransitionStyle.CIRCLE) }
     val progress = remember { Animatable(1f) }
     val layerPaint = remember { Paint() }
 
@@ -179,7 +187,7 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
             if (!state.running) {
                 val pixels = viewport.width.toLong() * viewport.height.toLong()
                 val scale = scope.coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-                if (!latestAppearance.themeReveal || EviloMotion.durationScale <= 0f ||
+                if (!latestAppearance.themeReveal || latestAppearance.motion.theme == ThemeTransitionStyle.NONE || EviloMotion.durationScale <= 0f ||
                     pixels !in 1..ThemeRevealMaxPixels || scale == 0f) action()
                 else {
                     state.running = true
@@ -209,6 +217,7 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
                     job = scope.launch {
                         try {
                             val before = latestAppearance
+                            revealStyle = before.motion.theme
                             val beforeDark = latestDark
                             val beforeRevision = latestRevision
                             val frame = ThemeFrameRequest()
@@ -305,7 +314,19 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
                                         tileMode = TileMode.Clamp,
                                     )
                                 }
-                                drawRect(brush = mask, blendMode = BlendMode.DstIn)
+                                when (revealStyle) {
+                                    ThemeTransitionStyle.CIRCLE -> drawRect(brush = mask, blendMode = BlendMode.DstIn)
+                                    ThemeTransitionStyle.FADE -> drawRect(Color.Black.copy(alpha = 1f - progress.value), blendMode = BlendMode.DstIn)
+                                    ThemeTransitionStyle.WIPE -> {
+                                        val boundary = themeWipeBoundary(progress.value, direction)
+                                        val start = (boundary - 0.06f).coerceIn(0f, 1f)
+                                        val end = (boundary + 0.06f).coerceIn(0f, 1f)
+                                        val left = if (direction == ThemeRevealDirection.EXPAND) Color.Transparent else Color.Black
+                                        val right = if (direction == ThemeRevealDirection.EXPAND) Color.Black else Color.Transparent
+                                        drawRect(Brush.horizontalGradient(0f to left, start to left, end to right, 1f to right), blendMode = BlendMode.DstIn)
+                                    }
+                                    ThemeTransitionStyle.NONE -> Unit
+                                }
                             } finally {
                                 canvas.restore()
                             }

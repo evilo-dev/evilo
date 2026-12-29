@@ -1,6 +1,6 @@
 /* ==========================================================================
    evilo Icon Registry — 1:1 synchronized with EviloIcons.kt
-   Uniform 24x24 viewport, 2.2 rounded outline stroke (2.1 Wasmline gear).
+   Uniform 24x24 viewport, 2.2 rounded outline stroke (2.1 gear).
    ========================================================================== */
 
 export const EVILO_ICONS = [
@@ -25,7 +25,10 @@ export const EVILO_ICONS = [
   { name: 'ChevronLeft', path: 'M15.5,6L10.2,11.3Q9.5,12 10.2,12.7L15.5,18' },
   { name: 'ChevronRight', path: 'M8.5,6L13.8,11.3Q14.5,12 13.8,12.7L8.5,18' },
   { name: 'Down', path: 'M7,9.5L11.3,13.8Q12,14.5 12.7,13.8L17,9.5' },
+  { name: 'Up', path: 'M7,14.5L11.3,10.2Q12,9.5 12.7,10.2L17,14.5' },
   { name: 'Check', path: 'M5,12L8.3,15.3Q9,16 9.7,15.3L19,6' },
+  { name: 'Circle', path: 'M12,3.5a8.5,8.5 0,1 0,0 17a8.5,8.5 0,1 0,0 -17z' },
+  { name: 'CheckCircle', path: 'M12,3.5a8.5,8.5 0,1 0,0 17a8.5,8.5 0,1 0,0 -17z M8.5,12.2L11,14.7Q11.7,15.4 12.4,14.7L15.5,9.4' },
   { name: 'Close', path: 'M6,6l12,12 M18,6L6,18' },
   { name: 'Info', path: 'M12,3a9,9 0,1 0,0 18a9,9 0,1 0,0 -18z M12,11v6 M12,7v.01' },
   { name: 'Palette', path: 'M12,3a9,9 0,1 0,0 18h1a2,2 0,0 0,1 -4a2,2 0,0 1,1 -4h2a4,4 0,0 0,4 -4c0,-4 -5,-6 -9,-6z M7,9v.01 M10,6v.01 M15,6v.01 M6,13v.01' },
@@ -43,6 +46,7 @@ export const EVILO_ICONS = [
   { name: 'Delete', path: 'M5,7h14l-1,12q0,2 -2,2H8q-2,0 -2,-2z M4,4h16 M9,4V2h6v2 M10,10v7 M14,10v7' },
   { name: 'Shield', path: 'M11.2,3.6q.8,-.4 1.6,0l6.4,2.4q.8,.3 .8,1.2V12c0,4.2 -5.8,7.7 -7.2,8.5q-.8,.5 -1.6,0C9.8,19.7 4,16.2 4,12V7.2q0,-.9 .8,-1.2z M8,12l2.3,2.3q.7,.7 1.4,-.1L16,9' },
   { name: 'Tune', path: 'M4,6h8 M16,6h4 M4,12h2 M10,12h10 M4,18h10 M18,18h2 M14,4v4 M8,10v4 M16,16v4' },
+  { name: 'PageJump', path: 'M9.5,5L7,19 M17,5L14.5,19 M5,9.5h15 M4,14.5h15' },
   { name: 'Play', path: 'M7.5,5.2q0,-.9 .8,-.4l10.4,6.4q.8,.5 0,1L8.3,19.2q-.8,.5 -.8,-.4z' },
   { name: 'Pause', path: 'M7.5,5.5h2.5q.5,0 .5,.5v12q0,.5 -.5,.5H7.5q-.5,0 -.5,-.5V6q0,-.5 .5,-.5z M14,5.5h2.5q.5,0 .5,.5v12q0,.5 -.5,.5H14q-.5,0 -.5,-.5V6q0,-.5 .5,-.5z' },
   { name: 'VolumeUp', path: 'M4,9.5h3.5L12,5.5v13l-4.5,-4H4q-.8,0 -.8,-.8v-3.4q0,-.8 .8,-.8z M15.8,9.2a4.5,4.5 0,0 1,0 5.6 M18.5,6.8a7.8,7.8 0,0 1,0 10.4' },

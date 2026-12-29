@@ -10,6 +10,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
@@ -46,6 +49,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -85,13 +89,18 @@ import crow.evilo.model.MediaKind
 import crow.evilo.plugin.api.PluginAccessStatus
 import crow.evilo.plugin.api.PluginConfiguration
 import crow.evilo.plugin.api.PluginInteractionLocation
+import crow.evilo.ui.EviloButton
+import crow.evilo.ui.EviloButtonSize
+import crow.evilo.ui.EviloButtonTone
 import crow.evilo.ui.EviloEllipsisText
 import crow.evilo.ui.EviloEmptyState
+import crow.evilo.ui.EviloIconButton
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloOrderToggle
 import crow.evilo.ui.EviloSearchField
+import crow.evilo.ui.EviloSectionHeader
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.eviloTransitionInput
 import crow.evilo.ui.eviloVerticalEdgeFade
@@ -111,11 +120,12 @@ private fun RowScope.DetailChapterPrimaryContent(
     identity: Any,
     enabled: Boolean,
     showChevron: Boolean,
+    isRead: Boolean,
 ) {
     Surface(
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
         Text(
             ordered.ordinal.toString().padStart(2, '0'),
@@ -123,14 +133,23 @@ private fun RowScope.DetailChapterPrimaryContent(
             style = MaterialTheme.typography.labelMedium,
         )
     }
-    EviloEllipsisText(
-        title,
-        Modifier.weight(1f),
-        style = MaterialTheme.typography.bodyMedium,
-        maxLines = 2,
-        identity = identity,
-        enabled = enabled,
-    )
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        EviloEllipsisText(
+            title,
+            Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 2,
+            identity = identity,
+            enabled = enabled,
+        )
+        if (isRead) {
+            Text(
+                stringResource(Res.string.chapter_read_state_read),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
     if (showChevron) {
         Icon(EviloIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -141,7 +160,7 @@ internal data class OrderedDetailChapter(
     val ordinal: Int,
 )
 
-internal const val DETAIL_CHAPTER_FILTER_THRESHOLD = 8
+internal const val DETAIL_CHAPTER_FILTER_THRESHOLD = 1
 
 internal fun orderDetailChapters(
     entries: List<ChapterEntry>,
@@ -157,15 +176,20 @@ internal fun filterAndOrderDetailChapters(
     rawQuery: String,
     reversed: Boolean,
     useDisplayTitle: Boolean = false,
+    readFilter: ChapterReadFilter = ChapterReadFilter.ALL,
+    readChapterIds: Set<String> = emptySet(),
 ): List<OrderedDetailChapter> {
     val ordered = orderDetailChapters(entries, reversed)
     val needle = rawQuery.trim()
-    if (needle.isEmpty()) return ordered
+    if (needle.isEmpty() && readFilter == ChapterReadFilter.ALL) return ordered
     return ordered.filter { item ->
-        val title = if (useDisplayTitle) item.entry.displayTitle else item.entry.chapter.title
-        title.contains(needle, ignoreCase = true) ||
-            item.ordinal.toString().contains(needle) ||
-            item.ordinal.toString().padStart(2, '0').contains(needle)
+        readFilter.matches(item.entry.chapter.id, readChapterIds) && (
+            needle.isEmpty() ||
+                (if (useDisplayTitle) item.entry.displayTitle else item.entry.chapter.title)
+                    .contains(needle, ignoreCase = true) ||
+                item.ordinal.toString().contains(needle) ||
+                item.ordinal.toString().padStart(2, '0').contains(needle)
+            )
     }
 }
 
@@ -191,9 +215,6 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     val tags = genreTags + metadata.filter { it.field == MediaDetailField.CATEGORY &&
         genreTags.none { tag -> tag.equals(it.value, ignoreCase = true) } }.map { "$categoryLabel: ${it.value}" }
     val video = state.kind in setOf(MediaKind.ANIME, MediaKind.FILM)
-    val countKnown = state.chapters.isNotEmpty() || (state.detailsLoaded && !state.busy && state.error == null)
-    val chapterCount = if (countKnown) stringResource(if (video) Res.string.source_episodes else Res.string.source_chapters,
-        state.chapters.size) else null
     val resume by key(work?.key) {
         produceState<MediaLibraryPosition?>(null, library, work?.key) {
             val workKey = work?.key ?: return@produceState
@@ -203,7 +224,6 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
         }
     }
     val detailScope = rememberCoroutineScope()
-    val bookmarkWrites = remember(work?.key) { mutableStateMapOf<String, Unit>() }
     var savingFavorite by remember(work?.key) { mutableStateOf(false) }
     var favoriteRetry by remember(work?.key) { mutableStateOf(0) }
     var favoriteReadFailed by remember(work?.key) { mutableStateOf(false) }
@@ -224,6 +244,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             queue.tasks.asSequence().filter { it.workKey == work.key && it.isActive }.map { it.chapterId }.toSet()
         }.distinctUntilChanged()
     }.collectAsState(emptySet())
+    var pendingFavorite by remember(work?.key) { mutableStateOf<Boolean?>(null) }
     val favorited by key(work?.key) {
         produceState<Boolean?>(null, library, work?.key, favoriteRetry) {
             val workKey = work?.key ?: return@produceState
@@ -232,25 +253,61 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             catch (_: Exception) { value = null; favoriteReadFailed = true }
         }
     }
+    LaunchedEffect(favorited) { if (favorited == pendingFavorite) pendingFavorite = null }
     val toasts = LocalEviloToastState.current
     val favoriteFailure = stringResource(Res.string.library_favorite_save_failed)
+    val readFailure = stringResource(Res.string.chapter_read_change_error)
+    val readState = rememberChapterReadState(
+        library = library,
+        work = work?.key,
+        scope = detailScope,
+        onFailure = { toasts.show(readFailure, error = true) },
+    )
+    val readChapterIds = readState?.readIds.orEmpty()
+    val readFilterAvailable = readState?.isAvailable == true
     val listState = rememberLazyListState()
     val chapterProjection = remember(state.chapters) { chapterGroups(state.chapters) }
     var selectedGroup by remember(item.id) { mutableStateOf<ChapterGroupId?>(null) }
     var chaptersReversed by remember(item.id) { mutableStateOf(false) }
     var chapterQuery by remember(item.id) { mutableStateOf("") }
+    var readFilter by remember(item.id) { mutableStateOf(ChapterReadFilter.ALL) }
     val effectiveGroup = effectiveChapterGroup(chapterProjection.groups, selectedGroup)
     val chapters = remember(chapterProjection, effectiveGroup) { chapterProjection.entriesFor(effectiveGroup) }
+    val effectiveReadFilter = if (readFilterAvailable) readFilter else ChapterReadFilter.ALL
+    val showReadFilter = readFilterAvailable && chapters.isNotEmpty()
     val showChapterFilter = chapters.size > DETAIL_CHAPTER_FILTER_THRESHOLD || chapterQuery.isNotEmpty()
-    val displayedChapters = remember(chapters, chapterQuery, chaptersReversed, effectiveGroup) {
+    val chapterFiltersActive = chapterQuery.isNotBlank() || effectiveReadFilter != ChapterReadFilter.ALL
+    val displayedChapters = remember(
+        chapters, chapterQuery, chaptersReversed, effectiveGroup, effectiveReadFilter, readChapterIds,
+    ) {
         filterAndOrderDetailChapters(
             entries = chapters,
             rawQuery = chapterQuery,
             reversed = chaptersReversed,
             useDisplayTitle = effectiveGroup != null,
+            readFilter = effectiveReadFilter,
+            readChapterIds = readChapterIds,
         )
     }
     val headerKey = Triple(item.id, state.listOrigin, LocalMediaCoverTransitionContext.current?.sourceKey)
+    val needsAccess = state.access.any { it.status != PluginAccessStatus.READY }
+    val pluginEntries = configuration.entries.filter { PluginInteractionLocation.WORK_DETAILS in it.locations }
+    val canBatchDownload = !video && work != null && downloadSession != null && downloadManager != null && !needsAccess
+    val visibleSelectableChapterIds = remember(displayedChapters, canBatchDownload) {
+        if (canBatchDownload) displayedChapters.mapTo(linkedSetOf()) { it.entry.chapter.id } else emptySet()
+    }
+    val allVisibleSelected = visibleSelectableChapterIds.isNotEmpty() &&
+        visibleSelectableChapterIds.all { it in selectedDownloadIds }
+    val showResume = work != null && resume != null && state.detailsLoaded && !needsAccess &&
+        state.resumePositionFailure == null && !state.savedChapterMissing && !state.savedChapterListIncomplete
+    val firstChapter = chapters.firstOrNull()?.sourceIndex
+    val showStart = !showResume && state.detailsLoaded && firstChapter != null && !needsAccess &&
+        state.resumePositionFailure == null && !state.savedChapterMissing && !state.savedChapterListIncomplete
+    val chapterHeaderTitle = stringResource(if (video) Res.string.anime_tab_episodes else Res.string.plan_chapter_picker)
+    val showChapterControls = chapters.isNotEmpty() && (
+        chapterProjection.groups.size > 1 || showReadFilter || showChapterFilter || canBatchDownload ||
+            chapters.size > 1 || selectingDownloads
+        )
     // Compact controls live in the fixed AppBar; the cover and its controls stay here.
     val effectiveHeaderMode = if (item.coverUrl.isNullOrBlank()) DetailHeaderMode.COMPACT else headerMode
     val headerTransition = updateTransition(effectiveHeaderMode, label = "detail-header-layout")
@@ -259,7 +316,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
         LazyColumn(Modifier.fillMaxSize().eviloVerticalEdgeFade(top = listState.canScrollBackward,
             bottom = listState.canScrollForward), state = listState,
             contentPadding = PaddingValues(bottom = pagePadding),
-            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
             item(key = "work-header") {
                 headerTransition.AnimatedContent(transitionSpec = {
                     (fadeIn(EviloMotion.spatialSpec()) togetherWith
@@ -283,8 +340,8 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             }
             // Metadata that arrives with the details response fades in and moves its neighbors,
             // instead of replacing the layout in one frame.
-            if (capsules.isNotEmpty() || chapterCount != null) item(key = "work-metadata") {
-                MediaDetailMetadataCapsules(capsules, chapterCount, Modifier.padding(horizontal = pagePadding)
+            if (capsules.isNotEmpty()) item(key = "work-metadata") {
+                MediaDetailMetadataCapsules(capsules, chapterCount = null, Modifier.padding(horizontal = pagePadding)
                     .animateItem(fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
                         fadeOutSpec = EviloMotion.exitSpec()))
             }
@@ -310,66 +367,12 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     ExpandableMediaDescription(description, item.id.toString())
                 }
             } }
-            if (work != null) item(key = "favorite") {
-                val selected = favorited
-                androidx.compose.foundation.layout.FlowRow(
-                    Modifier.padding(horizontal = pagePadding),
-                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                ) {
-                    if (favoriteReadFailed) MediaDetailActionButton(
-                        label = stringResource(Res.string.library_storage_failed),
-                        icon = null,
-                        enabled = active,
-                        onClick = { favoriteReadFailed = false; favoriteRetry++ },
-                    ) else MediaDetailActionButton(
-                        label = stringResource(if (selected == true) Res.string.library_favorite_remove else Res.string.library_favorite_add),
-                        icon = if (selected == true) EviloIcons.Check else EviloIcons.Favorite,
-                        enabled = active && selected != null && !savingFavorite,
-                        onClick = {
-                            if (selected != null && active && !savingFavorite) {
-                                savingFavorite = true
-                                detailScope.launch {
-                                    try { library.setFavorite(work, !selected) }
-                                    catch (cancelled: CancellationException) { throw cancelled }
-                                    catch (_: Exception) { toasts.show(favoriteFailure, error = true) }
-                                    finally { savingFavorite = false }
-                                }
-                            }
-                        },
-                    )
-                    if (selected == true) {
-                        MediaDetailActionButton(
-                            label = stringResource(Res.string.category_assign_action),
-                            icon = EviloIcons.Folder,
-                            enabled = active,
-                            onClick = { categoriesDialogOpen = true },
-                        )
-                    }
-                }
-            }
-            val entries = configuration.entries.filter { PluginInteractionLocation.WORK_DETAILS in it.locations }
-            if (entries.isNotEmpty()) item(key = "plugin-actions") {
-                androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = pagePadding),
-                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    entries.forEach { entry ->
-                        MediaDetailActionButton(
-                            label = entry.label.text(),
-                            icon = null,
-                            enabled = active && !state.busy,
-                            onClick = { onInteraction(entry.id) },
-                        )
-                    }
-                }
-            }
-            if (state.access.any { it.status != PluginAccessStatus.READY }) item(key = "access") {
+            if (needsAccess) item(key = "access") {
                 Box(Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
                     placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())) {
                     PluginAccessNotice(state, configuration, onAccess, onInteraction = onAccessInteraction)
                 }
             }
-            val needsAccess = state.access.any { it.status != PluginAccessStatus.READY }
             if (state.savedChapterMissing || state.savedChapterListIncomplete) item(key = "saved-chapter-status") {
                 Column(Modifier.padding(horizontal = pagePadding), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                     Text(stringResource(if (state.savedChapterMissing) Res.string.library_saved_chapter_missing
@@ -396,123 +399,265 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     )
                 }
             }
-            if (work != null && resume != null && state.detailsLoaded && !needsAccess &&
-                state.resumePositionFailure == null && !state.savedChapterMissing && !state.savedChapterListIncomplete) item(key = "resume") {
-                MediaDetailActionButton(
-                    label = stringResource(when {
-                        !video -> Res.string.reader_resume_action
-                        resume?.videoCompleted == true -> Res.string.video_replay
-                        else -> Res.string.video_resume
-                    }),
-                    icon = if (video) EviloIcons.Play else EviloIcons.Book,
-                    enabled = active && !state.busy,
-                    onClick = { onResume(work.key) },
-                    primary = true,
-                    modifier = Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
-                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
-                )
-            }
-            // Edge-to-edge row: its own content padding aligns the first choice with the page.
-            if (chapterProjection.groups.size > 1) item(key = "chapter-groups") {
-                ChapterGroupSelector(chapterProjection.groups, effectiveGroup, { selectedGroup = it },
-                    Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
+            if (work != null || pluginEntries.isNotEmpty() || showResume || showStart) item(key = "work-actions") {
+                val selected = pendingFavorite ?: favorited
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = pagePadding).animateItem(
+                        fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
                         fadeOutSpec = EviloMotion.exitSpec()),
-                    enabled = active && !state.busy, horizontalPadding = pagePadding)
-            }
-            val canBatchDownload = !video && work != null && downloadSession != null && downloadManager != null && !needsAccess
-            if (chapters.isNotEmpty() && (chapters.size > 1 || canBatchDownload)) item(key = "chapter-actions-bar") {
-                val enqueuedToast = stringResource(Res.string.downloads_enqueued_toast, 0)
-                androidx.compose.foundation.layout.FlowRow(
-                    Modifier.padding(horizontal = pagePadding),
-                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                 ) {
-                    if (chapters.size > 1) {
-                        EviloOrderToggle(
-                            reversed = chaptersReversed,
+                    if (showResume || showStart) {
+                        MediaDetailActionButton(
+                            label = stringResource(when {
+                                showStart && video -> Res.string.reader_start_watch_action
+                                showStart -> Res.string.reader_start_action
+                                !video -> Res.string.reader_resume_action
+                                resume?.videoCompleted == true -> Res.string.video_replay
+                                else -> Res.string.video_resume
+                            }),
+                            icon = if (video) EviloIcons.Play else EviloIcons.Book,
                             enabled = active && !state.busy,
-                            onToggle = { chaptersReversed = !chaptersReversed },
+                            onClick = {
+                                if (showResume && work != null) onResume(work.key)
+                                else firstChapter?.let(onChapter)
+                            },
+                            primary = true,
+                            maxLines = 2,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    if (canBatchDownload) {
-                        if (!selectingDownloads) {
+                    if (work != null) {
+                        if (favoriteReadFailed) MediaDetailActionButton(
+                            label = stringResource(Res.string.library_storage_failed),
+                            icon = EviloIcons.Refresh, enabled = active, maxLines = 3,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { favoriteReadFailed = false; favoriteRetry++ },
+                        ) else Row(Modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
+                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                            verticalAlignment = Alignment.CenterVertically) {
                             MediaDetailActionButton(
-                                label = stringResource(Res.string.downloads_download_all),
-                                icon = EviloIcons.Download,
-                                enabled = active && !state.busy,
+                                label = stringResource(if (selected == true) Res.string.library_favorited_label else Res.string.library_favorite_label),
+                                contentDescription = stringResource(if (selected == true) Res.string.library_favorite_remove else Res.string.library_favorite_add),
+                                icon = if (selected == true) EviloIcons.Check else EviloIcons.Favorite,
+                                enabled = active && selected != null && !savingFavorite,
+                                tone = if (selected == true) EviloButtonTone.TONAL else EviloButtonTone.OUTLINED,
+                                size = EviloButtonSize.STANDARD,
+                                modifier = Modifier.weight(1f),
                                 onClick = {
-                                    val missing = chapters
-                                        .filter { it.chapter.id !in downloadedIds }
-                                        .map { it.sourceIndex to it.chapter }
-                                    val count = downloadManager.enqueue(
-                                        work.key, sourceName, item, missing, downloadSession,
-                                        retainSession = retainDownloadSession,
-                                    )
-                                    if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
+                                    if (selected != null && active && !savingFavorite) {
+                                        pendingFavorite = !selected
+                                        savingFavorite = true
+                                        detailScope.launch {
+                                            try { library.setFavorite(work, !selected) }
+                                            catch (cancelled: CancellationException) { pendingFavorite = null; throw cancelled }
+                                            catch (_: Exception) { pendingFavorite = null; toasts.show(favoriteFailure, error = true) }
+                                            finally { savingFavorite = false }
+                                        }
+                                    }
                                 },
                             )
-                            MediaDetailActionButton(
-                                label = stringResource(Res.string.downloads_select_mode),
-                                icon = EviloIcons.Check,
-                                enabled = active && !state.busy,
-                                onClick = {
-                                    selectingDownloads = true
-                                    selectedDownloadIds = emptySet()
-                                },
-                            )
-                        } else {
-                            MediaDetailActionButton(
-                                label = stringResource(Res.string.downloads_download_selected, selectedDownloadIds.size),
-                                icon = EviloIcons.Download,
-                                enabled = active && !state.busy && selectedDownloadIds.isNotEmpty(),
-                                onClick = {
-                                    val chosen = chapters
-                                        .filter { it.chapter.id in selectedDownloadIds }
-                                        .map { it.sourceIndex to it.chapter }
-                                    val count = downloadManager.enqueue(
-                                        work.key, sourceName, item, chosen, downloadSession,
-                                        retainSession = retainDownloadSession,
-                                    )
-                                    if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
-                                    selectingDownloads = false
-                                    selectedDownloadIds = emptySet()
-                                },
-                            )
-                            MediaDetailActionButton(
-                                label = stringResource(Res.string.downloads_select_done),
-                                icon = EviloIcons.Close,
-                                enabled = active,
-                                onClick = {
-                                    selectingDownloads = false
-                                    selectedDownloadIds = emptySet()
-                                },
-                            )
+                            AnimatedVisibility(selected == true,
+                                modifier = Modifier.weight(1f),
+                                enter = fadeIn(EviloMotion.componentSpec()) + expandHorizontally(EviloMotion.componentSpec()),
+                                exit = fadeOut(EviloMotion.exitSpec()) + shrinkHorizontally(EviloMotion.exitSpec())) {
+                                MediaDetailActionButton(
+                                    label = stringResource(Res.string.category_assign_action), icon = EviloIcons.Folder,
+                                    enabled = active && selected == true, size = EviloButtonSize.STANDARD,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = { categoriesDialogOpen = true },
+                                )
+                            }
+                        }
+                    }
+                    if (pluginEntries.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                        pluginEntries.forEach { entry ->
+                            MediaDetailActionButton(entry.label.text(), null, active && !state.busy,
+                                onClick = { onInteraction(entry.id) })
                         }
                     }
                 }
             }
-            if (showChapterFilter) item(key = "chapter-filter") {
-                EviloSearchField(
-                    value = chapterQuery,
-                    onValueChange = { chapterQuery = it },
-                    hint = stringResource(Res.string.reader_chapter_filter_hint),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = pagePadding),
-                    enabled = active && !state.busy,
-                    showHistory = false,
+            if (chapters.isNotEmpty()) item(key = "chapter-header") {
+                EviloSectionHeader(
+                    title = chapterHeaderTitle,
+                    count = displayedChapters.size.toString(),
+                    modifier = Modifier.padding(horizontal = pagePadding).animateItem(
+                        fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
+                        fadeOutSpec = EviloMotion.exitSpec()),
+                    titleMaxLines = 1,
                 )
             }
-            if (chapters.isNotEmpty() && displayedChapters.isEmpty() && chapterQuery.isNotBlank()) item(key = "chapter-filter-empty") {
+            if (showChapterControls) item(key = "chapter-controls") {
+                val enqueuedToast = stringResource(Res.string.downloads_enqueued_toast, 0)
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = pagePadding).animateItem(
+                        fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
+                        fadeOutSpec = EviloMotion.exitSpec()),
+                    shape = MaterialTheme.shapes.medium,
+                    color = colors.surfaceContainerLow.copy(alpha = 0.75f),
+                    border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant.copy(alpha = 0.55f)),
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(EviloSpacing.Medium),
+                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                    ) {
+                        if (chapterProjection.groups.size > 1) {
+                            ChapterGroupSelector(chapterProjection.groups, effectiveGroup, { selectedGroup = it },
+                                enabled = active && !state.busy && !selectingDownloads, horizontalPadding = 0.dp)
+                        }
+                        if (showReadFilter) {
+                            ChapterReadFilterSelector(
+                                selected = effectiveReadFilter,
+                                onSelect = { readFilter = it },
+                                enabled = active && !state.busy && !selectingDownloads,
+                                horizontalPadding = 0.dp,
+                            )
+                        }
+                        if (showChapterFilter) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                                EviloSearchField(
+                                    value = chapterQuery,
+                                    onValueChange = { chapterQuery = it },
+                                    hint = stringResource(Res.string.reader_chapter_filter_hint),
+                                    modifier = Modifier.weight(1f),
+                                    enabled = active && !state.busy && !selectingDownloads,
+                                    showHistory = false,
+                                )
+                                EviloIconButton(
+                                    icon = if (chaptersReversed) EviloIcons.Up else EviloIcons.Down,
+                                    contentDescription = stringResource(if (chaptersReversed) Res.string.reader_chapter_order_desc else Res.string.reader_chapter_order_asc),
+                                    onClick = { chaptersReversed = !chaptersReversed },
+                                    enabled = active && !state.busy && !selectingDownloads,
+                                )
+                            }
+                        }
+                        if (selectingDownloads) {
+                            androidx.compose.foundation.layout.FlowRow(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                            ) {
+                                if (canBatchDownload) {
+                                    MediaDetailActionButton(
+                                        label = stringResource(Res.string.downloads_download_selected, selectedDownloadIds.size),
+                                        icon = EviloIcons.Download,
+                                        enabled = active && !state.busy && selectedDownloadIds.isNotEmpty(),
+                                        tone = EviloButtonTone.PRIMARY,
+                                        size = EviloButtonSize.COMPACT,
+                                        onClick = {
+                                            val chosen = chapters
+                                                .filter { it.chapter.id in selectedDownloadIds }
+                                                .map { it.sourceIndex to it.chapter }
+                                            val count = downloadManager.enqueue(
+                                                work.key, sourceName, item, chosen, downloadSession,
+                                                retainSession = retainDownloadSession,
+                                            )
+                                            if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
+                                            selectingDownloads = false
+                                            selectedDownloadIds = emptySet()
+                                        },
+                                    )
+                                    MediaDetailActionButton(
+                                        label = stringResource(if (allVisibleSelected) Res.string.downloads_selection_all_selected
+                                        else Res.string.downloads_select_all),
+                                        icon = if (allVisibleSelected) EviloIcons.CheckCircle else EviloIcons.Check,
+                                        enabled = active && !state.busy && visibleSelectableChapterIds.isNotEmpty() && !allVisibleSelected,
+                                        size = EviloButtonSize.COMPACT,
+                                        onClick = { selectedDownloadIds = selectedDownloadIds + visibleSelectableChapterIds },
+                                    )
+                                    MediaDetailActionButton(
+                                        label = stringResource(Res.string.downloads_clear_selection),
+                                        icon = EviloIcons.Close,
+                                        enabled = active && !state.busy && selectedDownloadIds.isNotEmpty(),
+                                        size = EviloButtonSize.COMPACT,
+                                        onClick = { selectedDownloadIds = emptySet() },
+                                    )
+                                }
+                                MediaDetailActionButton(
+                                    label = stringResource(Res.string.downloads_select_done),
+                                    icon = EviloIcons.Close,
+                                    enabled = active,
+                                    onClick = {
+                                        selectingDownloads = false
+                                        selectedDownloadIds = emptySet()
+                                    },
+                                )
+                            }
+                        } else if (chapters.size > 1 || canBatchDownload) {
+                            androidx.compose.foundation.layout.FlowRow(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                            ) {
+                                if (chapters.size > 1 && !showChapterFilter) {
+                                    EviloOrderToggle(
+                                        reversed = chaptersReversed,
+                                        enabled = active && !state.busy,
+                                        onToggle = { chaptersReversed = !chaptersReversed },
+                                    )
+                                }
+                                if (canBatchDownload) {
+                                    MediaDetailActionButton(
+                                        label = stringResource(Res.string.downloads_download_all),
+                                        icon = EviloIcons.Download,
+                                        enabled = active && !state.busy,
+                                        tone = EviloButtonTone.TONAL,
+                                        onClick = {
+                                            val missing = chapters
+                                                .filter { it.chapter.id !in downloadedIds }
+                                                .map { it.sourceIndex to it.chapter }
+                                            val count = downloadManager.enqueue(
+                                                work.key, sourceName, item, missing, downloadSession,
+                                                retainSession = retainDownloadSession,
+                                            )
+                                            if (count > 0) toasts.show(enqueuedToast.replaceFirst("0", count.toString()))
+                                        },
+                                    )
+                                    MediaDetailActionButton(
+                                        label = stringResource(Res.string.downloads_select_mode_compact),
+                                        contentDescription = stringResource(Res.string.downloads_select_mode),
+                                        icon = EviloIcons.Check,
+                                        enabled = active && !state.busy,
+                                        onClick = {
+                                            selectingDownloads = true
+                                            selectedDownloadIds = emptySet()
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (chapters.isNotEmpty() && displayedChapters.isEmpty() && chapterFiltersActive) item(key = "chapter-filter-empty") {
+                val emptyDescription = when {
+                    chapterQuery.isNotBlank() && effectiveReadFilter != ChapterReadFilter.ALL ->
+                        stringResource(Res.string.reader_chapter_filter_empty_combined)
+                    chapterQuery.isNotBlank() ->
+                        stringResource(Res.string.reader_chapter_filter_empty_hint, chapterQuery.trim())
+                    effectiveReadFilter == ChapterReadFilter.UNREAD ->
+                        stringResource(Res.string.reader_chapter_filter_empty_unread)
+                    else -> stringResource(Res.string.reader_chapter_filter_empty_read)
+                }
                 EviloEmptyState(
                     icon = EviloIcons.Search,
                     title = stringResource(Res.string.reader_chapter_filter_empty),
-                    description = stringResource(Res.string.reader_chapter_filter_empty_hint, chapterQuery.trim()),
+                    description = emptyDescription,
                     modifier = Modifier.padding(horizontal = pagePadding),
+                    compact = true,
                 ) {
                     MediaDetailActionButton(
-                        label = stringResource(Res.string.home_clear_filters),
+                        label = stringResource(Res.string.reader_chapter_clear_filters),
                         icon = null,
                         enabled = active,
-                        onClick = { chapterQuery = "" },
+                        onClick = {
+                            chapterQuery = ""
+                            readFilter = ChapterReadFilter.ALL
+                        },
                     )
                 }
             }
@@ -539,7 +684,18 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             items(displayedChapters, contentType = { "chapter" }, key = { "${it.entry.sourceIndex}:${it.entry.chapter.id}" }) { ordered ->
                 val entry = ordered.entry
                 val chapter = entry.chapter
+                val rowTitle = if (effectiveGroup == null) chapter.title else entry.displayTitle
                 val bookmark = work?.let { chapter.libraryBookmarkFor(it.key) }
+                val bookmarkFailure = stringResource(Res.string.my_chapter_bookmark_change_error)
+                val bookmarkState = rememberChapterBookmarkState(
+                    library = library,
+                    work = work,
+                    chapter = bookmark,
+                    chapterTitle = rowTitle,
+                    scope = detailScope,
+                    onFailure = { toasts.show(bookmarkFailure, error = true) },
+                )
+                val isRead = readState != null && chapter.id in readChapterIds
                 val rowEnabled = active && !state.busy
                 val isDownloaded = chapter.id in downloadedIds
                 val activeDownload = chapter.id in activeDownloads
@@ -547,10 +703,9 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                 val canDownloadChapter = !video && work != null && downloadSession != null && downloadManager != null && !needsAccess
                 Surface(Modifier.padding(horizontal = pagePadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
                     placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
-                    shape = MaterialTheme.shapes.medium, color = colors.surface,
-                    border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant)) {
+                    shape = MaterialTheme.shapes.small, color = colors.surface.copy(alpha = 0.65f),
+                    border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant.copy(alpha = 0.35f))) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        val rowTitle = if (effectiveGroup == null) chapter.title else entry.displayTitle
                         val showChevron = bookmark == null && !canDownloadChapter
                         if (selectingDownloads && canDownloadChapter) {
                             Row(
@@ -574,17 +729,17 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                     checked = isSelectedForDownload,
                                     enabled = rowEnabled,
                                     onCheckedChange = null,
-                                    modifier = Modifier.padding(start = EviloSpacing.Small),
+                                    modifier = Modifier.padding(start = EviloSpacing.ExtraSmall),
                                 )
                                 Row(
                                     Modifier
                                         .weight(1f)
                                         .heightIn(min = EviloLayout.MinimumTouchTarget)
-                                        .padding(EviloSpacing.Large),
-                                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+                                        .padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.Small),
+                                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    DetailChapterPrimaryContent(ordered, rowTitle, item.id to chapter.id, rowEnabled, showChevron)
+                                    DetailChapterPrimaryContent(ordered, rowTitle, item.id to chapter.id, rowEnabled, showChevron, isRead)
                                 }
                             }
                         } else {
@@ -598,11 +753,11 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                         onClickLabel = stringResource(Res.string.chapter_open_action),
                                     ) { onChapter(entry.sourceIndex) }
                                     .heightIn(min = EviloLayout.MinimumTouchTarget)
-                                    .padding(EviloSpacing.Large),
-                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+                                    .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small),
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                DetailChapterPrimaryContent(ordered, rowTitle, item.id to chapter.id, rowEnabled, showChevron)
+                                DetailChapterPrimaryContent(ordered, rowTitle, item.id to chapter.id, rowEnabled, showChevron, isRead)
                             }
                         }
                         if (canDownloadChapter && !selectingDownloads) {
@@ -611,7 +766,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 activeDownload -> {
                                     IconButton(
                                         enabled = rowEnabled,
-                                        onClick = { downloadManager.cancel(work.key, chapter.id) },
+                                        onClick = { detailScope.launch { downloadManager.cancel(work.key, chapter.id) } },
                                         modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                                     ) {
                                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -643,21 +798,17 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 }
                             }
                         }
-                        if (work != null && bookmark != null && !selectingDownloads) {
-                            val name = if (effectiveGroup == null) chapter.title else entry.displayTitle
-                            val failure = stringResource(Res.string.my_chapter_bookmark_change_error)
-                            ChapterBookmarkButton(library, work.key, bookmark.id, name,
-                                saving = bookmark.id in bookmarkWrites, enabled = rowEnabled) { selected ->
-                                if (bookmark.id !in bookmarkWrites) {
-                                    bookmarkWrites[bookmark.id] = Unit
-                                    detailScope.launch {
-                                        try { library.setBookmark(work, bookmark, selected) }
-                                        catch (cancelled: CancellationException) { throw cancelled }
-                                        catch (_: Exception) { toasts.show(failure, error = true) }
-                                        finally { bookmarkWrites.remove(bookmark.id) }
-                                    }
-                                }
-                            }
+                        if (bookmarkState != null && !selectingDownloads) {
+                            ChapterBookmarkButton(bookmarkState, enabled = rowEnabled)
+                        }
+                        if (readState != null && !selectingDownloads) {
+                            ChapterReadToggle(
+                                read = isRead,
+                                pending = readState.isPending(chapter.id),
+                                enabled = rowEnabled,
+                                chapterTitle = rowTitle,
+                                onToggle = { readState.toggle(chapter.id) },
+                            )
                         }
                     }
                 }
@@ -730,47 +881,6 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             library = library,
             onDismiss = { manageCategoriesOpen = false },
         )
-    }
-}
-
-@Composable
-private fun ChapterBookmarkButton(
-    library: MediaLibraryStore,
-    work: MediaLibraryWorkKey,
-    chapterId: String,
-    chapterTitle: String,
-    saving: Boolean,
-    enabled: Boolean,
-    onChange: (Boolean) -> Unit,
-) = key(library, work, chapterId) {
-    var retry by remember { mutableStateOf(0) }
-    var readFailed by remember { mutableStateOf(false) }
-    val checked by produceState<Boolean?>(null, retry) {
-        value = null
-        try { library.bookmark(work, chapterId).collect { value = it != null } }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { value = null; readFailed = true }
-    }
-    val name = chapterTitle.ifBlank { stringResource(Res.string.my_untitled_chapter) }
-    if (readFailed) {
-        IconButton(
-            onClick = { readFailed = false; retry++ },
-            enabled = enabled && !saving,
-            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-        ) {
-            Icon(EviloIcons.Refresh, stringResource(Res.string.my_chapter_bookmark_load_error))
-        }
-    } else {
-        val selected = checked == true
-        IconToggleButton(
-            checked = selected,
-            onCheckedChange = onChange,
-            enabled = enabled && !saving && checked != null,
-            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-        ) {
-            Icon(if (selected) EviloIcons.BookmarkChecked else EviloIcons.Bookmark,
-                stringResource(if (selected) Res.string.my_chapter_bookmark_remove_named else Res.string.my_chapter_bookmark_add, name))
-        }
     }
 }
 
@@ -878,29 +988,20 @@ internal fun MediaDetailActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
+    tone: EviloButtonTone? = null,
+    size: EviloButtonSize? = null,
+    maxLines: Int = 1,
+    contentDescription: String? = null,
 ) {
-    val content: @Composable () -> Unit = {
-        if (icon != null) {
-            Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize))
-            Spacer(Modifier.width(EviloSpacing.Small))
-        }
-        Text(label)
-    }
-    if (primary) {
-        Button(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = modifier.heightIn(min = EviloLayout.CompactActionHeight),
-            contentPadding = PaddingValues(horizontal = EviloSpacing.Large),
-            content = { content() },
-        )
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = modifier.heightIn(min = EviloLayout.CompactActionHeight),
-            contentPadding = PaddingValues(horizontal = EviloSpacing.Large),
-            content = { content() },
-        )
-    }
+    EviloButton(
+        label = label,
+        onClick = onClick,
+        modifier = modifier,
+        icon = icon,
+        enabled = enabled,
+        tone = tone ?: if (primary) EviloButtonTone.PRIMARY else EviloButtonTone.OUTLINED,
+        size = size ?: if (primary) EviloButtonSize.STANDARD else EviloButtonSize.COMPACT,
+        maxLines = maxLines,
+        contentDescription = contentDescription,
+    )
 }

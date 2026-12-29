@@ -69,7 +69,9 @@
     <string name="my_chapter_bookmarks">Chapters</string>
     <string name="library_favorites_tabs">Favorites section</string>
     <string name="my_chapter_bookmarks_empty">No saved chapters yet</string>
-    <string name="my_chapter_bookmarks_hint">Use the bookmark button next to a chapter in work details.</string>
+    <string name="my_chapter_bookmarks_hint">Use the bookmark button next to a chapter in work details or the reader toolbar.</string>
+    <string name="chapter_bookmark_state_bookmarked">Bookmarked</string>
+    <string name="chapter_bookmark_state_unbookmarked">Not bookmarked</string>
     <string name="my_chapter_bookmark_add">Bookmark %1$s</string>
     <string name="my_chapter_bookmark_remove">Remove chapter bookmark</string>
     <string name="my_chapter_bookmark_remove_named">Remove bookmark for %1$s</string>

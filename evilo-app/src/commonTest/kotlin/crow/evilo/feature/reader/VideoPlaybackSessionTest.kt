@@ -234,4 +234,14 @@ class VideoPlaybackSessionTest {
         assertNull(resolveAnimePlayerKeyAction(Key.DirectionLeft, active = true, overlayOpen = false, fullscreen = false, hasModifier = true))
         assertNull(resolveAnimePlayerKeyAction(Key.M, active = true, overlayOpen = true, fullscreen = false))
     }
+
+    @Test
+    fun episodeSearchDoesNotConsumeTypingAsPlaybackShortcuts() {
+        for (key in listOf(Key.K, Key.M, Key.F, Key.J, Key.L, Key.Spacebar, Key.DirectionLeft, Key.DirectionRight)) {
+            assertNull(resolveAnimePlayerKeyAction(key, active = true, overlayOpen = false,
+                fullscreen = false, textInputFocused = true))
+        }
+        assertEquals(AnimePlayerKeyAction.TOGGLE_PLAY_PAUSE, resolveAnimePlayerKeyAction(Key.K,
+            active = true, overlayOpen = false, fullscreen = false, textInputFocused = false))
+    }
 }

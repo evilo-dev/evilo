@@ -1,0 +1,9 @@
+<resources>
+    <string name="library_sort_history">历史排序</string>
+    <string name="library_sort_favorites">收藏排序</string>
+    <string name="library_sort_recent">最近在前</string>
+    <string name="library_sort_oldest">最早在前</string>
+    <string name="library_sort_title">标题</string>
+    <string name="library_loaded_count_more">%1$d+</string>
+    <string name="library_history_date_time">%1$s · %2$s</string>
+</resources>

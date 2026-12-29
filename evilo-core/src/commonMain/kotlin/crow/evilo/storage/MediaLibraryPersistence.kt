@@ -53,6 +53,10 @@ internal fun MediaKind.supportsLibraryBookmarks(): Boolean = this == MediaKind.M
 internal fun isLibraryBookmarkTarget(key: MediaLibraryWorkKey, chapterId: String): Boolean =
     key.mediaId.kind.supportsLibraryBookmarks() && mediaLibraryOpaqueId(chapterId)
 
+/** Explicit chapter read state applies to every media kind; unread is the absence of a record. */
+internal fun isLibraryChapterReadTarget(key: MediaLibraryWorkKey, chapterId: String): Boolean =
+    mediaLibraryOpaqueId(chapterId)
+
 internal fun checkedLibraryChapters(chapters: List<MediaLibraryChapter>): List<MediaLibraryChapter> {
     require(chapters.size <= 20_000) { "Too many chapters in a complete list." }
     val snapshot = chapters.toList()

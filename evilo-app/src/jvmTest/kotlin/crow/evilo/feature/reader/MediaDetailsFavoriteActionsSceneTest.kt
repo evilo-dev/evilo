@@ -11,10 +11,12 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import coil3.PlatformContext
 import crow.evilo.app.EviloImages
@@ -59,7 +61,7 @@ import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class, ExperimentalSharedTransitionApi::class)
 class MediaDetailsFavoriteActionsSceneTest {
-    private class Env(scope: TestScope, val library: MediaLibraryStore) {
+    private class Env(scope: TestScope, val library: MediaLibraryStore, fontScale: Float = 1f) {
         val itemId = MediaId("demo.plugin", MediaKind.MANGA, "favorite-actions")
         val item = MediaItem(itemId, "Favorite Manga", "https://example.invalid/favorite-actions")
         val chapters = listOf(MediaChapter(itemId, "ch-1", "First", "https://example.invalid/1"))
@@ -75,7 +77,8 @@ class MediaDetailsFavoriteActionsSceneTest {
         private val downloadManager = OfflineDownloadManager(MemoryOfflineDownloadStore(), scope.backgroundScope)
         private val toasts = EviloToastState()
         val scene = ImageComposeScene(360, 1000, coroutineContext = scope.backgroundScope.coroutineContext) {
-            CompositionLocalProvider(LocalEviloToastState provides toasts) {
+            CompositionLocalProvider(LocalEviloToastState provides toasts,
+                LocalDensity provides Density(1f, fontScale)) {
                 EviloTheme(darkTheme = false) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         SharedTransitionLayout {
@@ -167,13 +170,20 @@ class MediaDetailsFavoriteActionsSceneTest {
                 emit(null)
             }
         }
-        val env = Env(this, failing)
+        val env = Env(this, failing, fontScale = 1.6f)
         try {
             settle(env.scene)
             val retry = textAction(env.scene, "Saved works could not be accessed. Try again.")
             val bounds = retry.boundsInRoot
-            assertTrue(bounds.height >= 39.5f, "Favorite retry must share the compact 40dp action height: $bounds")
+            assertTrue(bounds.height >= 39.5f, "Favorite retry must keep at least the compact action height: $bounds")
             assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "Favorite retry outside 360dp: $bounds")
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            nodes(env.scene).forEach { node ->
+                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            }
+            val label = layouts.single { it.layoutInput.text.text == "Saved works could not be accessed. Try again." }
+            assertTrue(!label.multiParagraph.didExceedMaxLines && !label.isLineEllipsized(label.lineCount - 1),
+                "Favorite failure action must show its full label at 360dp and 1.6x font scale.")
             capture(env.scene, "media-details-favorite-retry-360")
             retry.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             settle(env.scene)
@@ -191,7 +201,8 @@ class MediaDetailsFavoriteActionsSceneTest {
     private fun textActionOrNull(scene: ImageComposeScene, label: String): SemanticsNode? =
         nodes(scene).firstOrNull { node ->
             node.config.getOrNull(SemanticsActions.OnClick) != null &&
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+                (node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true ||
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true)
         }
 
     private fun assertDisjoint(first: SemanticsNode, second: SemanticsNode, labels: String) {

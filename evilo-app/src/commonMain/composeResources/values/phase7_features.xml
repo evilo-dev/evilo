@@ -27,17 +27,21 @@
     <string name="settings_data_summary">Backup, restore, downloads, and reading statistics</string>
     <string name="backup_section_title">Backup &amp; restore</string>
     <string name="backup_export_title">Export reading data</string>
-    <string name="backup_export_summary">Save favorites, categories, history, progress, bookmarks, stats, and reader settings to a JSON file</string>
+    <string name="backup_export_summary">Export library, appearance, selected font, catalog display settings, reader settings, image settings, stats, and search history as JSON</string>
     <string name="backup_import_merge_title">Import backup (Merge)</string>
-    <string name="backup_import_merge_summary">Merge a backup JSON file into your existing library without deleting current items</string>
+    <string name="backup_import_merge_summary">Merge appearance, selected font, catalog display settings, reader settings, image settings, search history, and library data</string>
     <string name="backup_import_replace_title">Import backup (Replace)</string>
-    <string name="backup_import_replace_summary">Replace current library data and settings with a backup JSON file</string>
+    <string name="backup_import_replace_summary">Replace library, stats, appearance, selected font, catalog display settings, reader settings, image settings, and history</string>
     <string name="backup_replace_confirm_title">Replace existing library data?</string>
-    <string name="backup_replace_confirm_message">This backup contains %1$d favorites, %2$d history items, %3$d positions and %4$d bookmarks. Continuing replaces your library, categories, reading stats, reader settings and search history.</string>
+    <string name="backup_replace_confirm_message">This backup contains %1$d favorites, %2$d history items, %3$d positions and %4$d bookmarks. Continuing replaces your library, categories, reading stats, reader settings, image settings, search history, appearance, selected font, and catalog display settings.</string>
     <string name="backup_export_done">Backup saved.</string>
     <string name="backup_export_presented">Choose where to save the backup file.</string>
     <string name="backup_export_failed">Could not export backup.</string>
     <string name="backup_import_done">Restored %1$d favorites, %2$d history items, %3$d positions, and %4$d bookmarks.</string>
+    <string name="backup_import_done_title">Backup restored</string>
+    <string name="backup_font_not_restored_missing">The backup\'s selected font is not installed on this device. Your current font was kept.</string>
+    <string name="backup_font_not_restored_version">The backup\'s selected font differs from this device\'s installed version. Your current font was kept.</string>
+    <string name="backup_font_not_restored_failed">The backup\'s selected font could not be restored. Your current font was kept.</string>
     <string name="backup_import_failed">Could not import backup: %1$s</string>
     <string name="backup_file_unsupported">File picker is not available on this device.</string>
 
@@ -88,6 +92,8 @@
     <string name="global_search_clear">Clear</string>
     <string name="global_search_filtered_empty">No plugins returned matching items for "%1$s".</string>
     <string name="global_search_show_all_plugins">Show all plugins</string>
+    <string name="global_search_source_filter">Source filter</string>
+    <string name="global_search_source_filtered_empty">No matching items from the selected source.</string>
 
     <!-- Plugin updates experience -->
     <string name="plugin_updates_title">Plugin updates</string>
@@ -115,6 +121,8 @@
     <string name="downloads_storage_summary">%1$d works · %2$s</string>
     <string name="downloads_storage_size">Storage %1$s</string>
     <string name="downloads_active_count">%1$d downloading</string>
+    <string name="downloads_active_paused_count">%1$d downloading · %2$d paused</string>
+    <string name="downloads_paused_count">%1$d paused</string>
     <string name="downloads_empty">No downloaded chapters yet. Open a manga or novel detail page to download chapters.</string>
     <string name="downloads_queue_title">Download queue</string>
     <string name="downloads_saved_title">Downloaded works</string>
@@ -122,15 +130,31 @@
     <string name="downloads_download_chapter">Download chapter</string>
     <string name="downloads_downloaded_chapter">Downloaded</string>
     <string name="downloads_select_mode">Select chapters</string>
+    <string name="downloads_select_all">Select all</string>
+    <string name="downloads_selection_all_selected">All selected</string>
+    <string name="downloads_clear_selection">Clear selection</string>
     <string name="downloads_select_done">Done</string>
     <string name="downloads_download_selected">Download (%1$d)</string>
     <string name="downloads_download_all">Download all</string>
     <string name="downloads_cancel">Cancel</string>
     <string name="downloads_cancel_all">Cancel all</string>
     <string name="downloads_cancelled">Cancelled</string>
+    <string name="downloads_pause">Pause</string>
+    <string name="downloads_pause_all">Pause all</string>
+    <string name="downloads_resume">Resume</string>
+    <string name="downloads_resume_all">Resume all</string>
+    <string name="downloads_resume_unavailable">Some paused downloads need their title reopened before resuming.</string>
+    <string name="downloads_retry_all">Retry all</string>
+    <string name="downloads_retry_unavailable">Some failed downloads need their title reopened before retrying.</string>
+    <string name="downloads_paused">Paused</string>
+    <string name="downloads_paused_pages">Paused · %1$d / %2$d pages</string>
     <string name="downloads_clear_finished">Clear finished</string>
     <string name="downloads_retry_session_closed">Plugin session closed. Reopen the title to download again.</string>
     <string name="downloads_delete_work">Delete downloads</string>
+    <string name="downloads_manage_chapters">Manage downloaded chapters</string>
+    <string name="downloads_manage_chapters_title">Downloaded chapters</string>
+    <string name="downloads_open_chapter">Open chapter</string>
+    <string name="downloads_chapter_meta_pages">Pages %1$d · %2$s</string>
     <string name="downloads_delete_work_confirm">Delete all downloaded chapters for "%1$s"?</string>
     <string name="downloads_delete_chapter">Delete chapter</string>
     <string name="downloads_delete_chapter_confirm">Delete downloaded chapter "%1$s"?</string>
@@ -149,6 +173,16 @@
     <string name="downloads_failed">Download failed</string>
     <string name="downloads_open_offline">Read offline</string>
     <string name="downloads_enqueued_toast">Added %1$d chapters to download queue.</string>
+    <string name="downloads_filter_all">All</string>
+    <string name="downloads_filter_active">Active</string>
+    <string name="downloads_filter_paused">Paused</string>
+    <string name="downloads_filter_failed_cancelled">Failed &amp; cancelled</string>
+    <string name="downloads_filter_completed">Completed</string>
+    <string name="downloads_filter_count">%1$s (%2$d)</string>
+    <string name="downloads_filter_showing_count">Showing %1$d of %2$d tasks</string>
+    <string name="downloads_filter_empty_title">No matching tasks</string>
+    <string name="downloads_filter_empty_description">No queue tasks match this filter.</string>
+    <string name="downloads_clear_filter">Clear filter</string>
 
     <!-- Novel TTS read-aloud -->
     <string name="tts_read_aloud">Read aloud</string>
@@ -165,4 +199,5 @@
     <!-- Desktop / Web video notices -->
     <string name="video_desktop_vlc_missing">VLC runtime was not found on this computer. Install VLC for built-in playback, or use External player.</string>
     <string name="video_web_headers_unsupported">This stream requires custom HTTP headers that browsers cannot attach to HTML5 video.</string>
+    <string name="downloads_select_mode_compact">Select</string>
 </resources>

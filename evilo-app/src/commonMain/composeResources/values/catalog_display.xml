@@ -8,6 +8,7 @@
     <string name="catalog_display_grid">Grid</string>
     <string name="catalog_display_list">List</string>
     <string name="catalog_display_columns">Cards per row</string>
+    <string name="catalog_display_cover_radius">Cover corners</string>
     <string name="catalog_display_column_count">%1$d columns</string>
     <string name="catalog_display_preload">Cover preloading</string>
     <string name="catalog_display_preload_hint">Preload a few covers after the visible items, without loading another source page</string>

@@ -2,17 +2,16 @@ package crow.evilo.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,6 +20,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.getTextLayoutResult
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
@@ -101,9 +101,11 @@ internal fun EviloAnimatedText(
     inlineContent: Map<String, InlineTextContent> = emptyMap(),
 ) {
     val durationScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    val motion = animate && LocalEviloPageActive.current && durationScale > 0f
+    val styleChoice = LocalEviloMotionSettings.current.text
+    val motion = animate && LocalEviloPageActive.current && durationScale > 0f && styleChoice != crow.evilo.appearance.TextTransitionStyle.NONE
     val distance = with(LocalDensity.current) { 4.dp.roundToPx() }
     key(identity) {
+        var currentLayout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
         val render: @Composable (AnnotatedString, Modifier) -> Unit = { displayed, textModifier ->
             Text(
                 text = displayed, modifier = textModifier, color = color, autoSize = autoSize, fontSize = fontSize,
@@ -112,7 +114,7 @@ internal fun EviloAnimatedText(
                 textAlign = textAlign, lineHeight = lineHeight, overflow = overflow,
                 softWrap = softWrap, maxLines = maxLines, minLines = minLines,
                 inlineContent = inlineContent,
-                onTextLayout = { if (displayed == text) onTextLayout(it) },
+                onTextLayout = { if (displayed == text) { currentLayout = it; onTextLayout(it) } },
                 // Retain first/last-line leading and let downloaded/fallback metrics enlarge a line.
                 style = style.copy(lineHeightStyle = LineHeightStyle(
                     alignment = style.lineHeightStyle?.alignment ?: LineHeightStyle.Alignment.Proportional,
@@ -126,15 +128,17 @@ internal fun EviloAnimatedText(
             AnimatedContent(
                 targetState = text,
                 // A 4dp slide outside the measured text box must not cut off descenders.
-                modifier = modifier.clearAndSetSemantics { this.text = text },
+                modifier = modifier.clearAndSetSemantics {
+                    this.text = text
+                    getTextLayoutResult { results ->
+                        currentLayout?.takeIf { it.layoutInput.text == text }?.let { results.add(it); true } ?: false
+                    }
+                },
                 contentAlignment = Alignment.TopStart,
                 contentKey = { it },
                 label = label,
                 transitionSpec = {
-                    (fadeIn(EviloMotion.replacementSpec()) +
-                        slideInVertically(EviloMotion.replacementSpec()) { distance } togetherWith
-                        fadeOut(EviloMotion.replacementSpec()) +
-                        slideOutVertically(EviloMotion.replacementSpec()) { -distance })
+                    eviloTextTransform(styleChoice, distance)
                         .using(SizeTransform(clip = false) { _, _ -> EviloMotion.replacementSpec() })
                 },
             ) { displayed ->
@@ -156,7 +160,8 @@ internal fun EviloChangingText(
     style: TextStyle = LocalTextStyle.current,
 ) {
     val durationScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    if (!LocalEviloPageActive.current || durationScale <= 0f) {
+    val styleChoice = LocalEviloMotionSettings.current.text
+    if (!LocalEviloPageActive.current || durationScale <= 0f || styleChoice == crow.evilo.appearance.TextTransitionStyle.NONE) {
         Text(text, modifier, color = color, style = style, maxLines = 1, softWrap = false)
         return
     }
@@ -169,10 +174,7 @@ internal fun EviloChangingText(
                     contentAlignment = Alignment.TopStart,
                     label = "character-replacement",
                     transitionSpec = {
-                        (fadeIn(EviloMotion.componentSpec()) +
-                            slideInVertically(EviloMotion.componentSpec()) { distance } togetherWith
-                            fadeOut(EviloMotion.exitSpec()) +
-                            slideOutVertically(EviloMotion.exitSpec()) { -distance })
+                        eviloTextTransform(styleChoice, distance)
                             .using(SizeTransform(clip = false) { _, _ -> EviloMotion.componentSpec() })
                     },
                 ) { displayed ->

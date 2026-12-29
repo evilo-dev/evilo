@@ -40,9 +40,9 @@ object EviloSpacing {
 }
 
 object EviloRadius {
-    val ExtraSmall = 8.dp
-    val Small = 12.dp
-    val Medium = 16.dp
+    val ExtraSmall = 10.dp
+    val Small = 14.dp
+    val Medium = 18.dp
     val Large = 24.dp
     val ExtraLarge = 28.dp
 }
@@ -69,7 +69,7 @@ object EviloLayout {
     val CatalogListVideoCoverWidth = 112.dp
     val CatalogCoverTitleGap = 4.dp
     val CatalogTitleAuthorGap = 4.dp
-    val CatalogGridGap = 8.dp
+    val CatalogGridGap = EviloSpacing.Medium
     val AvatarSize = 48.dp
     val IconSize = 24.dp
     val InlineIconSize = 18.dp

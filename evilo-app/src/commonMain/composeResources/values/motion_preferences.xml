@@ -1,8 +1,8 @@
 <resources>
     <string name="motion_settings_title">Motion</string>
-    <string name="motion_settings_summary">Motion pace, page transitions, and theme reveal</string>
+    <string name="motion_settings_summary">Speed and previews for text, icons, layouts, pages, panels, and themes</string>
     <string name="motion_pace_title">Motion pace</string>
-    <string name="motion_pace_description">Adjust page, component, and list transitions together. Off switches immediately. System reduced-motion settings still apply.</string>
+    <string name="motion_pace_description">Choose an effect and tap its play icon to preview. Higher speed shortens transitions. Off and system reduced motion take precedence.</string>
     <string name="motion_pace_off">Off</string>
     <string name="motion_pace_quick">Quick</string>
     <string name="motion_pace_standard">Standard</string>
@@ -18,4 +18,30 @@
     <string name="motion_theme_reveal_description">Reveals a new theme or light/dark tone from the point you tapped. Off switches immediately.</string>
     <string name="motion_reset">Reset motion</string>
     <string name="motion_reset_done">Motion restored to defaults.</string>
+    <string name="motion_custom_speed">Custom speed</string>
+    <string name="motion_speed_value">%1$d%</string>
+    <string name="motion_preview_named">Preview %1$s</string>
+    <string name="motion_page_rise">Rise</string>
+    <string name="motion_page_zoom">Zoom</string>
+    <string name="motion_theme_circle">Circle reveal</string>
+    <string name="motion_theme_wipe">Horizontal reveal</string>
+    <string name="motion_theme_enabled">Theme animation</string>
+    <string name="motion_text_title">Text transitions</string>
+    <string name="motion_text_roll">Roll</string>
+    <string name="motion_icon_title">Icon transitions</string>
+    <string name="motion_icon_pop">Pop</string>
+    <string name="motion_layout_title">Layout changes</string>
+    <string name="motion_layout_smooth">Smooth</string>
+    <string name="motion_layout_snappy">Snappy</string>
+    <string name="motion_layout_spring">Spring</string>
+    <string name="motion_layout_linear">Linear</string>
+    <string name="motion_panel_title">Panels and states</string>
+    <string name="motion_sample_first">Waiting to download</string>
+    <string name="motion_sample_second">Ready to read</string>
+    <string name="motion_sample_text_first">Chapter 12: Starlight</string>
+    <string name="motion_sample_text_second">Chapter 13: Sunrise</string>
+    <string name="motion_sample_light">Light sample</string>
+    <string name="motion_sample_dark">Dark sample</string>
+    <string name="motion_sample_page_first">First page</string>
+    <string name="motion_sample_page_second">Second page</string>
 </resources>

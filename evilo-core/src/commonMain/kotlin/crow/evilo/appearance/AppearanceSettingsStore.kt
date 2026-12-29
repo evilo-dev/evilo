@@ -37,6 +37,12 @@ sealed interface AppearanceSettingsIntent {
     data class SelectPageTransition(val style: PageTransitionStyle) : AppearanceSettingsIntent
     data class SelectMotionPace(val pace: MotionPace) : AppearanceSettingsIntent
     data class SelectThemeReveal(val enabled: Boolean) : AppearanceSettingsIntent
+    data class SelectMotionSpeed(val percent: Int) : AppearanceSettingsIntent
+    data class SelectTextTransition(val style: TextTransitionStyle) : AppearanceSettingsIntent
+    data class SelectIconTransition(val style: IconTransitionStyle) : AppearanceSettingsIntent
+    data class SelectLayoutTransition(val style: LayoutTransitionStyle) : AppearanceSettingsIntent
+    data class SelectPanelTransition(val style: PanelTransitionStyle) : AppearanceSettingsIntent
+    data class SelectThemeTransition(val style: ThemeTransitionStyle) : AppearanceSettingsIntent
     data object ResetMotion : AppearanceSettingsIntent
 }
 
@@ -81,11 +87,24 @@ class AppearanceSettingsStore(
                                 is AppearanceSettingsIntent.SelectPreset -> current.copy(preset = intent.preset.currentPreset())
                                 is AppearanceSettingsIntent.SelectPageTransition -> current.copy(pageTransition = intent.style)
                                 is AppearanceSettingsIntent.SelectMotionPace -> current.copy(motionPace = intent.pace)
-                                is AppearanceSettingsIntent.SelectThemeReveal -> current.copy(themeReveal = intent.enabled)
+                                is AppearanceSettingsIntent.SelectThemeReveal -> current.copy(themeReveal = intent.enabled,
+                                    motion = if (intent.enabled && current.motion.theme == ThemeTransitionStyle.NONE)
+                                        current.motion.copy(theme = ThemeTransitionStyle.CIRCLE) else current.motion)
+                                is AppearanceSettingsIntent.SelectMotionSpeed -> {
+                                    require(intent.percent in 50..200) { "Motion speed must be between 50% and 200%." }
+                                    current.copy(motionPace = MotionPace.CUSTOM, motion = current.motion.copy(speedPercent = intent.percent))
+                                }
+                                is AppearanceSettingsIntent.SelectTextTransition -> current.copy(motion = current.motion.copy(text = intent.style))
+                                is AppearanceSettingsIntent.SelectIconTransition -> current.copy(motion = current.motion.copy(icon = intent.style))
+                                is AppearanceSettingsIntent.SelectLayoutTransition -> current.copy(motion = current.motion.copy(layout = intent.style))
+                                is AppearanceSettingsIntent.SelectPanelTransition -> current.copy(motion = current.motion.copy(panel = intent.style))
+                                is AppearanceSettingsIntent.SelectThemeTransition -> current.copy(themeReveal = intent.style != ThemeTransitionStyle.NONE,
+                                    motion = current.motion.copy(theme = intent.style))
                                 AppearanceSettingsIntent.ResetMotion -> current.copy(
                                     motionPace = MotionPace.STANDARD,
                                     pageTransition = PageTransitionStyle.SLIDE_FADE,
                                     themeReveal = true,
+                                    motion = MotionSettings(),
                                 )
                                 is AppearanceSettingsIntent.ApplyCustomColors -> {
                                     require(intent.colors.isValid()) { "Custom theme colors must be six-digit RGB values." }

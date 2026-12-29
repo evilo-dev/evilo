@@ -13,6 +13,7 @@ import crow.evilo.search.SearchHistory
 import crow.evilo.search.SearchHistoryLimits
 import crow.evilo.feature.reader.ReaderSettings
 import crow.evilo.feature.reader.CatalogDisplaySettings
+import crow.evilo.feature.reader.validCatalogDisplayInstallationKey
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -54,6 +55,7 @@ data class EviloPreferences(
     @ProtoNumber(26) val readerWorkOverrides: List<crow.evilo.feature.reader.ReaderWorkOverride> = emptyList(),
     @ProtoNumber(27) val motionPace: MotionPace = MotionPace.STANDARD,
     @ProtoNumber(28) val themeReveal: Boolean = true,
+    @ProtoNumber(29) val motion: crow.evilo.appearance.MotionSettings = crow.evilo.appearance.MotionSettings(),
 )
 
 data class EviloSettings(
@@ -82,6 +84,7 @@ object EviloPreferencesCodec {
         require(validPreferredInstallations(value.preferredInstallations)) { "Invalid preferred plugin installations." }
         require(validFontPreferences(value.selectedFontId, value.downloadedFontDigests)) { "Invalid font preferences." }
         require(value.customThemeColors.isValid()) { "Invalid custom theme colors." }
+        require(value.motion.isValid()) { value.motion.validationError() ?: "Invalid motion settings." }
         require(SearchHistoryLimits.isValid(value.searchHistories)) { "Invalid search histories." }
         require(value.fontManifest.length <= MAX_FONT_MANIFEST_CHARS) { "Font manifest cache exceeds its limit." }
         require(validFontCache(value)) { "Font cache metadata exceeds its limit." }
@@ -99,7 +102,7 @@ object EviloPreferencesCodec {
                 if (it.schemaVersion != 1 || it.pluginValues.values.any { values -> values.revision < 0 } ||
                     !validPreferredInstallations(it.preferredInstallations) ||
                     !validFontPreferences(it.selectedFontId, it.downloadedFontDigests) ||
-                    !it.customThemeColors.isValid() || !SearchHistoryLimits.isValid(it.searchHistories) ||
+                    !it.customThemeColors.isValid() || !it.motion.isValid() || !SearchHistoryLimits.isValid(it.searchHistories) ||
                     !validFontCache(it) || !validReaderImagePreferences(it) ||
                     !validCatalogDisplayPreferences(it.catalogDisplaySettings, it.catalogDisplayOverrides)) {
                     throw CorruptionException("Unsupported or invalid application preferences schema.")
@@ -125,10 +128,7 @@ internal fun validFontPreferences(selected: String, digests: Map<String, String>
 
 internal fun validCatalogDisplayPreferences(global: CatalogDisplaySettings, overrides: Map<String, CatalogDisplaySettings>): Boolean =
     global.isValid() && overrides.size <= 256 && overrides.all { (key, settings) ->
-        val sourceId = key.substringBefore(':')
-        val pluginId = key.substringAfter(':', "")
-        settings.isValid() && key.length <= 257 && sourceId.length in 1..128 &&
-            PREFERRED_SOURCE_ID.matches(sourceId) && pluginId.length in 1..128 && PREFERRED_PLUGIN_ID.matches(pluginId)
+        settings.isValid() && validCatalogDisplayInstallationKey(key)
     }
 
 internal fun validFontCache(value: EviloPreferences): Boolean =

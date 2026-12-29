@@ -42,9 +42,11 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -76,6 +78,9 @@ internal fun NovelReaderContent(
     trailingUnit: @Composable (Int) -> Unit = {},
     userScrollEnabled: Boolean = active,
     onVisibleText: ((Int) -> Unit)? = null,
+    searchMatches: List<NovelChapterSearchMatch> = emptyList(),
+    searchCurrent: NovelChapterSearchMatch? = null,
+    searchTarget: NovelReaderSearchTarget? = null,
 ) {
     val normalized = settings.normalized()
     val density = LocalDensity.current
@@ -89,8 +94,11 @@ internal fun NovelReaderContent(
     var retained by remember(contentRevision) { mutableStateOf(anchor) }
     var hasRetainedAnchor by remember(contentRevision) { mutableStateOf(false) }
     var consumedRequest by remember(contentRevision) { mutableStateOf<Int?>(null) }
+    var consumedSearchTarget by remember(contentRevision) { mutableStateOf<Int?>(null) }
+    var trustRestoredAnchor by remember(contentRevision) { mutableStateOf(true) }
     // Null can arrive while pagination is loading; clear consumption outside the ready subtree.
     LaunchedEffect(requestedPage) { if (requestedPage == null) consumedRequest = null }
+    LaunchedEffect(searchTarget) { if (searchTarget == null) consumedSearchTarget = null }
     key(contentRevision, text, fontRevision, style, density.density, density.fontScale, normalized.layout, normalized.direction) {
     BoxWithConstraints(modifier.fillMaxSize().padding(normalized.textMarginDp.dp)) {
         val width = constraints.maxWidth
@@ -161,6 +169,7 @@ internal fun NovelReaderContent(
                         list.scrollToItem(wanted, offset)
                     }
                     hasRetainedAnchor = true
+                    trustRestoredAnchor = true
                     positioned = true
                 }
                 LaunchedEffect(requestedPage, pages, paged, active, positioned) {
@@ -170,6 +179,30 @@ internal fun NovelReaderContent(
                         if (paged) pager.scrollToPage(wanted) else list.scrollToItem(wanted)
                         consumedRequest = requestedPage
                     }
+                }
+                LaunchedEffect(searchTarget, pages, paged, normalized.direction, active, positioned) {
+                    val target = searchTarget ?: return@LaunchedEffect
+                    if (!active || !positioned || target.revision == consumedSearchTarget) return@LaunchedEffect
+                    if (pages.pages.isEmpty()) return@LaunchedEffect
+                    val character = readerTextAnchor(text, target.character).coerceIn(0, text.length)
+                    val wanted = pages.pageFor(character).coerceIn(0, count - 1)
+                    // The match may move within the restored page; report the actual viewport instead.
+                    trustRestoredAnchor = false
+                    if (paged) pager.scrollToPage(wanted)
+                    else {
+                        val page = pages.pages.getOrNull(wanted)
+                        val fragment = page?.fragments?.lastOrNull { it.start <= character }
+                            ?: page?.fragments?.firstOrNull()
+                        val offset = if (fragment == null || normalized.direction != ReaderDirection.VERTICAL) 0 else {
+                            val result = measure(text.substring(fragment.start, fragment.displayEnd).ifEmpty { " " })
+                            val line = result.getLineForOffset(
+                                (character - fragment.start).coerceIn(0, result.layoutInput.text.length),
+                            )
+                            fragment.topPx + result.getLineTop(line).toInt()
+                        }
+                        list.scrollToItem(wanted, offset)
+                    }
+                    consumedSearchTarget = target.revision
                 }
                 val trackText = onVisibleText != null && remember(text) { text.isNotBlank() }
                 val drawnTextPages = remember(pages, paged, normalized.direction, trackText) { mutableStateMapOf<Int, Any>() }
@@ -198,7 +231,7 @@ internal fun NovelReaderContent(
                         val viewport = index to scrollOffset
                         if (viewport != reportedViewport) {
                             if (index != restoredPage) movedFromRestoredPage = true
-                            val logical = if ((paged || firstReport) && !movedFromRestoredPage && index == restoredPage) restoredAnchor
+                            val logical = if (trustRestoredAnchor && (paged || firstReport) && !movedFromRestoredPage && index == restoredPage) restoredAnchor
                             else if (page == null) NovelReaderAnchor(text.length, index - textCount) else {
                                 val fragment = page.fragments.lastOrNull { it.topPx <= scrollOffset } ?: page.fragments.first()
                                 val result = measure(text.substring(fragment.start, fragment.displayEnd).ifEmpty { " " })
@@ -237,7 +270,10 @@ internal fun NovelReaderContent(
                                 drawnTextPages[index] = owner
                             }
                         }
-                        NovelTextPageContent(text, page, style, height,
+                        val pageMatches = remember(searchMatches, page) {
+                            searchMatches.filter { it.overlaps(page.start, page.endExclusive) }
+                        }
+                        NovelTextPageContent(text, page, style, height, pageMatches, searchCurrent,
                             Modifier.fillMaxWidth().height(with(density) { height.toDp() })
                                 .then(readingDraw).pointerInput(active, onTap) { detectTapGestures(onTap = { if (active) onTap() }) })
                     }
@@ -269,12 +305,24 @@ internal fun NovelReaderContent(
 }
 
 @Composable
-private fun NovelTextPageContent(text: String, page: NovelTextPage, style: TextStyle, heightPx: Int, modifier: Modifier) {
+private fun NovelTextPageContent(text: String, page: NovelTextPage, style: TextStyle, heightPx: Int,
+    pageMatches: List<NovelChapterSearchMatch>, currentMatch: NovelChapterSearchMatch?, modifier: Modifier) {
     val density = LocalDensity.current
+    val scheme = MaterialTheme.colorScheme
+    val currentStyle = SpanStyle(
+        background = scheme.primary.copy(alpha = 0.38f),
+        textDecoration = TextDecoration.Underline,
+    )
+    val otherStyle = SpanStyle(background = scheme.tertiaryContainer.copy(alpha = 0.82f))
     SelectionContainer(modifier) {
         Box(Modifier.fillMaxWidth().height(with(density) { heightPx.toDp() })) {
             page.fragments.forEach { fragment ->
-                BasicText(text.substring(fragment.start, fragment.displayEnd).ifEmpty { " " }, style = style,
+                val displayed = text.substring(fragment.start, fragment.displayEnd)
+                val content = remember(displayed, fragment.start, pageMatches, currentMatch, currentStyle, otherStyle) {
+                    buildNovelSearchAnnotatedText(displayed, fragment.start, pageMatches, currentMatch,
+                        currentStyle, otherStyle)
+                }
+                BasicText(content, style = style,
                     modifier = Modifier.fillMaxWidth().offset { IntOffset(0, fragment.topPx) })
             }
         }

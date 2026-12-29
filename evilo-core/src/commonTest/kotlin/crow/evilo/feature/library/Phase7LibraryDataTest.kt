@@ -17,6 +17,12 @@ import crow.evilo.storage.MemoryDataStore
 import crow.evilo.storage.MemoryMediaLibraryStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -88,6 +94,9 @@ class Phase7LibraryDataTest {
             sourceLibrary.setFavoriteCategories(mangaKey, setOf(cat.id))
             sourceLibrary.writeReading(manga, MediaLibraryPosition("ch1", imageIndex = 3, updatedAtEpochMillis = 5000L))
             sourceLibrary.setBookmark(manga, MediaLibraryChapter("ch1", "Chapter 1"), true)
+            sourceLibrary.setChapterRead(mangaKey, "ch1", true)
+            sourceLibrary.setChapterRead(mangaKey, "ch2", true)
+            sourceLibrary.setChapterRead(novelKey, "ch1", true)
             sourceLibrary.recordReadingActivity("2026-12-19", MediaKind.MANGA, 90_000L, chaptersDelta = 2, sessionsDelta = 1, updatedAtEpochMillis = 6000L)
             sourcePrefs.setReaderSettings(ReaderSettings(textSizeSp = 22, ttsSpeechRatePercent = 135))
             sourcePrefs.replaceReaderWorkOverrides(listOf(ReaderWorkOverride(ReaderWorkKey("src", "plug", "MANGA:m:1"))))
@@ -95,6 +104,8 @@ class Phase7LibraryDataTest {
 
             val exporter = MediaLibraryBackupService(sourceLibrary, sourcePrefs, sourceReaderSettings, sourceSearchHistory)
             val json = exporter.exportJson()
+            val parsedBackup = Json.parseToJsonElement(json).jsonObject
+            val schemaField = "\"schemaVersion\": $CURRENT_BACKUP_SCHEMA_VERSION"
 
             val targetLibrary = MemoryMediaLibraryStore()
             val targetPrefs = EviloPreferencesRepository(MemoryDataStore(EviloPreferences()))
@@ -102,6 +113,7 @@ class Phase7LibraryDataTest {
             val targetSearchHistory = SearchHistoryStore(targetPrefs, this)
             try {
                 targetLibrary.setFavorite(novel, true)
+                targetLibrary.setChapterRead(novelKey, "local-ch", true)
                 val importer = MediaLibraryBackupService(targetLibrary, targetPrefs, targetReaderSettings, targetSearchHistory)
 
                 val before = targetLibrary.exportLibraryData()
@@ -110,8 +122,9 @@ class Phase7LibraryDataTest {
                     """{"exportedAtEpochMillis":1}""",
                     """{"schemaVersion":1,"exportedAtEpochMillis":1}""",
                     json.replace("\"favorites\"", "\"missingFavorites\""),
-                    json.replace("\"schemaVersion\": 1,", ""),
-                    json.replace("\"schemaVersion\": 1", "\"schemaVersion\": 99"),
+                    json.replace("$schemaField,", ""),
+                    json.replace(schemaField, "\"schemaVersion\": 99"),
+                    json.replace(schemaField, "\"schemaVersion\": ${CURRENT_BACKUP_SCHEMA_VERSION + 1}"),
                 )
                 for (invalid in incomplete) {
                     assertFailsWith<IllegalArgumentException> {
@@ -122,29 +135,66 @@ class Phase7LibraryDataTest {
                 }
                 val preview = importer.prepareImport(json)
                 assertEquals(1, preview.favorites)
+                assertEquals(mapOf(mangaKey to setOf("ch1", "ch2"), novelKey to setOf("ch1")),
+                    preview.data.chapterReads)
                 assertEquals(before, targetLibrary.exportLibraryData())
 
                 // MERGE keeps existing novel and restores manga, categories, stats, and settings.
                 val merge1 = importer.importJson(json, BackupRestoreMode.MERGE)
                 assertEquals(1, merge1.library.favoritesImported)
                 assertEquals(1, merge1.library.bookmarksImported)
+                assertEquals(3, merge1.library.chapterReadsImported)
                 assertTrue(merge1.readerSettingsRestored)
                 assertEquals(1, targetLibrary.favorites(MediaKind.MANGA).first().size)
                 assertEquals(1, targetLibrary.favorites(MediaKind.NOVEL).first().size)
                 assertEquals(135, targetPrefs.readerSettings.first().ttsSpeechRatePercent)
                 assertEquals(90_000L, targetLibrary.readingStats().first().single().durationMillis)
+                assertEquals(setOf("ch1", "ch2"), targetLibrary.chapterReads(mangaKey).first())
+                assertEquals(setOf("local-ch", "ch1"), targetLibrary.chapterReads(novelKey).first())
 
-                // Re-running MERGE is idempotent on stats (does not double duration).
+                // Re-running MERGE is idempotent on stats and read states (does not double duration or duplicate reads).
                 importer.importJson(json, BackupRestoreMode.MERGE)
                 assertEquals(90_000L, targetLibrary.readingStats().first().single().durationMillis)
+                assertEquals(setOf("ch1", "ch2"), targetLibrary.chapterReads(mangaKey).first())
+                assertEquals(setOf("local-ch", "ch1"), targetLibrary.chapterReads(novelKey).first())
 
-                // REPLACE clears novel that wasn't in backup.
+                // REPLACE clears novel that wasn't in backup and replaces read states with the backup's records.
                 importer.restore(preview, BackupRestoreMode.REPLACE)
                 assertEquals(1, targetLibrary.favorites(MediaKind.MANGA).first().size)
                 assertTrue(targetLibrary.favorites(MediaKind.NOVEL).first().isEmpty())
+                assertEquals(setOf("ch1", "ch2"), targetLibrary.chapterReads(mangaKey).first())
+                assertEquals(setOf("ch1"), targetLibrary.chapterReads(novelKey).first())
+                val roundTrip = importer.prepareImport(importer.exportJson())
+                assertEquals(preview.data.chapterReads, roundTrip.data.chapterReads)
+
+                // Schema-version-1 backups omit chapterReads and remain importable.
+                val legacyJson = JsonObject(parsedBackup - "chapterReads" + ("schemaVersion" to JsonPrimitive(1))).toString()
+                val legacyPreview = importer.prepareImport(legacyJson)
+                assertTrue(legacyPreview.data.chapterReads.isEmpty())
+                targetLibrary.setChapterRead(novelKey, "local-ch", true)
+                val legacyMerge = importer.importJson(legacyJson, BackupRestoreMode.MERGE)
+                assertEquals(0, legacyMerge.library.chapterReadsImported)
+                assertEquals(setOf("ch1", "ch2"), targetLibrary.chapterReads(mangaKey).first())
+                assertEquals(setOf("ch1", "local-ch"), targetLibrary.chapterReads(novelKey).first())
+                val legacyReplace = importer.importJson(legacyJson, BackupRestoreMode.REPLACE)
+                assertEquals(0, legacyReplace.library.chapterReadsImported)
+                assertTrue(targetLibrary.chapterReads(mangaKey).first().isEmpty())
+                assertTrue(targetLibrary.chapterReads(novelKey).first().isEmpty())
+
+                // Duplicate or invalid chapter-read entries reject the whole backup without changing the library.
+                val readList = parsedBackup["chapterReads"]!!.jsonArray
+                val duplicateReads = JsonObject(parsedBackup + ("chapterReads" to JsonArray(listOf(readList.first(), readList.first())))).toString()
+                val invalidRead = JsonObject(readList.first().jsonObject + ("chapterId" to JsonPrimitive("https://provider.example/chapter")))
+                val invalidReads = JsonObject(parsedBackup + ("chapterReads" to JsonArray(listOf(invalidRead)))).toString()
+                for (invalidBackup in listOf(duplicateReads, invalidReads)) {
+                    assertFailsWith<IllegalArgumentException> { importer.importJson(invalidBackup, BackupRestoreMode.MERGE) }
+                    assertTrue(targetLibrary.chapterReads(mangaKey).first().isEmpty())
+                    assertTrue(targetLibrary.chapterReads(novelKey).first().isEmpty())
+                    assertTrue(targetLibrary.exportLibraryData().chapterReads.isEmpty())
+                }
 
                 // Invalid schema version is rejected.
-                val badSchema = json.replace("\"schemaVersion\": 1", "\"schemaVersion\": 99")
+                val badSchema = json.replace(schemaField, "\"schemaVersion\": 99")
                 assertFailsWith<IllegalArgumentException> {
                     importer.importJson(badSchema, BackupRestoreMode.MERGE)
                 }

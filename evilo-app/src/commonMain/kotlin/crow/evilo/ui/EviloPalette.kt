@@ -13,7 +13,8 @@ internal fun presetThemeColors(preset: ThemePreset): CustomThemeColors = when (p
     ThemePreset.GREEN_APPLE -> CustomThemeColors(0x386A20, 0x53643D, 0x166B70)
     ThemePreset.LAVENDER -> CustomThemeColors(0x6750A4, 0x775582, 0x9A405D)
     ThemePreset.MIDNIGHT_DUSK -> CustomThemeColors(0x475D92, 0x5D537B, 0x98516F)
-    ThemePreset.MONOCHROME -> CustomThemeColors(0x3E5F8A, 0x546377, 0x6B5C78)
+    ThemePreset.MONOCHROME -> CustomThemeColors(0x2957D2, 0x52607A, 0x805A1E)
+    ThemePreset.TEAL -> CustomThemeColors(0x0E7471, 0x4B6462, 0x795A30)
     // Historical enum slots stay decodable, but both now use the single Default palette.
     ThemePreset.BLACK, ThemePreset.WHITE -> presetThemeColors(ThemePreset.MONOCHROME)
     ThemePreset.OCEAN -> CustomThemeColors(0x00639A, 0x006D77, 0x7650A0)
@@ -27,48 +28,55 @@ internal fun presetThemeColors(preset: ThemePreset): CustomThemeColors = when (p
     else -> CustomThemeColors()
 }
 
-// MONOCHROME is the serialized Default slot. Explicit schemes retain baseline error and scrim roles.
+// MONOCHROME is the serialized Default slot. The explicit cobalt-slate scheme is complete,
+// including its curated semantic error and scrim roles.
 private val lightDefault by lazy {
     eviloBaseColorScheme(false).copy(
-        primary = Color(0xFF3E5F8A), onPrimary = Color.White,
-        primaryContainer = Color(0xFFDBE7FB), onPrimaryContainer = Color(0xFF1C3555),
-        secondary = Color(0xFF546377), onSecondary = Color.White,
-        secondaryContainer = Color(0xFFDFE6F1), onSecondaryContainer = Color(0xFF2A3546),
-        tertiary = Color(0xFF6B5C78), onTertiary = Color.White,
-        tertiaryContainer = Color(0xFFEBDDFA), onTertiaryContainer = Color(0xFF3E2E4B),
-        background = Color(0xFFF4F6FA), onBackground = Color(0xFF202833),
-        surface = Color(0xFFFBFCFF), onSurface = Color(0xFF202833),
-        surfaceVariant = Color(0xFFE2E8F0), onSurfaceVariant = Color(0xFF5B6574),
-        surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFEEF2F8),
-        surfaceContainer = Color(0xFFE8EDF4), surfaceContainerHigh = Color(0xFFE2E8F0),
-        surfaceContainerHighest = Color(0xFFDCE3EC),
-        surfaceBright = Color(0xFFFBFCFF), surfaceDim = Color(0xFFD4DDE8),
-        surfaceTint = Color(0xFF3E5F8A),
-        outline = Color(0xFF768294), outlineVariant = Color(0xFFD0D8E4),
-        inverseSurface = Color(0xFF2C3441), inverseOnSurface = Color(0xFFEFF3FA),
-        inversePrimary = Color(0xFFB2C7E6),
+        primary = Color(0xFF2957D2), onPrimary = Color.White,
+        primaryContainer = Color(0xFFDCE6FF), onPrimaryContainer = Color(0xFF123280),
+        secondary = Color(0xFF52607A), onSecondary = Color.White,
+        secondaryContainer = Color(0xFFE1E7F3), onSecondaryContainer = Color(0xFF23304A),
+        tertiary = Color(0xFF805A1E), onTertiary = Color.White,
+        tertiaryContainer = Color(0xFFF5E7CC), onTertiaryContainer = Color(0xFF4B3308),
+        background = Color(0xFFE8EDF5), onBackground = Color(0xFF182030),
+        surface = Color.White, onSurface = Color(0xFF182030),
+        surfaceVariant = Color(0xFFDCE3F0), onSurfaceVariant = Color(0xFF56627A),
+        surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF4F7FC),
+        surfaceContainer = Color(0xFFECF0F8), surfaceContainerHigh = Color(0xFFE2E8F3),
+        surfaceContainerHighest = Color(0xFFD7DFEE),
+        surfaceBright = Color.White, surfaceDim = Color(0xFFD7DFEE),
+        surfaceTint = Color(0xFF2957D2),
+        outline = Color(0xFF7B879E), outlineVariant = Color(0xFFA9B4C7),
+        inverseSurface = Color(0xFF242D40), inverseOnSurface = Color(0xFFEDF1F9),
+        inversePrimary = Color(0xFF6D9BFF),
+        error = Color(0xFFB8282C), onError = Color.White,
+        errorContainer = Color(0xFFFDE4E4), onErrorContainer = Color(0xFF5C1013),
+        scrim = Color.Black,
     )
 }
 
 private val darkDefault by lazy {
     eviloBaseColorScheme(true).copy(
-        primary = Color(0xFFB2C7E6), onPrimary = Color(0xFF19304C),
-        primaryContainer = Color(0xFF2C4565), onPrimaryContainer = Color(0xFFD8E6FF),
-        secondary = Color(0xFFBFC8D7), onSecondary = Color(0xFF293343),
-        secondaryContainer = Color(0xFF3D4655), onSecondaryContainer = Color(0xFFDFE5F0),
-        tertiary = Color(0xFFD1BEDC), onTertiary = Color(0xFF3A2C44),
-        tertiaryContainer = Color(0xFF51435B), onTertiaryContainer = Color(0xFFEEDFF6),
-        background = Color(0xFF11151C), onBackground = Color(0xFFE2E8F2),
-        surface = Color(0xFF171C24), onSurface = Color(0xFFE2E8F2),
-        surfaceVariant = Color(0xFF2A3240), onSurfaceVariant = Color(0xFFB2BDCC),
-        surfaceContainerLowest = Color(0xFF0D1117), surfaceContainerLow = Color(0xFF1D232E),
-        surfaceContainer = Color(0xFF232A36), surfaceContainerHigh = Color(0xFF2A3240),
-        surfaceContainerHighest = Color(0xFF333C4B),
-        surfaceBright = Color(0xFF333C4B), surfaceDim = Color(0xFF11151C),
-        surfaceTint = Color(0xFFB2C7E6),
-        outline = Color(0xFF8492A6), outlineVariant = Color(0xFF3A4658),
-        inverseSurface = Color(0xFFE2E8F2), inverseOnSurface = Color(0xFF26313F),
-        inversePrimary = Color(0xFF3E5F8A),
+        primary = Color(0xFF85ACFF), onPrimary = Color(0xFF081D4D),
+        primaryContainer = Color(0xFF1B356B), onPrimaryContainer = Color(0xFFDAE6FF),
+        secondary = Color(0xFF9FB1CE), onSecondary = Color(0xFF1B273D),
+        secondaryContainer = Color(0xFF242F45), onSecondaryContainer = Color(0xFFDCE5F5),
+        tertiary = Color(0xFFE5BE78), onTertiary = Color(0xFF412D08),
+        tertiaryContainer = Color(0xFF4B3814), onTertiaryContainer = Color(0xFFFAEBCD),
+        background = Color(0xFF0E131E), onBackground = Color(0xFFE8EEF8),
+        surface = Color(0xFF171E2E), onSurface = Color(0xFFE8EEF8),
+        surfaceVariant = Color(0xFF273248), onSurfaceVariant = Color(0xFF9AA7BF),
+        surfaceContainerLowest = Color(0xFF0B0F18), surfaceContainerLow = Color(0xFF1B2335),
+        surfaceContainer = Color(0xFF212B40), surfaceContainerHigh = Color(0xFF29354E),
+        surfaceContainerHighest = Color(0xFF32405C),
+        surfaceBright = Color(0xFF32405C), surfaceDim = Color(0xFF0E131E),
+        surfaceTint = Color(0xFF85ACFF),
+        outline = Color(0xFF6B7A96), outlineVariant = Color(0xFF364561),
+        inverseSurface = Color(0xFFE8EEF8), inverseOnSurface = Color(0xFF182030),
+        inversePrimary = Color(0xFF2B5CE6),
+        error = Color(0xFFFF8A8E), onError = Color(0xFF540B10),
+        errorContainer = Color(0xFF69151B), onErrorContainer = Color(0xFFFFDAD9),
+        scrim = Color.Black,
     )
 }
 

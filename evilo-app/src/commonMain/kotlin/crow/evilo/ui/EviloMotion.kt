@@ -8,6 +8,12 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import crow.evilo.appearance.LayoutTransitionStyle
+import crow.evilo.appearance.MotionSettings
+import crow.evilo.appearance.PanelTransitionStyle
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.TweenSpec
@@ -58,13 +64,14 @@ import kotlin.math.roundToInt
 internal object EviloMotion {
     /** Applies the user's motion pace to every shared spec; zero makes transitions instant. */
     var durationScale: Float = 1f
+    var settings: MotionSettings = MotionSettings()
 
     fun scaledDuration(baseMillis: Int): Int =
         if (durationScale <= 0f) 0 else (baseMillis * durationScale).roundToInt().coerceAtLeast(1)
 
     private fun capsuleSpring(dampingRatio: Float, stiffness: Float): FiniteAnimationSpec<Float> =
-        if (durationScale <= 0f) snap()
-        else spring(dampingRatio = dampingRatio, stiffness = stiffness, visibilityThreshold = 0.001f)
+        if (durationScale <= 0f || settings.layout == LayoutTransitionStyle.NONE) snap()
+        else spring(dampingRatio = dampingRatio, stiffness = stiffness / (durationScale * durationScale), visibilityThreshold = 0.001f)
 
     const val PageDurationMillis = 460
     val PageSlideDistance = 40.dp
@@ -99,17 +106,27 @@ internal object EviloMotion {
         get() = if (durationScale <= 0f) snap() else tween(scaledDuration(80), easing = SettleEasing)
     val CapsuleRelease: FiniteAnimationSpec<Float> get() = capsuleSpring(0.5f, 550f)
 
-    fun <T> spatialSpec(): TweenSpec<T> = tween(scaledDuration(PageDurationMillis), easing = Easing)
+    fun <T> spatialSpec(): TweenSpec<T> = tween(
+        if (settings.layout == LayoutTransitionStyle.NONE) 0 else scaledDuration(PageDurationMillis),
+        easing = when (settings.layout) {
+            LayoutTransitionStyle.SMOOTH -> Easing
+            LayoutTransitionStyle.SNAPPY -> CubicBezierEasing(0.2f, 0f, 0f, 1f)
+            LayoutTransitionStyle.SPRING -> CubicBezierEasing(0.24f, 1.28f, 0.54f, 1f)
+            LayoutTransitionStyle.LINEAR, LayoutTransitionStyle.NONE -> LinearEasing
+        })
     fun <T> pageSlideSpec(): TweenSpec<T> = tween(scaledDuration(PageSlideMillis), easing = PageEasing)
     fun <T> pageFadeSpec(): TweenSpec<T> = tween(scaledDuration(PageFadeMillis), easing = PageFadeEasing)
     fun <T> pageScaleSpec(): TweenSpec<T> = tween(scaledDuration(PageScaleMillis), easing = PageScaleEasing)
     fun <T> navigationSpec(): TweenSpec<T> = tween(scaledDuration(NavigationSlideMillis), easing = NavigationEasing)
     fun <T> capsuleSlideSpec(): TweenSpec<T> = tween(scaledDuration(CapsuleSlideMillis), easing = NavigationEasing)
     fun <T> capsuleSelectionSpec(): TweenSpec<T> = tween(scaledDuration(CapsuleSelectionMillis), easing = NavigationEasing)
-    fun <T> componentSpec(): TweenSpec<T> = tween(scaledDuration(ComponentDurationMillis), easing = Easing)
-    fun <T> exitSpec(): TweenSpec<T> = tween(scaledDuration(ExitDurationMillis), easing = Easing)
-    fun <T> replacementSpec(): TweenSpec<T> = tween(scaledDuration(ReplacementDurationMillis), easing = Easing)
-    fun <T> sheetSpec(): TweenSpec<T> = tween(scaledDuration(SheetDurationMillis), easing = Easing)
+    fun <T> componentSpec(): TweenSpec<T> = tween(if (settings.panel == PanelTransitionStyle.NONE) 0 else scaledDuration(ComponentDurationMillis), easing = Easing)
+    fun <T> exitSpec(): TweenSpec<T> = tween(if (settings.panel == PanelTransitionStyle.NONE) 0 else scaledDuration(ExitDurationMillis), easing = Easing)
+    fun <T> replacementSpec(): TweenSpec<T> = tween(if (settings.text == crow.evilo.appearance.TextTransitionStyle.NONE) 0 else scaledDuration(ReplacementDurationMillis), easing = Easing)
+    fun <T> textExitSpec(): TweenSpec<T> = tween(scaledDuration(ExitDurationMillis), easing = Easing)
+    fun <T> iconSpec(): TweenSpec<T> = tween(if (settings.icon == crow.evilo.appearance.IconTransitionStyle.NONE) 0 else scaledDuration(240), easing = Easing)
+    fun <T> iconExitSpec(): TweenSpec<T> = tween(scaledDuration(160), easing = Easing)
+    fun <T> sheetSpec(): TweenSpec<T> = tween(if (settings.panel == PanelTransitionStyle.NONE) 0 else scaledDuration(SheetDurationMillis), easing = Easing)
 
     // Existing rows settle into place before newly inserted rows fade in, so bordered cards never overlap mid-move.
     fun <T> listItemFadeInSpec(): TweenSpec<T> = tween(scaledDuration(ComponentDurationMillis),
@@ -155,6 +172,16 @@ internal fun eviloOrdinaryPageTransform(change: Int, targetDepth: Int, layoutDir
     if (style == PageTransitionStyle.FADE) {
         return ContentTransform(fadeIn(EviloMotion.pageFadeSpec()), fadeOut(EviloMotion.pageFadeSpec()) + holdExit,
             targetContentZIndex = targetZIndex, sizeTransform = null)
+    }
+    if (style == PageTransitionStyle.RISE) {
+        val enter = fadeIn(EviloMotion.pageFadeSpec()) + slideInVertically(EviloMotion.pageSlideSpec()) { direction * it / 8 }
+        val exit = fadeOut(EviloMotion.pageFadeSpec()) + slideOutVertically(EviloMotion.pageSlideSpec()) { -direction * it / 8 }
+        return ContentTransform(enter, exit + holdExit, targetContentZIndex = targetZIndex, sizeTransform = null)
+    }
+    if (style == PageTransitionStyle.ZOOM) {
+        val enter = fadeIn(EviloMotion.pageFadeSpec()) + scaleIn(EviloMotion.pageSlideSpec(), initialScale = 0.96f)
+        val exit = fadeOut(EviloMotion.pageFadeSpec()) + scaleOut(EviloMotion.pageSlideSpec(), targetScale = 0.96f)
+        return ContentTransform(enter, exit + holdExit, targetContentZIndex = targetZIndex, sizeTransform = null)
     }
     if (style == PageTransitionStyle.SLIDE) {
         val enter = if (direction == 0) EnterTransition.None else
@@ -251,7 +278,7 @@ internal fun <T> EviloPageTransition(
         CompositionLocalProvider(LocalEviloPageActive provides active, LocalEviloAnimatedVisibilityScope provides this) {
             // Only the body participates. Only the published scene can accept input;
             // the shared layout still owns cover matching.
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).eviloTransitionInput(active),
+            Box(Modifier.fillMaxSize().eviloCanvas().eviloTransitionInput(active),
                 contentAlignment = Alignment.TopCenter) { content(displayed) }
         }
     }
@@ -267,6 +294,7 @@ internal fun <T> EviloContentTransition(
     content: @Composable (T) -> Unit,
 ) {
     val parentActive = LocalEviloPageActive.current
+    val panelStyle = LocalEviloMotionSettings.current.panel
     val distance = with(LocalDensity.current) { EviloMotion.NavigationSlideDistance.roundToPx() }
     val layoutDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
     val payloads = remember { EviloTransitionPayloadCache(targetState, contentKey) }
@@ -279,6 +307,7 @@ internal fun <T> EviloContentTransition(
             val change = direction(initialState.value, this.targetState.value).coerceIn(-1, 1)
             val transform = when {
                 initialState.key == this.targetState.key -> EnterTransition.None togetherWith ExitTransition.None
+                panelStyle != PanelTransitionStyle.SLIDE_FADE -> eviloPanelTransform(panelStyle)
                 change == 0 -> fadeIn(EviloMotion.componentSpec()) togetherWith
                     (fadeOut(EviloMotion.componentSpec()) + ExitTransition.KeepUntilTransitionsFinished)
                 else -> eviloContentSwapTransform(change, distance, layoutDirection,
@@ -303,14 +332,25 @@ internal fun EviloBarTransition(
     alignment: Alignment.Vertical = Alignment.Top,
     content: @Composable () -> Unit,
 ) {
+    val style = LocalEviloMotionSettings.current.panel
+    if (style == PanelTransitionStyle.NONE) {
+        if (visible) Box(modifier) { content() }
+        return
+    }
     // Keep bar animations outside callers' RowScope/ColumnScope receivers.
     AnimatedVisibility(
         visible = visible,
         modifier = modifier.eviloTransitionInput(visible),
-        enter = fadeIn(EviloMotion.componentSpec()) +
-            expandVertically(EviloMotion.spatialSpec(), expandFrom = alignment),
-        exit = fadeOut(EviloMotion.exitSpec()) +
-            shrinkVertically(EviloMotion.spatialSpec(), shrinkTowards = alignment),
+        enter = fadeIn(EviloMotion.componentSpec()) + when (style) {
+            PanelTransitionStyle.SLIDE_FADE -> expandVertically(EviloMotion.spatialSpec(), expandFrom = alignment)
+            PanelTransitionStyle.ZOOM -> scaleIn(EviloMotion.componentSpec(), initialScale = 0.96f)
+            else -> EnterTransition.None
+        },
+        exit = fadeOut(EviloMotion.exitSpec()) + when (style) {
+            PanelTransitionStyle.SLIDE_FADE -> shrinkVertically(EviloMotion.spatialSpec(), shrinkTowards = alignment)
+            PanelTransitionStyle.ZOOM -> scaleOut(EviloMotion.exitSpec(), targetScale = 0.96f)
+            else -> ExitTransition.None
+        },
     ) {
         content()
     }

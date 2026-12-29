@@ -117,9 +117,12 @@ class ReaderSettingsStore(
         }
     }
 
-    /** Only layout/direction/fit are work-local; other controls retain their global scope. */
-    fun setWorkSettings(work: ReaderWorkKey, settings: ReaderSettings) = saveWorkOverride(work,
-        ReaderWorkOverride(work, settings.layout, settings.direction, settings.fit))
+    /** Save the explicit work-local reading controls; device and other text settings stay global. */
+    fun setWorkSettings(work: ReaderWorkKey, settings: ReaderSettings) {
+        val normalized = settings.normalized()
+        saveWorkOverride(work, ReaderWorkOverride(work, normalized.layout, normalized.direction, normalized.fit,
+            normalized.background, normalized.textLineHeightPercent, normalized.pageGapDp))
+    }
 
     fun clearWorkSettings(work: ReaderWorkKey) = saveWorkOverride(work, null)
 

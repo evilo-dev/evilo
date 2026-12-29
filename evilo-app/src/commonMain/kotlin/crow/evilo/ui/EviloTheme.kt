@@ -28,37 +28,37 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF006A6B),
+    primary = Color(0xFF0E7471),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFB5F0EC),
-    onPrimaryContainer = Color(0xFF003E3F),
+    primaryContainer = Color(0xFFDCF2EF),
+    onPrimaryContainer = Color(0xFF155452),
     secondary = Color(0xFF4B6462),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD6E7E3),
-    onSecondaryContainer = Color(0xFF233B37),
+    secondaryContainer = Color(0xFFDFECE9),
+    onSecondaryContainer = Color(0xFF2A433F),
     tertiary = Color(0xFF795A30),
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFF7DEB2),
     onTertiaryContainer = Color(0xFF48330F),
-    background = Color(0xFFF7FAF9),
+    background = Color(0xFFE7F0EE),
     onBackground = Color(0xFF192522),
     surface = Color.White,
     onSurface = Color(0xFF192522),
-    surfaceVariant = Color(0xFFE2EAE7),
+    surfaceVariant = Color(0xFFDCE7E4),
     onSurfaceVariant = Color(0xFF51625C),
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFF0F5F3),
+    surfaceContainerLow = Color(0xFFF1F6F5),
     surfaceContainer = Color(0xFFE9F0EE),
-    surfaceContainerHigh = Color(0xFFE2EAE7),
-    surfaceContainerHighest = Color(0xFFDCE4E1),
+    surfaceContainerHigh = Color(0xFFE0E9E6),
+    surfaceContainerHighest = Color(0xFFD5E1DD),
     surfaceBright = Color.White,
-    surfaceDim = Color(0xFFDCE4E1),
-    surfaceTint = Color(0xFF006A6B),
+    surfaceDim = Color(0xFFD5E1DD),
+    surfaceTint = Color(0xFF0E7471),
     outline = Color(0xFF74847D),
-    outlineVariant = Color(0xFFD6DFD9),
+    outlineVariant = Color(0xFFAABCB5),
     inverseSurface = Color(0xFF293632),
     inverseOnSurface = Color(0xFFF0F5F3),
-    inversePrimary = Color(0xFF78D6CF),
+    inversePrimary = Color(0xFF7FD1CA),
     error = Color(0xFFBA1A1A),
     onError = Color.White,
     errorContainer = Color(0xFFFFDAD6),
@@ -67,10 +67,10 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF78D6CF),
-    onPrimary = Color(0xFF003735),
-    primaryContainer = Color(0xFF00514E),
-    onPrimaryContainer = Color(0xFFA4F0E9),
+    primary = Color(0xFF7FD1CA),
+    onPrimary = Color(0xFF0B3A38),
+    primaryContainer = Color(0xFF1B4341),
+    onPrimaryContainer = Color(0xFFC5EFEA),
     secondary = Color(0xFFB4CDC4),
     onSecondary = Color(0xFF20352E),
     secondaryContainer = Color(0xFF374B43),
@@ -79,25 +79,25 @@ private val DarkColors = darkColorScheme(
     onTertiary = Color(0xFF432C0B),
     tertiaryContainer = Color(0xFF5D431F),
     onTertiaryContainer = Color(0xFFF7DEB2),
-    background = Color(0xFF101716),
+    background = Color(0xFF0F1615),
     onBackground = Color(0xFFE1ECE7),
-    surface = Color(0xFF131B19),
+    surface = Color(0xFF151E1C),
     onSurface = Color(0xFFE1ECE7),
-    surfaceVariant = Color(0xFF344A40),
+    surfaceVariant = Color(0xFF2A3C36),
     onSurfaceVariant = Color(0xFFB6C8BF),
-    surfaceContainerLowest = Color(0xFF0C1210),
+    surfaceContainerLowest = Color(0xFF0B110F),
     surfaceContainerLow = Color(0xFF19231F),
     surfaceContainer = Color(0xFF1E2924),
     surfaceContainerHigh = Color(0xFF28342E),
     surfaceContainerHighest = Color(0xFF334039),
     surfaceBright = Color(0xFF334039),
-    surfaceDim = Color(0xFF101716),
-    surfaceTint = Color(0xFF78D6CF),
+    surfaceDim = Color(0xFF0F1615),
+    surfaceTint = Color(0xFF7FD1CA),
     outline = Color(0xFF7F9288),
     outlineVariant = Color(0xFF344A40),
     inverseSurface = Color(0xFFE1ECE7),
     inverseOnSurface = Color(0xFF293632),
-    inversePrimary = Color(0xFF006A6B),
+    inversePrimary = Color(0xFF0E7471),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),
@@ -126,9 +126,9 @@ fun EviloTheme(darkTheme: Boolean = isSystemInDarkTheme(), fontFamily: FontFamil
     val dynamic = if (appearance.preset == ThemePreset.DYNAMIC) platformDynamicColorScheme(dark) else null
     val colors = remember(dark, appearance, dynamic) { dynamic ?: eviloColorScheme(dark, appearance) }
     val typography = remember(fontFamily, fontWeight) { eviloTypography(fontFamily, fontWeight) }
-    val motionScale = appearance.motionPace.durationScale
-    SideEffect { EviloMotion.durationScale = motionScale }
-    DisposableEffect(Unit) { onDispose { EviloMotion.durationScale = 1f } }
+    val motionScale = appearance.durationScale
+    SideEffect { EviloMotion.durationScale = motionScale; EviloMotion.settings = appearance.motion }
+    DisposableEffect(Unit) { onDispose { EviloMotion.durationScale = 1f; EviloMotion.settings = crow.evilo.appearance.MotionSettings() } }
     MaterialTheme(
         colorScheme = colors,
         motionScheme = EviloMotion.Scheme,
@@ -141,7 +141,8 @@ fun EviloTheme(darkTheme: Boolean = isSystemInDarkTheme(), fontFamily: FontFamil
             extraLarge = RoundedCornerShape(EviloRadius.ExtraLarge),
         ),
         content = { CompositionLocalProvider(LocalEviloDarkTheme provides dark,
-            LocalEviloPageTransitionStyle provides appearance.pageTransition, content = content) },
+            LocalEviloPageTransitionStyle provides appearance.pageTransition,
+            LocalEviloMotionSettings provides appearance.motion, content = content) },
     )
 }
 

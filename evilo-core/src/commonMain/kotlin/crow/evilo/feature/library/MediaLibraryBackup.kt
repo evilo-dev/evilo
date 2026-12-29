@@ -1,17 +1,40 @@
 package crow.evilo.feature.library
 
+import crow.evilo.appearance.AppearanceSettings
+import crow.evilo.appearance.AppearanceSettingsStore
+import crow.evilo.appearance.CustomThemeColors
+import crow.evilo.appearance.MotionPace
+import crow.evilo.appearance.PageTransitionStyle
+import crow.evilo.appearance.ThemeMode
+import crow.evilo.appearance.ThemePreset
+import crow.evilo.appearance.currentPreset
+import crow.evilo.feature.reader.CatalogCardTitleLayout
+import crow.evilo.feature.reader.CatalogDisplayPreferences
+import crow.evilo.feature.reader.CatalogDisplaySettings
+import crow.evilo.feature.reader.CatalogDisplaySettingsStore
+import crow.evilo.feature.reader.CatalogLayout
+import crow.evilo.feature.reader.DetailHeaderMode
+import crow.evilo.feature.reader.ImageSettings
+import crow.evilo.feature.reader.ImageSettingsStore
 import crow.evilo.feature.reader.ReaderExperienceStore
 import crow.evilo.feature.reader.ReaderSettings
 import crow.evilo.feature.reader.ReaderSettingsStore
 import crow.evilo.feature.reader.ReaderWorkOverride
 import crow.evilo.feature.reader.ReaderWorkOverrideLimits
+import crow.evilo.feature.reader.validCatalogDisplayInstallationKey
+import crow.evilo.font.BackupFontRestoreOutcome
+import crow.evilo.font.BackupFontRestorer
+import crow.evilo.font.EviloFont
+import crow.evilo.font.FontCatalog
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaKind
 import crow.evilo.search.SearchHistory
 import crow.evilo.search.SearchHistoryLimits
 import crow.evilo.search.SearchHistoryStore
 import crow.evilo.storage.EviloPreferencesRepository
+import crow.evilo.storage.isLibraryChapterReadTarget
 import crow.evilo.storage.libraryNow
+import crow.evilo.storage.storageKey
 import kotlin.time.Clock
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -19,6 +42,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 @Serializable
@@ -147,6 +171,25 @@ data class BackupBookmark(
 )
 
 @Serializable
+data class BackupChapterRead(
+    val work: BackupWorkKey,
+    val chapterId: String,
+) {
+    fun toDomain(): Pair<MediaLibraryWorkKey, String> {
+        val key = work.toDomain()
+        require(isLibraryChapterReadTarget(key, chapterId)) { "Invalid chapter read state." }
+        return key to chapterId
+    }
+
+    companion object {
+        fun from(key: MediaLibraryWorkKey, chapterId: String) = BackupChapterRead(
+            work = BackupWorkKey.from(key),
+            chapterId = chapterId,
+        )
+    }
+}
+
+@Serializable
 data class BackupReadingStat(
     val day: String,
     val kind: MediaKind,
@@ -177,6 +220,132 @@ data class BackupReadingStat(
 }
 
 @Serializable
+data class BackupAppearanceSettings(
+    val mode: ThemeMode = ThemeMode.SYSTEM,
+    val preset: ThemePreset = ThemePreset.MONOCHROME,
+    val customColors: CustomThemeColors = CustomThemeColors(),
+    val pageTransition: PageTransitionStyle = PageTransitionStyle.SLIDE_FADE,
+    val motionPace: MotionPace = MotionPace.STANDARD,
+    val themeReveal: Boolean = true,
+    val motion: crow.evilo.appearance.MotionSettings = crow.evilo.appearance.MotionSettings(),
+) {
+    fun toDomain(): AppearanceSettings {
+        require(customColors.isValid()) {
+            "Invalid custom theme colors: primary, secondary, and tertiary must be RGB values between 0 and 16777215."
+        }
+        require(motion.isValid()) { motion.validationError() ?: "Invalid motion settings." }
+        return AppearanceSettings(
+            mode = mode,
+            preset = preset.currentPreset(),
+            customColors = customColors,
+            pageTransition = pageTransition,
+            motionPace = motionPace,
+            themeReveal = themeReveal,
+            motion = motion,
+        )
+    }
+
+    companion object {
+        fun from(settings: AppearanceSettings) = BackupAppearanceSettings(
+            mode = settings.mode,
+            preset = settings.preset.currentPreset(),
+            customColors = settings.customColors,
+            pageTransition = settings.pageTransition,
+            motionPace = settings.motionPace,
+            themeReveal = settings.themeReveal,
+            motion = settings.motion,
+        )
+    }
+}
+
+@Serializable
+data class BackupCatalogDisplaySettings(
+    val layout: CatalogLayout = CatalogLayout.GRID,
+    val columns: Int = 2,
+    val preloadCovers: Int = 0,
+    val detailHeaderMode: DetailHeaderMode = DetailHeaderMode.FULL_WIDTH,
+    val cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
+    val coverRadiusDp: Int = CatalogDisplaySettings.DefaultCoverRadiusDp,
+) {
+    fun toDomain(): CatalogDisplaySettings {
+        val value = CatalogDisplaySettings(layout, columns, preloadCovers, detailHeaderMode, cardTitleLayout, coverRadiusDp)
+        require(value.isValid()) { value.validationError() ?: "Invalid catalog display settings." }
+        return value
+    }
+
+    companion object {
+        fun from(value: CatalogDisplaySettings) = BackupCatalogDisplaySettings(
+            layout = value.layout,
+            columns = value.columns,
+            preloadCovers = value.preloadCovers,
+            detailHeaderMode = value.detailHeaderMode,
+            cardTitleLayout = value.cardTitleLayout,
+            coverRadiusDp = value.coverRadiusDp,
+        )
+    }
+}
+
+@Serializable
+data class BackupFontSelection(
+    val id: String,
+    val metadata: String = "",
+) {
+    /** Returns the decoded revision for downloaded fonts; null means the system font. */
+    fun toDomain(): EviloFont? {
+        require(FontCatalog.isValidFontId(id)) { "Invalid font selection ID: ${id.take(80)}." }
+        if (id == FontCatalog.SYSTEM_ID) {
+            require(metadata.isEmpty()) { "System font selection must not include downloaded font metadata." }
+            return null
+        }
+        require(metadata.isNotEmpty()) { "Downloaded font selection is missing verification metadata." }
+        require(metadata.length <= MAX_BACKUP_FONT_METADATA_CHARS) { "Font selection metadata exceeds its limit." }
+        val font = FontCatalog.decodeStoredFont(metadata)
+            ?: throw IllegalArgumentException("Invalid downloaded font selection metadata.")
+        require(font.id == id) { "Font selection metadata does not match font ID ${id.take(64)}." }
+        return font
+    }
+}
+
+private const val MAX_BACKUP_FONT_METADATA_CHARS = 32 * 1024
+
+@Serializable
+data class BackupCatalogDisplayOverride(
+    val installationKey: String,
+    val settings: BackupCatalogDisplaySettings = BackupCatalogDisplaySettings(),
+)
+
+@Serializable
+data class BackupCatalogDisplayPreferences(
+    val global: BackupCatalogDisplaySettings = BackupCatalogDisplaySettings(),
+    val overrides: List<BackupCatalogDisplayOverride> = emptyList(),
+) {
+    fun toDomain(): CatalogDisplayPreferences {
+        require(overrides.size <= 256) { "Too many catalog display overrides: at most 256 are supported." }
+        val keys = mutableSetOf<String>()
+        val result = linkedMapOf<String, CatalogDisplaySettings>()
+        for (entry in overrides) {
+            require(validCatalogDisplayInstallationKey(entry.installationKey)) {
+                "Invalid catalog display override key: ${entry.installationKey.take(80)}."
+            }
+            require(keys.add(entry.installationKey)) {
+                "Duplicate catalog display override key: ${entry.installationKey.take(80)}."
+            }
+            result[entry.installationKey] = entry.settings.toDomain()
+        }
+        return CatalogDisplayPreferences(global.toDomain(), result)
+    }
+
+    companion object {
+        fun from(value: CatalogDisplayPreferences) = BackupCatalogDisplayPreferences(
+            global = BackupCatalogDisplaySettings.from(value.global),
+            overrides = value.overrides.entries.sortedBy { it.key }.map { (key, settings) ->
+                BackupCatalogDisplayOverride(key, BackupCatalogDisplaySettings.from(settings))
+            },
+        )
+    }
+}
+
+@Serializable
 data class EviloBackupDocument(
     val schemaVersion: Int,
     val exportedAtEpochMillis: Long,
@@ -186,15 +355,29 @@ data class EviloBackupDocument(
     val positions: List<BackupPosition>,
     val history: List<BackupHistoryEntry>,
     val bookmarks: List<BackupBookmark>,
+    val chapterReads: List<BackupChapterRead> = emptyList(),
     val readingStats: List<BackupReadingStat>,
     val readerSettings: ReaderSettings,
     val readerWorkOverrides: List<ReaderWorkOverride>,
     val searchHistories: List<SearchHistory>,
+    val appearanceSettings: BackupAppearanceSettings? = null,
+    val catalogDisplayPreferences: BackupCatalogDisplayPreferences? = null,
+    val fontSelection: BackupFontSelection? = null,
+    val imageSettings: ImageSettings? = null,
 )
+
+internal sealed interface BackupFontSelectionTarget {
+    data object System : BackupFontSelectionTarget
+    data class Downloaded(val font: EviloFont) : BackupFontSelectionTarget
+}
 
 class PreparedLibraryBackup internal constructor(
     internal val data: MediaLibraryExportData,
     internal val document: EviloBackupDocument,
+    internal val appearanceSettings: AppearanceSettings? = null,
+    internal val catalogDisplayPreferences: CatalogDisplayPreferences? = null,
+    internal val fontSelection: BackupFontSelectionTarget? = null,
+    internal val imageSettings: ImageSettings? = null,
 ) {
     val favorites = data.favorites.size
     val history = data.history.size
@@ -207,9 +390,10 @@ data class BackupRestoreSummary(
     val readerSettingsRestored: Boolean,
     val workOverridesRestored: Int,
     val searchHistoriesRestored: Int,
+    val fontRestore: BackupFontRestoreOutcome? = null,
 )
 
-const val CURRENT_BACKUP_SCHEMA_VERSION = 1
+const val CURRENT_BACKUP_SCHEMA_VERSION = 7
 private const val MAX_BACKUP_JSON_BYTES = 32 * 1024 * 1024
 
 class MediaLibraryBackupService(
@@ -219,6 +403,10 @@ class MediaLibraryBackupService(
     private val searchHistoryStore: SearchHistoryStore,
     private val clock: Clock = Clock.System,
     private val experienceStore: ReaderExperienceStore? = null,
+    private val appearanceStore: AppearanceSettingsStore? = null,
+    private val catalogDisplayStore: CatalogDisplaySettingsStore? = null,
+    private val fontRestorer: BackupFontRestorer? = null,
+    private val imageSettingsStore: ImageSettingsStore? = null,
 ) {
     private val json = Json {
         prettyPrint = true
@@ -230,6 +418,16 @@ class MediaLibraryBackupService(
         val settings = preferences.readerSettings.first().normalized()
         val overrides = ReaderWorkOverrideLimits.normalized(preferences.readerWorkOverrides.first())
         val searchHistories = SearchHistoryLimits.normalized(preferences.searchHistories.first())
+        val appearance = BackupAppearanceSettings.from(preferences.appearanceSettings.first())
+        val catalogDisplay = BackupCatalogDisplayPreferences.from(preferences.catalogDisplayPreferences.first())
+        val imageSettings = preferences.imageSettings.first()
+        val fontPrefs = preferences.currentFontPreferences()
+        val fontSelection = when {
+            fontPrefs.selectedFontId == FontCatalog.SYSTEM_ID -> BackupFontSelection(FontCatalog.SYSTEM_ID)
+            FontCatalog.decodeStoredFont(fontPrefs.selectedFontMetadata)?.id == fontPrefs.selectedFontId ->
+                BackupFontSelection(fontPrefs.selectedFontId, fontPrefs.selectedFontMetadata)
+            else -> null
+        }
         val document = EviloBackupDocument(
             schemaVersion = CURRENT_BACKUP_SCHEMA_VERSION,
             exportedAtEpochMillis = libraryNow(clock),
@@ -259,10 +457,19 @@ class MediaLibraryBackupService(
                     addedAtEpochMillis = bm.addedAtEpochMillis,
                 )
             },
+            chapterReads = exported.chapterReads.entries
+                .sortedBy { it.key.storageKey() }
+                .flatMap { (key, chapterIds) ->
+                    chapterIds.sorted().map { chapterId -> BackupChapterRead.from(key, chapterId) }
+                },
             readingStats = exported.readingStats.map(BackupReadingStat::from),
             readerSettings = settings,
             readerWorkOverrides = overrides,
             searchHistories = searchHistories,
+            appearanceSettings = appearance,
+            catalogDisplayPreferences = catalogDisplay,
+            fontSelection = fontSelection,
+            imageSettings = imageSettings,
         )
         return json.encodeToString(EviloBackupDocument.serializer(), document)
     }
@@ -274,12 +481,34 @@ class MediaLibraryBackupService(
         require(rawJson.encodeToByteArray().size <= MAX_BACKUP_JSON_BYTES) {
             "Backup file exceeds the 32 MiB limit."
         }
-        val document = json.decodeFromString(EviloBackupDocument.serializer(), rawJson)
-        require(document.schemaVersion == CURRENT_BACKUP_SCHEMA_VERSION) {
+        val document = try {
+            json.decodeFromString(EviloBackupDocument.serializer(), rawJson)
+        } catch (failure: SerializationException) {
+            throw IllegalArgumentException(
+                "Invalid backup JSON: ${failure.message?.take(300) ?: "malformed content."}",
+                failure,
+            )
+        }
+        require(document.schemaVersion in 1..CURRENT_BACKUP_SCHEMA_VERSION) {
             "Unsupported backup schema version: ${document.schemaVersion}."
         }
+        require(document.readerWorkOverrides.all { override ->
+            (override.textLineHeightPercent == null || override.textLineHeightPercent in 120..200) &&
+                (override.pageGapDp == null || override.pageGapDp in 0..32)
+        }) { "Invalid work-local reading appearance: line height must be 120–200% and page spacing 0–32 dp." }
         require(mediaLibraryEpochMillis(document.exportedAtEpochMillis)) {
             "Invalid backup export timestamp."
+        }
+        val appearanceSettings = document.appearanceSettings?.toDomain()
+        val catalogDisplayPreferences = document.catalogDisplayPreferences?.toDomain()
+        val imageSettings = document.imageSettings?.also { settings ->
+            require(settings.isValid()) {
+                "Invalid image settings: readerPrefetchPages must be 0, 2, or 4 and memoryCacheMiB must be 16, 32, or 64."
+            }
+        }
+        val fontSelection = document.fontSelection?.let { selection ->
+            val revision = selection.toDomain()
+            if (revision == null) BackupFontSelectionTarget.System else BackupFontSelectionTarget.Downloaded(revision)
         }
 
         val works = document.works.map { it.toDomain() }
@@ -312,9 +541,13 @@ class MediaLibraryBackupService(
                 addedAtEpochMillis = bm.addedAtEpochMillis,
             )
         }
+        val chapterReads = document.chapterReads.map { it.toDomain() }
+        val chapterReadsByWork = chapterReads.groupBy({ it.first }, { it.second })
+            .mapValues { (_, ids) -> ids.toSet() }
         val stats = document.readingStats.map { it.toDomain() }
 
         require(positions.size == document.positions.size) { "Duplicate reading position." }
+        require(chapterReads.distinct().size == chapterReads.size) { "Duplicate chapter read state." }
         require(works.distinctBy { it.key }.size == works.size) { "Duplicate work." }
         require(favorites.distinctBy { it.work.key }.size == favorites.size) { "Duplicate favorite." }
         require(stats.distinctBy { it.day to it.kind }.size == stats.size) { "Duplicate reading statistic." }
@@ -327,9 +560,14 @@ class MediaLibraryBackupService(
                 positions = positions,
                 history = history,
                 bookmarks = bookmarks,
+                chapterReads = chapterReadsByWork,
                 readingStats = stats,
             ),
             document,
+            appearanceSettings,
+            catalogDisplayPreferences,
+            fontSelection,
+            imageSettings,
         )
     }
 
@@ -339,6 +577,10 @@ class MediaLibraryBackupService(
         val validSettings = document.readerSettings.normalized()
         val validOverrides = ReaderWorkOverrideLimits.normalized(document.readerWorkOverrides)
         val validHistories = SearchHistoryLimits.normalized(document.searchHistories)
+        val validAppearance = prepared.appearanceSettings
+        val validCatalogDisplay = prepared.catalogDisplayPreferences
+        val validFontSelection = prepared.fontSelection
+        val validImageSettings = prepared.imageSettings
         currentCoroutineContext().ensureActive()
         val summary = withContext(NonCancellable) {
             val importResult = if (mode == BackupRestoreMode.REPLACE && experienceStore != null) {
@@ -371,19 +613,53 @@ class MediaLibraryBackupService(
                         }
                     }
                 },
+                updateAppearance = { current -> validAppearance ?: current },
+                updateImageSettings = { current -> validImageSettings ?: current },
+                updateCatalogDisplay = { current ->
+                    when {
+                        validCatalogDisplay == null -> current
+                        mode == BackupRestoreMode.REPLACE -> validCatalogDisplay
+                        else -> CatalogDisplayPreferences(
+                            global = validCatalogDisplay.global,
+                            overrides = validCatalogDisplay.overrides + current.overrides.filterKeys {
+                                it !in validCatalogDisplay.overrides
+                            },
+                        )
+                    }
+                },
             )
+            val fontRestore = when (validFontSelection) {
+                null -> null
+                BackupFontSelectionTarget.System -> restoreFontSelection(FontCatalog.SYSTEM_ID, "")
+                is BackupFontSelectionTarget.Downloaded ->
+                    restoreFontSelection(validFontSelection.font.id, FontCatalog.encodeStoredFont(validFontSelection.font))
+            }
             // Await one reload after all preference fields commit; dispatch would be
             // ignored during another settings write or return before state catches up.
             readerSettingsStore.initialize()
             if (mode == BackupRestoreMode.REPLACE || validHistories.isNotEmpty()) searchHistoryStore.initialize()
+            if (validAppearance != null) appearanceStore?.initialize()
+            if (validImageSettings != null) imageSettingsStore?.initialize()
+            if (validCatalogDisplay != null) catalogDisplayStore?.initialize()
             BackupRestoreSummary(
                 library = importResult,
                 readerSettingsRestored = true,
                 workOverridesRestored = validOverrides.size,
                 searchHistoriesRestored = validHistories.size,
+                fontRestore = fontRestore,
             )
         }
         currentCoroutineContext().ensureActive()
         return summary
+    }
+
+    private suspend fun restoreFontSelection(id: String, metadata: String): BackupFontRestoreOutcome {
+        fontRestorer?.let { return it.restoreBackupFont(id, metadata) }
+        if (id != FontCatalog.SYSTEM_ID) return BackupFontRestoreOutcome.NOT_INSTALLED
+        val current = preferences.currentFontPreferences()
+        if (current.selectedFontId != FontCatalog.SYSTEM_ID || current.selectedFontMetadata.isNotEmpty()) {
+            preferences.selectFont(FontCatalog.SYSTEM_ID, "")
+        }
+        return BackupFontRestoreOutcome.RESTORED
     }
 }

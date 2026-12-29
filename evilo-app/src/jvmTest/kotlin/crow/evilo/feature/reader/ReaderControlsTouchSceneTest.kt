@@ -90,6 +90,7 @@ class ReaderControlsTouchSceneTest {
         var chaptersOpened = 0
         var settingsOpened = 0
         var ttsToggles = 0
+        var jumps = 0
         val pageCalls = mutableListOf<Int>()
         val scene = ImageComposeScene(360, 320, coroutineContext = backgroundScope.coroutineContext) {
             CompositionLocalProvider(LocalDensity provides Density(1f, 1.6f)) {
@@ -109,6 +110,7 @@ class ReaderControlsTouchSceneTest {
                             ttsSupported = true,
                             ttsActive = true,
                             onToggleTts = { ttsToggles++ },
+                            onJump = { jumps++ },
                         )
                     }
                 }
@@ -116,7 +118,7 @@ class ReaderControlsTouchSceneTest {
         }
         try {
             settle(scene)
-            val controls = listOf("Previous", "Chapters", "Read aloud", "Appearance", "Next")
+            val controls = listOf("Previous", "Jump to page", "Chapters", "Read aloud", "Appearance", "Next")
                 .map { it to control(scene, it) }
             assertTouchTargets(controls, 360f)
             capture(scene, "novel-panel-touch-360")
@@ -128,6 +130,7 @@ class ReaderControlsTouchSceneTest {
             assertEquals(1, chaptersOpened, "Chapters button must fire once.")
             assertEquals(1, settingsOpened, "Appearance button must fire once.")
             assertEquals(1, ttsToggles, "Read aloud button must fire once.")
+            assertEquals(1, jumps, "Jump to page button must fire once.")
             assertEquals(listOf(1, 3), pageCalls, "Previous and Next must each fire once.")
         } finally {
             scene.close()

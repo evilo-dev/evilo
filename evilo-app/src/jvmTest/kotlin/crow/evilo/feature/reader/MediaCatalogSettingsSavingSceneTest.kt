@@ -216,9 +216,14 @@ class MediaCatalogSettingsSavingSceneTest {
                 assertTrue(fixture.control("2 columns").config.getOrNull(SemanticsProperties.Selected) == true)
                 assertTrue(fixture.control("Off").config.getOrNull(SemanticsProperties.Selected) == true)
                 assertTrue(fixture.control("Full-width cover").config.getOrNull(SemanticsProperties.Selected) == true)
-                assertTrue(radios.all { it.boundsInRoot.height >= 48f - 1f })
+                // The radius preview makes this a scrolling sheet even at normal font scale.
+                for (radio in radios) {
+                    val label = radio.textIdentity().single()
+                    val visible = bringIntoView(fixture) { fixture.control(label) }
+                    assertTrue(visible.boundsInRoot.height >= 47f, "$label needs a 48dp target when scrolled into view.")
+                }
 
-                tap(fixture.scene, fixture.grid())
+                tap(fixture.scene, bringIntoView(fixture) { fixture.grid() })
                 settle(fixture.scene)
                 assertTrue(fixture.intents.isEmpty(), "Tapping the current choice must not write again.")
                 tap(fixture.scene, bringIntoView(fixture) { fixture.list() })
@@ -234,6 +239,27 @@ class MediaCatalogSettingsSavingSceneTest {
                 capture(fixture.scene, "catalog-selectors-$width-$dark")
             } finally { fixture.close() }
         }
+    }
+
+    @Test
+    fun radiusSliderUpdatesOneScopedPreferenceAndDisablesDuringSave() = runTest {
+        val fixture = Fixture(this, fontScale = 1.6f)
+        try {
+            fixture.store.initialize()
+            settle(fixture.scene)
+            fun slider() = allNodes(fixture.scene).single { it.config.getOrNull(SemanticsActions.SetProgress) != null }
+            val control = bringIntoView(fixture, ::slider)
+            assertEquals(16f, control.config[SemanticsProperties.ProgressBarRangeInfo].current)
+            assertTrue(control.config[SemanticsActions.SetProgress].action!!.invoke(25f))
+            settle(fixture.scene)
+            assertTrue(slider().config.contains(SemanticsProperties.Disabled))
+            fixture.data.gate.release.complete(Unit)
+            settle(fixture.scene)
+            assertEquals(25, fixture.store.state.value.preferences.global.coverRadiusDp)
+            assertEquals(16, fixture.store.state.value.preferences.effective(OTHER_KEY).coverRadiusDp)
+            assertEquals(1, fixture.intents.size)
+            capture(fixture.scene, "catalog-radius-360-large")
+        } finally { fixture.close() }
     }
 
     @Test

@@ -7,8 +7,8 @@
 | Window Class | Width Range | Primary Targets | Horizontal Padding | Max Width | Grid Density |
 | --- | --- | --- | --- | --- | --- |
 | **Compact** | `< 600dp` | Android / iOS phones, narrow Web | `16dp` (`PagePadding`) | Full width | 1 col list / 2–3 col covers |
-| **Medium** | `600–839dp` | Foldables, tablets, small windows | `16dp` (`PagePadding`) | `1200dp` centered | 2 cols / 3–4 col covers |
-| **Expanded** | `≥ 840dp` | Windows, Linux, macOS, Desktop Web | `24dp` (`WidePagePadding`) | `1200dp` (`900dp` reader/detail, `640dp` sheet) | 3+ cols / 4–6 col covers |
+| **Medium** | `600–839dp` | Foldables, tablets, small windows | `16dp` (`PagePadding`) | `1200dp` centered | Adaptive plugin rows; configured 2–3 cover columns or 1 list column |
+| **Expanded** | `≥ 840dp` | Windows, Linux, macOS, Desktop Web | `24dp` (`WidePagePadding`) | `1200dp` (`900dp` reader/detail, `640dp` sheet) | Adaptive plugin rows; configured 2–3 cover columns or 1 list column |
 
 - Center scrollable lists inside `BoxWithConstraints(..., contentAlignment = Alignment.TopCenter)` with `Modifier.widthIn(max = EviloLayout.ContentMaxWidth).fillMaxSize()` and responsive `PagePadding` / `WidePagePadding`.
 - Keep `HomeCapsuleClearance` bottom padding on root lists so floating navigation never obscures the last item.

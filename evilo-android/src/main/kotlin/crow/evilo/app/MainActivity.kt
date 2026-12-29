@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -15,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import crow.evilo.ui.EviloBackKeyState
 import crow.evilo.ui.EviloPlatformBackDelegate
 import crow.evilo.ui.LocalEviloPlatformBackDelegate
 import androidx.compose.ui.tooling.preview.Preview
@@ -25,6 +27,7 @@ class MainActivity : ComponentActivity() {
     private val foregroundGeneration = mutableStateOf(0)
     private val foreground = mutableStateOf(false)
     private var rootBackAction: () -> Unit = {}
+    private val backKey = EviloBackKeyState()
     private val rootBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() { rootBackAction() }
     }
@@ -110,9 +113,22 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        backKey.cancel()
         foreground.value = false
         rootBackCallback.isEnabled = false
         super.onPause()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
+        // The IME receives pre-IME events first. Once Back reaches the Activity,
+        // route it through the existing handlers before Compose can consume it as focus exit.
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> backKey.onDown(event.repeatCount)
+            KeyEvent.ACTION_UP -> if (backKey.onUp(event.isCanceled)) onBackPressedDispatcher.onBackPressed()
+            else -> return super.dispatchKeyEvent(event)
+        }
+        return true
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

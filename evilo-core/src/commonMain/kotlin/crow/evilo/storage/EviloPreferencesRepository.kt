@@ -68,19 +68,19 @@ class EviloPreferencesRepository(private val dataStore: DataStore<EviloPreferenc
 
     override val appearanceSettings = dataStore.data.map {
         AppearanceSettings(it.themeMode, it.themePreset, it.customThemeColors, it.pageTransition,
-            it.motionPace, it.themeReveal)
+            it.motionPace, it.themeReveal, it.motion)
     }.distinctUntilChanged()
 
     override suspend fun updateAppearanceSettings(update: (AppearanceSettings) -> AppearanceSettings): AppearanceSettings {
         val saved = dataStore.updateData { current ->
             val next = update(AppearanceSettings(current.themeMode, current.themePreset, current.customThemeColors,
-                current.pageTransition, current.motionPace, current.themeReveal))
-            require(next.customColors.isValid()) { "Invalid custom theme colors." }
+                current.pageTransition, current.motionPace, current.themeReveal, current.motion))
+            require(next.isValid()) { next.validationError() ?: "Invalid appearance settings." }
             current.copy(themeMode = next.mode, themePreset = next.preset, customThemeColors = next.customColors,
-                pageTransition = next.pageTransition, motionPace = next.motionPace, themeReveal = next.themeReveal)
+                pageTransition = next.pageTransition, motionPace = next.motionPace, themeReveal = next.themeReveal, motion = next.motion)
         }
         return AppearanceSettings(saved.themeMode, saved.themePreset, saved.customThemeColors, saved.pageTransition,
-            saved.motionPace, saved.themeReveal)
+            saved.motionPace, saved.themeReveal, saved.motion)
     }
 
     override val searchHistories = dataStore.data.map { it.searchHistories }.distinctUntilChanged()
@@ -98,17 +98,40 @@ class EviloPreferencesRepository(private val dataStore: DataStore<EviloPreferenc
         dataStore.updateData { it.copy(readerSettings = settings.normalized()) }
     }
 
-    /** Commit only the three reader preference fields contained in a library backup. */
+    /** Commit only the preference fields contained in a library backup. */
     internal suspend fun updateLibraryBackupPreferences(
         settings: ReaderSettings,
         updateOverrides: (List<ReaderWorkOverride>) -> List<ReaderWorkOverride>,
         updateHistories: (List<SearchHistory>) -> List<SearchHistory>,
+        updateAppearance: (AppearanceSettings) -> AppearanceSettings = { it },
+        updateImageSettings: (crow.evilo.feature.reader.ImageSettings) -> crow.evilo.feature.reader.ImageSettings = { it },
+        updateCatalogDisplay: (CatalogDisplayPreferences) -> CatalogDisplayPreferences = { it },
     ) {
         dataStore.updateData { current ->
+            val appearance = updateAppearance(AppearanceSettings(current.themeMode, current.themePreset,
+                current.customThemeColors, current.pageTransition, current.motionPace, current.themeReveal, current.motion))
+            require(appearance.isValid()) { appearance.validationError() ?: "Invalid appearance settings." }
+            val imageSettings = updateImageSettings(current.imageSettings)
+            require(imageSettings.isValid()) { "Invalid image settings." }
+            val catalogDisplay = updateCatalogDisplay(
+                CatalogDisplayPreferences(current.catalogDisplaySettings, current.catalogDisplayOverrides))
+            require(validCatalogDisplayPreferences(catalogDisplay.global, catalogDisplay.overrides)) {
+                catalogDisplay.global.validationError() ?: "Invalid catalog display preferences."
+            }
             current.copy(
                 readerSettings = settings.normalized(),
                 readerWorkOverrides = updateOverrides(current.readerWorkOverrides),
                 searchHistories = updateHistories(current.searchHistories),
+                themeMode = appearance.mode,
+                themePreset = appearance.preset,
+                customThemeColors = appearance.customColors,
+                pageTransition = appearance.pageTransition,
+                motionPace = appearance.motionPace,
+                themeReveal = appearance.themeReveal,
+                motion = appearance.motion,
+                imageSettings = imageSettings,
+                catalogDisplaySettings = catalogDisplay.global,
+                catalogDisplayOverrides = catalogDisplay.overrides,
             )
         }
     }

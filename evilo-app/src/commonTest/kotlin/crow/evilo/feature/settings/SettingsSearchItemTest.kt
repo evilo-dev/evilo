@@ -72,7 +72,7 @@ class SettingsSearchItemTest {
         assertFalse(SettingsSection.MOTION in settingsHomeSections)
         assertEquals(listOf("appearance.theming", "appearance.fonts", "appearance.motion"),
             settingsLazyKeys(SettingsSection.APPEARANCE))
-        assertEquals(listOf("motion.pace", "motion.page", "motion.theme"),
+        assertEquals(listOf("motion.pace", "motion.page", "motion.theme", "motion.text", "motion.icon", "motion.layout", "motion.panel"),
             settingsLazyKeys(SettingsSection.MOTION))
     }
 

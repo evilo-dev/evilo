@@ -27,17 +27,21 @@
     <string name="settings_data_summary">备份恢复、离线下载与阅读统计</string>
     <string name="backup_section_title">备份与恢复</string>
     <string name="backup_export_title">导出阅读数据</string>
-    <string name="backup_export_summary">将收藏、分类、历史、进度、书签、统计和阅读设置导出为 JSON 文件</string>
+    <string name="backup_export_summary">导出书架、外观、当前字体、目录显示设置、阅读设置、图片设置、统计和搜索历史为 JSON</string>
     <string name="backup_import_merge_title">导入备份（合并）</string>
-    <string name="backup_import_merge_summary">将 JSON 备份合并到当前书架，不删除已有记录</string>
+    <string name="backup_import_merge_summary">合并外观、当前字体、目录显示设置、阅读设置、图片设置、搜索历史和书架数据</string>
     <string name="backup_import_replace_title">导入备份（覆盖）</string>
-    <string name="backup_import_replace_summary">清空当前书架与统计数据并恢复为备份内容</string>
+    <string name="backup_import_replace_summary">替换书架、统计、外观、当前字体、目录显示设置、阅读设置、图片设置和搜索历史</string>
     <string name="backup_replace_confirm_title">覆盖现有书架数据？</string>
-    <string name="backup_replace_confirm_message">备份包含 %1$d 条收藏、%2$d 条历史、%3$d 条进度和 %4$d 条书签。继续将替换当前书库、分类、阅读统计、阅读设置和搜索历史。</string>
+    <string name="backup_replace_confirm_message">备份包含 %1$d 条收藏、%2$d 条历史、%3$d 条进度和 %4$d 条书签。继续将替换当前书库、分类、阅读统计、阅读设置、图片设置、搜索历史、外观、当前字体和目录显示设置。</string>
     <string name="backup_export_done">备份已保存。</string>
     <string name="backup_export_presented">请选择备份文件的保存位置。</string>
     <string name="backup_export_failed">备份导出失败。</string>
     <string name="backup_import_done">已恢复 %1$d 条收藏、%2$d 条历史、%3$d 条进度和 %4$d 条书签。</string>
+    <string name="backup_import_done_title">备份已恢复</string>
+    <string name="backup_font_not_restored_missing">当前设备未安装备份中选择的字体，已保留当前字体。</string>
+    <string name="backup_font_not_restored_version">当前设备上的备份字体版本不一致，已保留当前字体。</string>
+    <string name="backup_font_not_restored_failed">无法恢复备份中选择的字体，已保留当前字体。</string>
     <string name="backup_import_failed">备份导入失败：%1$s</string>
     <string name="backup_file_unsupported">当前设备不支持文件选择。</string>
 
@@ -88,6 +92,8 @@
     <string name="global_search_clear">清空结果</string>
     <string name="global_search_filtered_empty">没有插件返回「%1$s」的匹配结果。</string>
     <string name="global_search_show_all_plugins">显示全部插件</string>
+    <string name="global_search_source_filter">来源筛选</string>
+    <string name="global_search_source_filtered_empty">所选来源没有匹配项。</string>
 
     <!-- Plugin updates experience -->
     <string name="plugin_updates_title">插件更新</string>
@@ -115,6 +121,8 @@
     <string name="downloads_storage_summary">%1$d 部作品 · %2$s</string>
     <string name="downloads_storage_size">已占用 %1$s</string>
     <string name="downloads_active_count">%1$d 个任务下载中</string>
+    <string name="downloads_active_paused_count">%1$d 个下载中 · %2$d 个已暂停</string>
+    <string name="downloads_paused_count">%1$d 个任务已暂停</string>
     <string name="downloads_empty">暂无离线下载章节，可在漫画或小说详情页下载章节。</string>
     <string name="downloads_queue_title">下载队列</string>
     <string name="downloads_saved_title">已下载作品</string>
@@ -122,15 +130,31 @@
     <string name="downloads_download_chapter">下载章节</string>
     <string name="downloads_downloaded_chapter">已下载</string>
     <string name="downloads_select_mode">多选下载</string>
+    <string name="downloads_select_all">全选</string>
+    <string name="downloads_selection_all_selected">已全选</string>
+    <string name="downloads_clear_selection">清除选择</string>
     <string name="downloads_select_done">完成</string>
     <string name="downloads_download_selected">下载所选 (%1$d)</string>
     <string name="downloads_download_all">全部下载</string>
     <string name="downloads_cancel">取消</string>
     <string name="downloads_cancel_all">全部取消</string>
     <string name="downloads_cancelled">已取消</string>
+    <string name="downloads_pause">暂停</string>
+    <string name="downloads_pause_all">全部暂停</string>
+    <string name="downloads_resume">继续</string>
+    <string name="downloads_resume_all">全部继续</string>
+    <string name="downloads_resume_unavailable">部分暂停的下载需要重新打开作品后才能继续。</string>
+    <string name="downloads_retry_all">全部重试</string>
+    <string name="downloads_retry_unavailable">部分失败的下载需要重新打开作品后才能重试。</string>
+    <string name="downloads_paused">已暂停</string>
+    <string name="downloads_paused_pages">已暂停 · 已下载 %1$d / %2$d 页</string>
     <string name="downloads_clear_finished">清除已完成</string>
     <string name="downloads_retry_session_closed">插件会话已关闭，请重新打开作品后再下载。</string>
     <string name="downloads_delete_work">删除整部离线缓存</string>
+    <string name="downloads_manage_chapters">管理已下载章节</string>
+    <string name="downloads_manage_chapters_title">已下载章节</string>
+    <string name="downloads_open_chapter">打开章节</string>
+    <string name="downloads_chapter_meta_pages">页数 %1$d · %2$s</string>
     <string name="downloads_delete_work_confirm">确定删除「%1$s」的所有离线章节吗？</string>
     <string name="downloads_delete_chapter">删除章节</string>
     <string name="downloads_delete_chapter_confirm">确定删除离线章节「%1$s」吗？</string>
@@ -149,6 +173,16 @@
     <string name="downloads_failed">下载失败</string>
     <string name="downloads_open_offline">离线阅读</string>
     <string name="downloads_enqueued_toast">已将 %1$d 个章节加入下载队列。</string>
+    <string name="downloads_filter_all">全部</string>
+    <string name="downloads_filter_active">进行中</string>
+    <string name="downloads_filter_paused">已暂停</string>
+    <string name="downloads_filter_failed_cancelled">失败与已取消</string>
+    <string name="downloads_filter_completed">已完成</string>
+    <string name="downloads_filter_count">%1$s (%2$d)</string>
+    <string name="downloads_filter_showing_count">显示 %1$d / %2$d 个任务</string>
+    <string name="downloads_filter_empty_title">没有符合条件的任务</string>
+    <string name="downloads_filter_empty_description">当前筛选下没有下载队列任务。</string>
+    <string name="downloads_clear_filter">清除筛选</string>
 
     <!-- Novel TTS read-aloud -->
     <string name="tts_read_aloud">语音朗读</string>
@@ -165,4 +199,5 @@
     <!-- Desktop / Web video notices -->
     <string name="video_desktop_vlc_missing">未在当前电脑检测到 VLC 运行时。安装 VLC 可启用内置播放，或使用外部播放器。</string>
     <string name="video_web_headers_unsupported">此视频流需要自定义 HTTP 请求头，浏览器 HTML5 视频无法携带。</string>
+    <string name="downloads_select_mode_compact">多选</string>
 </resources>

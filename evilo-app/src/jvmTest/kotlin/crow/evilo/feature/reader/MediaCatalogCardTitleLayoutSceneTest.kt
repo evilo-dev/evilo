@@ -87,6 +87,10 @@ class MediaCatalogCardTitleLayoutSceneTest {
                     node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Hana Sato" } == true
                 }, "Overlay mode must hide authors below the cover.")
                 val pixels = pixels(overlayScene)
+                for (x in listOf(1, 358)) {
+                    assertTrue(pixels[x, 418] == pixels[x, 1],
+                        "The title gradient must not paint over either lower corner: x=$x")
+                }
                 val cover = pixels[340, 200]
                 val scrim = pixels[340, 410]
                 assertTrue(scrim.green < cover.green - 0.3f,

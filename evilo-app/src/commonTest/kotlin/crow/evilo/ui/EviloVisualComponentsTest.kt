@@ -15,7 +15,7 @@ class EviloVisualComponentsTest {
     fun catalogGapsDoNotChangePluginAndSettingsSpacing() {
         assertEquals(4.dp, EviloLayout.CatalogCoverTitleGap)
         assertEquals(4.dp, EviloLayout.CatalogTitleAuthorGap)
-        assertEquals(8.dp, EviloLayout.CatalogGridGap)
+        assertEquals(12.dp, EviloLayout.CatalogGridGap)
         assertEquals(16.dp, EviloSpacing.Large)
         assertEquals(48.dp, EviloLayout.MinimumTouchTarget)
     }

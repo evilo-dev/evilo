@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -180,6 +181,7 @@ internal fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host:
     val themeReveal = crow.evilo.ui.LocalEviloThemeReveal.current
     val themeRevealing = themeReveal.running
     val fullscreenOverlay = crow.evilo.ui.LocalEviloFullscreenOverlay.current
+    val browserPage = isHomeBrowserPage(page)
     val backEnabled = page != null || state.overlay != null
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -188,6 +190,7 @@ internal fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host:
     var capsuleFocused by remember(page == null) { mutableStateOf(false) }
     val capsuleOverlay = state.overlay?.takeIf { it == HomeOverlay.ContentKinds || it == HomeOverlay.More }
     val capsuleMenu = capsuleOverlay != null
+    val capsuleTransition = updateTransition(capsuleOverlay, label = "capsule-overlay")
     val shellInput = !themeRevealing && !fullscreenOverlay.active
     LaunchedEffect(capsuleOverlay, shellInput, page) {
         if (capsuleOverlay != null && (!shellInput || page != null)) {
@@ -213,15 +216,15 @@ internal fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host:
     val back = crow.evilo.ui.rememberEviloBackAction(backTransition, state, navigationKey,
         backEnabled && !fullscreenOverlay.active, onBack = performBack)
     val closeBrowser = crow.evilo.ui.rememberEviloBackAction(backTransition, state, navigationKey,
-        page is HomePage.PluginBrowser && !fullscreenOverlay.active) {
+        browserPage && !fullscreenOverlay.active) {
         releaseSearchFocus()
-        dispatch(PluginHomeIntent.ClosePlugin)
+        dispatch(if (page is HomePage.OfflineBrowser) PluginHomeIntent.Back else PluginHomeIntent.ClosePlugin)
     }
     val latestHomeState by rememberUpdatedState(state)
     val browserBackOwner = remember(back, closeBrowser) {
         crow.evilo.ui.EviloBrowserBackOwner(back, closeBrowser,
             canHandle = { key ->
-                latestHomeState.page is HomePage.PluginBrowser && latestHomeState.overlay == null &&
+                isHomeBrowserPage(latestHomeState.page) && latestHomeState.overlay == null &&
                     homeTransitionKey(latestHomeState) == key
             })
     }
@@ -247,7 +250,11 @@ internal fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host:
     LaunchedEffect(homePageKey(state)) {
         // Selecting a tab with the keyboard must not move focus away from the capsule.
         if (page == null && capsuleFocused) return@LaunchedEffect
-        if (page !is HomePage.PluginBrowser && page != HomePage.SettingsSearch && shellInput) {
+        if (browserPage) {
+            // The browser takes its own focus; never carry the outgoing search IME into it.
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+        } else if (page != HomePage.SettingsSearch && shellInput) {
             focusManager.clearFocus(force = true)
             keyboard?.hide()
             focus.requestFocus()
@@ -272,7 +279,7 @@ internal fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host:
     // The parent must not remain a fallback that can close a nested media route.
     // Android's IME consumes the first system Back. Keep the page callback enabled
     // beneath it so a second Back cannot fall through during IME inset updates.
-    EviloBackHandler(backEnabled && (page !is HomePage.PluginBrowser || state.overlay != null) &&
+    EviloBackHandler(backEnabled && (!browserPage || state.overlay != null) &&
         !fullscreenOverlay.active, backTransition, state,
         navigationKey = navigationKey, onBack = performBack)
     val barHost = remember { MediaBrowserBarHost() }
@@ -292,7 +299,7 @@ internal fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host:
                 val drawingCapsule = showCapsule || capsuleVisibility.currentState || !capsuleVisibility.isIdle
                 // One focus target also receives Escape from controls outside the moving pages.
                 Box(Modifier.fillMaxSize().imePadding().onPreviewKeyEvent {
-                    val browserOwnsEscape = page is HomePage.PluginBrowser && state.overlay == null &&
+                    val browserOwnsEscape = browserPage && state.overlay == null &&
                         (active != null || barHost.entry(homeTransitionKey(state)) != null)
                     if ((!imeVisible || page == HomePage.SettingsSearch) &&
                         it.key == Key.Escape && it.type == KeyEventType.KeyUp) {
@@ -403,9 +410,9 @@ internal fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host:
                                 onFocus = { focused ->
                                     capsuleFocused = focused
                                     if (focused) capsuleScroll.reveal()
-                                }, onBounds = { capsuleBounds = it })
+                                }, onBounds = { capsuleBounds = it }, menuTransition = capsuleTransition)
                             HomeCapsuleMenu(state, capsuleOverlay, capsuleBounds, contentBounds, backdrop, dispatch,
-                                Modifier.align(Alignment.BottomEnd))
+                                Modifier.align(Alignment.BottomEnd), menuTransition = capsuleTransition)
                             Box(Modifier.fillMaxSize().padding(padding)) {
                                 EviloToastHost(toasts, expanded, bottomClearance = if (drawingCapsule) HomeCapsuleClearance else 0.dp)
                             }
@@ -438,6 +445,8 @@ internal fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host:
         null -> Unit
     }
 }
+
+internal fun isHomeBrowserPage(page: HomePage?): Boolean = page is HomePage.PluginBrowser || page is HomePage.OfflineBrowser
 
 private fun PluginHomeState.activeBrowser(page: HomePage.PluginBrowser) = connection.active?.takeIf { active ->
     val saved = page.saved
