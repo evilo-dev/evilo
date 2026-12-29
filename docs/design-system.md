@@ -523,7 +523,19 @@ Downloaded-work cards also expose a 48dp Manage downloaded chapters action that 
 Resume or chapter launch returns to the originating list; opening a reader from
 details returns to details first. Library search fields filter the complete persisted
 store (title, author and chapter terms) and show the exact matching total instead of
-only the currently loaded prefix. Updates checks favorited works of the current
+only the currently loaded prefix.
+
+Favorites and History keep independent Newest first, Oldest first and Title
+choices. Search and sort share a row on wide screens and stack on small screens
+or at large text sizes. Changing order returns the list to the top without
+clearing the query or favorite category. Use addition time for Favorites and
+reading time for History. Sort all matching works before taking the page; keep
+the normal newest-first query bounded. Without a query, show the loaded count
+with `+` while another page exists. Search shows the exact match count. In
+Title order, show the localized date and time on each History row instead of
+regrouping by day. Time-based orders retain date headings.
+
+Updates checks favorited works of the current
 type via pull-to-refresh (`PullToRefreshBox`), displaying progress, summary, and
 expandable failures inside an animated `MyUpdatesStatusBanner` rather than a
 stranded top-left button in the list body; discovered updates are grouped by

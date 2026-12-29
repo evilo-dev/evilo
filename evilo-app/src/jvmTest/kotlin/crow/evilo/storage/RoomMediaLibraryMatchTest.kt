@@ -2,10 +2,13 @@ package crow.evilo.storage
 
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import crow.evilo.feature.library.LibrarySort
 import crow.evilo.feature.library.MediaLibraryChapter
 import crow.evilo.feature.library.MediaLibraryPosition
 import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.feature.library.MediaLibraryWorkSnapshot
+import crow.evilo.feature.library.sortedFavoritesWindow
+import crow.evilo.feature.library.sortedHistoryWindow
 import crow.evilo.model.MediaId
 import crow.evilo.model.MediaKind
 import java.nio.file.Files
@@ -76,6 +79,14 @@ class RoomMediaLibraryMatchTest {
             assertEquals(36, library.bookmarksWindowMatching(kind, "", 31).first().total)
             assertEquals(36, library.historyWindowMatching(kind, "", 31).first().total)
             assertEquals(36, library.updatesWindowMatching(kind, "", 31).first().total)
+            val titleSorted = library.sortedFavoritesWindow(kind, null, "", LibrarySort.TITLE, 31).first()
+            assertEquals(36, titleSorted.total)
+            assertEquals(works.take(31).map { it.key }, titleSorted.rows.map { it.work.key },
+                "Title sorting must include older works outside the original recent prefix.")
+            val oldestHistory = library.sortedHistoryWindow(kind, "", LibrarySort.OLDEST, 31).first()
+            assertEquals(36, oldestHistory.total)
+            assertEquals(works.take(31).map { it.key }, oldestHistory.rows.map { it.work.key })
+            assertEquals(listOf(works[2].key), library.sortedHistoryWindow(kind, "Author 02", LibrarySort.TITLE, 31).first().rows.map { it.work.key })
 
             val favorite = library.favoritesWindowMatching(kind, null, "Author 02", 31).first()
             assertEquals(listOf(works[2].key), favorite.rows.map { it.work.key })

@@ -187,26 +187,30 @@ private fun MyHistory(
     modifier: Modifier,
 ) {
     var filterQuery by rememberSaveable(kind) { mutableStateOf("") }
+    var sort by rememberSaveable(kind) { mutableStateOf(LibrarySort.RECENT) }
     val needle = filterQuery.trim()
     val paging = rememberWindowPaging()
-    val query = rememberMatchWindowQuery(library, kind to needle, paging) { limit ->
-        if (needle.isEmpty()) library.historyWindow(kind, limit).map { LibraryMatchWindow(it) }
-        else library.historyWindowMatching(kind, needle, limit)
+    val query = rememberMatchWindowQuery(library, Triple(kind, needle, sort), paging) { limit ->
+        library.sortedHistoryWindow(kind, needle, sort, limit)
     }
+    ScrollToTopOnSortChange(paging.list, sort, query.loading)
     val rows = query.page?.rows.orEmpty()
-    val totalCount = query.total ?: rows.size
+    val showFilters = query.loading || rows.isNotEmpty() || filterQuery.isNotEmpty() || sort != LibrarySort.RECENT
+    val count = query.sortableListCount(needle)
     val zone = TimeZone.currentSystemDefault()
-    val groups = remember(rows, zone) { rows.groupBy { it.readAtEpochMillis.libraryDay(zone) } }
+    val groups = remember(rows, zone, sort) {
+        rows.groupBy { if (sort == LibrarySort.TITLE) null else it.readAtEpochMillis.libraryDay(zone) }
+    }
     val removal = remember(library) { MyRemovalState() }
     MyLibraryList(modifier, paging.list, query.initialLoad, enabled, removal) {
-        if (rows.isNotEmpty() || filterQuery.isNotEmpty()) item("history-filter") {
-            EviloSearchField(
-                value = filterQuery,
-                onValueChange = { filterQuery = it },
-                hint = stringResource(Res.string.library_filter_hint),
-                modifier = Modifier.fillMaxWidth(),
+        if (showFilters) item("history-filter") {
+            LibrarySortControl(
+                description = stringResource(Res.string.library_sort_history),
+                current = sort,
+                onSelect = { sort = it },
+                query = filterQuery,
+                onQueryChange = { filterQuery = it },
                 enabled = enabled,
-                showHistory = false,
             )
         }
         if (rows.isNotEmpty()) item("history-controls") {
@@ -214,7 +218,7 @@ private fun MyHistory(
             EviloSectionHeader(
                 title = stringResource(Res.string.my_history_section_title),
                 subtitle = null,
-                count = totalCount.toString(),
+                count = count,
                 trailing = {
                     FilledTonalButton(
                         onClick = { removal.request = MyRemoval.ClearHistory(kind) },
@@ -256,12 +260,17 @@ private fun MyHistory(
             }
         }
         groups.forEach { (day, entries) ->
-            item("history-day:$day") { LibraryDayHeader(day) }
+            if (day != null) item("history-day:$day") { LibraryDayHeader(day) }
             items(entries, key = { "history:${it.work.key.savedKey()}" }) { entry ->
+                val time = entry.readAtEpochMillis.libraryTime(zone)
+                val timestamp = if (day != null) time else {
+                    val date = libraryDayLabel(entry.readAtEpochMillis.libraryDay(zone), zone)
+                    stringResource(Res.string.library_history_date_time, date, time)
+                }
                 MyWorkCard(entry.work, onClick = { onOpen(entry.work, MediaLibraryOpenTarget.Details) },
                     actionLabel = stringResource(Res.string.my_open_details), enabled = enabled,
                     modifier = Modifier.animateItem(),
-                    timestamp = entry.readAtEpochMillis.libraryTime(zone),
+                    timestamp = timestamp,
                     caption = entry.position.videoPositionMs?.let {
                         historyVideoCaption(entry.position, stringResource(Res.string.video_completed))
                     },
@@ -336,6 +345,7 @@ private fun MyFavoriteWorks(
     val categories by remember(library) { library.categories() }.collectAsState(emptyList())
     var selectedCategoryId by rememberSaveable(kind) { mutableStateOf<Long?>(null) }
     var filterQuery by rememberSaveable(kind) { mutableStateOf("") }
+    var sort by rememberSaveable(kind) { mutableStateOf(LibrarySort.RECENT) }
     val selectedCategory = categories.firstOrNull { it.id == selectedCategoryId }
     val effectiveCategoryId = selectedCategory?.id
     LaunchedEffect(effectiveCategoryId, selectedCategoryId) {
@@ -346,14 +356,13 @@ private fun MyFavoriteWorks(
 
     val paging = rememberWindowPaging()
     val needle = filterQuery.trim()
-    val query = rememberMatchWindowQuery(library, Triple(kind, effectiveCategoryId, needle), paging) { limit ->
-        if (needle.isEmpty()) {
-            library.favoritesWindowInCategory(kind, effectiveCategoryId, limit).map { LibraryMatchWindow(it) }
-        } else {
-            library.favoritesWindowMatching(kind, effectiveCategoryId, needle, limit)
-        }
+    val query = rememberMatchWindowQuery(library, Triple(kind, effectiveCategoryId, needle) to sort, paging) { limit ->
+        library.sortedFavoritesWindow(kind, effectiveCategoryId, needle, sort, limit)
     }
+    ScrollToTopOnSortChange(paging.list, sort, query.loading)
     val rows = query.page?.rows.orEmpty()
+    val showFilters = query.loading || rows.isNotEmpty() || filterQuery.isNotEmpty() || sort != LibrarySort.RECENT
+    val count = query.sortableListCount(needle)
     val removal = remember(library) { MyRemovalState() }
     Column(modifier.fillMaxSize()) {
         MyCategoryChips(
@@ -365,17 +374,17 @@ private fun MyFavoriteWorks(
             modifier = if (shelf) Modifier else Modifier.padding(top = EviloSpacing.Medium),
         )
         MyLibraryList(Modifier.weight(1f), paging.list, query.initialLoad, enabled, removal) {
-            if (rows.isNotEmpty() || filterQuery.isNotEmpty()) item("favorites-filter") {
-                EviloSearchField(
-                    value = filterQuery,
-                    onValueChange = { filterQuery = it },
-                    hint = stringResource(Res.string.library_filter_hint),
-                    modifier = Modifier.fillMaxWidth(),
+            if (showFilters) item("favorites-filter") {
+                LibrarySortControl(
+                    description = stringResource(Res.string.library_sort_favorites),
+                    current = sort,
+                    onSelect = { sort = it },
+                    query = filterQuery,
+                    onQueryChange = { filterQuery = it },
                     enabled = enabled,
-                    showHistory = false,
+                    count = count,
                 )
             }
-            myCount("favorites", query.page, query.total)
             if (rows.isEmpty() && !query.loading && !query.failed) item("favorites-empty") {
                 if (filterQuery.isNotBlank()) {
                     EviloEmptyState(

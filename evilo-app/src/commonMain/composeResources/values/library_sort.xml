@@ -1,0 +1,9 @@
+<resources>
+    <string name="library_sort_history">Sort history</string>
+    <string name="library_sort_favorites">Sort favorites</string>
+    <string name="library_sort_recent">Newest first</string>
+    <string name="library_sort_oldest">Oldest first</string>
+    <string name="library_sort_title">Title</string>
+    <string name="library_loaded_count_more">%1$d+</string>
+    <string name="library_history_date_time">%1$s · %2$s</string>
+</resources>
