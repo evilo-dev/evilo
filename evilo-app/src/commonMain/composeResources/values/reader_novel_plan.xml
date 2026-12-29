@@ -49,8 +49,8 @@
     <string name="reader_brightness_system">Previous brightness</string>
     <string name="reader_platform_scope">Applies only while this reader is active. Previous platform settings are restored on exit.</string>
     <string name="reader_platform_failed">The platform reader setting could not be applied or restored.</string>
-    <string name="reader_work_override">Use this mode and fit for this work</string>
-    <string name="reader_work_override_clear">Use global mode and fit</string>
+    <string name="reader_work_override">Use work-specific reading settings</string>
+    <string name="reader_work_override_clear">Use global reading settings</string>
     <string name="reader_resume_failed">Reading position could not be saved.</string>
     <string name="reader_resume_missing_chapter">The saved chapter is no longer available. Choose a chapter to continue.</string>
     <string name="plan_chapter_picker">Chapters</string>

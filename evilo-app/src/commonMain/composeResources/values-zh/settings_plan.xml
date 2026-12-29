@@ -29,7 +29,7 @@
     <string name="settings_plan_reader_platform">设备控制</string>
     <string name="settings_plan_reader_custom_brightness">阅读时使用指定亮度</string>
     <string name="settings_plan_reader_work">当前作品</string>
-    <string name="settings_plan_reader_work_scope">仅为当前作品保存阅读模式、方向和图片适配方式。上方其他设置仍适用于全部作品。</string>
+    <string name="settings_plan_reader_work_scope">为当前作品保存阅读模式、方向、图片适配、阅读背景、文字行高和图片页间距，其他设置仍全局生效。关闭后跟随全部全局设置。</string>
     <string name="settings_plan_reader_reset_defaults">恢复默认</string>
     <string name="settings_plan_reader_reset_done">已恢复默认阅读设置。</string>
 </resources>

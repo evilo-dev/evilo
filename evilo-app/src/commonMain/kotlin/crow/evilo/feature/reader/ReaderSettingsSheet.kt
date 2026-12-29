@@ -239,13 +239,13 @@ internal fun ReaderSettingsSheet(
                     displayGroup()
                     readingGroup()
                     if (work != null && onWorkSettings != null && onClearWorkSettings != null) {
-                        ReaderWorkSettingsGroup(state, work, showImageControls, enabled, onWorkSettings, onClearWorkSettings)
+                        ReaderWorkSettingsGroup(state, work, showImageControls, hasText || isNovel, enabled, onWorkSettings, onClearWorkSettings)
                     }
                     imagesGroup()
                 } else {
                     readingGroup()
                     if (work != null && onWorkSettings != null && onClearWorkSettings != null) {
-                        ReaderWorkSettingsGroup(state, work, showImageControls, enabled, onWorkSettings, onClearWorkSettings)
+                        ReaderWorkSettingsGroup(state, work, showImageControls, hasText || isNovel, enabled, onWorkSettings, onClearWorkSettings)
                     }
                     imagesGroup()
                     displayGroup()
@@ -300,9 +300,9 @@ internal fun ReaderSettingsSheet(
     }
 }
 
-/** Work overrides persist only mode, direction and fit; all other rows above remain global. */
+/** Work-local controls are explicit; missing historical fields continue to inherit global values. */
 @Composable
-private fun ReaderWorkSettingsGroup(state: ReaderSettingsState, work: ReaderWorkKey, hasImages: Boolean, enabled: Boolean,
+internal fun ReaderWorkSettingsGroup(state: ReaderSettingsState, work: ReaderWorkKey, hasImages: Boolean, hasText: Boolean, enabled: Boolean,
     onWorkSettings: (ReaderSettings) -> Unit, onClearWorkSettings: () -> Unit) {
     val applied = state.forWork(work)
     val hasOverride = state.workOverrides.any { it.work == work }
@@ -325,6 +325,17 @@ private fun ReaderWorkSettingsGroup(state: ReaderSettingsState, work: ReaderWork
                 if (hasImages) ReaderSegmentedChoices(Res.string.reader_fit, applied.fit, enabled,
                     listOf(ReaderFit.PAGE to Res.string.reader_fit_page, ReaderFit.WIDTH to Res.string.reader_fit_width)) {
                     onWorkSettings(applied.copy(fit = it))
+                }
+                ReaderSegmentedChoices(Res.string.reader_work_background, applied.background, enabled && hasOverride,
+                    listOf(ReaderBackground.THEME to Res.string.reader_theme, ReaderBackground.LIGHT to Res.string.reader_light,
+                        ReaderBackground.DARK to Res.string.reader_dark)) { onWorkSettings(applied.copy(background = it)) }
+                if (hasText) ReaderSettingSlider(Res.string.reader_work_line_height, applied.textLineHeightPercent, 120f..200f,
+                    Res.string.reader_experience_value_percent, enabled && hasOverride) {
+                    onWorkSettings(applied.copy(textLineHeightPercent = it))
+                }
+                if (hasImages) ReaderSettingSlider(Res.string.reader_work_page_gap, applied.pageGapDp, 0f..32f,
+                    Res.string.reader_experience_value_dp, enabled && hasOverride) {
+                    onWorkSettings(applied.copy(pageGapDp = it))
                 }
                 TextButton(
                     onClick = onClearWorkSettings,

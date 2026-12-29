@@ -49,8 +49,8 @@
     <string name="reader_brightness_system">进入阅读器前的亮度</string>
     <string name="reader_platform_scope">仅在当前阅读器活动期间生效，退出时恢复原平台设置。</string>
     <string name="reader_platform_failed">未能应用或恢复平台阅读设置。</string>
-    <string name="reader_work_override">此作品使用当前阅读模式和适配方式</string>
-    <string name="reader_work_override_clear">使用全局阅读模式和适配方式</string>
+    <string name="reader_work_override">使用此作品的阅读设置</string>
+    <string name="reader_work_override_clear">使用全局阅读设置</string>
     <string name="reader_resume_failed">未能保存阅读位置。</string>
     <string name="reader_resume_missing_chapter">已保存的章节不再可用，请选择章节继续阅读。</string>
     <string name="plan_chapter_picker">章节</string>

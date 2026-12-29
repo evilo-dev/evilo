@@ -373,7 +373,10 @@ class ReaderSettingsSavingSceneTest {
         }
         fun assertControlsEnabled(enabled: Boolean) {
             val controls = controls()
-            assertEquals(6, controls.count { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) != null },
+            val workSliders = if (store.state.value.workOverrides.any { it.work == work }) {
+                if (kind == MediaKind.NOVEL) 1 else 2
+            } else 0
+            assertEquals(6 + workSliders, controls.count { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) != null },
                 "The scene must cover every rendered slider, including text, image/TTS and brightness settings.")
             assertTrue(controls.any { it.config.getOrNull(SemanticsProperties.Selected) != null })
             assertTrue(controls.any { it.config.getOrNull(SemanticsProperties.ToggleableState) != null })

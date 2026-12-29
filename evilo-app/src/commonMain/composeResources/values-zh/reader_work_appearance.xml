@@ -1,0 +1,5 @@
+<resources>
+    <string name="reader_work_background">作品阅读背景</string>
+    <string name="reader_work_line_height">作品文字行高</string>
+    <string name="reader_work_page_gap">作品图片页间距</string>
+</resources>

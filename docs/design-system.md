@@ -687,8 +687,14 @@ that fit without overflow stay non-clickable.
   manga sample needs a drawn, visible image and stores its source index and scroll
   offset; novels store a UTF-16 offset from drawn text, not a rendered page number.
   Preloaded or failed content and external playback do not record reading. Removing
-  history leaves the position available for Resume. Work-local mode/direction/fit
-  overrides are separate from globals. Paragraph spacing, page spacing/crop and
+  history leaves the position available for Resume. Work-local mode, direction,
+  image fit, background, text line height and image page spacing are explicit in
+  the This work group. Turning off or clearing the override restores globals;
+  historical overrides missing the new fields inherit global appearance unchanged.
+  Text-only works omit image spacing. Protobuf appends optional fields without
+  renumbering, and backup schema 7 preserves them in merge and replacement.
+  Invalid line-height/spacing values are rejected before import writes.
+  Other text/device preferences remain global. Paragraph spacing, page spacing/crop and
   actual platform-capability controls appear in the settings sheet. Keep-screen-on,
   orientation, volume keys and temporary brightness are applied only where supported
   and previous native state is restored on exit; failures use localized notices. One live-browser

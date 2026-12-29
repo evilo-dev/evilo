@@ -393,7 +393,7 @@ data class BackupRestoreSummary(
     val fontRestore: BackupFontRestoreOutcome? = null,
 )
 
-const val CURRENT_BACKUP_SCHEMA_VERSION = 6
+const val CURRENT_BACKUP_SCHEMA_VERSION = 7
 private const val MAX_BACKUP_JSON_BYTES = 32 * 1024 * 1024
 
 class MediaLibraryBackupService(
@@ -492,6 +492,10 @@ class MediaLibraryBackupService(
         require(document.schemaVersion in 1..CURRENT_BACKUP_SCHEMA_VERSION) {
             "Unsupported backup schema version: ${document.schemaVersion}."
         }
+        require(document.readerWorkOverrides.all { override ->
+            (override.textLineHeightPercent == null || override.textLineHeightPercent in 120..200) &&
+                (override.pageGapDp == null || override.pageGapDp in 0..32)
+        }) { "Invalid work-local reading appearance: line height must be 120–200% and page spacing 0–32 dp." }
         require(mediaLibraryEpochMillis(document.exportedAtEpochMillis)) {
             "Invalid backup export timestamp."
         }
