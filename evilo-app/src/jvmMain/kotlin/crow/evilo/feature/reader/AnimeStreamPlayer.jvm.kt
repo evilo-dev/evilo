@@ -114,6 +114,15 @@ internal actual fun PlatformInlineVideoSurface(
         controller.fallbackHint = null
     }
 
+    fun sampleProgress() {
+        if (controller.ended) return
+        runCatching {
+            val length = session.player.status().length()
+            if (length > 0L) controller.durationMs = length
+            controller.reportPosition(session.player.status().time())
+        }
+    }
+
     DisposableEffect(session, url, controller) {
         controller.resetForSource()
         val disposed = AtomicBoolean(false)
@@ -159,6 +168,7 @@ internal actual fun PlatformInlineVideoSurface(
                     if (!disposed.get()) {
                         controller.isPlaying = false
                         controller.isBuffering = false
+                        sampleProgress()
                     }
                 }
             }
@@ -201,14 +211,6 @@ internal actual fun PlatformInlineVideoSurface(
                     }
                 }
             }
-
-            override fun timeChanged(mediaPlayer: MediaPlayer, newTime: Long) {
-                if (newTime >= 0L) {
-                    SwingUtilities.invokeLater {
-                        if (!disposed.get() && !controller.ended) controller.positionMs = newTime
-                    }
-                }
-            }
         }
 
         try {
@@ -217,7 +219,11 @@ internal actual fun PlatformInlineVideoSurface(
             player.events().addMediaPlayerEventListener(listener)
 
             controller.onPlay = { runCatching { player.controls().play() } }
-            controller.onPause = { runCatching { player.controls().pause() } }
+            controller.onSamplePosition = ::sampleProgress
+            controller.onPause = {
+                runCatching { player.controls().setPause(true) }
+                sampleProgress()
+            }
             controller.onSeekTo = { ms -> runCatching { player.controls().setTime(ms) } }
             controller.onSetSpeed = { speed -> runCatching { player.controls().setRate(speed) } }
             controller.onSetMuted = { muted -> runCatching { player.audio().setMute(muted) } }
@@ -240,6 +246,7 @@ internal actual fun PlatformInlineVideoSurface(
             frames.close()
             controller.onPlay = null
             controller.onPause = null
+            controller.onSamplePosition = null
             controller.onSeekTo = null
             controller.onSetSpeed = null
             controller.onSetMuted = null
@@ -258,14 +265,7 @@ internal actual fun PlatformInlineVideoSurface(
     }
 
     LaunchedEffect(session, controller) {
-        pollPlaybackProgress(snapshotFlow { controller.isPlaying || controller.isBuffering }) {
-            if (!controller.ended) runCatching {
-                val length = session.player.status().length()
-                if (length > 0L) controller.durationMs = length
-                val time = session.player.status().time()
-                if (time >= 0L) controller.positionMs = time
-            }
-        }
+        pollPlaybackProgress(snapshotFlow { controller.pollingMode }, ::sampleProgress)
     }
 
     val contentScale = when (controller.scaleMode) {

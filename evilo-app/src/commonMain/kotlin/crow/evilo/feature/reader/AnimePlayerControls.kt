@@ -236,44 +236,36 @@ internal fun AnimePlayerOverlay(
                     }
                 }
 
+                val playWhenReady = controller.playWhenReady
+                val playAction = stringResource(if (playWhenReady) Res.string.anime_pause else Res.string.anime_play)
                 Surface(
                     onClick = { controller.togglePlayPause() },
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(56.dp),
+                    modifier = Modifier.size(56.dp).semantics { contentDescription = playAction },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        val centerState = when {
-                            controller.isBuffering -> 0
-                            controller.isPlaying -> 1
-                            else -> 2
+                        if (controller.isBuffering && playWhenReady) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(42.dp),
+                            )
                         }
                         AnimatedContent(
-                            targetState = centerState,
+                            targetState = playWhenReady,
                             transitionSpec = {
                                 (fadeIn(EviloMotion.componentSpec()) + scaleIn(EviloMotion.componentSpec(), initialScale = 0.8f)) togetherWith
                                     (fadeOut(EviloMotion.exitSpec()) + scaleOut(EviloMotion.exitSpec(), targetScale = 0.8f))
                             },
                             label = "anime-center-play-state",
-                        ) { stateCode ->
-                            when (stateCode) {
-                                0 -> CircularProgressIndicator(
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    strokeWidth = 2.5.dp,
-                                    modifier = Modifier.size(26.dp),
-                                )
-                                1 -> Icon(
-                                    imageVector = EviloIcons.Pause,
-                                    contentDescription = stringResource(Res.string.anime_pause),
-                                    modifier = Modifier.size(28.dp),
-                                )
-                                else -> Icon(
-                                    imageVector = EviloIcons.Play,
-                                    contentDescription = stringResource(Res.string.anime_play),
-                                    modifier = Modifier.size(28.dp),
-                                )
-                            }
+                        ) { canPause ->
+                            Icon(
+                                imageVector = if (canPause) EviloIcons.Pause else EviloIcons.Play,
+                                contentDescription = null,
+                                modifier = Modifier.size(28.dp),
+                            )
                         }
                     }
                 }

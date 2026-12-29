@@ -237,14 +237,18 @@ internal fun AnimePlayerScreen(
             }
         }
     }
-    fun saveProgress() {
-        if (libraryWork == null || !playback.takeProgress(controller)) return
-        experienceStore.recordVideo(libraryWork, chapter.id, Clock.System.now().toEpochMilliseconds(),
+    fun saveProgress(force: Boolean = true) {
+        if (libraryWork == null) return
+        val now = Clock.System.now().toEpochMilliseconds()
+        if (!playback.takeProgress(controller, now, force)) return
+        experienceStore.recordVideo(libraryWork, chapter.id, now,
             controller.positionMs, controller.durationMs, controller.ended)
     }
     val selectStream: (Int) -> Unit = {
         if (it in streams.indices && it != activeStreamIndex) {
+            if (controller.isPlaying) controller.onSamplePosition?.invoke()
             saveProgress()
+            experienceStore.flushLibraryWrites()
             playback.select(it)
         }
     }
@@ -266,10 +270,10 @@ internal fun AnimePlayerScreen(
     }
     LaunchedEffect(controller, active) {
         if (active && libraryWork != null) snapshotFlow {
-            Triple(controller.positionMs, controller.isPlaying, controller.isBuffering)
-        }.collect { (_, playing, _) ->
-            saveProgress()
-            if (!playing) experienceStore.flushLibraryWrites()
+            Triple(controller.positionMs, controller.playWhenReady, controller.seekRevision)
+        }.collect { (_, playWhenReady, _) ->
+            saveProgress(force = false)
+            if (!playWhenReady) experienceStore.flushLibraryWrites()
         }
     }
 
@@ -296,8 +300,9 @@ internal fun AnimePlayerScreen(
     }
 
     // Auto-hide controls after 3.5s while playing.
-    LaunchedEffect(controlsVisible, controller.isPlaying, settingsSheetOpen, episodesSheetOpen) {
-        if (controlsVisible && controller.isPlaying && !settingsSheetOpen && !episodesSheetOpen) {
+    val playing = controller.isPlaying && controller.playWhenReady
+    LaunchedEffect(controlsVisible, playing, settingsSheetOpen, episodesSheetOpen) {
+        if (controlsVisible && playing && !settingsSheetOpen && !episodesSheetOpen) {
             delay(3500L)
             controlsVisible = false
         }
@@ -367,6 +372,7 @@ internal fun AnimePlayerScreen(
     }
 
     androidx.compose.runtime.SideEffect {
+        controller.controlsVisible = controlsVisible
         controller.overlayObscured = settingsSheetOpen || episodesSheetOpen || state.access.isNotEmpty() || !active
     }
 
@@ -382,6 +388,8 @@ internal fun AnimePlayerScreen(
                     fullscreen = fullscreen,
                     hasModifier = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed,
                 ) ?: return@onPreviewKeyEvent false
+                if (!controller.inlineSupported && action != AnimePlayerKeyAction.EXIT_FULLSCREEN &&
+                    action != AnimePlayerKeyAction.TOGGLE_FULLSCREEN) return@onPreviewKeyEvent false
                 when (action) {
                     AnimePlayerKeyAction.EXIT_FULLSCREEN -> fullscreen = false
                     AnimePlayerKeyAction.TOGGLE_PLAY_PAUSE -> {
@@ -559,7 +567,7 @@ internal fun AnimePlayerScreen(
                                 }
 
                                 // Buffering spinner when overlay is hidden
-                                if (controller.isBuffering && !controlsVisible) {
+                                if (controller.isBuffering && controller.playWhenReady && !controlsVisible) {
                                     CircularProgressIndicator(
                                         color = Color.White,
                                         modifier = Modifier.align(Alignment.Center).size(40.dp),

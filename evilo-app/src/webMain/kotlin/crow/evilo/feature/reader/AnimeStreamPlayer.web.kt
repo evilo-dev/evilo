@@ -28,9 +28,10 @@ internal expect fun browserVideoMount(
     muted: Boolean,
     playbackRate: Double,
     objectFit: String,
-    onPlaying: () -> Unit,
+    onPlay: (Boolean) -> Unit,
     onPaused: () -> Unit,
     onBuffering: (Boolean) -> Unit,
+    onSeek: (Double) -> Unit,
     onProgress: (Double, Double, Double) -> Unit,
     onEnded: () -> Unit,
     onError: (String) -> Unit,
@@ -103,22 +104,27 @@ internal actual fun PlatformInlineVideoSurface(
             muted = controller.muted,
             playbackRate = controller.playbackSpeed.toDouble(),
             objectFit = controller.scaleMode.toCssObjectFit(),
-            onPlaying = {
-                controller.isPlaying = true
-                controller.isBuffering = false
+            onPlay = { playing ->
+                controller.reportPlayWhenReady(true)
+                controller.isPlaying = playing
             },
             onPaused = {
+                controller.reportPlayWhenReady(false)
                 controller.isPlaying = false
             },
             onBuffering = { buffering ->
                 controller.isBuffering = buffering
+                if (buffering) controller.isPlaying = false
+            },
+            onSeek = { seconds ->
+                if (seconds.isFinite() && seconds >= 0.0) controller.reportSeek((seconds * 1000.0).toLong())
             },
             onProgress = { positionSec, durationSec, bufferedSec ->
                 if (durationSec.isFinite() && durationSec > 0.0) {
                     controller.durationMs = (durationSec * 1000.0).toLong()
                 }
                 if (positionSec.isFinite() && positionSec >= 0.0) {
-                    controller.positionMs = (positionSec * 1000.0).toLong()
+                    controller.reportPosition((positionSec * 1000.0).toLong())
                 }
                 if (bufferedSec.isFinite() && bufferedSec >= 0.0) {
                     controller.bufferedMs = (bufferedSec * 1000.0).toLong()

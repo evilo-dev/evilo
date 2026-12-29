@@ -10,6 +10,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TestTimeSource
 
 class VideoPlaybackSessionTest {
     private val saved = MediaLibraryPosition("one", updatedAtEpochMillis = 10L, videoPositionMs = 4200L)
@@ -49,6 +51,97 @@ class VideoPlaybackSessionTest {
     }
 
     @Test
+    fun rewindToStartIsNotAnUninitializedPosition() {
+        val session = VideoPlaybackSession()
+        session.restore("one", saved)
+        val player = session.controller
+        player.isBuffering = false
+        player.seekBy(-10_000L)
+        assertTrue(session.takeProgress(player))
+        assertFalse(session.takeProgress(player))
+        session.select(1)
+        assertEquals(0L, session.controller.startPositionMs)
+    }
+
+    @Test
+    fun zeroSeekSurvivesImmediateRetryOrSwitchEvenBeforeAProgressWrite() {
+        for (retry in listOf(false, true)) {
+            val session = VideoPlaybackSession()
+            session.restore("one", saved)
+            session.controller.seekTo(0)
+            if (retry) session.retry() else session.select(1)
+            assertEquals(0L, session.controller.startPositionMs)
+            session.select(2)
+            assertEquals(0L, session.controller.startPositionMs)
+        }
+    }
+
+    @Test
+    fun immediateNativeReadAfterSeekCannotUndoTheNewPosition() {
+        val session = VideoPlaybackSession()
+        session.restore("one", saved)
+        val player = session.controller
+        player.isPlaying = true
+        player.isBuffering = false
+        player.onSeekTo = { /* The player has accepted the command but has not moved yet. */ }
+        player.onSamplePosition = { player.reportPosition(4_250L) }
+        player.seekTo(0L)
+        player.onSamplePosition?.invoke()
+        assertTrue(session.takeProgress(player, force = true))
+        session.select(1)
+        assertEquals(0L, session.controller.startPositionMs)
+    }
+
+    @Test
+    fun seekProtectionAcceptsPlaybackDriftAndEventuallyAllowsBackendCorrections() {
+        val clock = TestTimeSource()
+        val player = AnimeVideoController(clock = clock)
+        player.isPlaying = true
+        player.isBuffering = false
+        player.onSeekTo = {}
+        player.setSpeed(2f)
+        player.seekTo(1_000L)
+        clock += 250.milliseconds
+        player.reportPosition(1_500L)
+        assertEquals(1_500L, player.positionMs)
+
+        player.seekTo(50_000L)
+        player.seekTo(20_000L)
+        player.reportPosition(50_000L)
+        assertEquals(20_000L, player.positionMs)
+        clock += 1_500.milliseconds
+        player.reportPosition(18_000L)
+        assertEquals(18_000L, player.positionMs)
+    }
+
+    @Test
+    fun togglingWhileBufferingPausesAndSwitchingDoesNotRestartPlayback() {
+        val session = VideoPlaybackSession()
+        session.restore("one", saved)
+        val player = session.controller
+        val commands = mutableListOf<String>()
+        player.onPlay = { commands += "play" }
+        player.onPause = { commands += "pause" }
+        player.togglePlayPause()
+        assertEquals(listOf("pause"), commands)
+        session.select(1)
+        assertFalse(session.controller.startPlaying)
+        session.controller.togglePlayPause()
+        session.select(2)
+        assertTrue(session.controller.startPlaying)
+    }
+
+    @Test
+    fun rapidTogglesBeforeNativeCallbacksAlternateCommands() {
+        val player = AnimeVideoController(startPlaying = false)
+        val commands = mutableListOf<String>()
+        player.onPlay = { commands += "play" }
+        player.onPause = { commands += "pause" }
+        repeat(3) { player.togglePlayPause() }
+        assertEquals(listOf("play", "pause", "play"), commands)
+    }
+
+    @Test
     fun onlyNaturalEndAdvancesOnceAndReplaySeeksToZero() {
         val session = VideoPlaybackSession()
         session.restore("one", saved)
@@ -67,6 +160,12 @@ class VideoPlaybackSessionTest {
         player.play()
         assertEquals(0L, player.positionMs)
         assertFalse(player.ended)
+        assertTrue(player.playWhenReady)
+        assertTrue(session.takeProgress(player))
+        assertFalse(session.takeProgress(player))
+        session.select(1)
+        assertEquals(0L, session.controller.startPositionMs)
+        assertTrue(session.controller.startPlaying)
     }
 
     @Test
@@ -74,8 +173,12 @@ class VideoPlaybackSessionTest {
         val session = VideoPlaybackSession()
         session.restore("one", saved)
         val player = session.controller
-        player.positionMs = 0
+        player.reportPosition(0)
         assertFalse(session.takeProgress(player))
+        player.isBuffering = false
+        player.reportPosition(0)
+        assertFalse(session.takeProgress(player, force = true))
+        assertEquals(4200L, player.positionMs)
         player.errorMessage = "unavailable"
         session.retry()
         assertEquals(4200L, session.controller.startPositionMs)

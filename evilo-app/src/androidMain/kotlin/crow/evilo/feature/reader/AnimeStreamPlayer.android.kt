@@ -62,7 +62,7 @@ internal actual fun PlatformInlineVideoSurface(
     fun sampleProgress() {
         if (controller.ended) return
         player.duration.takeIf { it > 0L }?.let { controller.durationMs = it }
-        controller.positionMs = player.currentPosition.coerceAtLeast(0L)
+        controller.reportPosition(player.currentPosition)
         controller.bufferedMs = player.bufferedPosition.coerceAtLeast(0L)
     }
 
@@ -80,7 +80,13 @@ internal actual fun PlatformInlineVideoSurface(
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // The lifecycle can pause Media3 directly, before the polling coroutine runs.
+                if (!isPlaying) sampleProgress()
                 controller.isPlaying = isPlaying
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                controller.reportPlayWhenReady(player.playWhenReady)
             }
 
             override fun onEvents(player: Player, events: Player.Events) {
@@ -106,10 +112,8 @@ internal actual fun PlatformInlineVideoSurface(
         player.addListener(listener)
 
         controller.onPlay = { player.play() }
-        controller.onPause = {
-            player.pause()
-            sampleProgress()
-        }
+        controller.onSamplePosition = ::sampleProgress
+        controller.onPause = { player.pause() }
         controller.onSeekTo = { ms -> player.seekTo(ms) }
         controller.onSetSpeed = { speed -> player.playbackParameters = PlaybackParameters(speed) }
         controller.onSetMuted = { muted -> player.volume = if (muted) 0f else 1f }
@@ -117,11 +121,13 @@ internal actual fun PlatformInlineVideoSurface(
         player.volume = if (controller.muted) 0f else 1f
         player.setMediaItem(MediaItem.fromUri(url), controller.startPositionMs)
         player.playWhenReady = controller.startPlaying && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        controller.reportPlayWhenReady(player.playWhenReady)
         player.prepare()
 
         onDispose {
             controller.onPlay = null
             controller.onPause = null
+            controller.onSamplePosition = null
             controller.onSeekTo = null
             controller.onSetSpeed = null
             controller.onSetMuted = null
@@ -146,7 +152,7 @@ internal actual fun PlatformInlineVideoSurface(
     }
 
     LaunchedEffect(player, controller) {
-        pollPlaybackProgress(snapshotFlow { controller.isPlaying || controller.isBuffering }, ::sampleProgress)
+        pollPlaybackProgress(snapshotFlow { controller.pollingMode }, ::sampleProgress)
     }
 
     val mode = controller.scaleMode

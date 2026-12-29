@@ -9,13 +9,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.CValue
-import kotlinx.coroutines.delay
 import platform.AVFoundation.AVLayerVideoGravityResize
 import platform.AVFoundation.AVLayerVideoGravityResizeAspect
 import platform.AVFoundation.AVLayerVideoGravityResizeAspectFill
@@ -78,6 +78,11 @@ internal actual fun PlatformInlineVideoSurface(
         IosVideoPlayerContainerView(player)
     }
 
+    fun samplePosition() {
+        val seconds = CMTimeGetSeconds(player.currentTime())
+        if (seconds.isFinite()) controller.reportPosition((seconds * 1000.0).toLong())
+    }
+
     DisposableEffect(player, controller) {
         controller.resetForSource()
 
@@ -87,8 +92,10 @@ internal actual fun PlatformInlineVideoSurface(
                 player.rate = controller.playbackSpeed
             }
         }
+        controller.onSamplePosition = ::samplePosition
         controller.onPause = {
             player.pause()
+            samplePosition()
         }
         controller.onSeekTo = { ms ->
             val targetTime = CMTimeMakeWithSeconds(ms / 1000.0, preferredTimescale = 600)
@@ -118,7 +125,11 @@ internal actual fun PlatformInlineVideoSurface(
             if (attached) controller.errorMessage = item.error?.localizedDescription ?: "Playback failed"
         }
         if (controller.startPositionMs > 0) controller.onSeekTo?.invoke(controller.startPositionMs)
-        if (controller.startPlaying && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) controller.onPlay?.invoke()
+        if (controller.startPlaying && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            controller.play()
+        } else {
+            controller.reportPlayWhenReady(false)
+        }
 
         onDispose {
             attached = false
@@ -126,6 +137,7 @@ internal actual fun PlatformInlineVideoSurface(
             center.removeObserver(failed)
             controller.onPlay = null
             controller.onPause = null
+            controller.onSamplePosition = null
             controller.onSeekTo = null
             controller.onSetSpeed = null
             controller.onSetMuted = null
@@ -136,7 +148,13 @@ internal actual fun PlatformInlineVideoSurface(
     }
 
     LaunchedEffect(player, controller) {
-        while (true) {
+        // AVPlayer readiness and timeControlStatus are sampled here, including a paused initial load.
+        pollPlaybackProgress(snapshotFlow {
+            if (controller.ended || controller.errorMessage != null ||
+                (!controller.playWhenReady && !controller.isPlaying && !controller.isBuffering)) PlaybackPolling.IDLE
+            else controller.activePollingMode
+        }) {
+            if (controller.ended || controller.errorMessage != null) return@pollPlaybackProgress
             val item = player.currentItem
             if (item != null) {
                 when (item.status) {
@@ -146,14 +164,18 @@ internal actual fun PlatformInlineVideoSurface(
                         controller.errorMessage = item.error?.localizedDescription ?: "Playback failed"
                     }
                     AVPlayerItemStatusReadyToPlay -> {
+                        val status = player.timeControlStatus
+                        val wasPlaying = controller.isPlaying
+                        controller.isPlaying = status == AVPlayerTimeControlStatusPlaying
+                        controller.isBuffering = status == AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate
+                        if (wasPlaying && !controller.isPlaying && !controller.isBuffering) {
+                            controller.reportPlayWhenReady(false)
+                        }
                         val durationSec = CMTimeGetSeconds(item.duration)
                         if (durationSec.isFinite() && durationSec > 0.0) {
                             controller.durationMs = (durationSec * 1000.0).toLong()
                         }
-                        val posSec = CMTimeGetSeconds(player.currentTime())
-                        if (posSec.isFinite() && posSec >= 0.0) {
-                            controller.positionMs = (posSec * 1000.0).toLong()
-                        }
+                        samplePosition()
                         val ranges = item.loadedTimeRanges
                         val lastRange = ranges.lastOrNull() as? NSValue
                         if (lastRange != null) {
@@ -165,10 +187,6 @@ internal actual fun PlatformInlineVideoSurface(
                     }
                 }
             }
-            val status = player.timeControlStatus
-            controller.isPlaying = status == AVPlayerTimeControlStatusPlaying
-            controller.isBuffering = status == AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate
-            delay(250L)
         }
     }
 

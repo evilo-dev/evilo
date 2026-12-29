@@ -569,14 +569,18 @@ that fit without overflow stay non-clickable.
   dynamically by `MediaKind`:
   - **Anime / Film & TV** use a dedicated `AnimePlayerScreen` with a full-width 16:9
     top video player (Media3 `ExoPlayer` with HLS/headers on Android, `AVPlayer` on iOS,
-    and external-player fallback on desktop/web), auto-hiding custom controls (play/pause,
+    VLC on desktop and native browser video on the web where supported), auto-hiding custom controls (play/pause,
     ±10s seek, MD3 Expressive video scrubber with buffered track, mute, fullscreen landscape
     mode, and playback speed/scale settings sheet), and a below-player area with Episodes
     grid (`选集`) plus a conditional Comments (`评论`) tab shown only when declared by the plugin.
     Resume opens the most recently watched episode at the saved time. Replay
-    starts a finished episode at zero. Switching streams carries the playhead,
-    speed, mute and scale settings to the replacement player. Retry uses the
-    selected stream and rechecks authorization. The settings sheet's external-player
+    starts a finished episode at zero. A loading ring surrounds the Pause icon
+    during buffering. Pausing immediately shows Play. Switching streams preserves the
+    playback request, playhead (including a seek to zero), speed, mute and scale.
+    Native players sample progress every 250 ms with controls visible and 750 ms
+    with controls hidden. Continuous playback updates the library every three
+    seconds, with immediate updates on seek, pause, stream change, exit and end.
+    Retry uses the selected stream and rechecks authorization. The settings sheet's external-player
     action is a full-width 48dp tonal pill. Theatre fallback Retry and Copy stream URL
     actions also use 48dp pills with Refresh and Link icons beside Open in external player. Automatic advance is enabled
     by default and can be disabled in player settings. It follows source order
