@@ -37,16 +37,47 @@ verification key for a distributable build.
 
 The matrix checks both JVM suites, desktop compilation, the
 [example catalog](example-catalog.json), Android shared code, JS and WasmJS
-shared code, and the ARM64 iOS simulator target on macOS. JVM test failures
+shared code, and the ARM64 iOS simulator target on macOS. The Android job
+also builds an optimized ARM64 performance APK and checks its native
+libraries and the Wasmline JNI callback in R8's keep report. JVM test failures
 upload test reports for seven days. The matrix does not install apps or
 exercise playback on a device.
 
-## Android navigation benchmark
+## Android performance APK
 
-Build with the official public key using `./gradlew :evilo-android:assemblePerformance`.
-This local, non-debuggable variant inherits the release configuration and uses the
-debug signing key. It installs as **Evilo Perf** (`crow.evilo.app.performance`),
-with storage separate from the regular app. Do not distribute it as a release.
+Build with the official plugin public key. The non-debuggable performance
+variant enables R8 and resource shrinking. It installs as **Evilo Perf**
+(`crow.evilo.app.performance`) with separate storage from the regular app.
+It uses the debug signing configuration, which uses the configured keystore
+when `evilo.releaseStoreFile` is set in `local.properties`. Keep the same
+signing certificate for in-place upgrades. Do not distribute it as a release.
+
+The default APK includes all four ABIs. To target one device, read its ABI
+with `adb shell getprop ro.product.cpu.abi` and set `evilo.performanceAbi` to
+`arm64-v8a`, `armeabi-v7a`, `x86` or `x86_64`. Only the performance build uses
+this filter. Both commands write the same output path.
+
+```sh
+./gradlew :evilo-android:assemblePerformance
+./gradlew :evilo-android:assemblePerformance -Pevilo.performanceAbi=arm64-v8a
+```
+
+For smaller native libraries, install the NDK version selected by the Android
+Gradle plugin or pass an installed revision such as
+`-Pevilo.ndkVersion=30.0.16248370`. Without a matching `llvm-strip`, Gradle
+can package native debug symbols in the APK. Keep the matching
+`evilo-android/build/outputs/mapping/performance/mapping.txt` for crash reports.
+
+Check the final APK after the build. Use `--abi universal` for the default
+build. Add `--max-bytes` with a byte limit to enforce a size budget.
+
+```sh
+python3 scripts/check-performance-apk.py \
+  evilo-android/build/outputs/apk/performance/evilo-android-performance.apk \
+  --abi arm64-v8a --seeds evilo-android/build/outputs/mapping/performance/seeds.txt
+```
+
+## Android navigation benchmark
 
 On a test phone, install the APK, unlock the screen and open Browse in portrait
 with the English or Simplified Chinese bottom navigation visible. Run from the

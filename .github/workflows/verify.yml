@@ -30,7 +30,7 @@ jobs:
           - name: Linux Android Compilation
             target: android
             os: ubuntu-24.04
-            tasks: :evilo-app:compileAndroidMain
+            tasks: :evilo-app:compileAndroidMain :evilo-android:assemblePerformance -Pevilo.performanceAbi=arm64-v8a
           - name: Linux JS/Wasm Compilation
             target: js-wasm
             os: ubuntu-24.04
@@ -65,6 +65,14 @@ jobs:
           # Public test fixture only. Never publish apps built with this authority.
           EVILO_PUBLIC_KEY_HEX: "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
         run: ./gradlew ${{ matrix.tasks }} --no-daemon --no-configuration-cache --stacktrace --continue
+
+      - name: Check the optimized ARM64 APK and Wasmline callback
+        if: matrix.target == 'android'
+        run: |
+          python3 scripts/test_performance_apk.py
+          python3 scripts/check-performance-apk.py \
+            evilo-android/build/outputs/apk/performance/evilo-android-performance.apk \
+            --abi arm64-v8a --seeds evilo-android/build/outputs/mapping/performance/seeds.txt
 
       - name: Upload JVM test reports on failure
         if: failure() && matrix.target == 'jvm'
