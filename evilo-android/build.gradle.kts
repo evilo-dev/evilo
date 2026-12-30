@@ -1,4 +1,5 @@
 import crow.evilo.buildlogic.eviloProperty
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -20,9 +21,18 @@ dependencies {
     debugImplementation(libs.compose.uiTooling)
 }
 
-// Release signing credentials stay outside the repository: a machine that has them sets
-// `evilo.releaseStoreFile` and friends, typically in ~/.gradle/gradle.properties.
-val releaseStore = providers.gradleProperty("evilo.releaseStoreFile").orNull
+// Signing credentials stay outside the repository: each machine's gitignored local.properties
+// points at the keystore shared by debug and release builds.
+val localProperties = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+        .asText.orNull
+        ?.reader()
+        ?.use(::load)
+}
+
+fun localProperty(name: String): String? = localProperties.getProperty(name)
+
+val releaseStore = localProperty("evilo.releaseStoreFile")
 
 android {
     namespace = eviloProperty("EVILO_APPLICATION_ID")
@@ -43,11 +53,17 @@ android {
     }
     signingConfigs {
         if (releaseStore != null) {
+            getByName("debug") {
+                storeFile = rootProject.file(releaseStore)
+                storePassword = localProperty("evilo.releaseStorePassword")
+                keyAlias = localProperty("evilo.releaseKeyAlias")
+                keyPassword = localProperty("evilo.releaseKeyPassword")
+            }
             create("release") {
                 storeFile = rootProject.file(releaseStore)
-                storePassword = providers.gradleProperty("evilo.releaseStorePassword").orNull
-                keyAlias = providers.gradleProperty("evilo.releaseKeyAlias").orNull
-                keyPassword = providers.gradleProperty("evilo.releaseKeyPassword").orNull
+                storePassword = localProperty("evilo.releaseStorePassword")
+                keyAlias = localProperty("evilo.releaseKeyAlias")
+                keyPassword = localProperty("evilo.releaseKeyPassword")
             }
         }
     }
