@@ -53,7 +53,8 @@ internal class EviloNavigationBackdrop(val page: GraphicsLayer, val effect: Rend
 @Composable
 internal fun rememberEviloNavigationBackdrop(): EviloNavigationBackdrop? {
     val density = LocalDensity.current
-    val radius = with(density) { 16.dp.toPx() }
+    val glass = LocalEviloGlassStyle.current
+    val radius = with(density) { glass.blurRadius.toPx() }
     val scrimRadius = with(density) { 9.dp.toPx() }
     val effect = remember(radius) { BlurEffect(radius, radius) }
     val scrimBlur = remember(scrimRadius) { BlurEffect(scrimRadius, scrimRadius) }
@@ -116,14 +117,16 @@ internal fun Modifier.eviloNavigationGlass(
 ): Modifier {
     val colors = MaterialTheme.colorScheme
     val dark = colors.surface.luminance() < 0.5f
-    val top = if (dark) lerp(colors.surfaceContainerHigh, Color.White, 0.08f) else colors.surface
-    val bottom = if (dark) colors.surfaceContainerLow else colors.surfaceContainerHigh
+    val material = eviloGlassMaterial(colors.surface, colors.outlineVariant)
+    val glass = LocalEviloGlassStyle.current
+    val top = if (dark) lerp(material.surface, Color.White, 0.08f) else material.surface
+    val bottom = lerp(material.surface, if (dark) colors.surfaceContainerLow else colors.surfaceContainerHigh, .7f)
     val edge = if (panel) Brush.verticalGradient(0f to Color.White.copy(alpha = if (dark) 0.36f else 0.96f),
-        0.55f to colors.outlineVariant.copy(alpha = if (dark) 0.70f else 0.65f),
+        0.55f to material.edge.copy(alpha = if (dark) 0.70f else 0.65f),
         1f to colors.outline.copy(alpha = 0.45f))
     else Brush.verticalGradient(
         0f to Color.White.copy(alpha = if (dark) 0.33f else 0.92f),
-        0.48f to colors.outline.copy(alpha = 0.16f),
+        0.48f to material.edge.copy(alpha = 0.25f),
         1f to Color.White.copy(alpha = if (dark) 0.12f else 0.44f),
     )
     val tint = if (panel) Brush.verticalGradient(listOf(top.copy(alpha = 0.82f), bottom.copy(alpha = 0.90f)))
@@ -134,6 +137,7 @@ internal fun Modifier.eviloNavigationGlass(
     ))
     val fallback = Brush.verticalGradient(listOf(top.copy(alpha = if (panel) 0.96f else 0.92f),
         bottom.copy(alpha = if (panel) 0.98f else 0.96f)))
+    val bleedRadius = maxOf(32.dp, glass.blurRadius * 2)
     val shadowAlpha = when {
         panel -> if (dark) 0.48f else 0.23f
         dark -> 0.32f
@@ -151,10 +155,11 @@ internal fun Modifier.eviloNavigationGlass(
         .then(if (backdrop != null) Modifier.onGloballyPositioned { origin = it.positionInRoot() } else Modifier)
         .drawWithCache {
             val clipPath = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+            val film = material.highlight(glass, size)
             val sample = backdrop?.let { capture ->
                 obtainGraphicsLayer().apply { renderEffect = capture.effect }
             }
-            val bleed = 32.dp.roundToPx()
+            val bleed = bleedRadius.roundToPx()
             val sampleSize = IntSize(size.width.roundToInt() + 2 * bleed, size.height.roundToInt() + 2 * bleed)
             onDrawBehind {
                 clipPath(clipPath) {
@@ -175,6 +180,7 @@ internal fun Modifier.eviloNavigationGlass(
                     } else {
                         drawRect(fallback)
                     }
+                    drawRect(film)
                 }
             }
         }

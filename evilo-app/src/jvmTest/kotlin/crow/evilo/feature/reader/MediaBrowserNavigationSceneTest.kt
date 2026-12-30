@@ -12,6 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -106,6 +108,52 @@ class MediaBrowserNavigationSceneTest {
     }
 
     @Test
+    fun directDetailsBackPublishesDownloadsBeforeRemovingTheOutgoingBody() = runTest {
+        for (toolbar in listOf(true, false)) {
+            val fixture = Fixture(this)
+            try {
+                fixture.initialize()
+                val scene = fixture.scene()
+                try {
+                    settle(scene)
+                    assertTrue(hasOpenChapter(scene))
+                    val before = bodyPixels(scene)
+                    if (toolbar) {
+                        val back = nodes(scene).single {
+                            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Back") == true &&
+                                it.config.getOrNull(SemanticsActions.OnClick) != null
+                        }
+                        assertTrue(back.config[SemanticsActions.OnClick].action!!.invoke())
+                    } else back(scene)
+                    runCurrent()
+                    assertEquals(HomePage.Downloads, fixture.home.page, "Back must not wait for a frame or a session close.")
+                    assertEquals(1, fixture.homeReturns)
+                    settle(scene, frames = 6)
+                    assertFalse(hasOpenChapter(scene), "Retained details must already be inert.")
+                    val middle = bodyPixels(scene)
+                    settle(scene)
+                    val after = bodyPixels(scene)
+                    assertFalse(before.contentEquals(after), "The body samples must distinguish details from Downloads.")
+                    assertFalse(middle.contentEquals(before), "The outgoing body must move during Back.")
+                    assertFalse(middle.contentEquals(after), "The destination must not replace details in one frame.")
+                    assertFalse(hasOpenChapter(scene))
+                    assertEquals(1, fixture.homeReturns)
+                } finally { scene.close() }
+            } finally { fixture.close() }
+        }
+    }
+
+    private fun hasOpenChapter(scene: ImageComposeScene) = nodes(scene).any {
+        it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open chapter"
+    }
+
+    private fun TestScope.bodyPixels(scene: ImageComposeScene): IntArray {
+        val pixels = scene.render(testScheduler.currentTime * 1_000_000L).use { it.toComposeImageBitmap().toPixelMap() }
+        // Exclude the independently animated AppBar; compare the actual work and list bodies.
+        return IntArray(80 * 160) { i -> pixels[20 + i % 80 * 4, 128 + i / 80 * 4].value.hashCode() }
+    }
+
+    @Test
     fun pendingCatalogBackIsAvailableDuringThemeCaptureWithoutWaitingForConnection() = runTest {
         val fixture = Fixture(this, pending = true)
         try {
@@ -193,8 +241,8 @@ class MediaBrowserNavigationSceneTest {
         scene.sendKeyEvent(KeyEvent(Key.Escape, KeyEventType.KeyDown))
         scene.sendKeyEvent(KeyEvent(Key.Escape, KeyEventType.KeyUp))
     }
-    private fun TestScope.settle(scene: ImageComposeScene) {
-        repeat(30) { runCurrent(); scene.render(testScheduler.currentTime * 1_000_000L).close(); advanceTimeBy(24) }
+    private fun TestScope.settle(scene: ImageComposeScene, frames: Int = 30) {
+        repeat(frames) { runCurrent(); scene.render(testScheduler.currentTime * 1_000_000L).close(); advanceTimeBy(24) }
         runCurrent()
     }
     private fun nodes(scene: ImageComposeScene): List<SemanticsNode> = buildList {

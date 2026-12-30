@@ -14,7 +14,9 @@ import {
 } from './palettes.js';
 import { EVILO_ICONS, iconSvg } from './icons.js';
 import { createToastController } from './toast.js';
-import { bindRange, replaceGlyph, setupStudio, showPage, showPanel } from './studio.js';
+import { bindRange, replaceGlyph, setupStudio, showPage, showPanel, showIcon, showText } from './studio.js';
+import { bindChoice, closeChoice } from './choice.js';
+import { renderGlass, setupScrollSample } from './surfaces.js';
 import {
   MOTION_SPECS,
   prefersReducedMotion,
@@ -122,8 +124,19 @@ function syncAdaptiveChoices() {
   });
 }
 
-let renderStudio;
+let renderStudio, renderScrollSample, renderSimBar;
+let sort = 'recent';
 function applyLocale() {
+  closeChoice();
+  const zh = state.locale === 'zh';
+  bindChoice($('demo-sort'), {
+    title: zh ? '排序方式' : 'Sort order', icon: 'Tune', iconOnly: true, value: sort,
+    choices: [['recent', zh ? '最近在前' : 'Newest first'], ['oldest', zh ? '最早在前' : 'Oldest first'], ['title', zh ? '标题' : 'Title']],
+    onSelect: value => { sort = value; renderHistoryChips(); },
+  });
+  renderGlass($('glass-styles'), zh);
+  renderScrollSample(zh);
+  renderSimBar();
   document.documentElement.lang = state.locale === 'zh' ? 'zh-CN' : 'en';
   document.querySelectorAll('[data-zh][data-en]').forEach((el) => {
     el.textContent = state.locale === 'zh' ? el.dataset.zh : el.dataset.en;
@@ -156,11 +169,15 @@ function setActiveView(viewId, updateHash = true) {
   const valid = NAV_VIEWS.some((v) => v.id === viewId) ? viewId : 'foundations';
   const previous = state.view;
   const index = id => NAV_VIEWS.findIndex(view => view.id === id);
+  closeChoice();
   state.view = valid;
+  const old = document.querySelector('[data-view].is-active');
+  const oldScroll = window.scrollY;
   document.querySelectorAll('[data-view]').forEach((pane) => {
-    pane.classList.toggle('is-active', pane.dataset.view === valid);
-    if (pane.dataset.view === valid && previous !== valid) showPage(pane, index(valid) < index(previous));
+    pane.inert = pane.dataset.view !== valid;
+    pane.classList.toggle('is-active', !pane.inert);
   });
+  if (previous !== valid) showPage(document.querySelector('[data-view].is-active'), index(valid) < index(previous), old, oldScroll);
   document.querySelectorAll('[data-nav-view]').forEach((link) => {
     const active = link.dataset.navView === valid;
     link.classList.toggle('is-active', active);
@@ -207,6 +224,12 @@ function syncAppearanceUI() {
   document.documentElement.dataset.palette = state.palette;
   document.documentElement.dataset.tone = state.tone;
   applySchemeToRoot(scheme);
+  const studio = $('motion-studio');
+  for (const [tone, preview] of [['light', lightScheme], ['dark', darkScheme]]) {
+    studio.style.setProperty(`--preview-${tone}-surface`, preview.surface);
+    studio.style.setProperty(`--preview-${tone}-ink`, preview.onSurface);
+    studio.style.setProperty(`--preview-${tone}-accent`, preview.primary);
+  }
 
   $('topbar-palette-label').textContent = paletteLabel(state.palette);
   const dots = $('topbar-palette-dots').querySelectorAll('span');
@@ -467,7 +490,11 @@ function renderHistoryChips() {
   const host = $('demo-history-chips');
   const palette = HISTORY_CHIP_PALETTES[state.tone] || HISTORY_CHIP_PALETTES.light;
   host.replaceChildren();
-  for (const term of state.historyTerms) {
+  $('demo-count').textContent = String(state.historyTerms.length);
+  const terms = [...state.historyTerms];
+  if (sort === 'oldest') terms.reverse();
+  if (sort === 'title') terms.sort((a, b) => a.localeCompare(b, state.locale));
+  for (const term of terms) {
     const [bg, fg] = palette[historyChipRole(term)];
     const chip = document.createElement('span');
     chip.className = 'ev-history-chip';
@@ -666,10 +693,7 @@ function init() {
     $('token-table-toggle').setAttribute('aria-expanded', String(open));
   });
 
-  renderStudio = setupStudio({
-    locale: () => state.locale,
-    toggleTheme: origin => setAppearance(state.palette, state.tone === 'dark' ? 'light' : 'dark', origin),
-  });
+  renderStudio = setupStudio({ locale: () => state.locale });
 
   const bookmark = $('demo-bookmark');
   bookmark.addEventListener('click', () => {
@@ -751,14 +775,27 @@ function init() {
     });
   });
 
+  renderScrollSample = setupScrollSample();
   let simSubpage = false;
-  const setSimSubpage = (next) => {
-    simSubpage = next;
-    $('sim-back-btn').classList.toggle('is-hidden', !simSubpage);
+  renderSimBar = () => {
+    for (const [id, visible] of [['sim-back-btn', simSubpage], ['sim-refresh-btn', !simSubpage]]) {
+      const button = $(id);
+      if (!visible && document.activeElement === button) $('sim-subpage-btn').focus({ preventScroll: true });
+      button.inert = !visible;
+      button.classList.toggle('is-hidden', !visible);
+    }
     $('sim-subtitle').classList.toggle('is-hidden', !simSubpage);
+    $('sim-subtitle').setAttribute('aria-hidden', String(!simSubpage));
+    $('sim-subtitle').textContent = state.locale === 'zh' ? '设置 / 外观与主题' : 'Settings / Appearance';
     $('sim-title').textContent = simSubpage
       ? (state.locale === 'zh' ? '外观与主题' : 'Appearance')
       : (state.locale === 'zh' ? '作品更新' : 'Updates');
+  };
+  const setSimSubpage = next => {
+    simSubpage = next;
+    renderSimBar();
+    showIcon($(next ? 'sim-back-btn' : 'sim-refresh-btn').firstElementChild);
+    showText($('sim-title'));
   };
   $('sim-subpage-btn').addEventListener('click', () => setSimSubpage(!simSubpage));
   $('sim-back-btn').addEventListener('click', () => setSimSubpage(false));
@@ -1168,6 +1205,7 @@ function init() {
       $('pane-cover').classList.toggle('is-active', !coverless);
       $('pane-cover').dataset.placement = btn.dataset.workMode;
       $('demo-radius').disabled = coverless;
+      $('demo-cover-replay').disabled = coverless;
       if (!coverless) showPanel($('pane-cover'));
     });
   });

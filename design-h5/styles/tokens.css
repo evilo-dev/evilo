@@ -99,6 +99,7 @@
 
   --ev-dur-exit: 180ms;
   --ev-dur-component: 220ms;
+  --ev-dur-panel: 220ms;
   --ev-dur-capsule: 260ms;
   --ev-dur-selection: 300ms;
   --ev-dur-replacement: 320ms;
@@ -127,6 +128,7 @@
   --ev-sheet-depth: 0 10px 26px -14px color-mix(in srgb, var(--ev-on-background) 23%, transparent);
   --ev-section-fill: linear-gradient(165deg, var(--ev-veil), color-mix(in srgb, var(--ev-surface-container-low) 58%, transparent));
   --ev-dur-icon: 240ms;
+  --ev-dur-spin: 900ms;
   --ev-layout-curve: cubic-bezier(0.2, 0, 0, 1);
 
   /* Glass, Edge Highlight & Elevation Tokens */
@@ -261,6 +263,19 @@
 @keyframes ev-vt-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 :root[data-vt="wipe"]::view-transition-new(root) { animation: ev-vt-wipe var(--ev-dur-vt) var(--ev-ease-vt) both; }
 :root[data-vt="fade"]::view-transition-new(root) { animation: ev-vt-fade var(--ev-dur-vt) var(--ev-ease-standard) both; }
+
+@keyframes ev-vt-diamond {
+  from { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%); }
+  to { clip-path: polygon(50% -50%, 150% 50%, 50% 150%, -50% 50%); }
+}
+@keyframes ev-vt-diagonal {
+  from { clip-path: polygon(0 0, 0 0, 0 0); }
+  to { clip-path: polygon(0 0, 200% 0, 0 200%); }
+}
+@keyframes ev-vt-dissolve { from { filter: blur(12px); opacity: 0; } to { filter: blur(0); opacity: 1; } }
+:root[data-vt="diamond"]::view-transition-new(root) { animation: ev-vt-diamond var(--ev-dur-vt) var(--ev-ease-vt) both; }
+:root[data-vt="diagonal"]::view-transition-new(root) { animation: ev-vt-diagonal var(--ev-dur-vt) var(--ev-ease-vt) both; }
+:root[data-vt="dissolve"]::view-transition-new(root) { animation: ev-vt-dissolve var(--ev-dur-vt) var(--ev-ease-standard) both; }
 
 @keyframes ev-disc-ripple {
   0% { transform: translate(-50%, -50%) scale(0); opacity: 0.42; }

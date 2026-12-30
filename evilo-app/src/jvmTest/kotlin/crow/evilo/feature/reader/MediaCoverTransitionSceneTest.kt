@@ -22,9 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
+import crow.evilo.appearance.PageTransitionStyle
 import crow.evilo.ui.EviloPageTransition
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.LocalEviloAnimatedVisibilityScope
+import crow.evilo.ui.LocalEviloPageTransitionStyle
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -66,6 +68,37 @@ class MediaCoverTransitionSceneTest {
             awaitShared(scene) { sharedRunning }
             repeat(40) { frame(scene) }
             assertFalse(sharedRunning)
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun pageOffDoesNotAnimateTheCoverIndependentlyOfThePage() = runTest {
+        var page by mutableStateOf(MediaBrowserPage.CATALOG)
+        val cover = MediaCoverKey(Any(), "work", "https://images.invalid/cover", "source")
+        var sharedStarted = false
+        val scene = ImageComposeScene(400, 800, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloPageTransitionStyle provides PageTransitionStyle.NONE) {
+                SharedTransitionLayout(Modifier.fillMaxSize()) {
+                    val sharedScope = this
+                    if (isTransitionActive) sharedStarted = true
+                    EviloPageTransition(page, { it }, { it.navigationDepth() }) { displayed ->
+                        CompositionLocalProvider(LocalMediaCoverTransitionContext provides MediaCoverTransitionContext(
+                            LocalEviloAnimatedVisibilityScope.current, "source", MediaBrowserPage.CATALOG)) {
+                            Box(Modifier.size(if (displayed == MediaBrowserPage.CATALOG) 100.dp else 320.dp)
+                                .then(mediaCoverSharedModifier(cover, sharedScope, true, RectangleShape, false))
+                                .background(Color.Gray))
+                        }
+                    }
+                }
+            }
+        }
+        try {
+            repeat(5) { frame(scene) }
+            for (target in listOf(MediaBrowserPage.DETAILS, MediaBrowserPage.CATALOG)) {
+                page = target
+                repeat(12) { frame(scene) }
+                assertFalse(sharedStarted, "Off must not leave a shared cover travelling to $target")
+            }
         } finally { scene.close() }
     }
 

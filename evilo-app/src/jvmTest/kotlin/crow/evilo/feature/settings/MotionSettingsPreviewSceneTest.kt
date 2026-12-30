@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -162,9 +163,25 @@ class MotionSettingsPreviewSceneTest {
     private fun TestScope.select(scene: ImageComposeScene, title: String, option: String) {
         tap(scene, bring(scene, title))
         settle(scene)
-        val choice = nodes(scene).last { it.text() == option && it.config.getOrNull(SemanticsActions.OnClick) != null }
-        tap(scene, choice)
-        settle(scene)
+        // Long menus scroll independently of the settings page. Never tap a clipped row
+        // (or another channel's trigger that happens to show the same label).
+        repeat(12) {
+            val choice = nodes(scene).single {
+                it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton && it.text() == option &&
+                    it.config.getOrNull(SemanticsActions.OnClick) != null
+            }
+            if (choice.boundsInRoot.height >= 47.5f) {
+                tap(scene, choice)
+                settle(scene)
+                return
+            }
+            val menu = generateSequence(choice.parent) { it.parent }.first {
+                it.config.getOrNull(SemanticsActions.ScrollBy) != null
+            }
+            menu.config[SemanticsActions.ScrollBy].action!!.invoke(0f, menu.boundsInRoot.height / 2)
+            settle(scene, 16)
+        }
+        error("Could not scroll $option into the $title menu")
     }
     private fun TestScope.bring(scene: ImageComposeScene, description: String): SemanticsNode {
         val scroller = nodes(scene).first { it.config.getOrNull(SemanticsActions.ScrollBy) != null }

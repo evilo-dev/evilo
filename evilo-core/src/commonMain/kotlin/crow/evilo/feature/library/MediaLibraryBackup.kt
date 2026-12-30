@@ -228,6 +228,7 @@ data class BackupAppearanceSettings(
     val motionPace: MotionPace = MotionPace.STANDARD,
     val themeReveal: Boolean = true,
     val motion: crow.evilo.appearance.MotionSettings = crow.evilo.appearance.MotionSettings(),
+    val glass: crow.evilo.appearance.GlassStyle = crow.evilo.appearance.GlassStyle.SATIN,
 ) {
     fun toDomain(): AppearanceSettings {
         require(customColors.isValid()) {
@@ -242,6 +243,7 @@ data class BackupAppearanceSettings(
             motionPace = motionPace,
             themeReveal = themeReveal,
             motion = motion,
+            glass = glass,
         )
     }
 
@@ -254,6 +256,7 @@ data class BackupAppearanceSettings(
             motionPace = settings.motionPace,
             themeReveal = settings.themeReveal,
             motion = settings.motion,
+            glass = settings.glass,
         )
     }
 }
@@ -266,9 +269,11 @@ data class BackupCatalogDisplaySettings(
     val detailHeaderMode: DetailHeaderMode = DetailHeaderMode.FULL_WIDTH,
     val cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
     val coverRadiusDp: Int = CatalogDisplaySettings.DefaultCoverRadiusDp,
+    val detailScrollMode: crow.evilo.feature.reader.DetailScrollMode = crow.evilo.feature.reader.DetailScrollMode.PAGE,
 ) {
     fun toDomain(): CatalogDisplaySettings {
-        val value = CatalogDisplaySettings(layout, columns, preloadCovers, detailHeaderMode, cardTitleLayout, coverRadiusDp)
+        val value = CatalogDisplaySettings(layout, columns, preloadCovers, detailHeaderMode, cardTitleLayout,
+            coverRadiusDp, detailScrollMode)
         require(value.isValid()) { value.validationError() ?: "Invalid catalog display settings." }
         return value
     }
@@ -281,6 +286,7 @@ data class BackupCatalogDisplaySettings(
             detailHeaderMode = value.detailHeaderMode,
             cardTitleLayout = value.cardTitleLayout,
             coverRadiusDp = value.coverRadiusDp,
+            detailScrollMode = value.detailScrollMode,
         )
     }
 }
@@ -393,7 +399,7 @@ data class BackupRestoreSummary(
     val fontRestore: BackupFontRestoreOutcome? = null,
 )
 
-const val CURRENT_BACKUP_SCHEMA_VERSION = 7
+const val CURRENT_BACKUP_SCHEMA_VERSION = 8
 private const val MAX_BACKUP_JSON_BYTES = 32 * 1024 * 1024
 
 class MediaLibraryBackupService(

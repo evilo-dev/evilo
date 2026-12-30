@@ -41,8 +41,9 @@ import kotlin.math.roundToInt
 
 /** Text stays measured at full length while only the visible height changes. */
 @Composable
-internal fun ExpandableMediaDescription(description: String, workKey: String) {
-    var expanded by rememberSaveable(workKey) { mutableStateOf(false) }
+internal fun ExpandableMediaDescription(description: String, workKey: String,
+    expansion: androidx.compose.runtime.MutableState<Boolean> = rememberSaveable(workKey) { mutableStateOf(false) }) {
+    var expanded by expansion
     var overflow by rememberSaveable(workKey, description) { mutableStateOf(false) }
     var collapsedHeight by androidx.compose.runtime.remember(description, workKey) {
         androidx.compose.runtime.mutableIntStateOf(0)

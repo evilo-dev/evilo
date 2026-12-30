@@ -519,15 +519,25 @@ internal fun EviloSectionHeading(title: String, description: String? = null, mod
     }
 }
 
-/** Compact neutral count using the shared section-head typography and geometry. */
+/** Pair the count's ink with its container, including dynamic and dark schemes. */
 @Composable
 internal fun EviloCountBadge(text: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Surface(modifier, shape = CircleShape, color = colors.surfaceContainerHigh, contentColor = colors.onSurfaceVariant) {
-        Box(Modifier.heightIn(min = 20.dp).padding(horizontal = EviloSpacing.Small, vertical = 2.dp),
+    Surface(modifier, shape = CircleShape, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
+        Box(Modifier.heightIn(min = 24.dp).padding(horizontal = EviloSpacing.Small, vertical = 2.dp),
             contentAlignment = Alignment.Center) {
-            Text(text, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+            EviloAnimatedText(text, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
         }
+    }
+}
+
+/** A title and count travel as one unit when an adjacent action group wraps. */
+@Composable
+internal fun EviloSectionLabel(title: String, count: String?, maxLines: Int = Int.MAX_VALUE) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+        EviloAnimatedText(title, Modifier.weight(1f, fill = false).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        if (count != null) EviloCountBadge(count)
     }
 }
 
@@ -545,11 +555,7 @@ internal fun EviloSectionHeader(
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                EviloAnimatedText(title, Modifier.weight(1f, fill = false).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis)
-                if (count != null) EviloCountBadge(count)
-            }
+            EviloSectionLabel(title, count, titleMaxLines)
             subtitle?.let {
                 EviloAnimatedText(it, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -640,9 +646,8 @@ internal fun EviloSettingSwitch(title: String, checked: Boolean, enabled: Boolea
 internal fun EviloSettingsGroup(title: String, modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), icon: ImageVector? = null,
     content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier, shape = MaterialTheme.shapes.large, color = color,
-        border = BorderStroke(EviloLayout.BorderWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))) {
-        Column(Modifier.fillMaxWidth().eviloGlassHighlight(MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.1f))) {
+    EviloGlassSurface(modifier, shape = MaterialTheme.shapes.large, containerColor = color) {
+        Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(start = EviloSpacing.Large, end = EviloSpacing.Large, top = EviloSpacing.Large),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                 if (icon != null) Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize), tint = MaterialTheme.colorScheme.primary)

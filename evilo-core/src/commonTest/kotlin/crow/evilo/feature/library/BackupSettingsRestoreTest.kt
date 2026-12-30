@@ -5,6 +5,7 @@ package crow.evilo.feature.library
 import crow.evilo.appearance.AppearanceSettings
 import crow.evilo.appearance.AppearanceSettingsStore
 import crow.evilo.appearance.CustomThemeColors
+import crow.evilo.appearance.GlassStyle
 import crow.evilo.appearance.MotionPace
 import crow.evilo.appearance.PageTransitionStyle
 import crow.evilo.appearance.ThemeMode
@@ -15,6 +16,7 @@ import crow.evilo.feature.reader.CatalogDisplaySettings
 import crow.evilo.feature.reader.CatalogDisplaySettingsStore
 import crow.evilo.feature.reader.CatalogLayout
 import crow.evilo.feature.reader.DetailHeaderMode
+import crow.evilo.feature.reader.DetailScrollMode
 import crow.evilo.feature.reader.ImageSettings
 import crow.evilo.feature.reader.ImageSettingsStore
 import crow.evilo.feature.reader.ReaderSettings
@@ -57,10 +59,12 @@ class BackupSettingsRestoreTest {
             text = crow.evilo.appearance.TextTransitionStyle.FADE,
             icon = crow.evilo.appearance.IconTransitionStyle.SLIDE,
             theme = crow.evilo.appearance.ThemeTransitionStyle.WIPE),
+        glass = GlassStyle.LIQUID,
     )
     private val sourceCatalogOverrideA = CatalogDisplaySettings(
         layout = CatalogLayout.GRID, columns = 3, preloadCovers = 2,
         detailHeaderMode = DetailHeaderMode.COMPACT, cardTitleLayout = CatalogCardTitleLayout.BELOW, coverRadiusDp = 24,
+        detailScrollMode = DetailScrollMode.PIN_DESCRIPTION,
     )
     private val sourceCatalogOverrideB = CatalogDisplaySettings(
         layout = CatalogLayout.LIST, columns = 2, preloadCovers = 4,
@@ -70,6 +74,7 @@ class BackupSettingsRestoreTest {
         global = CatalogDisplaySettings(
             layout = CatalogLayout.LIST, columns = 3, preloadCovers = 4,
             detailHeaderMode = DetailHeaderMode.COMPACT, cardTitleLayout = CatalogCardTitleLayout.BELOW,
+            detailScrollMode = DetailScrollMode.PIN_COVER,
         ),
         overrides = mapOf("src:plug.a" to sourceCatalogOverrideA, "src:plug.b" to sourceCatalogOverrideB),
     )
@@ -138,6 +143,36 @@ class BackupSettingsRestoreTest {
             source.close()
             target.close()
         }
+    }
+
+    @Test
+    fun schemaSevenDefaultsOnlyTheMissingGlassAndScrollFields() = runTest {
+        val source = Runtime(this)
+        try {
+            source.preferences.updateAppearanceSettings { sourceAppearance }
+            source.preferences.updateCatalogDisplayPreferences { sourceCatalog }
+            val document = Json.parseToJsonElement(source.service.exportJson()).jsonObject
+            val appearance = document.getValue("appearanceSettings").jsonObject
+            val catalog = document.getValue("catalogDisplayPreferences").jsonObject
+            val overrides = catalog.getValue("overrides").jsonArray.map { value ->
+                val entry = value.jsonObject
+                JsonObject(entry + ("settings" to JsonObject(entry.getValue("settings").jsonObject - "detailScrollMode")))
+            }
+            val legacy = JsonObject(document + mapOf(
+                "schemaVersion" to JsonPrimitive(7),
+                "appearanceSettings" to JsonObject(appearance - "glass"),
+                "catalogDisplayPreferences" to JsonObject(catalog + mapOf(
+                    "global" to JsonObject(catalog.getValue("global").jsonObject - "detailScrollMode"),
+                    "overrides" to JsonArray(overrides),
+                )),
+            ))
+            val imported = source.service.prepareImport(legacy.toString())
+            assertEquals(sourceAppearance.copy(glass = GlassStyle.SATIN), imported.appearanceSettings)
+            assertEquals(sourceCatalog.copy(
+                global = sourceCatalog.global.copy(detailScrollMode = DetailScrollMode.PAGE),
+                overrides = sourceCatalog.overrides.mapValues { it.value.copy(detailScrollMode = DetailScrollMode.PAGE) },
+            ), imported.catalogDisplayPreferences)
+        } finally { source.close() }
     }
 
     @Test

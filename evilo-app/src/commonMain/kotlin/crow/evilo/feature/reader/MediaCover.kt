@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -17,6 +18,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import crow.evilo.app.SessionImages
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.media_cover_preview
@@ -47,7 +50,8 @@ internal fun mediaCoverKey(item: MediaItem, scope: Any, sourceKey: String, origi
 @Composable
 internal fun MediaCover(item: MediaItem, images: SessionImages, transitions: SharedTransitionScope,
     enabled: Boolean, modifier: Modifier, onPluginDetails: (() -> Unit)?,
-    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium, onPreview: ((MediaCoverPreviewTarget) -> Unit)? = null) {
+    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium, onPreview: ((MediaCoverPreviewTarget) -> Unit)? = null,
+    toolbarHeight: Dp = 0.dp, caption: (@Composable BoxScope.(height: Dp) -> Unit)? = null) {
     val context = LocalMediaCoverTransitionContext.current
     val header = LocalMediaCoverHeader.current
     val coverKey = context?.let { mediaCoverKey(item, images, it.sourceKey, it.origin) }
@@ -67,7 +71,8 @@ internal fun MediaCover(item: MediaItem, images: SessionImages, transitions: Sha
     // Size the endpoint first; the image then draws inside the animated bounds.
     MediaImage(item.coverUrl, emptyMap(), images, item.title,
         modifier.then(shared).clip(shape).then(previewModifier),
-        onPluginDetails = onPluginDetails, onDecodedImage = if (previewEligible) ({ decoded = it }) else null)
+        onPluginDetails = onPluginDetails, onDecodedImage = if (previewEligible) ({ decoded = it }) else null,
+        toolbarHeight = toolbarHeight, caption = caption)
 }
 
 internal fun mediaCoverPreviewModifier(
@@ -127,9 +132,11 @@ internal fun mediaCoverSharedModifier(coverKey: MediaCoverKey?, transitions: Sha
 @Composable
 internal fun MediaImage(url: String?, headers: Map<String, String>, loader: SessionImages, description: String,
     modifier: Modifier = Modifier, naturalSize: Boolean = false, pageNumber: Int? = null, onPluginDetails: (() -> Unit)? = null,
-    onDecodedImage: ((coil3.Image?) -> Unit)? = null) {
+    onDecodedImage: ((coil3.Image?) -> Unit)? = null, toolbarHeight: Dp = 0.dp,
+    caption: (@Composable BoxScope.(height: Dp) -> Unit)? = null) {
     var attempt by remember(url, headers, loader) { mutableStateOf(0) }
     val request = remember(url, headers, loader, attempt, naturalSize) { loader.request(url, headers, attempt, naturalSize) }
     EviloAsyncImage(request, loader.loader, description, modifier, naturalSize, onRetry = { attempt++ },
-        address = url, pageNumber = pageNumber, onPluginDetails = onPluginDetails, onDecodedImage = onDecodedImage)
+        address = url, pageNumber = pageNumber, onPluginDetails = onPluginDetails, onDecodedImage = onDecodedImage,
+        coverToolbarHeight = toolbarHeight, coverCaption = caption)
 }

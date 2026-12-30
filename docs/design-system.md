@@ -14,9 +14,10 @@ Material surfaces with a soft highlight. Below-cover metadata stays on the page
 background; overlaid titles share the cover's four-corner clip with the image,
 gradient and rim. One tinted Surface owns the background and rounded clip;
 its highlight is painted inside that Surface, never
-behind a transparent shadow-bearing Surface. Works/floating controls are flat so
-shadow ink cannot show through as an inner frame. They do not capture, refract,
-or blur another page; this is a portable glass-like treatment, not platform liquid glass.
+behind a transparent shadow-bearing Surface. Ordinary cards are flat; the
+floating primary action and anchored menus have elevation. Cards never blur
+text or capture another page. Only the floating navigation backdrop samples
+the underlying content, with a tinted fallback when blur is unavailable.
 
 Layout references inform structure, not copied implementation:
 
@@ -38,7 +39,12 @@ Implementation owners:
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloMotion.kt` | Motion durations/easing, Material motion scheme, page/content transitions |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloToast.kt` | Single floating notification, timeout, dismissal, optional action |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloComponents.kt` | Search fields, section headings, empty states, settings rows |
-| `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloButton.kt` | Shared rounded primary/tonal/outlined/text/danger actions and 48dp icon buttons |
+| `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloButton.kt` | Shared primary/accent/tonal/outlined/text/danger actions, floating action and 48dp icon buttons |
+| `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloChoiceMenu.kt` | App-drawn option and command menus, focus and placement |
+| `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloAppBarTitle.kt` | Leading title marker, subtitle slot and text handover |
+| `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloAppBarActions.kt` | Appearing and replaced action slots with animated widths |
+| `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloMotionLayers.kt` | Paint effects driven by the owning transition clock |
+| `evilo-app/src/commonMain/kotlin/crow/evilo/feature/reader/MediaDetailLayout.kt` | Single-owner header and list scrolling, masks and floating action |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloValueSlider.kt` | Synchronous live values, circular scrubber and press/drag halo |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloMotionEffects.kt` | Independent text, icon and panel replacement transforms |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloCanvas.kt` | Cached, lightly tinted ordinary-page canvas; excludes reading backgrounds |
@@ -65,8 +71,9 @@ text contrast and the system font when translating this hierarchy to Compose.
 | --- | --- | --- |
 | `#motion` | Replay text, icon, layout, panel, page and theme effects. Change speed, disable an effect, simulate reduced motion or reset. | `EviloMotion`, `MotionSettingsSection` |
 | `#actions-inputs` | One flexible filled action and independent tools. Press feedback stays inside the hit area; selection, focus, busy and disabled states preserve size. | `EviloButton`, `MediaDetails` |
-| `#actions-inputs` · Sort order | A 48dp outlined action shows the current order with the Tune icon. Reserve space for the longest choice, check the selected row, and keep the choice visible when disabled. | `EviloSortMenu` |
-| `#media-reader` | Cover radius, title placement and continuous scrubber values update directly under the pointer. | `MediaCatalogCard`, `ReaderProgressScrubber` |
+| `#foundations` · Glass | Ten live material swatches update the same cards and floating surfaces. | `EviloGlassSurface`, `EviloNavigationGlass` |
+| `#actions-inputs` · Sort order | A 48dp Tune trigger beside search announces the order. The app-drawn menu marks the selected choice and keeps keyboard focus visible. | `EviloSortMenu`, `EviloChoiceMenu` |
+| `#media-reader` | Cover radius, synchronized overlay captions, four scrolling ranges, overflow fades, a floating primary action and live scrubber feedback. | `MediaCatalogCard`, `MediaDetailLayout`, `ReaderProgressScrubber` |
 | `#navigation-surfaces` | Both end buttons share one panel. Repeat taps during opening, switching or closing are ignored, not queued. | `HomeNavigationCapsule`, `HomeCapsuleMenu` |
 
 ## Colors
@@ -149,9 +156,15 @@ occasional emphasis, not a different accent for every media type.
 
 Ordinary pages use `eviloCanvas`: a cached vertical gradient from
 `surfaceContainerLow` to `background` and a subtle 5%-primary radial veil.
-Explicit reading backgrounds remain untinted. Settings groups use an 80%-surface
-fill, a restrained outline and an inset highlight; plugin-detail cards retain
-opaque surfaces. Below-cover titles/authors stay on the page background.
+Explicit reading backgrounds remain untinted. Settings groups start with an
+80%-surface fill, a restrained outline and an inset highlight. Theme settings
+provide ten independent glass materials: Satin (default), Soft glow, Frosted,
+Liquid, Reflective, Blurred, Mica, Acrylic, Prism and Crystal. Each combines a
+surface tint, edge and highlight. Show the material on the trigger and beside
+its menu label against a consistent two-tone backing. The navigation blur radii are
+16, 20, 28, 20, 14, 36, 4, 24, 14 and 8dp. Keep floating menu fills dense enough
+for text over artwork. Plugin-detail cards retain opaque surfaces. Below-cover
+titles/authors stay on the page background.
 Dark mode uses the same structure and shapes with its own readable role colors.
 `EviloTheme()` defaults to the system preference. Settings -> Appearance contains
 three navigation links: Theme; Fonts; Motion. Secondary toolbar subtitles use the canonical
@@ -172,12 +185,18 @@ Image settings keeps its Clear cache action at the same touch height.
 
 | Channel | Choices |
 | --- | --- |
-| Text | Roll, Fade, Zoom, Off |
-| Icon | Pop, Slide, Fade, Off |
-| Layout | Smooth, Snappy, Spring, Linear, Off |
-| Panel / state | Slide and fade, Fade, Zoom, Off |
-| Page | Slide and fade, Slide, Fade, Rise, Zoom, Off |
-| Theme | Circle, Wipe, Fade, Off, plus the existing enable switch |
+| Text | Roll, Wipe, Dot matrix, Blur, Decode, Wave, Flip, Elastic pop, Glitch shift, Fade, Zoom, Off |
+| Icon | Bounce, Pop, Rotate and scale, Flip, Blur, Slide, Fade, Off |
+| Layout | Smooth, Snappy, Spring, Glide, Linear, Off |
+| Panel / state | Slide and fade, Fade, Zoom, Blur and rise, Off |
+| Page | Slide and fade, Classic short slide, Offset slide, Slide, Fade, Rise, Zoom, Blur, Flip, Wipe, Off |
+| Theme | Circle, Diamond, Wipe, Diagonal sweep, Blur dissolve, Fade, Off, plus the enable switch |
+
+The first option is the default for each channel. New and reset configurations
+use Bounce for icons and the stacked Slide and fade for pages. An explicit
+Pop remains Pop. Motion reset does not change the glass material. Painted
+text effects preserve the actual text, spans and semantics; blur effects keep
+a fade on renderers without filters.
 
 Each channel has a real, bounded preview stage and a 48dp Play control. Effect
 selection persists that channel and replays its sample; Play itself changes only
@@ -218,10 +237,11 @@ motion pace) with `CubicBezierEasing(0.455, 0.03, 0.515, 0.955)`. Circle uses a
 `farthestCornerDistance / 0.6` so the hard inner stop clears the viewport.
 Palette changes and light-to-dark transitions expand outward; dark-to-light
 transitions on the same palette contract the outgoing dark frame into the control.
-Wipe uses a horizontal feathered mask that passes beyond both viewport edges,
-leaving no outgoing-theme strip at the last frame; Fade dims the outgoing frame.
-One in-memory old-theme frame
-overlays a single live app composition and is masked with `BlendMode.DstIn`; it
+Wipe uses a horizontal feathered mask that passes beyond both viewport edges.
+Diamond opens from the center, Diagonal sweeps across the frame, Blur dissolve
+sharpens the new theme while fading the old one, and Fade dims the old frame.
+One in-memory old-theme frame overlays a single live app composition. Only that
+retained drawing is masked with `BlendMode.DstIn` or `BlendMode.DstOut`; it
 is never exported to a file or external service. Failed saves, no-op mode
 switches with the same resolved tone, zero motion scale, Motion pace Off, the
 theme reveal disabled or its effect set to Off, an unavailable first
@@ -282,9 +302,10 @@ descriptions use `bodyMedium`, and long-form reading uses `bodyLarge`. Do not us
 display typography as an oversized catalog banner. Source URLs and revisions
 remain readable and can wrap; card titles and navigation labels may
 ellipsize where space is limited. Section heads use `EviloSectionHeader`:
-`titleMedium` title with optional semantic heading, a neutral `EviloCountBadge`
-pill (`surfaceContainerHigh`, `labelSmall`), an optional `bodySmall` subtitle,
-and a trailing action; this mirrors `design-h5` `.ev-section-head` / `.ev-badge-neutral`.
+a `titleMedium` semantic heading and a nearby `EviloCountBadge` pill (24dp
+minimum, `labelMedium`, `primaryContainer` / `onPrimaryContainer`), an optional
+`bodySmall` subtitle and a trailing action. The heading and count stay together
+when the trailing tools wrap; see `.ev-count-heading` / `.ev-badge-primary`.
 
 Missing characters and emoji may still use platform fallback fonts. Android
 creates a native `Typeface` from actual font bytes in a temporary file. JVM, iOS,
@@ -471,10 +492,21 @@ Dismiss/back, outside tap, close, and actions share the busy/disabled gating.
   placeholder cover boxes. Settings home places Appearance first (`Appearance`, `Browse`,
   `Plugins`, `Images`, `Security`). Settings groups keep a 340 minimum and use one or two
   equal-width columns independently of the installed-plugin grid. Work details
-  default to a full-width 224–360dp hero with gradient and two-line title; their
-  display-settings action can select a 104-wide compact cover with vertically centered
-  title/authors/source. The full-width hero has no rounded corners and extends under the
-  transparent status bar; Back and Settings stay on its upper fade. Separate stable shared
+  default to a full-width 224–360dp hero with a two-line title; their
+  display-settings action can select a 104dp-wide compact cover with vertically
+  centered text. The full-width hero has no rounded corners and extends under the
+  transparent status bar; Back and Settings stay on its upper fade even while
+  loading. The bottom gradient and title are part of the decoded artwork reveal.
+  On failure, place the plain title and retry/diagnostic controls below the
+  toolbar, or between its hit targets in very short landscape headers.
+  The scroll range defaults to the entire page. The other options pin just the
+  cover, the cover and labels, or those plus the description. For a coverless
+  work, pin the title instead. In pinned modes the author and source belong to
+  the labels. Bound the cover height on short windows, reduce the title to one
+  line if needed and let overflowing labels/expanded descriptions scroll above
+  the remaining list. Each piece has one scroll owner; every scrollable region
+  uses transparent edge masks only on sides with hidden content. A source may
+  override the global display settings, including this range. Separate stable shared
   registrations own catalog-to-details, header-layout changes and cover-to-fullscreen preview.
   The header switch shares the cover, title, author and source labels, and Back and Settings
   actions. The full-width gradients fade on the same transition. Fullscreen preview reuses
@@ -493,24 +525,43 @@ kind's query, source filter, and scroll position. Opening an installed plugin
 leaves the root capsule behind for catalog, search, work details, and reading.
 
 History, Updates, and Favorites show only the current type. History uses the shared
-section head with a count badge and a compact error-tonal Clear history action;
-date groups use localized Today/Yesterday or month-day labels with a hairline
-instead of raw ISO date headings. Clearing History removes that type's history and retains reading and playback positions. Reading Statistics uses the same compact, left-aligned error-tonal pill action (delete icon, `labelMedium`, 40dp minimum height) for Clear statistics and a 48dp outlined Copy summary pill with a Copy icon, keeping its confirmation dialog and clearing/error flow unchanged; disabled and busy states dim the action. Anime and
+section head with an adjacent accent count and a trailing 48dp Clear history text
+action (Delete icon, `labelMedium`, `onSurfaceVariant`). If space is tight, wrap
+the action as a unit and keep the count with the heading.
+Date groups use localized Today/Yesterday or month-day labels with a hairline
+instead of raw ISO date headings. Clearing History removes that type's history and retains reading and playback positions. Reading Statistics uses a compact, left-aligned error-tonal pill action (delete icon, `labelMedium`, 40dp minimum height) for Clear statistics and a 48dp outlined Copy summary pill with a Copy icon, keeping its confirmation dialog and clearing/error flow unchanged; disabled and busy states dim the action. Anime and
 legacy film/TV history shows readable position/duration or Watched captions reported by the inline player, never raw source chapter IDs. Opening a link
 in an external player leaves the saved progress unchanged. Manga and novel Favorites switch between Bookshelf (favorite works)
 and Chapters (independent chapter bookmarks). Work details has a separate bookmark button beside each supported chapter. Video Favorites lists works only.
-Details keeps one clear action hierarchy: Start reading/Start watching, or
-Resume/Replay when a position exists, is the sole full-width filled action.
-Favorite/Favorited and Categories use secondary shared actions with complete
+Details has one floating primary action: Start reading/Start watching or
+Resume/Replay. Wait for position lookup before choosing its label. A centered
+52dp minimum-height pill enters above the bottom inset, never inside a list row.
+Reserve its measured clearance even while hidden. Scrolling toward later rows
+hides it; reversing direction restores it after 8dp or a row crossing. The top
+always shows it, even for a short list; the bottom otherwise hides it. An open
+IME, multi-select, blocked access or missing target suppresses the action.
+Favorite/Favorited and Categories are wrapping secondary actions with complete
 accessibility descriptions. Standard `EviloButton` actions have 18dp corners and
-48dp minimum height; compact batch/recovery tools use 14dp corners and 40dp height
-(`EviloLayout.CompactActionHeight`, design-h5 `--ev-compact-action-h` /
-`.ev-btn-compact`). Search and a 48dp icon-only sort control share one row;
-Download all and the short Select action share a separate compact row.
-Work metadata uses neutral badges; the Chapters/Episodes header counts the
-filtered rows. Group tabs, read-status choices, search and batch controls share
-one rounded surface. Chapter rows use quiet 14dp corners, a 65%-surface fill,
-neutral ordinal badges, 48dp download/bookmark/read actions and 8dp vertical padding. Work-details chapter multi-select is entered from the chapter action row and keeps the active group, read-status filter, and search context visible but disabled; its compact action row offers Download (selected count), Select all (visibly switching to All selected with CheckCircle when every visible chapter is selected), Clear selection, and Done. Select all only adds chapters in the current filtered group, Clear selection empties the set, and submission still uses original source order. Library backups include appearance settings (theme mode, preset/custom colors, independent motion effects and custom speed), the selected font (SYSTEM or a downloaded font ID plus its verified revision metadata), image reading settings (prefetch page count, page fade, preview toggle, and memory cache budget), and catalog display settings (global and source-scoped layout/card choices and cover radius). Schema 6 adds motion and radius fields; older sections missing just those fields use their defaults. Merges apply incoming settings and keep unrelated local source overrides; replacement restores the backup's settings exactly. Imported font selections apply only when the target already has the same verified revision, activate that font, and persist the selection; missing or version-mismatched fonts keep the current font and show a readable notice without changing font files or preferences. Image settings validate the allowed prefetch and cache-budget values, apply in both merge and replace modes, and reload the image settings store so the cache budget updates; backups missing these fields leave current appearance, image, catalog display, and font selection unchanged, repeated imports are idempotent, and the Settings Data page descriptions and replacement confirmation name the included scope. The Downloads page keeps its 48dp Cancel all (Close) and Clear finished (Delete) queue actions with matching icon spacing. Task cards place Pause or Resume and Cancel actions on a right-aligned row below the title with 48dp touch targets; paused cards keep determinate page progress and show a Paused page-count caption without counting as finished or automatically restarting after the app reloads. The queue header adds Pause all while any task is active and Resume all while any task is paused, with accurate downloading/paused counts; Pause all atomically cancels the active transfer and parks queued work with persisted progress, while Resume all resumes paused tasks in queue order, leaves restored tasks without a live session paused, and reports that notice. The queue header also shows Retry all while any failed or cancelled task still has a live retry session; it requeues those tasks in queue order, leaves paused, active, completed, and sessionless tasks untouched, and reports when some retryable entries could not be restored. The queue header also provides a single-choice status filter (All, Active, Paused, Failed & cancelled, Completed) with per-status counts, 48dp chips and selected semantics; filtering changes only the visible task list, keeps queue actions and scheduling intact, follows the visible header count and shows the visible/total subset, and an empty filter state offers a Clear filter action that restores the full list.
+48dp minimum height; compact tools have 14dp corners and a 40dp minimum
+(`EviloLayout.CompactActionHeight` / `.ev-btn-compact`).
+
+The Chapters/Episodes heading counts filtered rows. Download all and the short
+Select action sit at its trailing edge, moving to the next line together as
+space narrows. Group tabs, underlined read-status choices, search and batch
+controls sit directly on the page, not in a card. Search and its 48dp icon-only
+order control share one row. Chapter rows have a transparent resting fill,
+hairline separators, paired selection colors, ordinal badges, 48dp
+download/bookmark/read actions and 8dp vertical padding. Work-details chapter multi-select is entered from the chapter action row and keeps the active group, read-status filter, and search context visible but disabled; its compact action row offers Download (selected count), Select all (visibly switching to All selected with CheckCircle when every visible chapter is selected), Clear selection, and Done. Select all only adds chapters in the current filtered group, Clear selection empties the set, and submission still uses original source order.
+
+Library backups include appearance settings (theme mode, preset/custom colors,
+independent motion effects, custom speed and material), the selected font
+(SYSTEM or a downloaded font ID plus its verified revision metadata), image
+reading settings (prefetch page count, page fade, preview toggle, memory cache
+budget), and catalog display settings (global and source-scoped layout/card
+choices, cover radius and detail scroll range). Schema 6 added motion and
+radius, 7 added work-local reader appearance, and 8 adds glass and detail
+scrolling. Missing fields in an older settings section take their defaults
+(Satin and whole-page scrolling); an absent section leaves local settings intact. Merges apply incoming settings and keep unrelated local source overrides; replacement restores the backup's settings exactly. Imported font selections apply only when the target already has the same verified revision, activate that font, and persist the selection; missing or version-mismatched fonts keep the current font and show a readable notice without changing font files or preferences. Image settings validate the allowed prefetch and cache-budget values, apply in both merge and replace modes, and reload the image settings store so the cache budget updates; backups missing these fields leave current appearance, image, catalog display, and font selection unchanged, repeated imports are idempotent, and the Settings Data page descriptions and replacement confirmation name the included scope. The Downloads page keeps its 48dp Cancel all (Close) and Clear finished (Delete) queue actions with matching icon spacing. Task cards place Pause or Resume and Cancel actions on a right-aligned row below the title with 48dp touch targets; paused cards keep determinate page progress and show a Paused page-count caption without counting as finished or automatically restarting after the app reloads. The queue header adds Pause all while any task is active and Resume all while any task is paused, with accurate downloading/paused counts; Pause all atomically cancels the active transfer and parks queued work with persisted progress, while Resume all resumes paused tasks in queue order, leaves restored tasks without a live session paused, and reports that notice. The queue header also shows Retry all while any failed or cancelled task still has a live retry session; it requeues those tasks in queue order, leaves paused, active, completed, and sessionless tasks untouched, and reports when some retryable entries could not be restored. The queue header also provides a single-choice status filter (All, Active, Paused, Failed & cancelled, Completed) with per-status counts, 48dp chips and selected semantics; filtering changes only the visible task list, keeps queue actions and scheduling intact, follows the visible header count and shows the visible/total subset, and an empty filter state offers a Clear filter action that restores the full list.
 
 The Downloaded works header offers Recently updated, Title, Largest size and Most
 chapters. Apply the order after search. The badge counts matching works, while
@@ -526,8 +577,9 @@ store (title, author and chapter terms) and show the exact matching total instea
 only the currently loaded prefix.
 
 Favorites and History keep independent Newest first, Oldest first and Title
-choices. Search and sort share a row on wide screens and stack on small screens
-or at large text sizes. Changing order returns the list to the top without
+choices. Search and sort share a row at every width. Below 600dp or above
+1.3× font scale, a 48dp Tune icon at the trailing edge announces the order.
+Wider layouts reserve the longest label's width. Changing order returns the list to the top without
 clearing the query or favorite category. Use addition time for Favorites and
 reading time for History. Sort all matching works before taking the page; keep
 the normal newest-first query bounded. Without a query, show the loaded count
@@ -539,7 +591,9 @@ Updates checks favorited works of the current
 type via pull-to-refresh (`PullToRefreshBox`), displaying progress, summary, and
 expandable failures inside an animated `MyUpdatesStatusBanner` rather than a
 stranded top-left button in the list body; discovered updates are grouped by
-day, and empty states embed a centered tonal refresh action. Expanded update failures expose a 48dp outlined retry pill with a Refresh icon. History, Favorites,
+day. The centered empty-state refresh action uses the accent pair
+`primaryContainer` / `onPrimaryContainer`, a 35%-primary hairline, the Refresh
+icon and a 48dp minimum touch height. Expanded update failures expose a 48dp outlined retry pill with a Refresh icon. History, Favorites,
 Chapters, and Updates empty-filter Clear actions are 48dp outlined pills with a Close icon;
 an empty category uses a 48dp outlined Show all pill with a folder icon, and the Updates
 empty refresh action keeps its 48dp minimum touch target. Favorites switches
@@ -590,9 +644,9 @@ that fit without overflow stay non-clickable.
   Selected fill, label and outline colors (including disabled changes) interpolate
   over the 220ms component transition instead of snapping.
   Background, spread, layout, fit, crop and platform-orientation controls share this
-  primitive; direction retains its existing dropdown. The H5 reference demonstrates
-  the same component using native radios, content-aware sizing, visible keyboard
-  focus and reduced-motion transitions, without implementing a reader page.
+  primitive; direction uses the shared anchored choice menu. The H5 reference
+  demonstrates adaptive native radios and a separate custom listbox, visible
+  keyboard focus and reduced-motion transitions, without implementing a reader page.
 - A grouped rounded settings sheet configures layout, direction, page/width fit,
   theme/light/dark background, page indicator, and text size/line height/margins.
   It shares the 400ms sheet scheme. The default panel background is 94% opaque, and
@@ -657,9 +711,10 @@ that fit without overflow stay non-clickable.
   state, both details and the chapter picker show an All/Unread/Read filter that combines
   with the selected group, chapter search, and order. Detail ordinals stay tied to their
   original group positions before filtering; optimistic toggles and failed-write rollbacks
-  update or restore filtered rows immediately. Each option is a wrapping 48dp single-choice
-  14dp-rounded choice with selection semantics and a reserved animated Check
-  slot on every option, so selection never shifts labels or relies on color alone.
+  update or restore filtered rows immediately. Both selectors wrap, expose radio
+  semantics and keep 48dp targets. Details uses a 3dp rounded underline on a
+  quiet baseline; the picker uses 14dp corners and reserves an animated Check
+  slot on every option. Selection never shifts labels or relies on color alone.
   When the selected group already contains downloaded chapters, the picker additionally
   shows a Downloaded only checkbox filter above the read-status chips; it combines with the
   selected group, chapter search, read status, and order, and Clear filters resets it along with
@@ -714,7 +769,8 @@ that fit without overflow stay non-clickable.
   the This work group. Turning off or clearing the override restores globals;
   historical overrides missing the new fields inherit global appearance unchanged.
   Text-only works omit image spacing. Protobuf appends optional fields without
-  renumbering, and backup schema 7 preserves them in merge and replacement.
+  renumbering. Schema 7 introduced these overrides; schema 8 preserves them
+  alongside glass material and detail scroll mode in merge and replacement.
   Invalid line-height/spacing values are rejected before import writes.
   Other text/device preferences remain global. Paragraph spacing, page spacing/crop and
   actual platform-capability controls appear in the settings sheet. Keep-screen-on,
@@ -777,14 +833,17 @@ that fit without overflow stay non-clickable.
 
 - Ordinary routes share one fixed AppBar outside the body transition. Both home
   and media titles reserve room for a title and subtitle at the current font scale.
-  The title block always keeps one subtitle line: the title hands over through a
-  320ms per-character wave (the outgoing label retreats over the first 45%, the
-  incoming label blooms from 35%, later characters start later and settle up onto
-  the baseline) and settles vertically by half a line when alone. The subtitle
-  always slides horizontally from the start edge (left in LTR) on enter and back
-  to the start edge on exit without vertical drift, keeping all secondary routes
-  (Settings sub-pages, catalog pages, etc.) visually identical. The reserved line
-  keeps the bar's height fixed, so the body never moves.
+  `eviloTitleAccent` draws a 4 × 26dp rounded primary stroke at the title's
+  logical start with 14dp from that start to the text. A 13% primary wash starts
+  at the stroke and dissolves into the AppBar over at most 144dp. Mirror in RTL;
+  never start at the window edge, tint the Back slot or add a title card.
+  Reserve one subtitle line and center the title by half a line when alone.
+  The default 320ms handoff retreats through 45% and enters from 35%, staggered
+  by character where enabled. Other styles use the selected text channel. The
+  subtitle slides in and out at the logical start without vertical drift.
+  Back and trailing actions enter, exit and exchange places using the icon
+  channel and animated slot widths. Each button keeps its 48dp target. Only
+  the current group owns input and semantics; Off snaps to the new group.
   Plugin Management (`Installed Plugins`, subtitle All types) lists installed copies across
   types, checks their enabled sources for new releases through pull-to-refresh, and
   has no app-bar cross-link. Plugin Sources (subtitle Subscriptions and sources) is
@@ -813,7 +872,15 @@ that fit without overflow stay non-clickable.
   back into place. Media catalog, search, and compact details
   supply the shared bar's title and actions; full-width details, the reader, and
   fullscreen cover preview draw their own controls. The ordinary bar paints the
-  status inset with `surface` and casts a 3dp shadow.
+  status inset with the same `surface` + 8% `primary` fill and casts a 3dp shadow.
+- Anchored single-choice controls use `EviloChoiceMenu` or the icon/label sort
+  trigger and `EviloMenuPopup`, not a platform picker. Use 48dp minimum rows,
+  radio semantics, a paired selection fill and a Check. Commands share the panel
+  but expose button semantics. Align to the logical start/end, open above when
+  needed and clamp to an 8dp window margin. Scroll long menus independently,
+  keeping keyboard focus visible. Arrows skip disabled rows; Escape, Back and
+  outside presses dismiss. Exiting menus and AppBar groups are not actionable.
+  H5 mirrors the trigger with a keyboard-operated combobox and drawn listbox.
 - Connected works omit the loaded-work count. Search opens its own route with
   source-scoped history and actual editor focus. Its input has a border but no fill
   or shadow, and the search area uses the same page background as the catalogue.
@@ -863,11 +930,13 @@ that fit without overflow stay non-clickable.
   short localized hint explaining the author visibility rule, and cover lookahead
   off/two/four, plus a 0–28dp cover-radius slider with a live thumbnail and a
   moderate 16dp default. Global and source-qualified overrides persist the radius
-  with the other display preferences. On-cover image, scrim, title and rim share
-  one matching four-corner clip; below-cover captions remain outside it.
-  On-cover titles sit on a soft bottom gradient scrim from transparent to dark so
-  white text stays readable on light placeholders and bright artwork, including in
-  dark themes.
+  with the other display preferences, including all four detail scroll ranges.
+  Coverless sources retain scope and scroll controls without image-only settings.
+  On-cover image, scrim, title and rim share one matching four-corner clip.
+  Only decoded artwork gets a dark bottom gradient with white text. A pending
+  request shows neither; missing and failed covers use a plain readable title
+  on the neutral surface. Below-cover captions remain outside the clip and do
+  not wait for an image.
   Vertical list cards keep their inline title row and follow the same setting by
   hiding author pills in on-cover mode and showing them in below-cover mode.
   Coverless catalog rows follow the same setting by hiding their AUTHOR pill in
@@ -991,9 +1060,9 @@ and the Installed Plugins updates banner entry is also 48dp.
   as independent actions with no clickable ancestor.
 - `EviloAnimatedText` owns discrete display replacements throughout shared controls:
   default 4dp roll/fade over 320ms with unclipped leading, no first-paint/equal-value
-  animation, stable item
-  identity and reduced-motion handling. Cache usage, font status and discrete display changes reuse it; the roll/fade/zoom
-  choice and icon replacement channel are independent. Live reader/settings slider
+  animation, stable item identity and reduced-motion handling. Cache usage,
+  font status and discrete display changes reuse the full text channel independently
+  of icon replacement. Live reader/settings slider
   labels, editors, selectable full text and novel body text stay direct rather than
   restarting animations under continuous input. `EviloEllipsisText` exposes
   long-press/full-text accessibility actions through a selectable translucent popup
@@ -1066,13 +1135,17 @@ and the Installed Plugins updates banner entry is also 48dp.
   is centered in the ring; no received-byte text or transient 0% label is drawn. Unknown totals
   remain indeterminate. The first measured fraction initializes directly, later measurements
   animate without decreasing, and the indicator survives decoding until the painter is ready.
-  There are no invented elapsed-time percentages. Newly loaded
-  covers use Coil's `CrossfadePainter` for a 220ms fade; memory-cache hits stay
-  opaque. Apply Compose's duration scale; zero disables the fade. Reader pages
-  and icons do not inherit the cover fade.
-  Catalog/detail covers share bounds over 460ms using the same image-scope,
-  media-ID, list-origin (catalog/search), and URL key, using the page transition's
-  visibility scope at both endpoints. The shortened catalogue frame can transition into the
+  There are no invented elapsed-time percentages. Uncaptioned covers use Coil's
+  `CrossfadePainter` for a 220ms fade. On-cover catalog cards and full-width
+  headers instead reveal the decoded image, gradient and title together on a
+  single 220ms alpha layer. Wait for painter success, not a byte count or
+  transfer READY; never crossfade the painter a second time. Memory hits stay
+  opaque. Respect motion pace and the system duration scale; zero is immediate.
+  Reader pages and icons do not inherit the cover fade.
+  Catalog/detail covers share bounds over 460ms using the same image scope,
+  source key, media ID, list origin (catalog/search) and URL. Both endpoints
+  use the page transition's visibility scope. Page Off suppresses these bounds
+  without disabling header-layout switches or cover preview. The shortened catalogue frame can transition into the
   selected hero or compact 2:3 detail cover with rounded overlay clipping; requests remain approved through
   the normal Coil path. Placeholder/error differences crossfade inside those bounds.
   Changed URLs or missing/offscreen counterparts fall back to ordinary transitions.
@@ -1146,14 +1219,18 @@ and the Installed Plugins updates banner entry is also 48dp.
   Reader settings use the
   separate `EviloMotion.SheetScheme` so the sheet does not close with the shorter
   component fade. The type and More popups are not sheets.
-- Ordinary page navigation uses a stack animation on the body: by default a full-width slide
-  over 400ms with `(0.48, 0.19, 0.05, 1.03)`, the incoming body settling from 1.15
-  to 1 and the outgoing receding from 1 to 0.95 over 500ms with `(0.55, 0.55, 0, 1)`,
-  and both fading over 300ms with `(0.4, 0.4, 0.17, 0.9)`. The Motion page can select
-  Slide (movement only), Fade (crossfade), Rise (short vertical movement),
-  Zoom (scale and fade) or Off (instant switch); Back reverses direction and RTL
-  mirrors horizontal movement. The AppBar stays
-  mounted and morphs its own title. In-screen content
+- The default body stack moves the foreground a full width and the background
+  18% in the opposite direction over 400ms with `(0.48, 0.19, 0.05, 1.03)`.
+  Push settles the foreground from 1.15 to 1 and the background from 1 to 0.95
+  over 500ms with `(0.55, 0.55, 0, 1)`. On Back, keep the departing page in front
+  even for direct entries. It grows to 1.06 and waits 100ms before its 300ms fade;
+  the destination returns from 0.95 scale and 68% opacity. Fade easing is
+  `(0.4, 0.4, 0.17, 0.9)`. Each successive pop goes under the preceding layer.
+  Classic uses opposed 20dp slides with a 460ms fade. Offset uses the original
+  56/28dp, 380ms swap below, reversing the travel distances on Back. Also offer
+  Slide, Fade, Rise, Zoom, Blur, Flip, a foreground-only Wipe and Off. Mirror
+  horizontal movement in RTL. The ordinary AppBar stays mounted and morphs
+  its title and actions independently of the body. In-screen content
   swaps (root destinations of the same type, loading states, favorites sections) keep the
   local 380ms slide: the incoming content travels 56dp and the outgoing 28dp in the
   opposite direction, the incoming opacity changes over 200ms after 32ms, and the
@@ -1161,7 +1238,7 @@ and the Installed Plugins updates banner entry is also 48dp.
   their controls stay mounted, list items and state entries animate in place, and
   appearing count/notice rows reveal through the shared bar transition. Changes between root destinations of the same
   type use their visible slot order. Type changes use a 220ms fade without a
-  slide by default. The panel channel can select fade, zoom or instant replacement
+  slide by default. The panel channel can select fade, zoom, blur-rise or instant replacement
   instead of the default local slide/fade; bar entry/exit follows the same channel.
   The bar's title follows the committed page. Back commits navigation immediately
   and retargets the ordinary body transition; it never waits for animation idle.

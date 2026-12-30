@@ -23,6 +23,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import crow.evilo.ui.EviloSelectionMark
 import androidx.compose.ui.semantics.Role
@@ -51,6 +55,7 @@ internal fun ChapterReadFilterSelector(
     enabled: Boolean = true,
     horizontalPadding: Dp = EviloSpacing.Large,
     episode: Boolean = false,
+    underline: Boolean = false,
 ) {
     val labels = listOf(
         ChapterReadFilter.ALL to stringResource(Res.string.reader_chapter_read_filter_all),
@@ -58,6 +63,32 @@ internal fun ChapterReadFilterSelector(
         ChapterReadFilter.READ to stringResource(if (episode) Res.string.episode_watched_state_watched else Res.string.chapter_read_state_read),
     )
     val colors = MaterialTheme.colorScheme
+    if (underline) {
+        FlowRow(modifier.fillMaxWidth().padding(horizontal = horizontalPadding).selectableGroup().drawBehind {
+            drawRect(colors.outlineVariant.copy(alpha = .6f), Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
+        }, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            labels.forEach { (filter, label) ->
+                val current = selected == filter
+                val ink by animateColorAsState(if (current) colors.primary else colors.onSurfaceVariant,
+                    EviloMotion.componentSpec(), label = "filter-ink")
+                val mark by androidx.compose.animation.core.animateFloatAsState(if (current) 1f else 0f,
+                    EviloMotion.componentSpec(), label = "filter-underline")
+                Row(Modifier.defaultMinSize(minWidth = EviloLayout.MinimumTouchTarget, minHeight = EviloLayout.MinimumTouchTarget)
+                    .graphicsLayer { alpha = if (enabled) 1f else .55f }
+                    .drawBehind {
+                        val width = (size.width - 16.dp.toPx()).coerceAtLeast(0f) * mark
+                        drawRoundRect(ink, Offset((size.width - width) / 2f, size.height - 3.dp.toPx()),
+                            Size(width, 3.dp.toPx()), CornerRadius(2.dp.toPx()))
+                    }.clip(MaterialTheme.shapes.small)
+                    .selectable(current, enabled, Role.RadioButton) { if (!current) onSelect(filter) }
+                    .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Text(label, color = ink, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+        return
+    }
     FlowRow(
         modifier = modifier
             .fillMaxWidth()

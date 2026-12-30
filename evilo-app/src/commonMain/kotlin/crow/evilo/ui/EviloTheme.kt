@@ -110,6 +110,7 @@ val LocalEviloDarkTheme = staticCompositionLocalOf { false }
 /** True while the status bar sits over a dark surface, so its icons stay light. */
 internal val LocalEviloStatusBarDark = staticCompositionLocalOf { false }
 internal val LocalEviloPageTransitionStyle = staticCompositionLocalOf { PageTransitionStyle.SLIDE_FADE }
+internal val LocalEviloMotionScale = staticCompositionLocalOf { 1f }
 
 internal fun eviloBaseColorScheme(dark: Boolean): ColorScheme = if (dark) DarkColors else LightColors
 
@@ -142,6 +143,8 @@ fun EviloTheme(darkTheme: Boolean = isSystemInDarkTheme(), fontFamily: FontFamil
         ),
         content = { CompositionLocalProvider(LocalEviloDarkTheme provides dark,
             LocalEviloPageTransitionStyle provides appearance.pageTransition,
+            LocalEviloMotionScale provides motionScale,
+            LocalEviloGlassStyle provides appearance.glass,
             LocalEviloMotionSettings provides appearance.motion, content = content) },
     )
 }

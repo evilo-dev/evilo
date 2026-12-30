@@ -23,15 +23,15 @@ auto-increments if `8081` is occupied).
 ## Directory Structure
 
 - `index.html`: Collapsible glass reference shell (sliding active nav indicator,
-  sticky tinted topbar with `中/EN` toggle, Palette popover, Light/Dark circular
-  reveal toggle, and 6 pure reference views).
+  sticky tinted topbar with `中/EN` toggle, palette popover, light/dark
+  reveal toggle, and component reference views).
 - `styles/tokens.css`: MD3 color roles, `EviloStatusColors`, `EviloSpacing`,
   `EviloRadius`, `EviloLayout` geometry, `SYSTEM DEFAULT` single-weight
   typography, `EviloMotion` tokens, and `450ms` soft-edge circular View
   Transition rules.
 - `styles/components.css`: Reusable Evilo component primitives (Buttons,
-  Segmented Controls, Filter Chips, `EviloSortMenu` with a native single-choice
-  picker, MD3 Expressive & HSV Sliders,
+  Segmented Controls, Filter Chips, `EviloSortMenu` with a compact icon-only
+  trigger beside search, MD3 Expressive & HSV Sliders,
   `EviloSearchField` + Colorful History Capsules, `EviloSettingsGroup` +
   `Switch`, Floating Glass Navigation Capsule + Anchored Popover, Smooth
   `0fr↔1fr` Reveal & Crossfade Swaps, Cover vs. Coverless Work Cards, Player
@@ -44,13 +44,25 @@ auto-increments if `8081` is occupied).
 - `scripts/icons.js`: Full 1:1 synchronized `EviloIcons.kt` vector path registry
   (`24×24`, `2.2` rounded stroke, dedicated `Updates` bell, tangent-aligned
   `Refresh`, `2.1` rounded `Settings` gear).
-- `scripts/motion.js`: `EviloMotion` timing/curve specs, `450ms` circular View
-  Transition reveal + disc fallback, wipe and fade,
-  sliding indicator sync, and reduced-motion discipline.
-- `scripts/studio.js`, `styles/studio.css`: six interactive motion samples at
-  `#motion`, a 0.50–2.00× speed range, reduced-motion simulation and reset.
-  Effects and speed persist in browser storage only. `#media-reader` demonstrates
-  the shared 0–28dp cover radius, title placement and live scrub feedback.
+- `scripts/choice.js`: shared anchored listbox for sorting, motion and scroll
+  range. Focus stays on the trigger. Arrow keys, Home/End and typing move the
+  active option; Enter or Space selects, Escape cancels and Tab moves on.
+- `scripts/surfaces.js`, `styles/surfaces.css`: ten material swatches, an inline
+  AppBar title marker, paired count and accent colors, and a scroll sample with
+  four pinning ranges, overflow masks and a direction-aware floating action.
+  The independently saved material is not affected by resetting motion.
+- `scripts/motion.js`: `EviloMotion` timing/curves, sliding indicator sync,
+  reduced-motion handling and theme reveals (circle with disc fallback,
+  diamond, wipe, diagonal, dissolve, fade or none).
+- `scripts/studio.js`, `styles/studio.css`: six interactive samples at `#motion`
+  for text, icons, layout, panels, pages and theme. The page demo keeps both
+  layers during a push/pop; the theme demo uses local light/dark colors without
+  changing the shell. Defaults use the stacked page transition and bouncing
+  icons. Classic short and offset slides are also selectable. The 0.50–2.00×
+  speed and effects persist only in browser storage. Reduced motion and each
+  channel's None option show the final state immediately. `#media-reader`
+  demonstrates the 0–28dp cover radius, synchronized overlay title reveal,
+  scroll ranges and live scrub feedback.
 - `scripts/components.js`: Structured metadata for reference views, surface
   tiers, radius scale, cross-platform breakpoints, and history chip palettes.
 - `scripts/app.js`: Shell & interactive component controller.

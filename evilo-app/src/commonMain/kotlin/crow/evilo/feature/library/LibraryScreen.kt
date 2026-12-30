@@ -32,7 +32,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -79,6 +78,8 @@ import crow.evilo.feature.browse.observeHomeCapsuleScroll
 import crow.evilo.feature.reader.formatVideoTime
 import crow.evilo.model.MediaKind
 import crow.evilo.ui.EviloAnimatedText
+import crow.evilo.ui.EviloButton
+import crow.evilo.ui.EviloButtonTone
 import crow.evilo.ui.EviloChangingText
 import crow.evilo.ui.EviloContentTransition
 import crow.evilo.ui.EviloDialog
@@ -90,7 +91,7 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloInlineRetry
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloSearchField
-import crow.evilo.ui.EviloSectionHeader
+import crow.evilo.ui.EviloSectionLabel
 import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloLoadingState
 import crow.evilo.ui.EviloMotion
@@ -178,6 +179,7 @@ internal fun matchesBookmarkFilter(entry: MediaLibraryBookmark, rawQuery: String
 internal fun matchesUpdateFilter(entry: MediaLibraryUpdate, rawQuery: String): Boolean =
     libraryUpdateMatchesFilter(entry, rawQuery)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MyHistory(
     kind: MediaKind,
@@ -215,27 +217,25 @@ private fun MyHistory(
         }
         if (rows.isNotEmpty()) item("history-controls") {
             val colors = MaterialTheme.colorScheme
-            EviloSectionHeader(
-                title = stringResource(Res.string.my_history_section_title),
-                subtitle = null,
-                count = count,
-                trailing = {
-                    FilledTonalButton(
-                        onClick = { removal.request = MyRemoval.ClearHistory(kind) },
-                        enabled = enabled,
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = colors.errorContainer,
-                            contentColor = colors.onErrorContainer,
-                        ),
-                        contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
-                        modifier = Modifier.heightIn(min = EviloLayout.CompactActionHeight),
-                    ) {
-                        Icon(EviloIcons.Delete, null, Modifier.size(16.dp))
-                        Text(stringResource(Res.string.my_history_clear), Modifier.padding(start = 6.dp),
-                            style = MaterialTheme.typography.labelMedium)
-                    }
-                },
-            )
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                // Keep the count with the heading. At large font scales wrap the action as a unit.
+                Box(Modifier.heightIn(min = EviloLayout.MinimumTouchTarget).padding(end = EviloSpacing.Small),
+                    contentAlignment = Alignment.CenterStart) {
+                    EviloSectionLabel(stringResource(Res.string.my_history_section_title), count)
+                }
+                TextButton(
+                    onClick = { removal.request = MyRemoval.ClearHistory(kind) },
+                    enabled = enabled,
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+                    contentPadding = PaddingValues(horizontal = EviloSpacing.Small),
+                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                ) {
+                    Icon(EviloIcons.Delete, null, Modifier.size(EviloLayout.InlineIconSize))
+                    Text(stringResource(Res.string.my_history_clear), Modifier.padding(start = 6.dp),
+                        style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                }
+            }
         }
         if (rows.isEmpty() && !query.loading && !query.failed) item("history-empty") {
             if (filterQuery.isNotBlank()) {
@@ -642,14 +642,14 @@ private fun MyUpdates(
                         description = stringResource(Res.string.my_updates_empty_description),
                         action = {
                             if (onRefresh != null) {
-                            FilledTonalButton(
+                                EviloButton(
+                                    label = stringResource(Res.string.my_updates_refresh),
+                                    icon = EviloIcons.Refresh,
                                     onClick = onRefresh,
                                     enabled = enabled && !refresh.otherCheckRunning,
-                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                ) {
-                                    Icon(EviloIcons.Refresh, null, Modifier.size(EviloLayout.InlineIconSize))
-                                    Text(stringResource(Res.string.my_updates_refresh), Modifier.padding(start = EviloSpacing.Small))
-                                }
+                                    tone = EviloButtonTone.ACCENT,
+                                    maxLines = 2,
+                                )
                             }
                         },
                     )

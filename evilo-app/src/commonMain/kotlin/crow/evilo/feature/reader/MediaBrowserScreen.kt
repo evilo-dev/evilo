@@ -5,8 +5,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -84,6 +82,7 @@ import crow.evilo.plugin.api.PluginAccessActionKind
 import crow.evilo.plugin.api.PluginConfiguration
 import crow.evilo.plugin.api.PluginFilterSurface
 import crow.evilo.plugin.api.PluginInteractionLocation
+import crow.evilo.ui.EviloAppBarAction
 import crow.evilo.ui.EviloAppBarTitle
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
@@ -196,7 +195,8 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     // A visual theme capture may suspend content input, never the page's Back ownership.
     val pageActive = routeActive && ownsBack
     val contentActive = pageActive && !crow.evilo.ui.LocalEviloThemeReveal.current.running
-    val preferredHeaderMode = catalogDisplay.preferences.effective(installationKey).detailHeaderMode
+    val displaySettings = catalogDisplay.preferences.effective(installationKey)
+    val preferredHeaderMode = displaySettings.detailHeaderMode
     val headerMode = previewTarget?.headerMode?.takeIf { previewRetained } ?: preferredHeaderMode
     androidx.compose.runtime.SideEffect {
         coverStatusBar.value = pageActive && connected && (previewRetained ||
@@ -298,10 +298,9 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
             controller?.dismissDisconnectedInteraction()
         }
     }
-    val coverlessSettings = isCoverlessCatalog(
-        descriptorExtensions,
-        state.items.ifEmpty { listOfNotNull(state.selectedItem) },
-    )
+    // A mixed catalog (or a direct entry) may have a different header from the current work.
+    val coverlessSettings = if (state.page == MediaBrowserPage.DETAILS) state.selectedItem?.coverUrl.isNullOrBlank()
+        else isCoverlessCatalog(descriptorExtensions, state.items)
     if (catalogSettingsOpen && state.page in setOf(MediaBrowserPage.CATALOG, MediaBrowserPage.DETAILS) && connected && contentActive) MediaCatalogSettingsSheet(
         catalogDisplay, installationKey, catalogDisplayStore::dispatch, onDismiss = { catalogSettingsOpen = false },
         detailsOnly = state.page == MediaBrowserPage.DETAILS, coverless = coverlessSettings)
@@ -509,6 +508,8 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
             .then(if (reading) Modifier else Modifier.windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)))) {
             val pagePadding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+            // The art stays edge-to-edge; detail text and chapter actions align with the other page bodies.
+            val detailPadding = pagePadding + ((maxWidth - EviloLayout.ContentMaxWidth) / 2).coerceAtLeast(0.dp)
             Column(Modifier.fillMaxSize()) {
             if (saved != null && (savedIssue != null || !displayed.savedEntry || !connected)) {
                 val issue = savedIssue ?: LibraryIssue(LibraryFailure.REQUEST_FAILED).takeIf {
@@ -580,7 +581,8 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                                         configuration = configuration, onAccess = openAccess, onAccessInteraction = openAccessInteraction,
                                         onInteraction = { entry -> if (displayedActive) openInteraction(entry, PluginInteractionLocation.WORK_DETAILS, null) },
                                         library = library, work = work.takeIf { displayed.detailsLoaded },
-                                        headerMode = headerMode, sourceName = pluginName.ifBlank { session.source.descriptor.name },
+                                        headerMode = headerMode, scrollMode = displaySettings.detailScrollMode, bodyPadding = detailPadding,
+                                        sourceName = pluginName.ifBlank { session.source.descriptor.name },
                                         onBack = back, onSettings = { if (displayedActive) catalogSettingsOpen = true },
                                         onCover = { target -> if (displayedActive && !backTransition.ordinaryTransitionRunning && !coverTransitions.isTransitionActive) {
                                             previewTarget = target; previewOpen = true
@@ -694,16 +696,12 @@ internal fun MediaBrowserBarActions(
         MediaBrowserPage.SEARCH -> PluginInteractionLocation.SEARCH
         else -> null
     }
-    if (location != null && connected) {
-        PluginInteractionMenu(configuration.entries.filter { location in it.locations }, enabled = enabled && !busy,
-            onOpen = { onInteraction(it, location) }, onLegacyAccess = onAccess)
-    }
+    val entries = if (location != null && connected) configuration.entries.filter { location in it.locations } else emptyList()
+    PluginInteractionMenu(entries, enabled = enabled && !busy,
+        onOpen = { if (location != null) onInteraction(it, location) },
+        onLegacyAccess = onAccess.takeIf { location != null && connected })
     val showSettings = connected && !savedReferenceUnavailable && (details || page == MediaBrowserPage.CATALOG && !hasSaved)
-    AnimatedVisibility(
-        visible = showSettings,
-        enter = fadeIn(EviloMotion.componentSpec()) + scaleIn(EviloMotion.componentSpec(), initialScale = 0.86f),
-        exit = fadeOut(EviloMotion.exitSpec()) + scaleOut(EviloMotion.exitSpec(), targetScale = 0.86f),
-    ) {
+    EviloAppBarAction(showSettings) {
         IconButton(
             onClick = onSettings,
             enabled = enabled,
@@ -712,12 +710,11 @@ internal fun MediaBrowserBarActions(
             Icon(EviloIcons.Settings, stringResource(if (details) Res.string.detail_settings_title else Res.string.catalog_display_title))
         }
     }
-    if (LocalAppDiagnostics.current && onDiagnostics != null) IconButton(
-        onClick = onDiagnostics,
-        enabled = enabled,
-        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-    ) {
-        Icon(EviloIcons.Info, stringResource(Res.string.plugin_debug_timings))
+    EviloAppBarAction(LocalAppDiagnostics.current && onDiagnostics != null) {
+        IconButton(onClick = { onDiagnostics?.invoke() }, enabled = enabled,
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
+            Icon(EviloIcons.Info, stringResource(Res.string.plugin_debug_timings))
+        }
     }
 }
 

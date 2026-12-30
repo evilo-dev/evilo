@@ -34,6 +34,8 @@ import crow.evilo.appearance.AppearanceSettingsStore
 import crow.evilo.appearance.CustomThemeColors
 import crow.evilo.appearance.ThemeMode
 import crow.evilo.appearance.ThemePreset
+import crow.evilo.ui.EviloChoiceMenu
+import crow.evilo.ui.EviloGlassSwatch
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSettingsGroup
@@ -94,6 +96,16 @@ internal fun AppearanceSettingsSection() {
                 },
                 onViewAll = { previewedPreset -> if (interactive) sheetPreset = previewedPreset },
             )
+        }
+        AppearanceSettingsGroup("appearance.glass", stringResource(Res.string.appearance_glass), tintContent = false) {
+            Column(Modifier.fillMaxWidth().padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                Text(stringResource(Res.string.appearance_glass_hint), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                EviloChoiceMenu(stringResource(Res.string.appearance_glass), state.settings.glass, glassChoices(), enabled,
+                    preview = { EviloGlassSwatch(it) }) {
+                    store.dispatch(AppearanceSettingsIntent.SelectGlass(it))
+                }
+            }
         }
         AppearanceSettingsGroup("appearance.custom_colors", stringResource(Res.string.appearance_custom_colors), tintContent = false) {
             AppearanceCustomColorsEditor(

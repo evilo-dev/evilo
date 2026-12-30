@@ -406,6 +406,9 @@
   width: 100%;
   max-width: var(--ev-content-max);
   margin: 0 auto;
+  position: relative;
+  overflow-x: clip;
+  isolation: isolate;
   padding: var(--ev-sp-xl) var(--ev-sp-2xl) 64px;
 }
 
@@ -415,7 +418,13 @@
   gap: 20px;
 }
 
-.ev-view.is-active { display: flex; }
+.ev-view.is-active { display: flex; position: relative; z-index: 1; }
+.ev-view.is-leaving {
+  display: flex; position: absolute; inset: var(--exit-top, 0px) 0 auto; padding: inherit;
+  max-height: calc(100vh - var(--exit-top, 0px)); overflow: clip; pointer-events: none;
+}
+.ev-view.is-leaving > * { flex-shrink: 0; }
+.ev-view.is-leaving.is-front { z-index: 2; }
 
 .ev-page-head {
   display: flex;
@@ -639,8 +648,8 @@
 }
 
 .ev-sim-back {
-  width: 36px;
-  height: 36px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--ev-r-pill);
   border: 0;
   background: transparent;
@@ -650,12 +659,15 @@
   justify-content: center;
   overflow: hidden;
   cursor: pointer;
-  transition: width var(--ev-dur-component) var(--ev-ease-standard),
-              opacity var(--ev-dur-exit) var(--ev-ease-standard),
-              margin var(--ev-dur-component) var(--ev-ease-standard);
 }
 
-.ev-sim-back.is-hidden {
+.ev-sim-appbar button {
+  padding: 0; overflow: hidden; flex-shrink: 0;
+  transition: width var(--ev-dur-icon) var(--ev-ease-standard), margin var(--ev-dur-icon),
+              opacity var(--ev-dur-icon), transform var(--ev-dur-icon);
+}
+.ev-sim-appbar button.is-hidden {
+  transform: scale(.76);
   width: 0;
   opacity: 0;
   margin-right: -8px;

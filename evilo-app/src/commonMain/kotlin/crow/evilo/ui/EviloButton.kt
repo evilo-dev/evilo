@@ -32,8 +32,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-internal enum class EviloButtonTone { PRIMARY, TONAL, OUTLINED, TEXT, DANGER }
-internal enum class EviloButtonSize { STANDARD, COMPACT }
+internal enum class EviloButtonTone { PRIMARY, TONAL, OUTLINED, TEXT, DANGER, ACCENT }
+internal enum class EviloButtonSize { STANDARD, COMPACT, FLOATING }
 internal val StandardButtonHorizontalPadding = 18.dp
 
 /** Shared action with stable hit geometry, a restrained shape, and in-place state feedback. */
@@ -57,6 +57,7 @@ internal fun EviloButton(
     val dark = LocalEviloDarkTheme.current
     val containerTarget = when (tone) {
         EviloButtonTone.PRIMARY -> colors.primary
+        EviloButtonTone.ACCENT -> colors.primaryContainer
         EviloButtonTone.TONAL -> colors.secondaryContainer
         EviloButtonTone.OUTLINED -> if (dark) colors.surfaceContainerLow else colors.surface
         EviloButtonTone.TEXT -> Color.Transparent
@@ -64,6 +65,7 @@ internal fun EviloButton(
     }
     val contentTarget = when (tone) {
         EviloButtonTone.PRIMARY -> colors.onPrimary
+        EviloButtonTone.ACCENT -> colors.onPrimaryContainer
         EviloButtonTone.TONAL -> colors.onSecondaryContainer
         EviloButtonTone.OUTLINED -> colors.onSurface
         EviloButtonTone.TEXT -> colors.primary
@@ -71,14 +73,23 @@ internal fun EviloButton(
     }
     val borderTarget = when (tone) {
         EviloButtonTone.OUTLINED -> colors.outlineVariant
+        EviloButtonTone.ACCENT -> colors.primary.copy(alpha = 0.35f)
         EviloButtonTone.DANGER -> colors.error.copy(alpha = 0.22f)
         else -> Color.Transparent
     }
     val container by animateColorAsState(containerTarget, EviloMotion.componentSpec(), label = "evilo-button-bg")
     val content by animateColorAsState(contentTarget, EviloMotion.componentSpec(), label = "evilo-button-fg")
     val border by animateColorAsState(borderTarget, EviloMotion.componentSpec(), label = "evilo-button-border")
-    val height = if (size == EviloButtonSize.COMPACT) EviloLayout.CompactActionHeight else EviloLayout.MinimumTouchTarget
-    val horizontalPadding = if (size == EviloButtonSize.COMPACT) EviloSpacing.Large else StandardButtonHorizontalPadding
+    val height = when (size) {
+        EviloButtonSize.COMPACT -> EviloLayout.CompactActionHeight
+        EviloButtonSize.STANDARD -> EviloLayout.MinimumTouchTarget
+        EviloButtonSize.FLOATING -> 52.dp
+    }
+    val horizontalPadding = when (size) {
+        EviloButtonSize.COMPACT -> if (tone == EviloButtonTone.TEXT) EviloSpacing.Small else EviloSpacing.Large
+        EviloButtonSize.STANDARD -> StandardButtonHorizontalPadding
+        EviloButtonSize.FLOATING -> EviloSpacing.ExtraLarge
+    }
     val gap = if (size == EviloButtonSize.COMPACT) 6.dp else EviloSpacing.Small
     val labelStyle = if (size == EviloButtonSize.COMPACT) MaterialTheme.typography.labelMedium
         else MaterialTheme.typography.labelLarge
@@ -89,14 +100,22 @@ internal fun EviloButton(
             .heightIn(min = height)
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f; scaleX = pressScale; scaleY = pressScale }
             .semantics { role = Role.Button; if (contentDescription != null) this.contentDescription = contentDescription },
-        shape = if (size == EviloButtonSize.COMPACT) MaterialTheme.shapes.small else MaterialTheme.shapes.medium,
+        shape = when (size) {
+            EviloButtonSize.COMPACT -> MaterialTheme.shapes.small
+            EviloButtonSize.STANDARD -> MaterialTheme.shapes.medium
+            EviloButtonSize.FLOATING -> CircleShape
+        },
         interactionSource = interaction,
         color = container,
         contentColor = content,
-        border = if (tone == EviloButtonTone.OUTLINED || tone == EviloButtonTone.DANGER) {
+        border = if (tone == EviloButtonTone.OUTLINED || tone == EviloButtonTone.DANGER || tone == EviloButtonTone.ACCENT) {
             BorderStroke(EviloLayout.BorderWidth, border)
         } else null,
-        shadowElevation = if (tone == EviloButtonTone.PRIMARY) 1.dp else 0.dp,
+        shadowElevation = when {
+            size == EviloButtonSize.FLOATING -> EviloElevation.Floating
+            tone == EviloButtonTone.PRIMARY -> 1.dp
+            else -> 0.dp
+        },
     ) {
         Row(
             modifier = Modifier.heightIn(min = height).animateContentSize(EviloMotion.componentSpec()).padding(horizontal = horizontalPadding),
@@ -137,7 +156,7 @@ internal fun EviloIconButton(
         modifier = modifier
             .size(EviloLayout.MinimumTouchTarget)
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
-            .semantics { role = Role.Button },
+            .semantics { role = Role.Button; this.contentDescription = contentDescription },
         shape = if (tonal) MaterialTheme.shapes.small else CircleShape,
         color = if (selected) colors.primaryContainer else if (tonal) colors.surfaceContainerLow else Color.Transparent,
         contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
@@ -145,7 +164,7 @@ internal fun EviloIconButton(
         shadowElevation = 0.dp,
     ) {
         Box(Modifier.size(EviloLayout.MinimumTouchTarget), contentAlignment = Alignment.Center) {
-            EviloAnimatedIcon(icon, contentDescription, modifier = Modifier.size(EviloLayout.IconSize))
+            EviloAnimatedIcon(icon, null, modifier = Modifier.size(EviloLayout.IconSize))
         }
     }
 }

@@ -66,21 +66,21 @@ class EviloPreferencesRepository(private val dataStore: DataStore<EviloPreferenc
         return CatalogDisplayPreferences(saved.catalogDisplaySettings, saved.catalogDisplayOverrides)
     }
 
-    override val appearanceSettings = dataStore.data.map {
-        AppearanceSettings(it.themeMode, it.themePreset, it.customThemeColors, it.pageTransition,
-            it.motionPace, it.themeReveal, it.motion)
-    }.distinctUntilChanged()
+    private fun EviloPreferences.appearance() = AppearanceSettings(
+        themeMode, themePreset, customThemeColors, pageTransition, motionPace, themeReveal, motion, glass,
+    )
+
+    override val appearanceSettings = dataStore.data.map { it.appearance() }.distinctUntilChanged()
 
     override suspend fun updateAppearanceSettings(update: (AppearanceSettings) -> AppearanceSettings): AppearanceSettings {
         val saved = dataStore.updateData { current ->
-            val next = update(AppearanceSettings(current.themeMode, current.themePreset, current.customThemeColors,
-                current.pageTransition, current.motionPace, current.themeReveal, current.motion))
+            val next = update(current.appearance())
             require(next.isValid()) { next.validationError() ?: "Invalid appearance settings." }
             current.copy(themeMode = next.mode, themePreset = next.preset, customThemeColors = next.customColors,
-                pageTransition = next.pageTransition, motionPace = next.motionPace, themeReveal = next.themeReveal, motion = next.motion)
+                pageTransition = next.pageTransition, motionPace = next.motionPace, themeReveal = next.themeReveal,
+                motion = next.motion, glass = next.glass)
         }
-        return AppearanceSettings(saved.themeMode, saved.themePreset, saved.customThemeColors, saved.pageTransition,
-            saved.motionPace, saved.themeReveal, saved.motion)
+        return saved.appearance()
     }
 
     override val searchHistories = dataStore.data.map { it.searchHistories }.distinctUntilChanged()
@@ -108,8 +108,7 @@ class EviloPreferencesRepository(private val dataStore: DataStore<EviloPreferenc
         updateCatalogDisplay: (CatalogDisplayPreferences) -> CatalogDisplayPreferences = { it },
     ) {
         dataStore.updateData { current ->
-            val appearance = updateAppearance(AppearanceSettings(current.themeMode, current.themePreset,
-                current.customThemeColors, current.pageTransition, current.motionPace, current.themeReveal, current.motion))
+            val appearance = updateAppearance(current.appearance())
             require(appearance.isValid()) { appearance.validationError() ?: "Invalid appearance settings." }
             val imageSettings = updateImageSettings(current.imageSettings)
             require(imageSettings.isValid()) { "Invalid image settings." }
@@ -129,6 +128,7 @@ class EviloPreferencesRepository(private val dataStore: DataStore<EviloPreferenc
                 motionPace = appearance.motionPace,
                 themeReveal = appearance.themeReveal,
                 motion = appearance.motion,
+                glass = appearance.glass,
                 imageSettings = imageSettings,
                 catalogDisplaySettings = catalogDisplay.global,
                 catalogDisplayOverrides = catalogDisplay.overrides,

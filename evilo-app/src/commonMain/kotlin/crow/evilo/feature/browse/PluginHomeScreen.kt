@@ -5,11 +5,9 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -49,8 +47,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -132,6 +128,8 @@ import crow.evilo.model.MediaKind
 import crow.evilo.plugin.api.HostDescriptor
 import crow.evilo.plugin.catalog.PluginBlockCode
 import crow.evilo.ui.EviloAnimatedText
+import crow.evilo.ui.EviloAppBarAction
+import crow.evilo.ui.EviloAppBarActions
 import crow.evilo.ui.EviloAppBarTitle
 import crow.evilo.ui.EviloAsyncImage
 import crow.evilo.ui.EviloContentTransition
@@ -141,6 +139,8 @@ import crow.evilo.ui.EviloElevation
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloMenuEntry
+import crow.evilo.ui.EviloMenuPopup
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloNavigationScrim
 import crow.evilo.ui.EviloPageTransition
@@ -687,9 +687,7 @@ private fun HomeShellAppBar(state: PluginHomeState, barHost: MediaBrowserBarHost
                     )
                 },
                 navigationIcon = {
-                    AnimatedVisibility(hasBack, modifier = Modifier.eviloTransitionInput(hasBack),
-                        enter = fadeIn(EviloMotion.componentSpec()) + expandHorizontally(EviloMotion.componentSpec(), expandFrom = Alignment.Start),
-                        exit = fadeOut(EviloMotion.exitSpec()) + shrinkHorizontally(EviloMotion.componentSpec(), shrinkTowards = Alignment.Start)) {
+                    EviloAppBarAction(hasBack, Alignment.Start) {
                         IconButton(
                             onClick = onBack,
                             enabled = backEnabled,
@@ -700,8 +698,23 @@ private fun HomeShellAppBar(state: PluginHomeState, barHost: MediaBrowserBarHost
                     }
                 },
                 actions = {
-                    if (browserSpec != null) browserSpec.actions(this)
-                    else HomeAppBarActions(state, dispatch)
+                    EviloAppBarAction(browserSpec == null && state.connection.busy) {
+                        IconButton(onClick = { dispatch(PluginHomeIntent.ClosePlugin) },
+                            modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
+                            Icon(EviloIcons.Close, stringResource(Res.string.home_cancel))
+                        }
+                    }
+                    val group = when {
+                        page == null && state.rootDestination == HomeDestination.BROWSE -> HomeBarGroup.BROWSE
+                        page == HomePage.Sources -> HomeBarGroup.SOURCES
+                        page is HomePage.SourceCatalog -> HomeBarGroup.SOURCE_SETTINGS
+                        page is HomePage.Settings -> HomeBarGroup.SETTINGS
+                        else -> HomeBarGroup.EMPTY
+                    }
+                    // The hosted slot is stable and reads the browser's live structural state.
+                    EviloAppBarActions(group to browserSpec?.actions) { (displayed, hosted) ->
+                        if (hosted != null) hosted(this) else HomeAppBarActions(displayed, state, dispatch)
+                    }
                 },
                 expandedHeight = crow.evilo.ui.eviloOrdinaryAppBarHeight(),
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
@@ -711,27 +724,20 @@ private fun HomeShellAppBar(state: PluginHomeState, barHost: MediaBrowserBarHost
     }
 }
 
+private enum class HomeBarGroup { BROWSE, SOURCES, SOURCE_SETTINGS, SETTINGS, EMPTY }
+
 @Composable
-private fun HomeAppBarActions(state: PluginHomeState, dispatch: (PluginHomeIntent) -> Unit) {
-    val page = state.page
-    if (state.connection.busy) IconButton(
-        onClick = { dispatch(PluginHomeIntent.ClosePlugin) },
-        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-    ) {
-        Icon(EviloIcons.Close, stringResource(Res.string.home_cancel))
-    }
-    if (page == null && state.rootDestination == HomeDestination.BROWSE) {
-        IconButton(
+private fun HomeAppBarActions(group: HomeBarGroup, state: PluginHomeState, dispatch: (PluginHomeIntent) -> Unit) {
+    when (group) {
+        HomeBarGroup.EMPTY -> Unit
+        HomeBarGroup.BROWSE -> IconButton(
             onClick = { dispatch(PluginHomeIntent.ShowGlobalSearch(state.displayedKind)) },
             enabled = state.overlay == null,
             modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
         ) {
             Icon(EviloIcons.Search, stringResource(Res.string.global_search_title))
         }
-    }
-    when (page) {
-        HomePage.PluginUpdates -> Unit
-        HomePage.Sources -> {
+        HomeBarGroup.SOURCES -> {
             IconButton(
                 onClick = { dispatch(PluginHomeIntent.ShowAddSource) },
                 modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
@@ -744,26 +750,23 @@ private fun HomeAppBarActions(state: PluginHomeState, dispatch: (PluginHomeInten
                     onClick = { menu = true },
                     modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                 ) { Icon(EviloIcons.More, stringResource(Res.string.source_check_all)) }
-                DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(Res.string.source_check_all)) },
-                        onClick = { menu = false; dispatch(PluginHomeIntent.Refresh) },
-                        enabled = !state.catalog.refreshing && state.catalog.subscriptions.any { it.enabled })
-                }
+                EviloMenuPopup(menu, listOf(EviloMenuEntry(stringResource(Res.string.source_check_all),
+                    enabled = !state.catalog.refreshing && state.catalog.subscriptions.any { it.enabled },
+                    onClick = { dispatch(PluginHomeIntent.Refresh) })), alignEnd = true, onDismiss = { menu = false })
             }
         }
-        is HomePage.SourceCatalog -> IconButton(
-            onClick = { dispatch(PluginHomeIntent.ShowSourceSettings(page.id)) },
+        HomeBarGroup.SOURCE_SETTINGS -> IconButton(
+            onClick = { (state.page as? HomePage.SourceCatalog)?.let { dispatch(PluginHomeIntent.ShowSourceSettings(it.id)) } },
             modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
         ) {
             Icon(EviloIcons.Settings, stringResource(Res.string.source_settings))
         }
-        is HomePage.Settings -> IconButton(
+        HomeBarGroup.SETTINGS -> IconButton(
             onClick = { dispatch(PluginHomeIntent.ShowSettingsSearch) },
             modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
         ) {
             Icon(EviloIcons.Search, stringResource(Res.string.settings_plan_search_title))
         }
-        else -> Unit
     }
 }
 

@@ -4,6 +4,16 @@
     <string name="detail_settings_header">Details header</string>
     <string name="detail_settings_header_hint">Choose a full-width cover or a compact cover beside the title, author and source</string>
     <string name="detail_settings_full_width">Full-width cover</string>
+    <string name="detail_settings_coverless_note">This work has no cover. Pinned content starts with the title.</string>
     <string name="detail_settings_compact">Compact cover</string>
     <string name="detail_settings_source">Source: %1$s</string>
+    <string name="detail_scroll_title">Details scrolling</string>
+    <string name="detail_scroll_hint">Choose what stays at the top. If pinned content does not fit, scroll it separately.</string>
+    <string name="detail_scroll_page">Scroll entire page</string>
+    <string name="detail_scroll_cover">Pin cover</string>
+    <string name="detail_scroll_tags">Pin cover and tags</string>
+    <string name="detail_scroll_description">Pin cover, tags and summary</string>
+    <string name="detail_scroll_title_only">Pin title</string>
+    <string name="detail_scroll_no_cover_tags">Pin title and tags</string>
+    <string name="detail_scroll_no_cover_description">Pin title, tags and summary</string>
 </resources>

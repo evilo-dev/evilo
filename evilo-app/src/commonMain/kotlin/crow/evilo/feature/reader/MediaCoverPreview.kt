@@ -97,10 +97,10 @@ internal fun DetailAuthorSourceLabels(item: MediaItem, authors: String, source: 
 @Composable
 private fun DetailHeaderLabel(label: String, identity: Any, modifier: Modifier) {
     androidx.compose.material3.Surface(modifier, shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant) {
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
         EviloEllipsisText(label, Modifier.padding(horizontal = EviloSpacing.Small,
-            vertical = EviloSpacing.ExtraSmall), style = MaterialTheme.typography.labelSmall,
+            vertical = EviloSpacing.ExtraSmall), style = MaterialTheme.typography.labelMedium,
             maxLines = 1, identity = identity)
     }
 }
@@ -130,27 +130,21 @@ internal fun MediaCoverPreviewTopBar(
             Icon(EviloIcons.Back, stringResource(Res.string.source_back), tint = Color.White)
         }
         Spacer(Modifier.weight(1f))
-        if (canSave) IconButton(
-            onClick = onSave,
-            enabled = enabled && !pending,
-            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-        ) {
-            Icon(
-                EviloIcons.Save,
-                stringResource(if (prepared) Res.string.image_actions_save else Res.string.image_actions_prepare_save),
-                tint = Color.White,
-            )
+        EviloAppBarAction(canSave) {
+            IconButton(onClick = onSave, enabled = enabled && !pending,
+                modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
+                Icon(EviloIcons.Save,
+                    stringResource(if (prepared) Res.string.image_actions_save else Res.string.image_actions_prepare_save),
+                    tint = Color.White)
+            }
         }
-        if (canShare) IconButton(
-            onClick = onShare,
-            enabled = enabled && !pending,
-            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-        ) {
-            Icon(
-                EviloIcons.Share,
-                stringResource(if (prepared) Res.string.image_actions_share else Res.string.image_actions_prepare_share),
-                tint = Color.White,
-            )
+        EviloAppBarAction(canShare) {
+            IconButton(onClick = onShare, enabled = enabled && !pending,
+                modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
+                Icon(EviloIcons.Share,
+                    stringResource(if (prepared) Res.string.image_actions_share else Res.string.image_actions_prepare_share),
+                    tint = Color.White)
+            }
         }
     }
 }

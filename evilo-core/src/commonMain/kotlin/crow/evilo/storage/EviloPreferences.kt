@@ -56,6 +56,7 @@ data class EviloPreferences(
     @ProtoNumber(27) val motionPace: MotionPace = MotionPace.STANDARD,
     @ProtoNumber(28) val themeReveal: Boolean = true,
     @ProtoNumber(29) val motion: crow.evilo.appearance.MotionSettings = crow.evilo.appearance.MotionSettings(),
+    @ProtoNumber(30) val glass: crow.evilo.appearance.GlassStyle = crow.evilo.appearance.GlassStyle.SATIN,
 )
 
 data class EviloSettings(

@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,26 +37,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.rememberTextMeasurer
 import crow.evilo.app.resources.*
 import crow.evilo.appearance.AppearanceSettings
 import crow.evilo.appearance.AppearanceSettingsIntent
 import crow.evilo.appearance.AppearanceSettingsStore
-import crow.evilo.appearance.IconTransitionStyle
-import crow.evilo.appearance.LayoutTransitionStyle
 import crow.evilo.appearance.MotionPace
 import crow.evilo.appearance.MotionSettings
 import crow.evilo.appearance.PageTransitionStyle
-import crow.evilo.appearance.PanelTransitionStyle
-import crow.evilo.appearance.TextTransitionStyle
 import crow.evilo.appearance.ThemeMode
 import crow.evilo.appearance.ThemeTransitionStyle
 import crow.evilo.appearance.durationScale
@@ -66,7 +54,9 @@ import crow.evilo.feature.browse.SettingsSection
 import crow.evilo.ui.EviloAnimatedIcon
 import crow.evilo.ui.EviloAnimatedText
 import crow.evilo.ui.EviloButton
+import crow.evilo.ui.EviloChoiceMenu
 import crow.evilo.ui.EviloContentTransition
+import crow.evilo.ui.EviloGlassSurface
 import crow.evilo.ui.EviloIconButton
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
@@ -137,7 +127,7 @@ internal fun MotionSettingsSection() {
         }
         item(key = "motion.page") {
             MotionEffectGroup("motion.page", Res.string.motion_page_title, settings.pageTransition,
-                pageTransitionChoices().map { it to pageTransitionLabel(it) }, enabled,
+                pageMotionChoices(), enabled,
                 onSelect = { store.dispatch(AppearanceSettingsIntent.SelectPageTransition(it)) }) { step ->
                 EviloPageTransition(step % 2 == 1, contentKey = { it }, depth = { if (it) 2 else 1 }, label = "motion-page-preview") { second ->
                     MotionSample(second, page = true)
@@ -147,12 +137,7 @@ internal fun MotionSettingsSection() {
         item(key = "motion.theme") {
             MotionEffectGroup("motion.theme", Res.string.motion_theme_title,
                 if (settings.themeReveal) settings.motion.theme else ThemeTransitionStyle.NONE,
-                ThemeTransitionStyle.entries.map { it to stringResource(when (it) {
-                    ThemeTransitionStyle.CIRCLE -> Res.string.motion_theme_circle
-                    ThemeTransitionStyle.WIPE -> Res.string.motion_theme_wipe
-                    ThemeTransitionStyle.FADE -> Res.string.motion_page_fade
-                    ThemeTransitionStyle.NONE -> Res.string.motion_page_none
-                }) }, enabled,
+                themeMotionChoices(), enabled,
                 onSelect = { store.dispatch(AppearanceSettingsIntent.SelectThemeTransition(it)) },
                 controls = {
                     EviloSettingSwitch(stringResource(Res.string.motion_theme_enabled), settings.themeReveal, enabled,
@@ -161,12 +146,7 @@ internal fun MotionSettingsSection() {
         }
         item(key = "motion.text") {
             MotionEffectGroup("motion.text", Res.string.motion_text_title, settings.motion.text,
-                TextTransitionStyle.entries.map { it to stringResource(when (it) {
-                    TextTransitionStyle.ROLL -> Res.string.motion_text_roll
-                    TextTransitionStyle.FADE -> Res.string.motion_page_fade
-                    TextTransitionStyle.ZOOM -> Res.string.motion_page_zoom
-                    TextTransitionStyle.NONE -> Res.string.motion_page_none
-                }) }, enabled, onSelect = { store.dispatch(AppearanceSettingsIntent.SelectTextTransition(it)) }) { step ->
+                textMotionChoices(), enabled, onSelect = { store.dispatch(AppearanceSettingsIntent.SelectTextTransition(it)) }) { step ->
                 Box(Modifier.fillMaxSize().padding(EviloSpacing.Medium), contentAlignment = Alignment.Center) {
                     EviloAnimatedText(stringResource(if (step % 2 == 1) Res.string.motion_sample_text_second else Res.string.motion_sample_text_first),
                         style = MaterialTheme.typography.titleMedium, maxLines = 2)
@@ -175,12 +155,7 @@ internal fun MotionSettingsSection() {
         }
         item(key = "motion.icon") {
             MotionEffectGroup("motion.icon", Res.string.motion_icon_title, settings.motion.icon,
-                IconTransitionStyle.entries.map { it to stringResource(when (it) {
-                    IconTransitionStyle.POP -> Res.string.motion_icon_pop
-                    IconTransitionStyle.SLIDE -> Res.string.motion_page_slide
-                    IconTransitionStyle.FADE -> Res.string.motion_page_fade
-                    IconTransitionStyle.NONE -> Res.string.motion_page_none
-                }) }, enabled, onSelect = { store.dispatch(AppearanceSettingsIntent.SelectIconTransition(it)) }) { step ->
+                iconMotionChoices(), enabled, onSelect = { store.dispatch(AppearanceSettingsIntent.SelectIconTransition(it)) }) { step ->
                 Row(Modifier.fillMaxSize().padding(EviloSpacing.Medium), horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
@@ -194,13 +169,7 @@ internal fun MotionSettingsSection() {
         }
         item(key = "motion.layout") {
             MotionEffectGroup("motion.layout", Res.string.motion_layout_title, settings.motion.layout,
-                LayoutTransitionStyle.entries.map { it to stringResource(when (it) {
-                    LayoutTransitionStyle.SMOOTH -> Res.string.motion_layout_smooth
-                    LayoutTransitionStyle.SNAPPY -> Res.string.motion_layout_snappy
-                    LayoutTransitionStyle.SPRING -> Res.string.motion_layout_spring
-                    LayoutTransitionStyle.LINEAR -> Res.string.motion_layout_linear
-                    LayoutTransitionStyle.NONE -> Res.string.motion_page_none
-                }) }, enabled, onSelect = { store.dispatch(AppearanceSettingsIntent.SelectLayoutTransition(it)) }) { step ->
+                layoutMotionChoices(), enabled, onSelect = { store.dispatch(AppearanceSettingsIntent.SelectLayoutTransition(it)) }) { step ->
                 val order = List(3) { (it + step) % 3 }
                 LazyRow(Modifier.fillMaxSize().padding(EviloSpacing.Medium), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -216,12 +185,7 @@ internal fun MotionSettingsSection() {
         }
         item(key = "motion.panel") {
             MotionEffectGroup("motion.panel", Res.string.motion_panel_title, settings.motion.panel,
-                PanelTransitionStyle.entries.map { it to stringResource(when (it) {
-                    PanelTransitionStyle.SLIDE_FADE -> Res.string.motion_page_slide_fade
-                    PanelTransitionStyle.FADE -> Res.string.motion_page_fade
-                    PanelTransitionStyle.ZOOM -> Res.string.motion_page_zoom
-                    PanelTransitionStyle.NONE -> Res.string.motion_page_none
-                }) }, enabled, onSelect = { store.dispatch(AppearanceSettingsIntent.SelectPanelTransition(it)) }) { step ->
+                panelMotionChoices(), enabled, onSelect = { store.dispatch(AppearanceSettingsIntent.SelectPanelTransition(it)) }) { step ->
                 EviloContentTransition(step % 2 == 1, modifier = Modifier.fillMaxSize(), direction = { first, second -> second.compareTo(first) },
                     label = "motion-panel-preview") { MotionSample(it) }
             }
@@ -296,9 +260,8 @@ private fun MotionPaceChoices(current: MotionPace, enabled: Boolean, onSelect: (
 
 @Composable
 private fun MotionGroupSurface(content: @Composable () -> Unit) {
-    Surface(shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
-        border = BorderStroke(EviloLayout.BorderWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))) {
+    EviloGlassSurface(shape = MaterialTheme.shapes.medium,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)) {
         Column(Modifier.fillMaxWidth().padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) { content() }
     }
 }
@@ -317,39 +280,10 @@ private fun <T> MotionEffectGroup(key: String, title: StringResource, current: T
                 EviloIconButton(EviloIcons.Play, stringResource(Res.string.motion_preview_named, name),
                     onClick = { step++ }, enabled = enabled, tonal = false)
             }
-            MotionChoiceMenu(name, current, choices, enabled, onSelect)
+            EviloChoiceMenu(name, current, choices, enabled, onSelect = onSelect)
             controls()
             Box(Modifier.fillMaxWidth().height(104.dp).clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)) { sample(step) }
-        }
-    }
-}
-
-@Composable
-private fun <T> MotionChoiceMenu(title: String, current: T, choices: List<Pair<T, String>>, enabled: Boolean, onSelect: (T) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    val label = choices.first { it.first == current }.second
-    Box(Modifier.fillMaxWidth()) {
-        Surface(onClick = { expanded = true }, enabled = enabled, shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(EviloLayout.BorderWidth, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget).semantics {
-                contentDescription = title
-                stateDescription = label
-                role = Role.Button
-            }) {
-            Row(Modifier.padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small), verticalAlignment = Alignment.CenterVertically) {
-                EviloAnimatedText(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-                EviloAnimatedIcon(if (expanded) EviloIcons.Up else EviloIcons.Down, null)
-            }
-        }
-        DropdownMenu(expanded && enabled, onDismissRequest = { expanded = false }) {
-            choices.forEach { (value, text) ->
-                DropdownMenuItem(text = { Text(text) },
-                    onClick = { expanded = false; if (value != current) onSelect(value) },
-                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget).semantics { selected = value == current; role = Role.RadioButton },
-                    trailingIcon = if (current == value) ({ EviloAnimatedIcon(EviloIcons.Check, null) }) else null)
-            }
         }
     }
 }
@@ -397,18 +331,3 @@ private fun ThemeMotionSample(settings: AppearanceSettings, trigger: Int) {
         }
     }
 }
-
-@Composable
-private fun pageTransitionLabel(style: PageTransitionStyle): String = stringResource(when (style) {
-    PageTransitionStyle.SLIDE_FADE -> Res.string.motion_page_slide_fade
-    PageTransitionStyle.SLIDE -> Res.string.motion_page_slide
-    PageTransitionStyle.FADE -> Res.string.motion_page_fade
-    PageTransitionStyle.NONE -> Res.string.motion_page_none
-    PageTransitionStyle.RISE -> Res.string.motion_page_rise
-    PageTransitionStyle.ZOOM -> Res.string.motion_page_zoom
-})
-
-private fun pageTransitionChoices(): List<PageTransitionStyle> = listOf(
-    PageTransitionStyle.SLIDE_FADE, PageTransitionStyle.SLIDE, PageTransitionStyle.FADE,
-    PageTransitionStyle.RISE, PageTransitionStyle.ZOOM, PageTransitionStyle.NONE,
-)

@@ -186,7 +186,7 @@ internal fun CoverlessMediaCatalogRow(
                         val (containerColor, contentColor) = when (pill.tone) {
                             CoverlessTagTone.AUTHOR -> colors.primaryContainer to colors.onPrimaryContainer
                             CoverlessTagTone.METADATA -> colors.secondaryContainer to colors.onSecondaryContainer
-                            CoverlessTagTone.TAG -> colors.surfaceContainerHigh to colors.onSurfaceVariant
+                            CoverlessTagTone.TAG -> colors.surfaceContainerHigh to colors.onSurface
                         }
                         CatalogTagPill(pill.text, containerColor, contentColor)
                     }
@@ -222,7 +222,7 @@ private fun CatalogTagPill(
         Text(
             text = text,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -335,7 +335,7 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
                                 val (containerColor, contentColor) = when (pill.tone) {
                                     CoverlessTagTone.AUTHOR -> colors.primaryContainer to colors.onPrimaryContainer
                                     CoverlessTagTone.METADATA -> colors.secondaryContainer to colors.onSecondaryContainer
-                                    CoverlessTagTone.TAG -> colors.surfaceContainerHigh to colors.onSurfaceVariant
+                                    CoverlessTagTone.TAG -> colors.surfaceContainerHigh to colors.onSurface
                                 }
                                 CatalogTagPill(pill.text, containerColor, contentColor)
                             }
@@ -347,21 +347,20 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
     } else if (cardTitleLayout == CatalogCardTitleLayout.OVERLAY) {
         Box(activation.border(EviloLayout.BorderWidth, rim, coverShape).clip(coverShape)) {
             MediaCover(item, images, transitions, shareCovers,
-                Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 0.8f), onPluginDetails, shape = coverShape)
-            Box(
-                Modifier.fillMaxWidth().align(Alignment.BottomStart)
-                    .background(Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.32f to Color.Black.copy(alpha = 0.64f),
-                        1f to Color.Black.copy(alpha = 0.84f),
-                    ))
-                    .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small)
-                    .padding(top = EviloSpacing.Large),
-            ) {
-                EviloEllipsisText(item.title, Modifier.fillMaxWidth(),
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 2, identity = item.id)
+                Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 0.8f), onPluginDetails, shape = coverShape) {
+                Box(
+                    Modifier.fillMaxWidth().align(Alignment.BottomStart)
+                        .background(Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.32f to Color.Black.copy(alpha = 0.64f),
+                            1f to Color.Black.copy(alpha = 0.84f),
+                        ))
+                        .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small)
+                        .padding(top = EviloSpacing.Large),
+                ) {
+                    EviloEllipsisText(item.title, Modifier.fillMaxWidth(), color = Color.White,
+                        style = MaterialTheme.typography.titleSmall, maxLines = 2, identity = item.id)
+                }
             }
         }
     } else {

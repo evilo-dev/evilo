@@ -16,7 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -52,13 +52,16 @@ internal fun EviloSpinningRefreshIcon(
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
 ) {
-    val angle = if (spinning) {
+    val motion = LocalEviloMotionSettings.current
+    val duration = (900 * LocalEviloMotionScale.current).toInt()
+    val angle = if (spinning && duration > 0 && motion.icon != crow.evilo.appearance.IconTransitionStyle.NONE &&
+        LocalEviloPageActive.current) {
         val transition = rememberInfiniteTransition(label = "refresh-spin")
         val value by transition.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 900, easing = LinearEasing),
+                animation = tween(durationMillis = duration, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "refresh-spin-angle",
@@ -86,7 +89,7 @@ private fun <T> EviloReplacementTransition(
     val distance = with(LocalDensity.current) { (if (scaleIcon) 6.dp else 4.dp).roundToPx() }
     AnimatedContent(
         targetState = targetState,
-        modifier = modifier.clipToBounds(),
+        modifier = modifier,
         contentAlignment = Alignment.Center,
         label = label,
         transitionSpec = {
@@ -95,5 +98,8 @@ private fun <T> EviloReplacementTransition(
             } else eviloIconTransform(styleChoice, distance)
             transform.using(null)
         },
-    ) { content(it) }
+    ) { value ->
+        Box(if (active) eviloIconLayer(styleChoice) else Modifier, contentAlignment = Alignment.Center,
+            propagateMinConstraints = true) { content(value) }
+    }
 }

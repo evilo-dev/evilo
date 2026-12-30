@@ -2,7 +2,10 @@ package crow.evilo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -86,6 +89,8 @@ internal fun EviloAsyncImage(
     onDecodedImage: ((coil3.Image?) -> Unit)? = null,
     fallbackImage: coil3.Image? = null,
     containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    coverToolbarHeight: Dp = 0.dp,
+    coverCaption: (@Composable BoxScope.(height: Dp) -> Unit)? = null,
 ) {
     val progressFlow = remember(request) { runCatching { crow.evilo.app.imageRequestLoadState(request) }.getOrNull() }
     val loadState = progressFlow?.collectAsState()
@@ -98,11 +103,15 @@ internal fun EviloAsyncImage(
     var state by remember(request, loader) { mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty) }
     var showDetails by remember(request, loader) { mutableStateOf(false) }
     val motionDurationScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]
-    val revealScale = (motionDurationScale?.scaleFactor ?: 1f) * EviloMotion.durationScale
+    val pace = LocalEviloMotionScale.current
+    val coverMotionOff = presentation == ImagePresentation.COVER &&
+        LocalEviloMotionSettings.current.panel == crow.evilo.appearance.PanelTransitionStyle.NONE
+    val revealScale = if (coverMotionOff) 0f else (motionDurationScale?.scaleFactor ?: 1f) * pace
     val hasFallback = fallbackImage != null
-    val transform: (AsyncImagePainter.State) -> AsyncImagePainter.State = remember(presentation, contentScale, revealScale, pageFade, hasFallback) {
+    val captioned = coverCaption != null && presentation == ImagePresentation.COVER
+    val transform: (AsyncImagePainter.State) -> AsyncImagePainter.State = remember(presentation, contentScale, revealScale, pageFade, hasFallback, captioned) {
         { next ->
-            if (next is AsyncImagePainter.State.Success && !hasFallback) next.copy(painter = imageRevealPainter(
+            if (next is AsyncImagePainter.State.Success && !hasFallback && !captioned) next.copy(painter = imageRevealPainter(
                 next.painter, next.result.dataSource, presentation, pageFade,
                 revealScale, contentScale,
             )) else next
@@ -162,8 +171,29 @@ internal fun EviloAsyncImage(
             androidx.compose.foundation.Image(remember(fallbackImage, context) { fallbackImage.asPainter(context) },
                 contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = contentScale)
         }
-        if (request != null) AsyncImage(model = request, contentDescription = description, imageLoader = loader,
-            modifier = Modifier.fillMaxSize(), contentScale = contentScale, transform = transform, onState = { state = it })
+        if (request != null) {
+            val picture: @Composable () -> Unit = {
+                AsyncImage(model = request, contentDescription = description, imageLoader = loader,
+                    modifier = Modifier.fillMaxSize(), contentScale = contentScale, transform = transform, onState = { state = it })
+            }
+            if (!captioned) picture() else {
+                // Do not fade the painter a second time. Success (not byte progress) releases both
+                // the picture and its foreground into one layer, reset on retry or URL changes.
+                val source = (state as? AsyncImagePainter.State.Success)?.result?.dataSource
+                val instant = source == DataSource.MEMORY_CACHE || revealScale <= 0f || hasFallback
+                val arrival = remember(request, loader, source) { Animatable(if (instant && image != null) 1f else 0f) }
+                LaunchedEffect(arrival, instant) {
+                    if (image == null) return@LaunchedEffect
+                    if (instant) arrival.snapTo(1f) else arrival.animateTo(1f, EviloMotion.componentSpec())
+                }
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    alpha = if (image == null) 0f else if (instant) 1f else arrival.value
+                }) {
+                    picture()
+                    if (image != null) coverCaption?.invoke(this, this@BoxWithConstraints.maxHeight)
+                }
+            }
+        }
         androidx.compose.animation.AnimatedVisibility(
             visible = loadingVisible && image == null && failure == null && request != null && placeholder == null &&
                 !hasFallback && presentation != ImagePresentation.ICON,
@@ -176,9 +206,10 @@ internal fun EviloAsyncImage(
         }
         if (image == null) {
             if (!hasFallback && loadingVisible && request != null && failure == null && presentation == ImagePresentation.COVER &&
-                active && (motionDurationScale?.scaleFactor ?: 1f) > 0f) {
+                active && revealScale > 0f) {
                 val shimmer = rememberInfiniteTransition(label = "cover shimmer")
-                val fraction by shimmer.animateFloat(-1f, 2f, infiniteRepeatable(tween(1600)), label = "cover shimmer position")
+                val fraction by shimmer.animateFloat(-1f, 2f,
+                    infiniteRepeatable(tween((1600 * pace).toInt().coerceAtLeast(1))), label = "cover shimmer position")
                 val highlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f)
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().drawWithCache {
                     val clear = highlight.copy(alpha = 0f)
@@ -193,9 +224,44 @@ internal fun EviloAsyncImage(
                     }
                 })
             }
+            // Keep the failure controls below the immersive toolbar. In a very short landscape
+            // header they share the toolbar's row, between the Back and Settings targets.
+            val toolbar = if (failure != null && captioned) coverToolbarHeight else 0.dp
+            val top = minOf(toolbar, (maxHeight - EviloLayout.MinimumTouchTarget).coerceAtLeast(0.dp))
+            val side = if (top < toolbar) EviloLayout.MinimumTouchTarget else 0.dp
+            val availableWidth = maxWidth - side * 2
+            val availableHeight = maxHeight - top
+            val failureArea = Modifier.padding(start = side, end = side, top = top)
+            val compactFailure = presentation == ImagePresentation.COVER && failure != null &&
+                availableHeight < 148.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
             if (placeholder != null) placeholder()
-            else Column(Modifier.padding(EviloSpacing.Medium), horizontalAlignment = Alignment.CenterHorizontally,
+            else if (compactFailure) {
+                val retry = failure?.canRetry == true && manualRetry != null
+                val actions: @Composable () -> Unit = {
+                    ImageFailureActions(description, retry, imageFailureShowsDetails(retry, availableWidth),
+                        onRetry = { manualRetry?.invoke() }, onDetails = { showDetails = true })
+                }
+                val caption: @Composable () -> Unit = {
+                    Text(description, style = MaterialTheme.typography.labelMedium, maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                }
+                if (captioned && (availableWidth >= 200.dp || availableHeight < EviloLayout.MinimumTouchTarget + 24.dp)) {
+                    Row(failureArea.padding(horizontal = EviloSpacing.Small), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).padding(end = EviloSpacing.Small)) { caption() }
+                        actions()
+                    }
+                } else Column(failureArea, horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (captioned) Box(Modifier.heightIn(max = (availableHeight - EviloLayout.MinimumTouchTarget).coerceAtLeast(0.dp))
+                        .padding(horizontal = EviloSpacing.Small)) { caption() }
+                    actions()
+                }
+            } else Column(failureArea.padding(EviloSpacing.Medium), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                if (captioned && (failure != null || request == null)) {
+                    Text(description, style = MaterialTheme.typography.titleSmall, maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurface)
+                }
                 if (failure == null) {
                     if (request == null || presentation == ImagePresentation.ICON)
                         Icon(EviloIcons.Image, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

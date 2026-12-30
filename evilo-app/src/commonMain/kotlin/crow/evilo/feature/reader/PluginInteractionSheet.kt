@@ -21,8 +21,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
@@ -48,15 +46,17 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import crow.evilo.app.resources.*
 import crow.evilo.plugin.api.PluginFormControl
 import crow.evilo.plugin.api.PluginFormValue
 import crow.evilo.plugin.api.PluginInteractionEntry
+import crow.evilo.ui.EviloAppBarAction
 import crow.evilo.ui.EviloElevation
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloLoadingState
+import crow.evilo.ui.EviloMenuEntry
+import crow.evilo.ui.EviloMenuPopup
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSheetAppearance
 import crow.evilo.ui.EviloSpacing
@@ -67,26 +67,19 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun PluginInteractionMenu(entries: List<PluginInteractionEntry>, enabled: Boolean, onOpen: (String) -> Unit,
     onLegacyAccess: (() -> Unit)? = null) {
-    if (entries.isEmpty() && onLegacyAccess == null) return
-    var menuOpen by remember { mutableStateOf(false) }
-    IconButton(
-        onClick = { menuOpen = true },
-        enabled = enabled,
-        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-    ) {
-        Icon(EviloIcons.More, stringResource(Res.string.plugin_interaction_menu))
-    }
-    DropdownMenu(expanded = menuOpen && enabled, onDismissRequest = { menuOpen = false }) {
-        entries.forEach { entry -> DropdownMenuItem(text = {
-            Text(entry.label.text(), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }, onClick = {
-            menuOpen = false
-            onOpen(entry.id)
-        }) }
-        onLegacyAccess?.let { open -> DropdownMenuItem(text = { Text(stringResource(Res.string.plan_filter_access)) }, onClick = {
-            menuOpen = false
-            open()
-        }) }
+    var menuOpen by remember(enabled, entries, onLegacyAccess != null) { mutableStateOf(false) }
+    EviloAppBarAction(entries.isNotEmpty() || onLegacyAccess != null) {
+        IconButton(
+            onClick = { menuOpen = true },
+            enabled = enabled,
+            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
+        ) {
+            Icon(EviloIcons.More, stringResource(Res.string.plugin_interaction_menu))
+        }
+        val actions = entries.map { entry -> EviloMenuEntry(entry.label.text()) { onOpen(entry.id) } } +
+            if (onLegacyAccess == null) emptyList() else listOf(
+                EviloMenuEntry(stringResource(Res.string.plan_filter_access), onClick = onLegacyAccess))
+        EviloMenuPopup(menuOpen && enabled, actions, alignEnd = true, onDismiss = { menuOpen = false })
     }
 }
 

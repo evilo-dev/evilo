@@ -12,6 +12,9 @@ enum class CatalogLayout { GRID, LIST }
 @Serializable
 enum class DetailHeaderMode { FULL_WIDTH, COMPACT }
 
+@Serializable
+enum class DetailScrollMode { PAGE, PIN_COVER, PIN_TAGS, PIN_DESCRIPTION }
+
 /** App-owned display preferences; these never change a provider's search contract. */
 @Serializable
 enum class CatalogCardTitleLayout { OVERLAY, BELOW }
@@ -24,6 +27,7 @@ data class CatalogDisplaySettings(
     @ProtoNumber(4) val detailHeaderMode: DetailHeaderMode = DetailHeaderMode.FULL_WIDTH,
     @ProtoNumber(5) val cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
     @ProtoNumber(6) val coverRadiusDp: Int = DefaultCoverRadiusDp,
+    @ProtoNumber(7) val detailScrollMode: DetailScrollMode = DetailScrollMode.PAGE,
 ) {
     companion object {
         const val DefaultCoverRadiusDp = 16

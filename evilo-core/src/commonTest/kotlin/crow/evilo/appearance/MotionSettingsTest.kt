@@ -36,6 +36,23 @@ class MotionSettingsTest {
     }
 
     @Test
+    fun missingSettingsUseBounceButExplicitPopAndAllMaterialsSurviveProtobuf() {
+        assertEquals(IconTransitionStyle.BOUNCE, EviloPreferencesCodec.decode(byteArrayOf()).motion.icon)
+        // In a pre-Bounce record, field 3 with enum value zero explicitly selected Pop.
+        assertEquals(IconTransitionStyle.POP,
+            ProtoBuf.decodeFromByteArray(MotionSettings.serializer(), byteArrayOf(0x18, 0)).icon)
+        for (glass in GlassStyle.entries) {
+            val saved = EviloPreferences(glass = glass, pageTransition = PageTransitionStyle.OFFSET,
+                motion = MotionSettings(89, TextTransitionStyle.WAVE, IconTransitionStyle.POP,
+                    LayoutTransitionStyle.GLIDE, PanelTransitionStyle.BLUR_RISE, ThemeTransitionStyle.DIAMOND))
+            val restored = EviloPreferencesCodec.decode(EviloPreferencesCodec.encode(saved))
+            assertEquals(saved.glass, restored.glass)
+            assertEquals(saved.pageTransition, restored.pageTransition)
+            assertEquals(saved.motion, restored.motion)
+        }
+    }
+
+    @Test
     fun invalidMotionSpeedIsRejectedAtPersistenceAndDecodeWithoutResettingTheStore() = runTest {
         val initial = EviloPreferences(motion = MotionSettings(110))
         val data = MemoryDataStore(initial)
@@ -57,6 +74,8 @@ class MotionSettingsTest {
         try {
             store.initialize()
             val changes = listOf(
+                AppearanceSettingsIntent.SelectGlass(GlassStyle.PRISM),
+                AppearanceSettingsIntent.SelectPageTransition(PageTransitionStyle.CLASSIC),
                 AppearanceSettingsIntent.SelectMotionSpeed(150),
                 AppearanceSettingsIntent.SelectTextTransition(TextTransitionStyle.FADE),
                 AppearanceSettingsIntent.SelectIconTransition(IconTransitionStyle.SLIDE),
@@ -74,6 +93,10 @@ class MotionSettingsTest {
             assertEquals(MotionSettings(), store.state.value.settings.motion)
             assertEquals(MotionPace.STANDARD, store.state.value.settings.motionPace)
             assertEquals(ThemePreset.OCEAN, store.state.value.settings.preset)
+            assertEquals(GlassStyle.PRISM, store.state.value.settings.glass)
+            assertEquals(GlassStyle.PRISM, data.data.first().glass)
+            assertEquals(IconTransitionStyle.BOUNCE, store.state.value.settings.motion.icon)
+            assertEquals(PageTransitionStyle.SLIDE_FADE, store.state.value.settings.pageTransition)
             assertEquals(1L, store.state.value.resetSuccessCount)
         } finally { store.close() }
     }

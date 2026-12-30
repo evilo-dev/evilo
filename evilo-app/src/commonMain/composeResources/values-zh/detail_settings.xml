@@ -4,6 +4,16 @@
     <string name="detail_settings_header">详情头部</string>
     <string name="detail_settings_header_hint">选择全宽封面，或将紧凑封面放在标题、作者和来源旁边</string>
     <string name="detail_settings_full_width">全宽封面</string>
+    <string name="detail_settings_coverless_note">这部作品没有封面，固定区域将从标题开始。</string>
     <string name="detail_settings_compact">紧凑封面</string>
     <string name="detail_settings_source">来源：%1$s</string>
+    <string name="detail_scroll_title">详情滚动范围</string>
+    <string name="detail_scroll_hint">选择滚动时留在顶部的内容。固定区域放不下时，可以单独滚动查看。</string>
+    <string name="detail_scroll_page">整页滚动</string>
+    <string name="detail_scroll_cover">固定封面</string>
+    <string name="detail_scroll_tags">固定封面和标签</string>
+    <string name="detail_scroll_description">固定封面、标签和简介</string>
+    <string name="detail_scroll_title_only">固定标题</string>
+    <string name="detail_scroll_no_cover_tags">固定标题和标签</string>
+    <string name="detail_scroll_no_cover_description">固定标题、标签和简介</string>
 </resources>

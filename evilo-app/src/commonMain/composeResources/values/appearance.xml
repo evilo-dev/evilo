@@ -1,5 +1,17 @@
 <resources>
-    <string name="appearance_description">Choose a palette, theme mode, custom colors, and fonts.</string>
+    <string name="appearance_description">Choose a palette, theme mode, glass material, custom colors and fonts.</string>
+    <string name="appearance_glass">Glass cards</string>
+    <string name="appearance_glass_hint">Change the tint and edges of cards, floating toolbars and menus.</string>
+    <string name="glass_satin">Satin glass</string>
+    <string name="glass_glow">Soft glow glass</string>
+    <string name="glass_frosted">Frosted glass</string>
+    <string name="glass_liquid">Liquid glass</string>
+    <string name="glass_reflective">Reflective glass</string>
+    <string name="glass_blurred">Blurred glass</string>
+    <string name="glass_mica">Mica glass</string>
+    <string name="glass_acrylic">Acrylic glass</string>
+    <string name="glass_prism">Prism glass</string>
+    <string name="glass_crystal">Crystal glass</string>
     <string name="appearance_mode">Theme mode</string>
     <string name="appearance_mode_system">System</string>
     <string name="appearance_mode_light">Light</string>

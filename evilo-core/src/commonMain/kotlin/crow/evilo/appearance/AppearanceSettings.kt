@@ -17,7 +17,10 @@ enum class ThemePreset {
 }
 
 @Serializable
-enum class PageTransitionStyle { SLIDE, FADE, SLIDE_FADE, NONE, RISE, ZOOM }
+enum class PageTransitionStyle { SLIDE, FADE, SLIDE_FADE, NONE, RISE, ZOOM, CLASSIC, OFFSET, BLUR, FLIP, WIPE }
+
+@Serializable
+enum class GlassStyle { SATIN, GLOW, FROSTED, LIQUID, REFLECTIVE, BLURRED, MICA, ACRYLIC, PRISM, CRYSTAL }
 
 @Serializable
 enum class MotionPace { OFF, QUICK, STANDARD, GENTLE, CUSTOM }
@@ -47,6 +50,7 @@ data class AppearanceSettings(
     val motionPace: MotionPace = MotionPace.STANDARD,
     val themeReveal: Boolean = true,
     val motion: MotionSettings = MotionSettings(),
+    val glass: GlassStyle = GlassStyle.SATIN,
 ) {
     fun usesDarkTheme(systemDark: Boolean): Boolean = when (mode) {
         ThemeMode.SYSTEM -> systemDark

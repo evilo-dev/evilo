@@ -79,6 +79,20 @@ class CatalogDisplaySettingsTest {
     }
 
     @Test
+    fun detailScrollingDefaultsToWholePageAndRespectsTheInstallationScope() {
+        assertEquals(DetailScrollMode.PAGE, EviloPreferencesCodec.decode(byteArrayOf()).catalogDisplaySettings.detailScrollMode)
+        for (mode in DetailScrollMode.entries) {
+            val global = CatalogDisplaySettings(detailScrollMode = DetailScrollMode.PIN_TAGS)
+            val stored = EviloPreferences(catalogDisplaySettings = global, catalogDisplayOverrides = mapOf(
+                "source-a:one" to global.copy(detailScrollMode = mode)))
+            val restored = EviloPreferencesCodec.decode(EviloPreferencesCodec.encode(stored))
+            val preferences = CatalogDisplayPreferences(restored.catalogDisplaySettings, restored.catalogDisplayOverrides)
+            assertEquals(mode, preferences.effective("source-a:one").detailScrollMode)
+            assertEquals(DetailScrollMode.PIN_TAGS, preferences.effective("source-b:one").detailScrollMode)
+        }
+    }
+
+    @Test
     fun detailsDefaultToFullWidthAndCompactModeRetainsItsSourceScope() {
         assertEquals(DetailHeaderMode.FULL_WIDTH, CatalogDisplaySettings().detailHeaderMode)
         val local = CatalogDisplaySettings(detailHeaderMode = DetailHeaderMode.COMPACT)

@@ -44,7 +44,9 @@ import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.app.SessionImages
 import crow.evilo.ui.EviloAnimatedText
+import crow.evilo.ui.EviloAppBarAction
 import crow.evilo.ui.EviloBarTransition
+import crow.evilo.ui.eviloTitleAccent
 import crow.evilo.ui.EviloEllipsisText
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
@@ -63,7 +65,7 @@ internal fun ReaderToolbar(title: String, chapter: String, visible: Boolean, onB
         Column(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
         EviloBarTransition(visible) {
         TopAppBar(title = {
-            Column {
+            Column(Modifier.eviloTitleAccent(MaterialTheme.colorScheme.primary)) {
                 EviloEllipsisText(title, maxLines = 1, style = MaterialTheme.typography.titleMedium)
                 EviloEllipsisText(chapter, maxLines = 1, style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -77,8 +79,11 @@ internal fun ReaderToolbar(title: String, chapter: String, visible: Boolean, onB
                 IconButton(onClick = onChapters, modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
                     Icon(EviloIcons.Book, stringResource(Res.string.plan_chapter_picker))
                 }
-                if (bookmarkState != null) {
-                    ChapterBookmarkButton(bookmarkState, enabled = visible)
+                EviloAppBarAction(bookmarkState != null) {
+                    // Keep the last chapter's visual only for the exit; never dispatch to it.
+                    var previous by remember { mutableStateOf(bookmarkState) }
+                    androidx.compose.runtime.SideEffect { if (bookmarkState != null) previous = bookmarkState }
+                    (bookmarkState ?: previous)?.let { ChapterBookmarkButton(it, enabled = visible && bookmarkState != null) }
                 }
                 IconButton(onClick = onSettings, modifier = Modifier.size(EviloLayout.MinimumTouchTarget)) {
                     Icon(EviloIcons.Settings, stringResource(Res.string.reader_settings))

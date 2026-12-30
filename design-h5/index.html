@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles/components.css">
   <link rel="stylesheet" href="styles/shell.css">
   <link rel="stylesheet" href="styles/studio.css">
+  <link rel="stylesheet" href="styles/surfaces.css">
 </head>
 <body>
   <div id="ev-shell" class="ev-shell">
@@ -85,7 +86,7 @@
             <button id="mobile-menu-btn" class="ev-mobile-menu-btn" type="button" aria-expanded="false" aria-label="Open menu">
               <span data-ev-icon="Menu" data-ev-size="18"></span>
             </button>
-            <nav class="ev-breadcrumb" aria-label="Breadcrumb">
+            <nav class="ev-breadcrumb ev-title-accent" aria-label="Breadcrumb">
               <span id="bc-icon"></span>
               <span id="bc-group" class="ev-bc-group">设计基础</span>
               <span class="ev-bc-sep" aria-hidden="true">/</span>
@@ -151,6 +152,16 @@
               </div>
             </div>
           </div>
+
+          <section class="ev-card ev-materials">
+            <div class="ev-section-head">
+              <div>
+                <h2 class="ev-section-title" data-zh="玻璃卡片" data-en="Glass cards">玻璃卡片</h2>
+                <p class="ev-section-sub" data-zh="切换材质，观察卡片、工具栏与弹出菜单的底色和边缘。" data-en="Compare card, toolbar and menu tints and edges.">切换材质，观察卡片、工具栏与弹出菜单的底色和边缘。</p>
+              </div>
+            </div>
+            <div id="glass-styles" class="ev-material-grid" role="group" aria-label="Glass"></div>
+          </section>
 
           <!-- Live MD3 Swatches & Collapsible Token Table -->
           <div class="ev-card">
@@ -307,24 +318,15 @@
                 <p class="ev-row-sub" data-zh="48dp 等宽、等高选项；空间不足时使用完整标签的全宽单选行。选中不插入图标、不移动文字。" data-en="Equal-width, equal-height 48dp choices; full-width radio rows when labels do not fit. Selection never inserts an icon or shifts text.">48dp 等宽、等高选项；空间不足时使用完整标签的全宽单选行。选中不插入图标、不移动文字。</p>
               </fieldset>
 
-              <div class="ev-btn-row">
-                <label class="ev-row-title" for="demo-sort" data-zh="排序方式" data-en="Sort order">排序方式</label>
-                <span class="ev-sort-menu">
-                  <span data-ev-icon="Tune" data-ev-size="18" aria-hidden="true"></span>
-                  <select class="ev-btn ev-btn-outlined" id="demo-sort" name="sort">
-                    <option value="recent" data-zh="最近在前" data-en="Newest first">最近在前</option>
-                    <option value="oldest" data-zh="最早在前" data-en="Oldest first">最早在前</option>
-                    <option value="title" data-zh="标题" data-en="Title">标题</option>
-                  </select>
-                </span>
-              </div>
-
               <div>
-                <h2 class="ev-section-title" style="margin-bottom:10px;" data-zh="搜索栏与彩色历史胶囊（回车新增）" data-en="EviloSearchField & Colorful History Chips">搜索栏与彩色历史胶囊（回车新增）</h2>
-                <div class="ev-search-field">
-                  <span data-ev-icon="Search" data-ev-size="18"></span>
-                  <input id="demo-search-input" type="text" placeholder="搜索关键词" aria-label="Search demo">
-                  <button id="demo-search-clear" disabled class="ev-search-clear" type="button" aria-label="Clear"><span data-ev-icon="Close" data-ev-size="16"></span></button>
+                <h2 class="ev-section-title ev-count-heading"><span data-zh="搜索记录" data-en="Search history">搜索记录</span><span id="demo-count" class="ev-badge ev-badge-primary"></span></h2>
+                <div class="ev-search-tools">
+                  <div class="ev-search-field">
+                    <span data-ev-icon="Search" data-ev-size="18"></span>
+                    <input id="demo-search-input" type="text" placeholder="搜索关键词" aria-label="Search demo">
+                    <button id="demo-search-clear" disabled class="ev-search-clear" type="button" aria-label="Clear"><span data-ev-icon="Close" data-ev-size="16"></span></button>
+                  </div>
+                  <button class="ev-sort-menu" id="demo-sort" type="button"></button>
                 </div>
                 <div id="demo-history-chips" class="ev-history-chips"></div>
               </div>
@@ -434,7 +436,7 @@
               <div class="ev-sim-appbar">
                 <div class="ev-sim-title-wrap">
                   <button id="sim-back-btn" class="ev-sim-back is-hidden" type="button" aria-label="Back"><span data-ev-icon="Back" data-ev-size="22"></span></button>
-                  <div style="display:flex;flex-direction:column;min-width:0;">
+                  <div class="ev-title-accent" style="display:flex;flex-direction:column;min-width:0;">
                     <span id="sim-title" class="ev-row-title" style="font-size:17px;">作品更新</span>
                     <span id="sim-subtitle" class="ev-sim-subtitle is-hidden">设置 / 外观与主题</span>
                   </div>
@@ -476,6 +478,29 @@
           </div>
 
           <div class="ev-grid-2">
+            <div class="ev-card ev-scroll-demo">
+              <h2 class="ev-section-title" data-zh="固定范围与悬浮操作" data-en="Pinned content and floating action">固定范围与悬浮操作</h2>
+              <button id="demo-pin" type="button"></button>
+              <div class="ev-pin-stage">
+                <div id="demo-pinned"></div>
+                <div class="ev-scroll-region">
+                  <div id="demo-scroll" tabindex="0" role="region" aria-label="Scroll sample">
+                    <div id="demo-prefix">
+                      <div class="ev-pin-art ev-peaks" aria-hidden="true"></div>
+                      <div class="ev-tag-flow"><span class="ev-meta-tag is-author" data-zh="作者" data-en="Author">作者</span><span class="ev-meta-tag is-tag" data-zh="标签" data-en="Tag">标签</span></div>
+                      <div class="ev-row-sub" data-zh="上下滚动，观察边缘和主操作按钮。" data-en="Scroll both ways to see the edges and action change.">上下滚动，观察边缘和主操作按钮。</div>
+                    </div>
+                    <div class="ev-flat-filters">
+                      <label><input type="radio" name="flat" value="all" checked><span data-zh="全部" data-en="All">全部</span></label>
+                      <label><input type="radio" name="flat" value="unread"><span data-zh="未读" data-en="Unread">未读</span></label>
+                      <label><input type="radio" name="flat" value="read"><span data-zh="已读" data-en="Read">已读</span></label>
+                    </div>
+                    <div id="demo-lines"></div>
+                  </div>
+                  <button class="ev-btn ev-btn-primary" id="demo-float" type="button"><span data-ev-icon="Book"></span><span data-zh="开始阅读" data-en="Start reading">开始阅读</span></button>
+                </div>
+              </div>
+            </div>
             <div class="ev-card" style="display:flex;flex-direction:column;gap:18px;">
               <div class="ev-section-head" style="margin-bottom:0;">
                 <h2 class="ev-section-title" data-zh="封面与标题" data-en="Cover and title">封面与标题</h2>
@@ -509,6 +534,7 @@
                   </div>
                 </div>
               </div>
+              <button id="demo-cover-replay" type="button" class="ev-btn ev-btn-accent"><span data-ev-icon="Refresh"></span><span data-zh="重播封面淡入" data-en="Replay cover fade">重播封面淡入</span></button>
               <div id="demo-corner-size">
                 <div class="ev-slider-head"><label for="demo-radius" data-zh="封面圆角" data-en="Cover radius">封面圆角</label><output id="demo-radius-value" for="demo-radius" class="ev-slider-val">16 dp</output></div>
                 <input class="ev-range" id="demo-radius" type="range" min="0" max="28" value="16">
@@ -617,8 +643,8 @@
               <div class="ev-state-box">
                 <div class="ev-state-emblem is-empty"><span data-ev-icon="Updates" data-ev-size="28"></span></div>
                 <div class="ev-row-title" style="font-size:16px;">EviloEmptyState</div>
-                <div class="ev-row-sub" data-zh="直接居中绘制在页面画布上（不套边框卡片），主操作按钮居中内嵌。" data-en="Borderless centered state (<= 480dp) with optional centered tonal action.">直接居中绘制在页面画布上（不套边框卡片），主操作按钮居中内嵌。</div>
-                <button class="ev-btn ev-btn-tonal ev-btn-sm" type="button" data-toast-demo="Empty state action">Check for updates</button>
+                <div class="ev-row-sub" data-zh="直接居中绘制在页面画布上（不套边框卡片），主操作按钮居中内嵌。" data-en="Borderless centered state (up to 480dp) with an optional accent action.">直接居中绘制在页面画布上（不套边框卡片），主操作按钮居中内嵌。</div>
+                <button class="ev-btn ev-btn-accent ev-btn-sm" type="button" data-toast-demo="Empty state action"><span data-ev-icon="Refresh" data-ev-size="20"></span><span data-zh="检查更新" data-en="Check for updates">检查更新</span></button>
               </div>
               <div class="ev-state-box" style="border-top:1px solid var(--ev-outline-variant);padding-top:18px;">
                 <div class="ev-state-emblem is-retry"><span data-ev-icon="Refresh" data-ev-size="28"></span></div>

@@ -8,10 +8,12 @@ export const MOTION_SPECS = [
   { role: 'Theme / Tone Reveal', duration: '450ms', curve: 'cubic-bezier(0.455, 0.03, 0.515, 0.955)', detail: '40% soft-edge radial feather (expand on dark/palette, contract on dark→light)' },
   { role: 'Page Stack Slide', duration: '400ms', curve: 'cubic-bezier(0.48, 0.19, 0.05, 1.03)', detail: 'Full-width slide with slight overshoot' },
   { role: 'Page Stack Fade / Scale', duration: '300 / 500ms', curve: '(0.4, 0.4, 0.17, 0.9) / (0.55, 0.55, 0, 1)', detail: 'Incoming settles 1.15 → 1.0; underlying recedes 1.0 → 0.95' },
+  { role: 'Classic short slide', duration: '460ms', curve: 'Standard', detail: 'Opposing 20dp shifts and crossfade' },
+  { role: 'Offset slide', duration: '380ms', curve: 'Navigation', detail: '56dp foreground / 28dp background; staggered fade' },
   { role: 'Shared Spatial / Bars', duration: '460ms', curve: 'cubic-bezier(0.4, 0, 0.2, 1)', detail: 'Shared layout & chart bar height interpolation' },
   { role: 'Modal Sheet (SheetScheme)', duration: '400ms', curve: 'cubic-bezier(0.4, 0, 0.2, 1)', detail: 'Dedicated show/drag/scrim/hide scheme' },
   { role: 'Content Swap', duration: '380ms', curve: 'cubic-bezier(0.48, 0.19, 0.10, 1)', detail: '56dp incoming / 28dp outgoing asymmetric local slide' },
-  { role: 'Text / Icon Replace', duration: '320 / 240ms', curve: 'Standard / pop', detail: 'Discrete updates only; live drag labels stay opaque' },
+  { role: 'Text / Icon Replace', duration: '320 / 240ms', curve: 'Standard / bounce', detail: 'Discrete updates only; live drag labels stay opaque' },
   { role: 'Capsule Selection & Drag', duration: 'Underdamped springs', curve: 'Lead (0.56/460) + Follow (0.64/290) + Lift (0.50/520) + Squish (0.36/520)', detail: '140ms hold-lift, magnetic pull, edge rubber-band, up to 32% liquid stretch & jelly settle' },
   { role: 'Capsule Press / Release', duration: '80ms + spring', curve: 'damping 0.5, stiffness 550', detail: 'Press to 88%, spring to 108% selected / 100% resting' },
   { role: 'Component Enter / Exit', duration: '220 / 180ms', curve: 'cubic-bezier(0.4, 0, 0.2, 1)', detail: 'Contextual actions, popovers, dialogs, tooltips' },
@@ -65,7 +67,7 @@ export function runThemeReveal(commit, origin, direction = 'expand') {
     };
     try {
       const vt = document.startViewTransition(() => {
-        root.dataset.vt = effect === 'fade' || effect === 'wipe' ? effect : direction;
+        root.dataset.vt = effect && effect !== 'circle' ? effect : direction;
         commit();
       });
       vt.ready?.catch(() => {});
@@ -88,7 +90,8 @@ export function runThemeReveal(commit, origin, direction = 'expand') {
   disc.style.setProperty('--disc-y', `${point.y}px`);
   disc.style.setProperty('--disc-r', `${radius}px`);
   disc.addEventListener('animationend', () => disc.remove(), { once: true });
-  window.setTimeout(() => disc.remove(), 1100);
+  // Allow the full 640ms ripple at the slowest (0.5×) pace if animationend is delayed.
+  window.setTimeout(() => disc.remove(), 1500);
   document.body.appendChild(disc);
 }
 

@@ -371,12 +371,12 @@ private fun MediaDetailMetadataCapsule(text: String, identity: Any, entering: Bo
     Surface(
         Modifier.graphicsLayer { this.alpha = alpha.value },
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
         crow.evilo.ui.EviloEllipsisText(text = text,
             modifier = Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
-            style = MaterialTheme.typography.labelSmall, maxLines = 1, identity = identity,
+            style = MaterialTheme.typography.labelMedium, maxLines = 1, identity = identity,
             enabled = LocalEviloPageActive.current)
     }
 }

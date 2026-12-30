@@ -142,7 +142,7 @@ internal fun EviloAnimatedText(
                         .using(SizeTransform(clip = false) { _, _ -> EviloMotion.replacementSpec() })
                 },
             ) { displayed ->
-                render(displayed, Modifier.clearAndSetSemantics {})
+                render(displayed, eviloTextLayer(styleChoice).clearAndSetSemantics {})
             }
         }
     }
@@ -175,10 +175,11 @@ internal fun EviloChangingText(
                     label = "character-replacement",
                     transitionSpec = {
                         eviloTextTransform(styleChoice, distance)
-                            .using(SizeTransform(clip = false) { _, _ -> EviloMotion.componentSpec() })
+                            .using(SizeTransform(clip = false) { _, _ -> EviloMotion.replacementSpec() })
                     },
                 ) { displayed ->
-                    Text(displayed.toString(), color = color, style = style, maxLines = 1, softWrap = false)
+                    Text(displayed.toString(), modifier = eviloTextLayer(styleChoice), color = color, style = style,
+                        maxLines = 1, softWrap = false)
                 }
             }
         }

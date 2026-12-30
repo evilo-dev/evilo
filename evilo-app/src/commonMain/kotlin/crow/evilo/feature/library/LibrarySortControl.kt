@@ -2,7 +2,6 @@ package crow.evilo.feature.library
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListState
@@ -50,27 +49,23 @@ internal fun LibrarySortControl(
         )
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val stacked = maxWidth < EviloLayout.RailBreakpoint || LocalDensity.current.fontScale > 1.3f
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-            if (stacked) search(Modifier.fillMaxWidth())
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-            ) {
-                if (!stacked) search(Modifier.weight(1f))
-                EviloSortMenu(
-                    description = description,
-                    current = current,
-                    choices = listOf(
-                        LibrarySort.RECENT to stringResource(Res.string.library_sort_recent),
-                        LibrarySort.OLDEST to stringResource(Res.string.library_sort_oldest),
-                        LibrarySort.TITLE to stringResource(Res.string.library_sort_title),
-                    ),
-                    enabled = enabled,
-                    onSelect = onSelect,
-                )
-                if (count != null) EviloCountBadge(count)
-            }
+        val compact = maxWidth < EviloLayout.RailBreakpoint || LocalDensity.current.fontScale > 1.3f
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            search(Modifier.weight(1f))
+            if (count != null) EviloCountBadge(count)
+            EviloSortMenu(
+                description = description,
+                current = current,
+                choices = listOf(
+                    LibrarySort.RECENT to stringResource(Res.string.library_sort_recent),
+                    LibrarySort.OLDEST to stringResource(Res.string.library_sort_oldest),
+                    LibrarySort.TITLE to stringResource(Res.string.library_sort_title),
+                ),
+                iconOnly = compact,
+                enabled = enabled,
+                onSelect = onSelect,
+            )
         }
     }
 }

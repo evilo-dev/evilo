@@ -14,6 +14,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -135,6 +141,11 @@ internal fun EviloMorphText(
         Text(text, modifier, color = color, style = renderStyle, maxLines = maxLines, overflow = overflow)
         return
     }
+    // Preserve the title-specific roll, including the per-character handover on media pages.
+    if (LocalEviloMotionSettings.current.text != crow.evilo.appearance.TextTransitionStyle.ROLL) {
+        EviloAnimatedText(text, modifier, color = color, style = renderStyle, maxLines = maxLines, overflow = overflow, label = label)
+        return
+    }
     // Every text that has not finished its wave stays composed until the transition settles.
     val transition = updateTransition(text, label)
     val visible = remember { mutableStateListOf(text) }
@@ -197,6 +208,23 @@ private fun morphString(text: String, progress: Float, revealing: Boolean, base:
     }
 }
 
+/** Paint directly behind the title, never under the navigation or action slots. */
+internal fun Modifier.eviloTitleAccent(accent: Color): Modifier = drawWithCache {
+    val rtl = layoutDirection == LayoutDirection.Rtl
+    val stroke = 4.dp.toPx().coerceAtMost(size.width)
+    val height = minOf(size.height, 26.dp.toPx())
+    val width = minOf(size.width, 144.dp.toPx()).coerceAtLeast(1f)
+    val start = if (rtl) size.width else 0f
+    val end = start + if (rtl) -width else width
+    val tint = Brush.horizontalGradient(listOf(accent.copy(alpha = 0.13f), accent.copy(alpha = 0f)), start, end)
+    onDrawBehind {
+        val top = (size.height - height) / 2f
+        drawRect(tint, Offset(minOf(start, end), top), Size(width, height))
+        drawRoundRect(accent, Offset(if (rtl) size.width - stroke else 0f, top), Size(stroke, height),
+            CornerRadius(stroke / 2f))
+    }
+}.padding(start = 14.dp)
+
 /**
  * The ordinary AppBar title block: a morphing title and an always-reserved subtitle line.
  * The title centers vertically when alone without dragging the subtitle vertically; the subtitle
@@ -235,7 +263,7 @@ internal fun EviloAppBarTitle(
         alignment = subtitleStyle.lineHeightStyle?.alignment ?: LineHeightStyle.Alignment.Proportional,
         trim = LineHeightStyle.Trim.None, mode = LineHeightStyle.Mode.Minimum))
 
-    Column(modifier) {
+    Column(modifier.eviloTitleAccent(MaterialTheme.colorScheme.primary)) {
         Box(Modifier.graphicsLayer { translationY = (1f - subtitleProgress) * settlingPx }) {
             EviloMorphText(title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 label = titleLabel, wave = titleWave)

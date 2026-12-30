@@ -124,7 +124,8 @@ class MediaCatalogSettingsSavingSceneTest {
         try {
             fixture.store.initialize()
             settle(fixture.scene)
-            assertEquals(3, fixture.controls().size)
+            assertEquals(4, fixture.controls().size)
+            assertTrue(fixture.hasText("Scroll entire page"))
             assertFalse(fixture.hasText(fixture.gridLabel))
             tap(fixture.scene, fixture.compact())
             settle(fixture.scene)
@@ -180,14 +181,30 @@ class MediaCatalogSettingsSavingSceneTest {
     }
 
     @Test
-    fun coverlessModeAndBlankInstallationKeysKeepTheirExistingInputRestrictions() = runTest {
+    fun coverlessModeKeepsScopeAndScrollingButBlankKeysStillDisableWrites() = runTest {
         val coverless = Fixture(this, width = 640, coverless = true)
         try {
             coverless.store.initialize()
             settle(coverless.scene)
             assertTrue(coverless.hasText(coverless.coverlessLabel))
-            assertEquals(0, coverless.controls().size)
+            coverless.assertControlsEnabled(true)
+            assertFalse(coverless.hasText(coverless.gridLabel))
+            assertFalse(coverless.hasText(coverless.compactLabel))
             assertTrue(coverless.intents.isEmpty())
+            tap(coverless.scene, coverless.control("Scroll entire page"))
+            settle(coverless.scene)
+            val options = allNodes(coverless.scene).filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
+            assertEquals(listOf("Scroll entire page", "Pin title", "Pin title and tags", "Pin title, tags and summary"),
+                options.map { it.textIdentity().single() })
+            tap(coverless.scene, options.last())
+            settle(coverless.scene)
+            coverless.assertControlsEnabled(false)
+            assertEquals(1, coverless.intents.size)
+            coverless.data.gate.release.complete(Unit)
+            settle(coverless.scene)
+            assertEquals(DetailScrollMode.PIN_DESCRIPTION, coverless.store.state.value.preferences.global.detailScrollMode)
+            assertEquals(DetailScrollMode.PAGE, coverless.store.state.value.preferences.effective(OTHER_KEY).detailScrollMode)
+            coverless.assertControlsEnabled(true)
             capture(coverless.scene, "catalog-settings-coverless")
         } finally { coverless.close() }
         val blank = Fixture(this, installationKey = "")
@@ -202,6 +219,20 @@ class MediaCatalogSettingsSavingSceneTest {
     }
 
     @Test
+    fun coverlessWorkDoesNotDescribeTheEntireSourceAsCoverless() = runTest {
+        val fixture = Fixture(this, detailsOnly = true, coverless = true)
+        try {
+            fixture.store.initialize()
+            settle(fixture.scene)
+            fixture.assertControlsEnabled(true)
+            assertFalse(fixture.hasText(fixture.coverlessLabel))
+            assertFalse(fixture.hasText(fixture.compactLabel))
+            assertTrue(fixture.hasText("This work has no cover. Pinned content starts with the title."))
+            assertTrue(fixture.hasText("Scroll entire page"))
+        } finally { fixture.close() }
+    }
+
+    @Test
     fun selectorGroupsUseRadioSegmentsAndIgnoreRepeatedSelection() = runTest {
         for ((width, dark) in listOf(360 to false, 640 to true)) {
             val fixture = Fixture(this, width = width, dark = dark)
@@ -209,8 +240,11 @@ class MediaCatalogSettingsSavingSceneTest {
                 fixture.store.initialize()
                 settle(fixture.scene)
                 val radios = fixture.controls().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
-                assertEquals(11, radios.size, "Every catalog option group must use the shared single-choice control.")
-                assertEquals(12, fixture.controls().size)
+                assertEquals(11, radios.size, "Short catalog option groups use the shared single-choice control.")
+                val scrolling = fixture.control("Scroll entire page")
+                assertEquals(Role.Button, scrolling.config.getOrNull(SemanticsProperties.Role))
+                assertEquals("Scroll entire page", scrolling.config.getOrNull(SemanticsProperties.StateDescription))
+                assertEquals(13, fixture.controls().size)
                 assertTrue(fixture.grid().config.getOrNull(SemanticsProperties.Selected) == true)
                 assertTrue(fixture.list().config.getOrNull(SemanticsProperties.Selected) != true)
                 assertTrue(fixture.control("2 columns").config.getOrNull(SemanticsProperties.Selected) == true)
@@ -326,7 +360,7 @@ class MediaCatalogSettingsSavingSceneTest {
         try {
             fixture.store.initialize()
             settle(fixture.scene)
-            assertEquals(12, fixture.controls().size)
+            assertEquals(13, fixture.controls().size)
             val labels = setOf("Grid", "List", "2 columns", "3 columns", "Off", "2 covers", "4 covers",
                 "Full-width cover", "Compact cover", "On cover", "Below cover")
             val layouts = fixture.textLayouts().filter { it.layoutInput.text.text in labels }
@@ -434,10 +468,10 @@ class MediaCatalogSettingsSavingSceneTest {
         fun assertControlsEnabled(enabled: Boolean) {
             val controls = controls()
             val expected = when {
-                coverless -> 0
-                detailsOnly -> 3
-                store.state.value.preferences.effective(KEY).layout == CatalogLayout.GRID -> 12
-                else -> 10
+                coverless -> 2 // Scope and scroll range; no image-only controls.
+                detailsOnly -> 4
+                store.state.value.preferences.effective(KEY).layout == CatalogLayout.GRID -> 13
+                else -> 11
             }
             assertEquals(expected, controls.size)
             val incorrect = controls.filter { (it.config.getOrNull(SemanticsProperties.Disabled) == null) != enabled }

@@ -1,5 +1,17 @@
 <resources>
-    <string name="appearance_description">选择配色、明暗模式、自定义颜色和字体。</string>
+    <string name="appearance_description">选择配色、明暗模式、玻璃卡片材质、自定义颜色和字体。</string>
+    <string name="appearance_glass">玻璃卡片</string>
+    <string name="appearance_glass_hint">改变卡片、悬浮工具栏和菜单的底色与边缘。</string>
+    <string name="glass_satin">磨砂玻璃</string>
+    <string name="glass_glow">柔光玻璃</string>
+    <string name="glass_frosted">毛玻璃</string>
+    <string name="glass_liquid">液态玻璃</string>
+    <string name="glass_reflective">反射玻璃</string>
+    <string name="glass_blurred">模糊玻璃</string>
+    <string name="glass_mica">云母玻璃</string>
+    <string name="glass_acrylic">亚克力玻璃</string>
+    <string name="glass_prism">棱镜色散玻璃</string>
+    <string name="glass_crystal">清透水晶玻璃</string>
     <string name="appearance_mode">明暗模式</string>
     <string name="appearance_mode_system">跟随系统</string>
     <string name="appearance_mode_light">浅色</string>

@@ -24,6 +24,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -279,6 +281,9 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
         Box(Modifier.fillMaxSize().onSizeChanged { viewport = it }
             .drawWithContent {
                 liveLayer.record { this@drawWithContent.drawContent() }
+                val blur = if (frozenLayer != null && revealStyle == ThemeTransitionStyle.DISSOLVE)
+                    12f * density * (1f - progress.value) else 0f
+                liveLayer.renderEffect = if (blur > 0.5f) BlurEffect(blur, blur).takeIf { it.isSupported() } else null
                 drawLayer(liveLayer)
                 frameRequest?.completion?.complete(IntSize(size.width.toInt(), size.height.toInt()))
                 drawRequest?.let { request ->
@@ -315,6 +320,24 @@ internal fun EviloThemeRevealHost(appearance: AppearanceSettings, revision: Long
                                     )
                                 }
                                 when (revealStyle) {
+                                    ThemeTransitionStyle.DIAMOND -> {
+                                        val w = size.width * progress.value
+                                        val h = size.height * progress.value
+                                        val cx = size.width / 2f
+                                        val cy = size.height / 2f
+                                        drawPath(Path().apply {
+                                            moveTo(cx, cy - h); lineTo(cx + w, cy); lineTo(cx, cy + h)
+                                            lineTo(cx - w, cy); close()
+                                        }, Color.Black, blendMode = BlendMode.DstOut)
+                                    }
+                                    ThemeTransitionStyle.DIAGONAL -> {
+                                        val end = (progress.value * 1.1f).coerceAtMost(1f)
+                                        val start = (progress.value * 1.1f - 0.1f).coerceAtLeast(0f)
+                                        drawRect(Brush.linearGradient(0f to Color.Transparent, start to Color.Transparent,
+                                            end to Color.Black, 1f to Color.Black), blendMode = BlendMode.DstIn)
+                                    }
+                                    ThemeTransitionStyle.DISSOLVE -> drawRect(Color.Black.copy(alpha = 1f - progress.value),
+                                        blendMode = BlendMode.DstIn)
                                     ThemeTransitionStyle.CIRCLE -> drawRect(brush = mask, blendMode = BlendMode.DstIn)
                                     ThemeTransitionStyle.FADE -> drawRect(Color.Black.copy(alpha = 1f - progress.value), blendMode = BlendMode.DstIn)
                                     ThemeTransitionStyle.WIPE -> {

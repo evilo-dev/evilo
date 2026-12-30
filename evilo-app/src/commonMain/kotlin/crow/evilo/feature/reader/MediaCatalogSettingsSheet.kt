@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
+import crow.evilo.ui.EviloChoiceMenu
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
@@ -80,28 +81,29 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                     style = MaterialTheme.typography.titleLarge)
                 if (coverless) {
                     Surface(shape = MaterialTheme.shapes.medium, color = EviloSheetAppearance.groupColor) {
-                        Text(stringResource(Res.string.catalog_display_coverless_note),
+                        Text(stringResource(if (detailsOnly) Res.string.detail_settings_coverless_note else Res.string.catalog_display_coverless_note),
                             Modifier.fillMaxWidth().padding(EviloSpacing.Large),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                } else {
-                    EviloSettingsGroup(stringResource(Res.string.detail_settings_scope), color = EviloSheetAppearance.groupColor) {
-                        Surface(
-                            modifier = Modifier.toggleable(
-                                value = global,
-                                enabled = enabled,
-                                role = Role.Switch,
-                                onValueChange = { onIntent(CatalogDisplaySettingsIntent.UseGlobal(installationKey, it)) },
-                            ),
-                            color = EviloSheetAppearance.groupColor,
-                        ) {
-                            EviloSettingContent(EviloIcons.Tune, stringResource(Res.string.catalog_display_global),
-                                stringResource(if (global) Res.string.catalog_display_global_hint else Res.string.catalog_display_plugin_hint)) {
-                                Switch(global, onCheckedChange = null, enabled = enabled)
-                            }
+                }
+                EviloSettingsGroup(stringResource(Res.string.detail_settings_scope), color = EviloSheetAppearance.groupColor) {
+                    Surface(
+                        modifier = Modifier.toggleable(
+                            value = global,
+                            enabled = enabled,
+                            role = Role.Switch,
+                            onValueChange = { onIntent(CatalogDisplaySettingsIntent.UseGlobal(installationKey, it)) },
+                        ),
+                        color = EviloSheetAppearance.groupColor,
+                    ) {
+                        EviloSettingContent(EviloIcons.Tune, stringResource(Res.string.catalog_display_global),
+                            stringResource(if (global) Res.string.catalog_display_global_hint else Res.string.catalog_display_plugin_hint)) {
+                            Switch(global, onCheckedChange = null, enabled = enabled)
                         }
                     }
+                }
+                if (!coverless) {
                     if (!detailsOnly) {
                         EviloSettingsGroup(stringResource(Res.string.catalog_display_layout), color = EviloSheetAppearance.groupColor) {
                             CatalogSettingsChoices {
@@ -204,6 +206,24 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                                 onSelect = { update(settings.copy(detailHeaderMode = it)) },
                             )
                         }
+                    }
+                }
+                EviloSettingsGroup(stringResource(Res.string.detail_scroll_title), color = EviloSheetAppearance.groupColor) {
+                    CatalogSettingsChoices {
+                        Text(stringResource(Res.string.detail_scroll_hint), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        EviloChoiceMenu(
+                            title = stringResource(Res.string.detail_scroll_title),
+                            current = settings.detailScrollMode,
+                            choices = DetailScrollMode.entries.map { mode -> mode to stringResource(when (mode) {
+                                DetailScrollMode.PAGE -> Res.string.detail_scroll_page
+                                DetailScrollMode.PIN_COVER -> if (coverless) Res.string.detail_scroll_title_only else Res.string.detail_scroll_cover
+                                DetailScrollMode.PIN_TAGS -> if (coverless) Res.string.detail_scroll_no_cover_tags else Res.string.detail_scroll_tags
+                                DetailScrollMode.PIN_DESCRIPTION -> if (coverless) Res.string.detail_scroll_no_cover_description else Res.string.detail_scroll_description
+                            }) },
+                            enabled = enabled,
+                            onSelect = { update(settings.copy(detailScrollMode = it)) },
+                        )
                     }
                 }
                 var lastError by remember { mutableStateOf(state.error) }

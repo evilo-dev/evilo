@@ -5,6 +5,13 @@ import { bindRange, motionMillis, motionOptions } from '../scripts/studio.js';
 test('stored motion settings only restore valid speeds and channel-specific effects', () => {
   const initial = motionOptions();
   assert.equal(initial.speed, 100);
+  assert.equal(initial.icon, 'bounce');
+  assert.equal(initial.page, 'stack');
+  assert.equal(motionOptions({ icon: 'pop' }).icon, 'pop');
+  for (const page of ['short', 'offset', 'blur', 'flip', 'wipe']) {
+    const configured = { speed: 90, page, text: 'decode', icon: 'rotate', panel: 'blurRise', layout: 'glide', theme: 'diamond' };
+    assert.deepEqual(motionOptions(configured), configured);
+  }
   for (const speed of [null, 0, 49, '100', 75.2, 201, Infinity]) {
     assert.deepEqual(motionOptions({ speed, text: 'pop', theme: 'stack', other: true }), initial);
   }

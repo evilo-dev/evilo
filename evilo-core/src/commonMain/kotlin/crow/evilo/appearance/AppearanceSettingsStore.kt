@@ -34,6 +34,7 @@ sealed interface AppearanceSettingsIntent {
     data class SelectMode(val mode: ThemeMode) : AppearanceSettingsIntent
     data class SelectPreset(val preset: ThemePreset) : AppearanceSettingsIntent
     data class ApplyCustomColors(val colors: CustomThemeColors) : AppearanceSettingsIntent
+    data class SelectGlass(val style: GlassStyle) : AppearanceSettingsIntent
     data class SelectPageTransition(val style: PageTransitionStyle) : AppearanceSettingsIntent
     data class SelectMotionPace(val pace: MotionPace) : AppearanceSettingsIntent
     data class SelectThemeReveal(val enabled: Boolean) : AppearanceSettingsIntent
@@ -84,6 +85,7 @@ class AppearanceSettingsStore(
                         val saved = preferences.updateAppearanceSettings { current ->
                             when (intent) {
                                 is AppearanceSettingsIntent.SelectMode -> current.copy(mode = intent.mode)
+                                is AppearanceSettingsIntent.SelectGlass -> current.copy(glass = intent.style)
                                 is AppearanceSettingsIntent.SelectPreset -> current.copy(preset = intent.preset.currentPreset())
                                 is AppearanceSettingsIntent.SelectPageTransition -> current.copy(pageTransition = intent.style)
                                 is AppearanceSettingsIntent.SelectMotionPace -> current.copy(motionPace = intent.pace)

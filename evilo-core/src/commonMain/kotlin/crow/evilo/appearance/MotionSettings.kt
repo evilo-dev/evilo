@@ -6,22 +6,22 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
 @Serializable
-enum class TextTransitionStyle { ROLL, FADE, ZOOM, NONE }
+enum class TextTransitionStyle { ROLL, FADE, ZOOM, NONE, WIPE, DOT_MATRIX, BLUR, DECODE, WAVE, FLIP, ELASTIC, GLITCH }
 @Serializable
-enum class IconTransitionStyle { POP, SLIDE, FADE, NONE }
+enum class IconTransitionStyle { POP, SLIDE, FADE, NONE, BOUNCE, ROTATE, FLIP, BLUR }
 @Serializable
-enum class LayoutTransitionStyle { SMOOTH, SNAPPY, SPRING, LINEAR, NONE }
+enum class LayoutTransitionStyle { SMOOTH, SNAPPY, SPRING, LINEAR, NONE, GLIDE }
 @Serializable
-enum class PanelTransitionStyle { SLIDE_FADE, FADE, ZOOM, NONE }
+enum class PanelTransitionStyle { SLIDE_FADE, FADE, ZOOM, NONE, BLUR_RISE }
 @Serializable
-enum class ThemeTransitionStyle { CIRCLE, WIPE, FADE, NONE }
+enum class ThemeTransitionStyle { CIRCLE, WIPE, FADE, NONE, DIAMOND, DIAGONAL, DISSOLVE }
 
 /** Independent app-owned channels. A speed is an inverse duration multiplier, not a delay. */
 @Serializable
 data class MotionSettings(
     @ProtoNumber(1) val speedPercent: Int = 100,
     @ProtoNumber(2) val text: TextTransitionStyle = TextTransitionStyle.ROLL,
-    @ProtoNumber(3) val icon: IconTransitionStyle = IconTransitionStyle.POP,
+    @ProtoNumber(3) val icon: IconTransitionStyle = IconTransitionStyle.BOUNCE,
     @ProtoNumber(4) val layout: LayoutTransitionStyle = LayoutTransitionStyle.SMOOTH,
     @ProtoNumber(5) val panel: PanelTransitionStyle = PanelTransitionStyle.SLIDE_FADE,
     @ProtoNumber(6) val theme: ThemeTransitionStyle = ThemeTransitionStyle.CIRCLE,

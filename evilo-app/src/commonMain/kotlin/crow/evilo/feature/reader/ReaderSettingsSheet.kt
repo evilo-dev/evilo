@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,17 +14,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -44,22 +39,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import crow.evilo.ui.EviloValueSlider
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaKind
+import crow.evilo.ui.EviloChoiceMenu
 import crow.evilo.ui.EviloIcons
-import crow.evilo.ui.EviloSettingsGroup
-import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
+import crow.evilo.ui.EviloSettingsGroup
+import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloSpacing
-import crow.evilo.ui.LocalEviloPageActive
+import crow.evilo.ui.EviloValueSlider
 import crow.evilo.ui.LocalEviloDarkTheme
+import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloToastState
 import crow.evilo.ui.eviloSheetProperties
 import org.jetbrains.compose.resources.StringResource
@@ -403,42 +395,11 @@ internal fun <T> ReaderSegmentedChoices(
 
 @Composable
 private fun ReaderDirectionMenu(direction: ReaderDirection, enabled: Boolean, onSelect: (ReaderDirection) -> Unit) {
-    var expanded by remember(enabled) { mutableStateOf(false) }
-    val choices = listOf(
-        ReaderDirection.VERTICAL to Res.string.reader_vertical,
-        ReaderDirection.LEFT_TO_RIGHT to Res.string.reader_ltr,
-        ReaderDirection.RIGHT_TO_LEFT to Res.string.reader_rtl,
-    )
-    val currentLabel = stringResource(choices.first { it.first == direction }.second)
-    Box(Modifier.fillMaxWidth()) {
-        TextButton(
-            onClick = { expanded = true },
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget)
-                .semantics { stateDescription = currentLabel },
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                Text(stringResource(Res.string.reader_direction), Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                Text(currentLabel, Modifier.weight(1f), textAlign = TextAlign.End)
-                Icon(EviloIcons.Down, null, Modifier.size(EviloLayout.InlineIconSize))
-            }
-        }
-        DropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
-            choices.forEach { (value, label) ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    onClick = {
-                        expanded = false
-                        if (direction != value) onSelect(value)
-                    },
-                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget).semantics { selected = direction == value },
-                    trailingIcon = if (direction == value) ({ Icon(EviloIcons.Check, null) }) else null,
-                )
-            }
-        }
-    }
+    EviloChoiceMenu(stringResource(Res.string.reader_direction), direction, listOf(
+        ReaderDirection.VERTICAL to stringResource(Res.string.reader_vertical),
+        ReaderDirection.LEFT_TO_RIGHT to stringResource(Res.string.reader_ltr),
+        ReaderDirection.RIGHT_TO_LEFT to stringResource(Res.string.reader_rtl),
+    ), enabled, showTitle = true, onSelect = onSelect)
 }
 
 @Composable

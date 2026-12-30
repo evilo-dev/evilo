@@ -48,6 +48,8 @@ class MediaBrowserDetailsBackTransitionSceneTest {
     fun detailsBackToListPinsOutgoingDetailsAboveDestinationAndExits() = runTest {
         for (origin in listOf(MediaBrowserPage.CATALOG, MediaBrowserPage.SEARCH)) {
             verifyDetailsBackToList(origin, PageTransitionStyle.SLIDE_FADE)
+            verifyDetailsBackToList(origin, PageTransitionStyle.CLASSIC)
+            verifyDetailsBackToList(origin, PageTransitionStyle.OFFSET)
         }
         verifyDetailsBackToList(MediaBrowserPage.CATALOG, PageTransitionStyle.SLIDE)
     }
@@ -121,8 +123,17 @@ class MediaBrowserDetailsBackTransitionSceneTest {
             assertTrue("details-page" in present, "Outgoing details must remain drawn during Back.")
             assertTrue("list-page:$origin" in present,
                 "Destination $origin list must be composed beneath the exiting details.")
+            assertEquals(setOf("list-page:$origin"), semanticsLabels(scene).toSet(),
+                "A retained details layer must not expose a second set of actions.")
             val pixels = pixels(scene)
-            if (overflow) {
+            val shortSlide = style == PageTransitionStyle.CLASSIC || style == PageTransitionStyle.OFFSET
+            if (shortSlide) {
+                // The historic styles uncover only a narrow strip, not a whole screen.
+                val edge = pixels[1, 320]
+                val middle = pixels[180, 320]
+                assertTrue(edge.green > edge.red, "$style must reveal $origin at the leading edge: $edge")
+                assertTrue(middle.red > middle.green, "$style must retain the outgoing center: $middle")
+            } else if (overflow) {
                 val overlap = pixels[270, 320]
                 assertTrue(overlap.red > overlap.green,
                     "Outgoing details must stay above the incoming $origin destination: $overlap")
@@ -134,7 +145,7 @@ class MediaBrowserDetailsBackTransitionSceneTest {
                 assertTrue(right.red > right.green,
                     "Exiting details must stay visible on the right during Back: $right")
             }
-            if (origin == MediaBrowserPage.CATALOG) {
+            if (origin == MediaBrowserPage.CATALOG && !shortSlide) {
                 capture(scene, if (overflow) "details-back-catalog-slide-order-360"
                     else "details-back-catalog-transition-mid-360")
             }

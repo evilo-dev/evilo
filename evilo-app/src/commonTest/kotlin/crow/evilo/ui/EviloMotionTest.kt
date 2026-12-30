@@ -60,6 +60,20 @@ class EviloMotionTest {
     }
 
     @Test
+    fun directDetailsReturnsStayBelowTheInitialSceneForEveryPageStyle() {
+        for (style in crow.evilo.appearance.PageTransitionStyle.entries) {
+            val toSearch = eviloOrdinaryPageTransform(-1, 1, -1, style = style, density = 2f)
+            val toCatalog = eviloOrdinaryPageTransform(-1, 0, -1, style = style, density = 2f)
+            assertTrue(toSearch.targetContentZIndex < 0f, "$style must reveal search underneath details")
+            assertTrue(toCatalog.targetContentZIndex < toSearch.targetContentZIndex)
+            assertNull(toSearch.sizeTransform)
+            if (style != crow.evilo.appearance.PageTransitionStyle.NONE) {
+                assertTrue(toSearch.initialContentExit != androidx.compose.animation.ExitTransition.None, "$style needs a pop exit")
+            }
+        }
+    }
+
+    @Test
     fun motionPaceScalesSharedSpecsAndSnapsWhenDisabled() {
         try {
             EviloMotion.durationScale = 0.5f
