@@ -24,6 +24,11 @@ import crow.evilo.model.MediaKind
 import crow.evilo.model.MediaStream
 import crow.evilo.network.ktor.BoundedHttpTransport
 import crow.evilo.plugin.api.MediaSource
+import crow.evilo.plugin.api.PluginConfiguration
+import crow.evilo.plugin.api.PluginFilterControl
+import crow.evilo.plugin.api.PluginFilterField
+import crow.evilo.plugin.api.PluginFilterGroup
+import crow.evilo.plugin.api.PluginLabel
 import crow.evilo.plugin.api.PluginDescriptor
 import crow.evilo.plugin.api.PluginOperation
 import crow.evilo.plugin.api.PluginResult
@@ -57,6 +62,11 @@ class MediaCatalogRecoveryActionsSceneTest {
         var refreshes = 0
         var loadMores = 0
         var retries = 0
+        val configuration = PluginConfiguration(groups = listOf(
+            PluginFilterGroup("provider", PluginLabel("Provider"), listOf(
+                PluginFilterField("available", PluginLabel("Available"), control = PluginFilterControl.TOGGLE),
+            )),
+        ))
         var state by mutableStateOf(MediaBrowserState(
             kind = MediaKind.MANGA,
             page = MediaBrowserPage.CATALOG,
@@ -72,6 +82,7 @@ class MediaCatalogRecoveryActionsSceneTest {
                             state = state,
                             images = sessionImages,
                             historyScope = null,
+                            configuration = configuration,
                             displaySettings = CatalogDisplaySettings(),
                             searchOpen = false,
                             searchFocus = searchFocus,
@@ -94,8 +105,17 @@ class MediaCatalogRecoveryActionsSceneTest {
         try {
             settle(scene)
             val retry = action(scene, "Retry")
+            val errorSearch = action(scene, "Search")
             assertTouch(retry, "Retry")
+            assertTouch(errorSearch, "Search")
+            assertDisjoint(retry, errorSearch, "Retry / Search")
+            assertTrue(nodes(scene).any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Offline catalog fixture" } == true
+            })
+            assertNoSourceFilters(scene)
             capture(scene, "media-catalog-error-retry-360")
+            errorSearch.config[SemanticsActions.OnClick].action!!.invoke()
+            assertEquals(1, searchOpens, "The recovery group must allow opening Search independently.")
             retry.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             settle(scene)
             assertEquals(1, retries, "Retry must fire once.")
@@ -106,6 +126,9 @@ class MediaCatalogRecoveryActionsSceneTest {
                 items = emptyList(),
             )
             settle(scene)
+            val filters = action(scene, "Source filters")
+            assertTouch(filters, "Source filters")
+            assertTrue(filters.boundsInRoot.right <= 344.5f && filters.boundsInRoot.top >= 11.5f)
             val search = action(scene, "Search")
             val reload = action(scene, "Reload")
             assertTouch(search, "Search")
@@ -114,7 +137,7 @@ class MediaCatalogRecoveryActionsSceneTest {
             capture(scene, "media-catalog-empty-actions-360")
             search.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             settle(scene)
-            assertEquals(1, searchOpens, "Search must fire once.")
+            assertEquals(2, searchOpens, "Each recovery state must open Search exactly once.")
             action(scene, "Reload").config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             settle(scene)
             assertEquals(1, refreshes, "Reload must fire once.")
@@ -143,12 +166,30 @@ class MediaCatalogRecoveryActionsSceneTest {
             settle(scene)
             assertEquals(1, loadMores, "Load Next Page must fire once.")
             assertEquals(1, refreshes, "Earlier Reload counter must stay unchanged.")
+
+            // An append failure retains the grid but must hide its floating filter as well.
+            val work = crow.evilo.model.MediaItem(crow.evilo.model.MediaId("demo.plugin", MediaKind.MANGA, "one"),
+                "Retained", "https://example.invalid/one")
+            state = state.copy(items = listOf(work), hasNextPage = false)
+            settle(scene)
+            assertTrue(nodes(scene).any { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Source filters") == true })
+            state = state.copy(error = "Next page failed")
+            settle(scene)
+            assertNoSourceFilters(scene)
+            assertTrue(nodes(scene).any { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open work" })
         } finally {
             scene.close()
             sessionImages.close()
             images.close()
             transport.close()
         }
+    }
+
+    private fun assertNoSourceFilters(scene: ImageComposeScene) {
+        assertTrue(nodes(scene).none { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Source filters" } == true ||
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Source filters") == true
+        }, "A failed request is not an empty filter result.")
     }
 
     private fun action(scene: ImageComposeScene, label: String): SemanticsNode = nodes(scene).single { node ->

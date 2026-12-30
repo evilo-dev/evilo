@@ -10,8 +10,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -203,8 +201,8 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     val item = state.selectedItem ?: return
     val active = LocalEviloPageActive.current
     val colors = MaterialTheme.colorScheme
-    val metadata = mediaDetailMetadata(item)
-    val capsules = metadata.filter { it.field != MediaDetailField.CATEGORY }
+    val metadata = remember(item) { mediaDetailMetadata(item) }
+    val facts = metadata.filter { it.field != MediaDetailField.CATEGORY }
     val categoryLabel = mediaDetailFieldLabel(MediaDetailField.CATEGORY)
     val genreTags = item.tags.map(String::trim).filter(String::isNotEmpty).distinct()
     val tags = genreTags + metadata.filter { it.field == MediaDetailField.CATEGORY &&
@@ -319,7 +317,26 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     val effectiveHeaderMode = if (item.coverUrl.isNullOrBlank()) DetailHeaderMode.COMPACT else headerMode
     val headerTransition = updateTransition(effectiveHeaderMode, label = "detail-header-layout")
     val headerRetained = headerTransition.currentState != headerTransition.targetState || headerTransition.isRunning
-    val readLabel = if (!selectingDownloads && (showStart || showResume)) stringResource(when {
+    val favoriteSelected = pendingFavorite ?: favorited
+    val favorite = if (work == null || favoriteReadFailed) null else DetailFavoriteAction(
+        selected = favoriteSelected == true,
+        enabled = favoriteSelected != null && !savingFavorite,
+        onToggle = {
+            if (toolsEnabled && favoriteSelected != null && !savingFavorite) {
+                val next = !favoriteSelected
+                pendingFavorite = next
+                savingFavorite = true
+                detailScope.launch {
+                    try { library.setFavorite(work, next) }
+                    catch (cancelled: CancellationException) { pendingFavorite = null; throw cancelled }
+                    catch (_: Exception) { pendingFavorite = null; toasts.show(favoriteFailure, error = true) }
+                    finally { savingFavorite = false }
+                }
+            }
+        },
+        onCategories = { if (toolsEnabled && favoriteSelected == true && !savingFavorite) categoriesDialogOpen = true },
+    )
+    val readLabel = if (showStart || showResume) stringResource(when {
         showStart && video -> Res.string.reader_start_watch_action
         showStart -> Res.string.reader_start_action
         !video -> Res.string.reader_resume_action
@@ -341,7 +358,8 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             mode = scrollMode, list = listState, pagePadding = pagePadding,
             headerMinimum = toolbarHeight + titleHeight + pagePadding * 2,
             readLabel = readLabel, reserveReadAction = !needsAccess && (chapters.isNotEmpty() || showResume),
-            video = video, enabled = active && !state.busy,
+            video = video, enabled = toolsEnabled,
+            favorite = favorite, suppressActions = selectingDownloads,
             onRead = {
                 if (showResume && work != null) onResume(work.key)
                 else if (showStart) firstChapter?.let(onChapter)
@@ -368,13 +386,13 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     }
                 }
             },
-            metadata = if (capsules.isEmpty() && tags.isEmpty() && !showLabels) null else ({
+            metadata = if (facts.isEmpty() && tags.isEmpty() && !showLabels) null else ({
                 Column(Modifier.fillMaxWidth().padding(horizontal = bodyPadding).animateContentSize(EviloMotion.spatialSpec()),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                     if (showLabels) {
                         DetailAuthorSourceLabels(item, authors, sourceName)
                     }
-                    if (capsules.isNotEmpty()) MediaDetailMetadataCapsules(capsules, chapterCount = null)
+                    if (facts.isNotEmpty()) MediaDetailFacts(facts)
                     if (tags.isNotEmpty()) FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                         verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
@@ -427,58 +445,20 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     )
                 }
             }
-            if (work != null || pluginEntries.isNotEmpty()) item(key = "work-actions") {
-                val selected = pendingFavorite ?: favorited
+            if (favoriteReadFailed || pluginEntries.isNotEmpty()) item(key = "work-actions") {
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = bodyPadding).animateItem(
                         fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
                         fadeOutSpec = EviloMotion.exitSpec()),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                 ) {
-                    if (work != null) {
-                        if (favoriteReadFailed) MediaDetailActionButton(
-                            label = stringResource(Res.string.library_storage_failed),
-                            icon = EviloIcons.Refresh, enabled = active, maxLines = 3,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { favoriteReadFailed = false; favoriteRetry++ },
-                        ) else FlowRow(
-                            Modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
-                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                            MediaDetailActionButton(
-                                label = stringResource(if (selected == true) Res.string.library_favorited_label else Res.string.library_favorite_label),
-                                contentDescription = stringResource(if (selected == true) Res.string.library_favorite_remove else Res.string.library_favorite_add),
-                                icon = if (selected == true) EviloIcons.Check else EviloIcons.Favorite,
-                                enabled = active && selected != null && !savingFavorite,
-                                tone = if (selected == true) EviloButtonTone.ACCENT else EviloButtonTone.OUTLINED,
-                                size = EviloButtonSize.COMPACT,
-                                maxLines = 2,
-                                onClick = {
-                                    if (selected != null && active && !savingFavorite) {
-                                        pendingFavorite = !selected
-                                        savingFavorite = true
-                                        detailScope.launch {
-                                            try { library.setFavorite(work, !selected) }
-                                            catch (cancelled: CancellationException) { pendingFavorite = null; throw cancelled }
-                                            catch (_: Exception) { pendingFavorite = null; toasts.show(favoriteFailure, error = true) }
-                                            finally { savingFavorite = false }
-                                        }
-                                    }
-                                },
-                            )
-                            AnimatedVisibility(selected == true,
-                                modifier = Modifier.eviloTransitionInput(selected == true),
-                                enter = fadeIn(EviloMotion.componentSpec()) + expandHorizontally(EviloMotion.componentSpec()),
-                                exit = fadeOut(EviloMotion.exitSpec()) + shrinkHorizontally(EviloMotion.exitSpec())) {
-                                MediaDetailActionButton(
-                                    label = stringResource(Res.string.category_assign_action), icon = EviloIcons.Folder,
-                                    enabled = active && selected == true, size = EviloButtonSize.COMPACT,
-                                    tone = EviloButtonTone.TEXT, maxLines = 2,
-                                    onClick = { categoriesDialogOpen = true },
-                                )
-                            }
-                        }
-                    }
+                    // Recovery needs the full sentence, not a disabled icon in the bottom row.
+                    if (favoriteReadFailed) MediaDetailActionButton(
+                        label = stringResource(Res.string.library_storage_failed),
+                        icon = EviloIcons.Refresh, enabled = active, maxLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { favoriteReadFailed = false; favoriteRetry++ },
+                    )
                     if (pluginEntries.isNotEmpty()) FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                         verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
@@ -510,14 +490,12 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                             MediaDetailActionButton(
                                 label = stringResource(Res.string.downloads_download_all),
                                 icon = EviloIcons.Download, enabled = toolsEnabled,
-                                tone = EviloButtonTone.TEXT,
                                 onClick = { enqueue(chapters.filterNot { it.chapter.id in downloadedIds }) },
                             )
                             MediaDetailActionButton(
                                 label = stringResource(Res.string.downloads_select_mode_compact),
                                 contentDescription = stringResource(Res.string.downloads_select_mode),
                                 icon = EviloIcons.CheckCircle, enabled = toolsEnabled,
-                                tone = EviloButtonTone.TEXT,
                                 onClick = { selectedDownloadIds = emptySet(); selectingDownloads = true },
                             )
                         }
@@ -592,7 +570,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                     label = stringResource(Res.string.downloads_clear_selection),
                                     icon = EviloIcons.Close,
                                     enabled = active && !state.busy && selectedDownloadIds.isNotEmpty(),
-                                    tone = EviloButtonTone.TEXT, onClick = { selectedDownloadIds = emptySet() },
+                                    onClick = { selectedDownloadIds = emptySet() },
                                 )
                             }
                             MediaDetailActionButton(
@@ -640,7 +618,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                         // A failed details request leaves the chapter area empty too; name the
                         // request that actually failed instead of blaming the chapter list.
                         title = if (displayed.detailsLoaded) stringResource(Res.string.source_chapter_list_failed)
-                        else mediaFailureTitle(displayed.page), compactAction = true)
+                        else mediaFailureTitle(displayed.page))
                     else EviloEmptyState(EviloIcons.Book, stringResource(Res.string.source_no_chapters),
                         stringResource(Res.string.source_load_failed_hint)) {
                         MediaDetailActionButton(

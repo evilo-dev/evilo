@@ -43,10 +43,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -213,17 +215,13 @@ internal fun eviloOrdinaryPageTransform(change: Int, targetDepth: Int, layoutDir
             slideOutHorizontally(EviloMotion.pageSlideSpec()) { -direction * it }
         return ContentTransform(enter, exit + holdExit, targetContentZIndex = targetZIndex, sizeTransform = null)
     }
-    // On pop, reveal a mostly opaque destination underneath. Delaying the exit
-    // fade lets the foreground travel visibly even when creating a heavy list.
+    // eviloPageLayer owns the translation. Keep the incoming list opaque enough to read
+    // underneath the foreground, and keep the exit alive through the full scale settle.
     val pop = change < 0
     val enter = fadeIn(EviloMotion.pageFadeSpec(), initialAlpha = if (pop) 0.68f else 0f) +
-        (if (direction == 0) EnterTransition.None else
-            slideInHorizontally(EviloMotion.pageSlideSpec()) { direction * if (pop) it * 18 / 100 else it }) +
         scaleIn(EviloMotion.pageScaleSpec(), initialScale = if (pop) 0.95f else 1.15f)
     val exit = fadeOut(tween(EviloMotion.scaledDuration(EviloMotion.PageFadeMillis),
         delayMillis = if (pop) EviloMotion.scaledDuration(100) else 0, easing = EviloMotion.PageFadeEasing)) +
-        (if (direction == 0) ExitTransition.None else
-            slideOutHorizontally(EviloMotion.pageSlideSpec()) { -direction * if (pop) it else it * 18 / 100 }) +
         scaleOut(EviloMotion.pageScaleSpec(), targetScale = if (pop) 1.06f else 0.95f)
     return ContentTransform(enter, exit + holdExit,
         targetContentZIndex = targetZIndex, sizeTransform = null)
@@ -259,7 +257,9 @@ internal fun <T> EviloPageTransition(
 ) {
     val parentActive = LocalEviloPageActive.current
     val layoutDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
-    val pageTransitionStyle = LocalEviloPageTransitionStyle.current
+    val systemScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    val pageTransitionStyle = if (LocalEviloMotionScale.current > 0f && systemScale > 0f)
+        LocalEviloPageTransitionStyle.current else PageTransitionStyle.NONE
     val density = LocalDensity.current.density
     val payloads = remember { EviloTransitionPayloadCache(targetState, contentKey) }
     val target = backState?.target(targetState) ?: payloads.target(targetState)
@@ -268,22 +268,33 @@ internal fun <T> EviloPageTransition(
     val transitionState: SeekableTransitionState<EviloTransitionPayload<T>> = remember(backState) {
         backState?.claimTransition(target) ?: SeekableTransitionState(target)
     }
-    val latestTargetState = rememberUpdatedState(targetState)
     val transition = rememberTransition(transitionState, label)
-    // Observe both ends in composition. Seekable transitions can be moving even
-    // when the frame-driven Transition.isRunning flag is false.
-    val moving = transitionState.currentState !== transitionState.targetState || transition.isRunning
+    // Count the publication frame before seekTo installs the destination. Once both endpoints
+    // match, a child animation can still toggle Transition.isRunning without another page move.
+    val moving = transitionState.targetState !== target || transitionState.currentState !== target
     val ordinary = moving && backState?.previewing != true
     SideEffect { backState?.mounted(ordinary) }
     DisposableEffect(backState, transitionState) { onDispose { backState?.unmounted(transitionState) } }
-    LaunchedEffect(target) {
-        // Published routes finish from the held fraction when Back already previewed this target.
-        val ordinaryTarget = backState?.target(latestTargetState.value) ?: payloads.target(latestTargetState.value)
-        backState?.discardUnrelatedPreview(ordinaryTarget)
-        if (transitionState.currentState !== ordinaryTarget || transitionState.targetState !== ordinaryTarget)
-            transitionState.animateTo(ordinaryTarget)
+    LaunchedEffect(transitionState, target, pageTransitionStyle) {
+        backState?.discardUnrelatedPreview(target)
+        val from = transitionState.currentState
+        if (from === target && transitionState.targetState === target) return@LaunchedEffect
+        if (pageTransitionStyle == PageTransitionStyle.NONE) {
+            transitionState.snapTo(target)
+            return@LaunchedEffect
+        }
+        if (from === transitionState.targetState && depth(from.value) > depth(target.value)) {
+            // Restore and lay out the list underneath opaque details at zero progress. Grid
+            // subcomposition, saved scroll restoration and shared bounds must not consume the
+            // visible exit. A new route cancels this effect; never rewind a preview or reversal.
+            transitionState.seekTo(0f, target)
+            withFrameNanos { }
+        }
+        transitionState.animateTo(target)
     }
-    val foregroundDepth = maxOf(depth(transition.currentState.value), depth(transition.targetState.value))
+    // Equal-depth replacements enter above their predecessor, not from the same edge as it exits.
+    val front = if (depth(transition.currentState.value) > depth(transition.targetState.value))
+        transition.currentState else transition.targetState
     transition.AnimatedContent(
         modifier = modifier.fillMaxSize().clipToBounds(),
         contentKey = { it.key },
@@ -302,8 +313,7 @@ internal fun <T> EviloPageTransition(
     ) { payload ->
         val displayed = payload.value
         val active = parentActive && contentKey(displayed) == contentKey(targetState)
-        val foreground = depth(displayed) >= foregroundDepth
-        val layer = eviloPageLayer(pageTransitionStyle, foreground, layoutDirection)
+        val layer = eviloPageLayer(pageTransitionStyle, payload === front, layoutDirection)
         // Off must also suppress page-owned shared bounds and chrome, not just the body slide.
         // Header layout switches and the cover preview have their own, independent owners.
         val pageScope = if (pageTransitionStyle == PageTransitionStyle.NONE) null else this

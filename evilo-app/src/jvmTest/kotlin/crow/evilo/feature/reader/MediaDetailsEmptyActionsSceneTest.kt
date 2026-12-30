@@ -165,7 +165,7 @@ class MediaDetailsEmptyActionsSceneTest {
     }
 
     @Test
-    fun chapterFailureRetrySharesCompactPillAndRetriesOnce() = runTest {
+    fun chapterFailureShowsTheSharedRetryActionAndCauseAndRetriesOnce() = runTest {
         val itemId = MediaId("demo.plugin", MediaKind.MANGA, "failure-actions")
         val item = MediaItem(itemId, "Failure Actions", "https://example.invalid/work")
         val transport = BoundedHttpTransport(HttpClient(MockEngine {
@@ -213,7 +213,10 @@ class MediaDetailsEmptyActionsSceneTest {
         try {
             settle(scene)
             val retry = scene.action("Retry")
-            assertCompact(retry, "Retry")
+            assertTrue(retry.boundsInRoot.height >= 47.5f, "Page failure Retry needs a 48dp target.")
+            assertTrue(nodes(scene).any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Fixture chapter failure" } == true
+            })
             capture(scene, "media-details-chapter-failure-retry-360")
             retry.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             settle(scene)

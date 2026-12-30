@@ -17,6 +17,7 @@ import crow.evilo.plugin.api.SourceMetadata
 import crow.evilo.plugin.api.SourceRequest
 import crow.evilo.plugin.api.SourceResponse
 import crow.evilo.storage.MemoryKeyValueStore
+import crow.wasmline.Wasmline
 import crow.wasmline.WasmlineLoadResult
 import crow.wasmline.bind
 import crow.wasmline.link
@@ -26,6 +27,7 @@ import crow.wasmline.loader.WasmlineSource
 import crow.wasmline.loader.WasmlineTrustedKeys
 import kotlinx.coroutines.runBlocking
 import okio.ByteString.Companion.decodeHex
+import org.junit.Assume.assumeTrue
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,7 +35,8 @@ import kotlin.test.assertTrue
 
 /**
  * End-to-end Wasmline runtime verification for compiled AO3 and CopyManga plugins.
- * Automatically skips if sibling plugin artifacts are not present on the host machine.
+ * Opt in per provider with a signed manifest and its own publisher verification key.
+ * Unconfigured fixtures are skipped; a partial or invalid configuration fails the test.
  */
 class WasmlineLivePluginsVerificationTest {
     private val hostDescriptor = HostDescriptor(
@@ -48,25 +51,25 @@ class WasmlineLivePluginsVerificationTest {
         ),
     )
 
-    private fun localPublisherKeys(): WasmlineTrustedKeys? {
-        val pubFile = File(System.getProperty("user.home"), ".evilo/ao3-signing/public.key")
-        if (!pubFile.isFile) return null
-        val bytes = pubFile.readText().trim().decodeHex().toByteArray()
-        return WasmlineTrustedKeys { _, _ -> bytes }
+    private suspend fun loadFixture(provider: String): Wasmline {
+        val prefix = "EVILO_TEST_${provider}_"
+        val manifest = System.getenv("${prefix}MANIFEST")?.let(::File)
+        val publicKey = System.getenv("${prefix}PUBLIC_KEY")?.let(::File)
+        assumeTrue("No signed $provider fixture configured", manifest != null || publicKey != null)
+        require(manifest != null && manifest.isFile) { "Set ${prefix}MANIFEST to the signed manifest file" }
+        require(publicKey != null && publicKey.isFile) { "Set ${prefix}PUBLIC_KEY to the publisher public key file" }
+        val bytes = publicKey.readText().trim().decodeHex().toByteArray()
+        val loaded = WasmlineLoader.load(
+            WasmlineSource.LocalManifestPath(manifest.absolutePath),
+            WasmlineLoadOptions(trustedKeys = WasmlineTrustedKeys { _, _ -> bytes }),
+        )
+        assertTrue(loaded is WasmlineLoadResult.Success, "Failed to load $provider manifest: $loaded")
+        return loaded.wasmline
     }
 
     @Test
     fun compiledAo3WasmPluginRunsEndToEndInWasmline() = runBlocking {
-        val manifestFile = File("/mnt/hdd/develop/github/evilo-plugin-ao3/releases/1.0.0/manifest.wlm")
-        val trustedKeys = localPublisherKeys()
-        if (!manifestFile.isFile || trustedKeys == null) return@runBlocking
-
-        val loaded = WasmlineLoader.load(
-            WasmlineSource.LocalManifestPath(manifestFile.absolutePath),
-            WasmlineLoadOptions(trustedKeys = trustedKeys),
-        )
-        assertTrue(loaded is WasmlineLoadResult.Success, "Failed to load AO3 manifest: $loaded")
-        val wasmline = loaded.wasmline
+        val wasmline = loadFixture("AO3")
         val store = MemoryKeyValueStore()
         try {
             wasmline.bind(EviloHostService::class, PluginHostStorageService("crow.evilo.source.ao3", hostDescriptor, store))
@@ -130,22 +133,14 @@ class WasmlineLivePluginsVerificationTest {
 
     @Test
     fun compiledCopyMangaWasmPluginFetchesLiveNovelAndAnimeEndToEnd() = runBlocking {
-        val manifestFile = File("/mnt/hdd/develop/github/evilo-plugin-copymanga/evilo-plugin-copymanga/build/release/crow.evilo.source.copymanga-1.0.3/manifest.wlm")
-        val trustedKeys = localPublisherKeys()
-        if (!manifestFile.isFile || trustedKeys == null) return@runBlocking
-
-        val loaded = WasmlineLoader.load(
-            WasmlineSource.LocalManifestPath(manifestFile.absolutePath),
-            WasmlineLoadOptions(trustedKeys = trustedKeys),
-        )
-        assertTrue(loaded is WasmlineLoadResult.Success, "Failed to load CopyManga 1.0.3 manifest: $loaded")
-        val wasmline = loaded.wasmline
+        val wasmline = loadFixture("COPYMANGA")
         val store = MemoryKeyValueStore()
         val client = createEviloHttpClient()
         try {
             wasmline.bind(EviloHostService::class, PluginHostStorageService("crow.evilo.source.copymanga", hostDescriptor, store))
             val service = wasmline.link<EviloPluginService>()
             val descriptor = PluginJson.decodeFromString<PluginDescriptor>(service.describe())
+            assertEquals("crow.evilo.source.copymanga", descriptor.id)
             assertEquals(setOf(MediaKind.MANGA, MediaKind.NOVEL, MediaKind.ANIME), descriptor.kinds)
 
             val http = PluginHttpClient(
@@ -154,7 +149,7 @@ class WasmlineLivePluginsVerificationTest {
             )
             val source = WasmlineMediaSource(descriptor, service, http, wasmline, hostDescriptor)
 
-            // 1. LIVE CopyManga Novel flow (catalog -> details -> volumes -> GBK decoded text!)
+            // Novel: catalog, details, volumes and GBK text decoding.
             val novelSearch = source.execute(PluginOperation(PluginOperationKind.SEARCH, MediaKind.NOVEL, page = 1))
             assertTrue(novelSearch.items.isNotEmpty(), "Expected live CopyManga novel catalog items")
             val firstNovel = novelSearch.items.first()
@@ -168,9 +163,8 @@ class WasmlineLivePluginsVerificationTest {
             val novelText = novelContent.content?.text.orEmpty()
             assertTrue(novelText.length > 50, "Expected decoded novel text, got length=${novelText.length}")
             assertTrue(!novelText.contains('�'), "GBK novel text must decode cleanly without replacement chars")
-            println("[E2E] CopyManga Novel OK: title=${firstNovel.title}, volume=${novelVolumes.chapters.first().title}, textLen=${novelText.length}")
 
-            // 2. LIVE CopyManga Anime flow (catalog -> details -> episodes -> guest auth -> HLS m3u8!)
+            // Anime: catalog, details, episodes and guest stream resolution.
             val animeSearch = source.execute(PluginOperation(PluginOperationKind.SEARCH, MediaKind.ANIME, page = 1))
             assertTrue(animeSearch.items.isNotEmpty(), "Expected live CopyManga anime catalog items")
             val firstAnime = animeSearch.items.first()
@@ -182,8 +176,7 @@ class WasmlineLivePluginsVerificationTest {
                 PluginOperation(PluginOperationKind.CONTENT, MediaKind.ANIME, item = animeDetails.details, chapter = animeEpisodes.chapters.first()),
             )
             val stream = animeContent.content?.streams?.firstOrNull()
-            assertTrue(stream != null && stream.url.startsWith("https://"), "Expected live HLS stream URL, got $stream")
-            println("[E2E] CopyManga Anime OK: title=${firstAnime.title}, ep=${animeEpisodes.chapters.first().title}, stream=${stream.url}")
+            assertTrue(stream != null && stream.url.startsWith("https://"), "Expected an HTTPS stream URL")
         } finally {
             client.close()
             wasmline.close()

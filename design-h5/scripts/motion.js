@@ -28,6 +28,13 @@ export function prefersReducedMotion() {
     || (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
+// Use the actual transitions, including cancellation and the no-motion case.
+export function afterExit(element, finish) {
+  const animations = element.getAnimations?.() || [];
+  if (animations.length) Promise.allSettled(animations.map(a => a.finished)).then(finish);
+  else finish();
+}
+
 export function originFromEvent(event, fallbackEl) {
   if (event && event.detail > 0) return { x: event.clientX, y: event.clientY };
   const target = fallbackEl || (event && event.currentTarget);

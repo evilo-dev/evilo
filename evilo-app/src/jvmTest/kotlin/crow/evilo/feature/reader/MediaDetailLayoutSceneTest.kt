@@ -34,6 +34,8 @@ class MediaDetailLayoutSceneTest {
     private class Fixture(scope: TestScope, landscape: Boolean = false) {
         val mode = mutableStateOf(DetailScrollMode.PIN_DESCRIPTION)
         val readLabel = mutableStateOf<String?>(null)
+        val favorite = mutableStateOf<DetailFavoriteAction?>(null)
+        val suppress = mutableStateOf(false)
         var reads = 0
         lateinit var list: LazyListState
         val scene = ImageComposeScene(if (landscape) 640 else 360, if (landscape) 320 else 600,
@@ -43,7 +45,7 @@ class MediaDetailLayoutSceneTest {
                     list = rememberLazyListState()
                     MediaDetailLayout(mode.value, list, pagePadding = 16.dp, readLabel = readLabel.value,
                         reserveReadAction = true, headerMinimum = 100.dp, video = false, enabled = true,
-                        onRead = { reads++ },
+                        onRead = { reads++ }, favorite = favorite.value, suppressActions = suppress.value,
                         header = { limit -> Text("Cover", Modifier.fillMaxWidth().height(minOf(limit, 100.dp))) },
                         metadata = { Text("Tags", Modifier.height(32.dp)) },
                         description = {
@@ -64,7 +66,8 @@ class MediaDetailLayoutSceneTest {
         fun visible(label: String): SemanticsNode? {
             val matches = mutableListOf<SemanticsNode>()
             fun visit(node: SemanticsNode) {
-                if (node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true &&
+                if ((node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true ||
+                        node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true) &&
                     node.boundsInRoot.height > 0f) matches.add(node)
                 node.children.forEach(::visit)
             }
@@ -113,6 +116,10 @@ class MediaDetailLayoutSceneTest {
             val actionBounds = action.boundsInRoot
             assertTrue(actionBounds.height >= 51.5f)
             assertEquals(first, fixture.visible("Chapter 0")?.boundsInRoot)
+            val listBottom = fixture.scrollingParent("Chapter 0").boundsInRoot.bottom
+            assertTrue(listBottom <= actionBounds.top - 11.5f, "Chapters must end above the action, not behind it.")
+            val visible = (0..29).mapNotNull { fixture.visible("Chapter $it") }
+            assertTrue(visible.all { it.boundsInRoot.bottom <= listBottom + 0.5f })
             assertTrue(action.config[SemanticsActions.OnClick].action!!.invoke())
             assertEquals(1, fixture.reads)
             fixture.list.scrollToItem(fixture.list.layoutInfo.totalItemsCount - 1)
@@ -123,6 +130,85 @@ class MediaDetailLayoutSceneTest {
             fixture.list.scrollToItem(0)
             settle(fixture.scene)
             assertTrue(fixture.visible("Resume") != null)
+        } finally { fixture.scene.close() }
+    }
+
+    @Test
+    fun favoriteCanArriveFirstAndTheWholeRowYieldsToSelectionInEveryPinMode() = runTest {
+        val fixture = Fixture(this)
+        try {
+            fixture.favorite.value = DetailFavoriteAction(selected = true, enabled = true, onToggle = {}, onCategories = {})
+            for (mode in DetailScrollMode.entries) {
+                fixture.mode.value = mode
+                fixture.readLabel.value = null
+                settle(fixture.scene)
+                val first = checkNotNull(fixture.visible("Chapter 0")).boundsInRoot
+                assertTrue(fixture.visible("Remove from favorites") != null)
+                fixture.readLabel.value = "Resume"
+                val widths = mutableListOf<Float>()
+                settle(fixture.scene) {
+                    val read = fixture.visible("Resume")?.boundsInRoot ?: return@settle
+                    if (read.width <= 0f) return@settle
+                    val folder = checkNotNull(fixture.visible("Categories")).boundsInRoot
+                    assertTrue(read.left >= folder.right + 7.5f, "$mode: Resume crossed the folder gap: $folder / $read")
+                    widths += read.width
+                }
+                val fullWidth = checkNotNull(fixture.visible("Resume")).boundsInRoot.width
+                assertTrue(widths.any { it < fullWidth - 0.5f }, "$mode: expected a partially expanded reading action")
+                assertEquals(first, fixture.visible("Chapter 0")?.boundsInRoot, "$mode should not shift when Resume arrives")
+                val bottom = fixture.scrollingParent("Chapter 0").boundsInRoot.bottom
+                for (label in listOf("Remove from favorites", "Categories", "Resume")) {
+                    assertTrue(checkNotNull(fixture.visible(label)).boundsInRoot.top > bottom, "$mode: $label")
+                }
+                fixture.suppress.value = true
+                settle(fixture.scene)
+                assertEquals(null, fixture.visible("Remove from favorites"))
+                assertEquals(null, fixture.visible("Categories"))
+                assertEquals(null, fixture.visible("Resume"))
+                fixture.suppress.value = false
+                settle(fixture.scene)
+            }
+        } finally { fixture.scene.close() }
+    }
+
+    @Test
+    fun scrollingInBothDirectionsMovesTheWholeActionRowInEveryPinMode() = runTest {
+        val fixture = Fixture(this)
+        val actions = listOf("Remove from favorites", "Categories", "Resume")
+        try {
+            fixture.favorite.value = DetailFavoriteAction(selected = true, enabled = true, onToggle = {}, onCategories = {})
+            fixture.readLabel.value = "Resume"
+            for (mode in DetailScrollMode.entries) {
+                fixture.mode.value = mode
+                settle(fixture.scene)
+                val list = fixture.scrollingParent("Chapter 0")
+                val scroll = list.config[SemanticsActions.ScrollBy].action!!
+                fun checkRow(visible: Boolean) {
+                    for (label in actions) {
+                        val bounds = fixture.visible(label)?.boundsInRoot
+                        assertEquals(visible, bounds != null, "$mode: $label at row ${fixture.list.firstVisibleItemIndex}")
+                        if (bounds != null) assertTrue(bounds.top >= list.boundsInRoot.bottom + 11.5f, "$mode: $label")
+                    }
+                }
+                fun move(by: Float) {
+                    assertTrue(scroll(0f, by))
+                    settle(fixture.scene)
+                }
+                checkRow(true)
+                move(360f)
+                assertTrue(fixture.list.canScrollBackward && fixture.list.canScrollForward)
+                checkRow(false)
+                move(-120f)
+                assertTrue(fixture.list.canScrollBackward && fixture.list.canScrollForward)
+                checkRow(true)
+                move(4_000f)
+                assertFalse(fixture.list.canScrollForward)
+                checkRow(false)
+                assertTrue(fixture.visible("Chapter 29") != null)
+                move(-4_000f)
+                assertFalse(fixture.list.canScrollBackward)
+                checkRow(true)
+            }
         } finally { fixture.scene.close() }
     }
 
@@ -145,10 +231,11 @@ class MediaDetailLayoutSceneTest {
         } finally { fixture.scene.close() }
     }
 
-    private fun TestScope.settle(scene: ImageComposeScene) {
+    private fun TestScope.settle(scene: ImageComposeScene, afterFrame: () -> Unit = {}) {
         repeat(28) {
             runCurrent()
             scene.render(testScheduler.currentTime * 1_000_000L).close()
+            afterFrame()
             advanceTimeBy(24)
         }
         runCurrent()

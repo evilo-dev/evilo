@@ -9,8 +9,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -44,9 +42,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -132,7 +127,12 @@ import crow.evilo.ui.EviloAppBarAction
 import crow.evilo.ui.EviloAppBarActions
 import crow.evilo.ui.EviloAppBarTitle
 import crow.evilo.ui.EviloAsyncImage
+import crow.evilo.ui.EviloButton
+import crow.evilo.ui.EviloButtonTone
 import crow.evilo.ui.EviloContentTransition
+import crow.evilo.ui.EviloGlassSurface
+import crow.evilo.ui.EviloIconButton
+import crow.evilo.ui.EviloSectionLabel
 import crow.evilo.ui.EviloDialog
 import crow.evilo.ui.EviloDialogButton
 import crow.evilo.ui.EviloElevation
@@ -807,14 +807,16 @@ internal fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, dis
     val grid = rememberLazyGridState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+        val compactSourceFilter = maxWidth - padding * 2 < 320.dp || LocalDensity.current.fontScale > 1.25f
         LazyVerticalGrid(GridCells.Adaptive(EviloLayout.PluginCardMinWidth),
             Modifier.fillMaxSize().observeHomeCapsuleScroll(enabled) { !grid.canScrollBackward },
             state = grid, userScrollEnabled = enabled,
             contentPadding = PaddingValues(start = padding, end = padding, top = padding, bottom = padding + HomeCapsuleClearance),
             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    crow.evilo.ui.EviloSearchTransferHost(enabled = enabled) {
+            item(key = "browse-search", span = { GridItemSpan(maxLineSpan) }) {
+                // The transfer host draws above both regions; its Box must have a single layout child.
+                crow.evilo.ui.EviloSearchTransferHost(Modifier.fillMaxWidth(), enabled) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                             EviloSearchField(query, { dispatch(PluginHomeIntent.Search(it)) },
@@ -823,27 +825,15 @@ internal fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, dis
                                 showHistory = false, clearFocusOnClose = true)
                             val filterDescription = sourceId?.let { sourceName(state, it) }
                                 ?: stringResource(Res.string.browse_all_sources)
-                            val filterSelected = sourceId != null
-                            val colors = MaterialTheme.colorScheme
-                            OutlinedButton(
-                                onClick = { dispatch(PluginHomeIntent.ShowBrowseSources) },
-                                enabled = enabled,
-                                contentPadding = PaddingValues(horizontal = EviloSpacing.Medium),
-                                border = BorderStroke(EviloLayout.BorderWidth,
-                                    if (filterSelected) colors.primary else colors.outlineVariant),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = if (filterSelected) colors.primary else colors.onSurfaceVariant),
-                                modifier = Modifier.heightIn(min = 48.dp).widthIn(max = 148.dp)
-                                    .semantics { stateDescription = filterDescription },
-                            ) {
-                                Icon(EviloIcons.Tune, null, Modifier.size(18.dp))
-                                Text(
-                                    text = filterDescription,
-                                    modifier = Modifier.padding(start = 6.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            val openSources = { dispatch(PluginHomeIntent.ShowBrowseSources) }
+                            val sourceState = Modifier.semantics { stateDescription = filterDescription }
+                            if (compactSourceFilter) {
+                                EviloIconButton(EviloIcons.Tune, stringResource(Res.string.browse_filter_source), openSources,
+                                    modifier = sourceState, selected = sourceId != null, enabled = enabled)
+                            } else {
+                                EviloButton(filterDescription, openSources, sourceState.widthIn(max = 148.dp),
+                                    icon = EviloIcons.Tune, enabled = enabled,
+                                    tone = if (sourceId != null) EviloButtonTone.ACCENT else EviloButtonTone.OUTLINED)
                             }
                         }
                         AnimatedVisibility(
@@ -859,23 +849,26 @@ internal fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, dis
                                 },
                                 onRemove = { history.remove(crow.evilo.search.SearchHistoryScope.Browse, it) },
                                 onClear = { history.clear(crow.evilo.search.SearchHistoryScope.Browse) },
-                                enabled = enabled,
+                                enabled = enabled && query.isBlank(),
                             )
                         }
+                        if (state.browse.emptyReason != BrowseEmptyReason.NSFW_HIDDEN) AnimatedHiddenPluginsNotice(
+                            count = state.browse.hiddenNsfw,
+                            enabled = enabled,
+                            onAdjust = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) },
+                        )
                     }
-                    if (state.browse.emptyReason != BrowseEmptyReason.NSFW_HIDDEN) AnimatedHiddenPluginsNotice(
-                        count = state.browse.hiddenNsfw,
-                        enabled = enabled,
-                        onAdjust = { dispatch(PluginHomeIntent.ShowSettings(SettingsSection.BROWSE)) },
-                    )
                 }
             }
             if (state.browse.count > 0) item(key = "installed-heading", span = { GridItemSpan(maxLineSpan) }) {
-                EviloSectionHeader(
-                    title = stringResource(Res.string.browse_installed_heading),
-                    subtitle = stringResource(Res.string.browse_installed_scope, mediaKindLabel(displayedKind)),
-                    count = state.browse.count.toString(),
-                )
+                FlowRow(Modifier.fillMaxWidth().padding(top = EviloSpacing.Small),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+                    itemVerticalAlignment = Alignment.CenterVertically) {
+                    EviloSectionLabel(stringResource(Res.string.browse_installed_heading), state.browse.count.toString())
+                    EviloAnimatedText(stringResource(Res.string.browse_installed_scope, mediaKindLabel(displayedKind)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             state.browse.groups.forEach { group ->
                 items(group.items, key = { it.key }) { row ->
@@ -887,8 +880,7 @@ internal fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, dis
                     PluginRow(row.entry, images, enabled = enabled && !state.changing && !state.selectingKind, nsfw = row.nsfw,
                         modifier = Modifier.animateItem(fadeInSpec = EviloMotion.listItemFadeInSpec(),
                             placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
-                        sourceCaption = row.sourceId?.let { stringResource(Res.string.browse_source_caption, sourceName(state, it)) }
-                            ?: stringResource(Res.string.browse_choose_source_caption),
+                        sourceCaption = row.sourceId?.let { sourceName(state, it) },
                         status = if (row.needsSourceChoice) stringResource(Res.string.plugin_choose_source) else null,
                         onOpen = onUse, onSettings = {
                             dispatch(PluginHomeIntent.ManagePlugin(row.entry.key, rememberSourceOnOpen = !row.needsSourceChoice && sourceId == null))
@@ -1136,32 +1128,43 @@ internal fun PluginRow(entry: PluginEntry, images: EviloImages, enabled: Boolean
     val nameLines = if (LocalDensity.current.fontScale > 1.2f) 2 else 1
     val languages = entry.installation?.release?.languages ?: plugin.languages
     val update = entry.installation?.let { installed -> entry.recommended?.versionCode?.let { it > installed.release.versionCode } } == true
-    Card(onClick = onOpen, enabled = enabled, modifier = modifier, shape = MaterialTheme.shapes.large,
-        border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant), elevation = CardDefaults.cardElevation(defaultElevation = EviloElevation.Flat),
-        colors = CardDefaults.cardColors(containerColor = colors.surface, disabledContainerColor = colors.surface)) {
-        Column(Modifier.fillMaxWidth().padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small), verticalAlignment = Alignment.CenterVertically) {
+    val interactive = enabled && LocalEviloPageActive.current
+    EviloGlassSurface(modifier, onClick = onOpen, enabled = interactive, softContent = true) {
+        Column(Modifier.fillMaxWidth().padding(EviloSpacing.Medium),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                verticalAlignment = Alignment.CenterVertically) {
                 PluginAvatar(plugin.name, plugin.iconUrl, entry.allowHttp, images)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
                     Text(plugin.name, style = MaterialTheme.typography.titleMedium, maxLines = nameLines, overflow = TextOverflow.Ellipsis)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                        PluginRegionBadge(plugin.overseas)
-                        if (entry.installation != null) PluginBadge(stringResource(Res.string.home_filter_installed), success = true)
-                        if (nsfw) PluginBadge(stringResource(Res.string.plugin_nsfw), warning = true)
-                        if (update) PluginBadge(stringResource(Res.string.plugin_update_available))
-                        if (!nsfw && !update && languages.size == 1) PluginBadge(languages.single())
+                    if (status != null || sourceCaption != null) {
+                        Text(status ?: sourceCaption.orEmpty(), style = MaterialTheme.typography.bodySmall,
+                            color = if (status != null) colors.primary else colors.onSurfaceVariant,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                IconButton(onClick = onSettings, enabled = enabled, modifier = Modifier.size(EviloLayout.MinimumTouchTarget).clip(MaterialTheme.shapes.medium).background(colors.surfaceContainer)) {
-                    Icon(EviloIcons.Info, stringResource(Res.string.plugin_about_for, plugin.name), tint = colors.onSurfaceVariant)
-                }
+                EviloIconButton(EviloIcons.Info, stringResource(Res.string.plugin_about_for, plugin.name),
+                    onSettings, enabled = interactive, tonal = false)
             }
-            if (!compact) Text(plugin.description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            sourceCaption?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
-                maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            if (entry.installation == null || !compact) Text(entry.installation?.let { stringResource(Res.string.plugin_installed_version, it.release.version) } ?: stringResource(Res.string.plugin_not_installed),
-                style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-            (status ?: pluginBlockLabel(entry.openBlock))?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.error, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            if (!compact && plugin.description.isNotBlank()) Text(plugin.description, style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // Give status labels the width of the row, not the narrow gap between two 48dp targets.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall), itemVerticalAlignment = Alignment.CenterVertically) {
+                entry.installation?.let { installed ->
+                    Text(stringResource(if (compact) Res.string.source_plugin_version else Res.string.plugin_installed_version,
+                        installed.release.version), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                    PluginBadge(stringResource(Res.string.home_filter_installed), success = true)
+                } ?: Text(stringResource(Res.string.plugin_not_installed), style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant)
+                PluginRegionBadge(plugin.overseas)
+                if (nsfw) PluginBadge(stringResource(Res.string.plugin_nsfw), warning = true)
+                if (update) PluginBadge(stringResource(Res.string.plugin_update_available))
+                if (!nsfw && !update && languages.size == 1) PluginBadge(languages.single())
+            }
+            if (status == null) pluginBlockLabel(entry.openBlock)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = colors.error, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

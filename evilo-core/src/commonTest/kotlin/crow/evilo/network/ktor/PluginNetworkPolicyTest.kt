@@ -137,6 +137,26 @@ class PluginNetworkPolicyTest {
     }
 
     @Test
+    fun imageFetchUsesTheApprovedHeadersWithoutInsertingAnAppIdentity() = runTest {
+        val agents = mutableListOf<String?>()
+        val transport = BoundedHttpTransport(HttpClient(MockEngine { request ->
+            agents += request.headers["User-Agent"]
+            respond("image", HttpStatusCode.OK)
+        }) { followRedirects = false }, requestTimeoutMillis = 0)
+        try {
+            val client = PluginHttpClient(transport, policy)
+            val url = "https://images.example.com/cover.png?size=large"
+            for (headers in listOf(emptyMap(), mapOf("User-Agent" to "ExampleImages/1"))) {
+                val approved = client.approvedImageRequest(url, headers)
+                client.imageBytes(approved.url, approved.headers)
+                assertEquals(approved.headers["user-agent"], agents.last())
+            }
+            assertFailsWith<NetworkPolicyException> { client.imageBytes(url, mapOf("Cookie" to "blocked")) }
+            assertEquals(listOf(null, "ExampleImages/1"), agents)
+        } finally { transport.close() }
+    }
+
+    @Test
     fun imageRequestFailureReportsTheStatus() = runTest {
         var requests = 0
         val transport = BoundedHttpTransport(HttpClient(MockEngine {

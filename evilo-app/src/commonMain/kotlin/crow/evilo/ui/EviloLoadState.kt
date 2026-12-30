@@ -3,12 +3,14 @@ package crow.evilo.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -41,12 +43,15 @@ internal fun EviloLoadingState(label: String, modifier: Modifier = Modifier) {
 }
 
 /** Recoverable page failures use the open page surface; cards remain for actual content. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EviloRetryState(title: String, description: String, onRetry: () -> Unit,
     modifier: Modifier = Modifier, retryLabel: String = stringResource(Res.string.source_reload),
     secondaryAction: (@Composable () -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
-    Box(modifier.fillMaxWidth().heightIn(min = EviloLayout.RetryStateMinHeight).padding(EviloSpacing.ExtraLarge), contentAlignment = Alignment.Center) {
+    val active = LocalEviloPageActive.current
+    Box(modifier.fillMaxWidth().heightIn(min = EviloLayout.RetryStateMinHeight)
+        .padding(horizontal = EviloSpacing.Large, vertical = EviloSpacing.ExtraLarge), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = EviloLayout.PageStateMaxWidth), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
             Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.errorContainer, contentColor = colors.onErrorContainer) {
@@ -55,16 +60,18 @@ internal fun EviloRetryState(title: String, description: String, onRetry: () -> 
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                 Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                Text(description, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                if (description.isNotBlank()) SelectionContainer {
+                    Text(description, style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                }
             }
-            Button(
-                onClick = onRetry,
-                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-            ) {
-                Icon(EviloIcons.Refresh, null, Modifier.padding(end = EviloSpacing.Small).size(EviloLayout.InlineIconSize))
-                Text(retryLabel)
+            FlowRow(Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                EviloButton(retryLabel, onRetry, icon = EviloIcons.Refresh, enabled = active,
+                    tone = EviloButtonTone.PRIMARY, maxLines = 2)
+                secondaryAction?.invoke()
             }
-            secondaryAction?.invoke()
         }
     }
 }

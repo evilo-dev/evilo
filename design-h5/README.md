@@ -47,9 +47,10 @@ auto-increments if `8081` is occupied).
 - `scripts/choice.js`: shared anchored listbox for sorting, motion and scroll
   range. Focus stays on the trigger. Arrow keys, Home/End and typing move the
   active option; Enter or Space selects, Escape cancels and Tab moves on.
-- `scripts/surfaces.js`, `styles/surfaces.css`: ten material swatches, an inline
-  AppBar title marker, paired count and accent colors, and a scroll sample with
-  four pinning ranges, overflow masks and a direction-aware floating action.
+- `scripts/surfaces.js`, `styles/surfaces.css`: ten material swatches, plain
+  AppBar titles, stacked search history, summary rows, paired count and accent
+  colors, a retry action group and a scroll sample with four pinning ranges,
+  overflow masks and independent floating primary and favorite actions.
   The independently saved material is not affected by resetting motion.
 - `scripts/motion.js`: `EviloMotion` timing/curves, sliding indicator sync,
   reduced-motion handling and theme reveals (circle with disc fallback,
@@ -70,8 +71,13 @@ auto-increments if `8081` is occupied).
 
 ## Checking changes
 
-Run `node --test design-h5/tests/*.test.mjs` for the isolated primitives. For a
-visual check, compare light and dark, narrow and wide, keyboard and touch, and
-reduced motion. Change the speed, replay each effect, switch rapidly between
-menu triggers, and drag both ranges to each endpoint. A preview is not evidence
-that the matching app interaction has been tested.
+Run `node --test design-h5/tests/*.test.mjs` for the isolated primitives. The
+search, menu and scroll tests drive the actual handlers with simulated events,
+measurements and animation completions. They do not render CSS.
+
+In a browser, check 360px and desktop widths in both tones, with keyboard,
+touch and reduced motion. Confirm an IME candidate before pressing Enter to
+save the term. Delete it and immediately submit it again. Hold Enter on a menu
+trigger, then close and reopen the menu before its exit finishes. Change the
+speed, replay each effect and drag both ranges to each endpoint. Check the
+matching Compose interactions separately.

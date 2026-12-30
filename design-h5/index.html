@@ -86,7 +86,7 @@
             <button id="mobile-menu-btn" class="ev-mobile-menu-btn" type="button" aria-expanded="false" aria-label="Open menu">
               <span data-ev-icon="Menu" data-ev-size="18"></span>
             </button>
-            <nav class="ev-breadcrumb ev-title-accent" aria-label="Breadcrumb">
+            <nav class="ev-breadcrumb" aria-label="Breadcrumb">
               <span id="bc-icon"></span>
               <span id="bc-group" class="ev-bc-group">设计基础</span>
               <span class="ev-bc-sep" aria-hidden="true">/</span>
@@ -318,8 +318,7 @@
                 <p class="ev-row-sub" data-zh="48dp 等宽、等高选项；空间不足时使用完整标签的全宽单选行。选中不插入图标、不移动文字。" data-en="Equal-width, equal-height 48dp choices; full-width radio rows when labels do not fit. Selection never inserts an icon or shifts text.">48dp 等宽、等高选项；空间不足时使用完整标签的全宽单选行。选中不插入图标、不移动文字。</p>
               </fieldset>
 
-              <div>
-                <h2 class="ev-section-title ev-count-heading"><span data-zh="搜索记录" data-en="Search history">搜索记录</span><span id="demo-count" class="ev-badge ev-badge-primary"></span></h2>
+              <div class="ev-search-stack">
                 <div class="ev-search-tools">
                   <div class="ev-search-field">
                     <span data-ev-icon="Search" data-ev-size="18"></span>
@@ -328,7 +327,23 @@
                   </div>
                   <button class="ev-sort-menu" id="demo-sort" type="button"></button>
                 </div>
+                <h2 id="demo-history-heading" class="ev-section-title ev-count-heading">
+                  <span data-ev-icon="History" data-ev-size="16"></span>
+                  <span data-zh="搜索历史" data-en="Search history">搜索历史</span>
+                  <span id="demo-count" class="ev-badge ev-badge-primary"></span>
+                  <button id="demo-history-clear" class="ev-btn ev-btn-icon" type="button" aria-label="Clear search history"><span class="ev-surface-glass" data-ev-icon="Delete" data-ev-size="16"></span></button>
+                </h2>
                 <div id="demo-history-chips" class="ev-history-chips"></div>
+              </div>
+
+              <div class="ev-summary-row ev-surface-glass">
+                <button type="button" class="ev-summary-main" data-toast-demo="Open">
+                  <span class="ev-state-emblem is-empty" data-ev-icon="Book"></span>
+                  <span class="ev-row-title" data-zh="图文摘要行" data-en="Summary row">图文摘要行</span>
+                  <span class="ev-row-sub" data-zh="来源名称" data-en="Source name">来源名称</span>
+                  <span class="ev-tag-flow"><span class="ev-row-sub">v1.0.3</span><span class="ev-badge ev-badge-installed" data-zh="已安装" data-en="Installed">已安装</span></span>
+                </button>
+                <button id="demo-summary-info" class="ev-btn ev-btn-icon" type="button" data-toast-demo="Details" aria-label="View details"><span data-ev-icon="Info" data-ev-size="24"></span></button>
               </div>
             </div>
 
@@ -436,7 +451,7 @@
               <div class="ev-sim-appbar">
                 <div class="ev-sim-title-wrap">
                   <button id="sim-back-btn" class="ev-sim-back is-hidden" type="button" aria-label="Back"><span data-ev-icon="Back" data-ev-size="22"></span></button>
-                  <div class="ev-title-accent" style="display:flex;flex-direction:column;min-width:0;">
+                  <div class="ev-sim-titles">
                     <span id="sim-title" class="ev-row-title" style="font-size:17px;">作品更新</span>
                     <span id="sim-subtitle" class="ev-sim-subtitle is-hidden">设置 / 外观与主题</span>
                   </div>
@@ -479,7 +494,7 @@
 
           <div class="ev-grid-2">
             <div class="ev-card ev-scroll-demo">
-              <h2 class="ev-section-title" data-zh="固定范围与悬浮操作" data-en="Pinned content and floating action">固定范围与悬浮操作</h2>
+              <h2 class="ev-section-title" data-zh="固定范围与悬浮操作" data-en="Pinned content and floating actions">固定范围与悬浮操作</h2>
               <button id="demo-pin" type="button"></button>
               <div class="ev-pin-stage">
                 <div id="demo-pinned"></div>
@@ -487,8 +502,12 @@
                   <div id="demo-scroll" tabindex="0" role="region" aria-label="Scroll sample">
                     <div id="demo-prefix">
                       <div class="ev-pin-art ev-peaks" aria-hidden="true"></div>
-                      <div class="ev-tag-flow"><span class="ev-meta-tag is-author" data-zh="作者" data-en="Author">作者</span><span class="ev-meta-tag is-tag" data-zh="标签" data-en="Tag">标签</span></div>
-                      <div class="ev-row-sub" data-zh="上下滚动，观察边缘和主操作按钮。" data-en="Scroll both ways to see the edges and action change.">上下滚动，观察边缘和主操作按钮。</div>
+                      <div class="ev-tag-flow"><span class="ev-byline" data-zh="作者：林野" data-en="By Lin Ye">作者：林野</span><span class="ev-meta-tag is-tag" data-zh="旅行" data-en="Travel">旅行</span></div>
+                      <div class="ev-row-sub" data-zh="向下滚动隐藏操作组，向上滚动再次显示。" data-en="Scroll down to hide the actions or up to bring them back.">向下滚动隐藏操作组，向上滚动再次显示。</div>
+                    </div>
+                    <div class="ev-flat-tools">
+                      <button type="button" class="ev-btn ev-btn-outlined ev-btn-compact" data-toast-demo="Download"><span data-ev-icon="Download" data-ev-size="18"></span><span data-zh="全部下载" data-en="Download all">全部下载</span></button>
+                      <button type="button" class="ev-btn ev-btn-outlined ev-btn-compact" data-toast-demo="Select"><span data-ev-icon="CheckCircle" data-ev-size="18"></span><span data-zh="多选" data-en="Select">多选</span></button>
                     </div>
                     <div class="ev-flat-filters">
                       <label><input type="radio" name="flat" value="all" checked><span data-zh="全部" data-en="All">全部</span></label>
@@ -497,7 +516,11 @@
                     </div>
                     <div id="demo-lines"></div>
                   </div>
-                  <button class="ev-btn ev-btn-primary" id="demo-float" type="button"><span data-ev-icon="Book"></span><span data-zh="开始阅读" data-en="Start reading">开始阅读</span></button>
+                  <div id="demo-float">
+                    <button class="ev-btn ev-btn-outlined" id="demo-favorite" type="button" aria-pressed="false" aria-label="Favorite"><span data-ev-icon="Favorite" data-ev-size="24"></span><span class="ev-btn-label" data-zh="收藏" data-en="Favorite">收藏</span></button>
+                    <button hidden class="ev-btn ev-btn-outlined" id="demo-categories" type="button" aria-label="Assign categories" data-toast-demo="Categories"><span data-ev-icon="Folder" data-ev-size="24"></span></button>
+                    <button class="ev-btn ev-btn-primary" id="demo-read" type="button"><span data-ev-icon="Book" data-ev-size="18"></span><span data-zh="开始阅读" data-en="Start reading">开始阅读</span></button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -514,11 +537,9 @@
                 <div id="pane-coverless" class="ev-swap-pane">
                   <div class="ev-coverless-row">
                     <div class="ev-row-title" data-zh="群山以北" data-en="North of the peaks">群山以北</div>
-                    <div class="ev-tag-flow">
-                      <span class="ev-meta-tag is-author" data-zh="林野" data-en="Lin Ye">林野</span>
-                      <span class="ev-meta-tag is-stat" data-zh="已完结" data-en="Completed">已完结</span>
-                      <span class="ev-meta-tag is-tag" data-zh="旅行" data-en="Travel">旅行</span>
-                    </div>
+                    <div class="ev-byline" data-zh="作者：林野" data-en="By Lin Ye">作者：林野</div>
+                    <div class="ev-facts"><strong data-zh="已完结" data-en="Completed">已完结</strong><span data-zh="共 18 章" data-en="18 chapters">共 18 章</span></div>
+                    <div class="ev-tag-flow"><span class="ev-meta-tag is-tag" data-zh="旅行" data-en="Travel">旅行</span></div>
                   </div>
                 </div>
                 <div id="pane-cover" class="ev-cover-grid ev-swap-pane is-active" data-placement="overlay">
@@ -639,18 +660,25 @@
               </div>
             </div>
 
-            <div class="ev-card" style="display:grid;grid-template-columns:1fr;gap:14px;">
+            <div>
               <div class="ev-state-box">
-                <div class="ev-state-emblem is-empty"><span data-ev-icon="Updates" data-ev-size="28"></span></div>
-                <div class="ev-row-title" style="font-size:16px;">EviloEmptyState</div>
-                <div class="ev-row-sub" data-zh="直接居中绘制在页面画布上（不套边框卡片），主操作按钮居中内嵌。" data-en="Borderless centered state (up to 480dp) with an optional accent action.">直接居中绘制在页面画布上（不套边框卡片），主操作按钮居中内嵌。</div>
-                <button class="ev-btn ev-btn-accent ev-btn-sm" type="button" data-toast-demo="Empty state action"><span data-ev-icon="Refresh" data-ev-size="20"></span><span data-zh="检查更新" data-en="Check for updates">检查更新</span></button>
+                <div class="ev-state-emblem is-empty"><span data-ev-icon="Updates" data-ev-size="24"></span></div>
+                <div class="ev-state-copy">
+                  <div class="ev-row-title" data-zh="暂无更新" data-en="No updates yet">暂无更新</div>
+                  <div class="ev-row-sub" data-zh="有新内容时会显示在这里。" data-en="New items will appear here.">有新内容时会显示在这里。</div>
+                </div>
+                <button class="ev-btn ev-btn-accent" type="button" data-toast-demo="Empty state action"><span data-ev-icon="Refresh" data-ev-size="18"></span><span data-zh="检查更新" data-en="Check for updates">检查更新</span></button>
               </div>
-              <div class="ev-state-box" style="border-top:1px solid var(--ev-outline-variant);padding-top:18px;">
-                <div class="ev-state-emblem is-retry"><span data-ev-icon="Refresh" data-ev-size="28"></span></div>
-                <div class="ev-row-title" style="font-size:16px;">EviloRetryState</div>
-                <div class="ev-row-sub" data-zh="使用 errorContainer 徽标、清晰错误说明与显式重试操作，不将失败伪装为空结果。" data-en="Uses errorContainer emblem, clear summary, and explicit retry action.">使用 errorContainer 徽标、清晰错误说明与显式重试操作，不将失败伪装为空结果。</div>
-                <button class="ev-btn ev-btn-primary ev-btn-sm" type="button" data-toast-demo="Retry requested">Reload</button>
+              <div class="ev-state-box">
+                <div class="ev-state-emblem is-retry"><span data-ev-icon="Refresh" data-ev-size="32"></span></div>
+                <div class="ev-state-copy">
+                  <div class="ev-row-title" aria-live="polite" data-zh="内容加载失败" data-en="Could not load content">内容加载失败</div>
+                  <div class="ev-row-sub" data-zh="未收到服务器响应，请检查网络连接后重试。" data-en="The server did not respond. Check your connection and try again.">未收到服务器响应，请检查网络连接后重试。</div>
+                </div>
+                <div class="ev-btn-row">
+                  <button class="ev-btn ev-btn-primary" type="button" data-toast-demo="Retry requested"><span data-ev-icon="Refresh" data-ev-size="18"></span><span data-zh="重试" data-en="Retry">重试</span></button>
+                  <button class="ev-btn ev-btn-outlined" type="button" data-toast-demo="Search"><span data-ev-icon="Search" data-ev-size="18"></span><span data-zh="搜索" data-en="Search">搜索</span></button>
+                </div>
               </div>
             </div>
           </div>

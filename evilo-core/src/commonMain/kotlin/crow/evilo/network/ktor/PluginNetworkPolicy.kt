@@ -133,13 +133,8 @@ class PluginHttpClient(
     }
 
     suspend fun imageBytes(url: String, headers: Map<String, String>, onProgress: (HttpTransferProgress) -> Unit = {}): ByteArray {
-        // Default the user agent so a plugin that omits it still gets media the CDN serves.
-        val withAgent = if (headers.keys.none { it.equals("user-agent", ignoreCase = true) }) {
-            mapOf("User-Agent" to "evilo") + headers
-        } else {
-            headers
-        }
-        val approved = policy.approve(SourceRequest(url = url, headers = withAgent))
+        // Use the same headers as pre-cache approval. Leave unspecified headers to the platform transport.
+        val approved = approvedImageRequest(url, headers)
         val response = transport.fetch(approved, MAX_MEDIA_RESPONSE_BYTES, onProgress)
         if (response.statusCode !in 200..299) throw HttpStatusException(response.statusCode)
         return response.bytes

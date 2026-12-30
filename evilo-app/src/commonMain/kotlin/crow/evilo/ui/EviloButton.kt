@@ -49,7 +49,10 @@ internal fun EviloButton(
     iconRotationDegrees: Float = 0f,
     maxLines: Int = 1,
     contentDescription: String? = null,
+    iconOnly: Boolean = false,
 ) {
+    require(!iconOnly || icon != null && (contentDescription ?: label).isNotBlank())
+    val description = contentDescription ?: label.takeIf { iconOnly }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(if (enabled && pressed) 0.97f else 1f, EviloMotion.componentSpec(), label = "button-press")
@@ -83,12 +86,12 @@ internal fun EviloButton(
     val height = when (size) {
         EviloButtonSize.COMPACT -> EviloLayout.CompactActionHeight
         EviloButtonSize.STANDARD -> EviloLayout.MinimumTouchTarget
-        EviloButtonSize.FLOATING -> 52.dp
+        EviloButtonSize.FLOATING -> EviloLayout.FloatingActionHeight
     }
-    val horizontalPadding = when (size) {
-        EviloButtonSize.COMPACT -> if (tone == EviloButtonTone.TEXT) EviloSpacing.Small else EviloSpacing.Large
+    val horizontalPadding = if (iconOnly) 0.dp else when (size) {
+        EviloButtonSize.COMPACT -> if (tone == EviloButtonTone.TEXT) EviloSpacing.Small else EviloSpacing.Medium
         EviloButtonSize.STANDARD -> StandardButtonHorizontalPadding
-        EviloButtonSize.FLOATING -> EviloSpacing.ExtraLarge
+        EviloButtonSize.FLOATING -> if (icon == null) EviloSpacing.Medium else EviloSpacing.Large
     }
     val gap = if (size == EviloButtonSize.COMPACT) 6.dp else EviloSpacing.Small
     val labelStyle = if (size == EviloButtonSize.COMPACT) MaterialTheme.typography.labelMedium
@@ -97,9 +100,9 @@ internal fun EviloButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .heightIn(min = height)
+            .then(if (iconOnly) Modifier.size(maxOf(height, EviloLayout.MinimumTouchTarget)) else Modifier.heightIn(min = height))
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f; scaleX = pressScale; scaleY = pressScale }
-            .semantics { role = Role.Button; if (contentDescription != null) this.contentDescription = contentDescription },
+            .semantics { role = Role.Button; if (description != null) this.contentDescription = description },
         shape = when (size) {
             EviloButtonSize.COMPACT -> MaterialTheme.shapes.small
             EviloButtonSize.STANDARD -> MaterialTheme.shapes.medium
@@ -127,12 +130,12 @@ internal fun EviloButton(
                     icon,
                     contentDescription = null,
                     modifier = Modifier
-                        .size(EviloLayout.InlineIconSize)
+                        .size(if (iconOnly) EviloLayout.IconSize else EviloLayout.InlineIconSize)
                         .graphicsLayer { rotationZ = iconRotationDegrees },
                 )
-                Spacer(Modifier.width(gap))
+                if (!iconOnly) Spacer(Modifier.width(gap))
             }
-            EviloAnimatedText(label, style = labelStyle, maxLines = maxLines, softWrap = maxLines > 1,
+            if (!iconOnly) EviloAnimatedText(label, style = labelStyle, maxLines = maxLines, softWrap = maxLines > 1,
                 overflow = TextOverflow.Ellipsis)
         }
     }

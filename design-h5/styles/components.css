@@ -19,6 +19,7 @@
 .ev-icon.is-inline { width: 18px; height: 18px; }
 .ev-icon.is-state { width: 32px; height: 32px; }
 .ev-icon.is-gear { stroke-width: 2.1; }
+.ev-icon.is-filled { fill: currentColor; }
 
 @keyframes ev-spin {
   from { transform: rotate(0deg); }
@@ -102,7 +103,7 @@
 .ev-btn:active:not(:disabled) { transform: scale(0.97); transition-duration: 60ms; }
 .ev-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .ev-btn-sm { min-height: var(--ev-touch-min); padding: 0 14px; font-size: 13px; }
-.ev-btn-compact { min-height: var(--ev-compact-action-h); padding: 0 16px; gap: 6px; border-radius: var(--ev-r-sm); }
+.ev-btn-compact { min-height: var(--ev-compact-action-h); padding: 0 12px; gap: 6px; border-radius: var(--ev-r-sm); }
 
 .ev-btn-primary { background: var(--ev-primary); color: var(--ev-on-primary); box-shadow: inset 0 1px rgb(255 255 255 / 18%); }
 .ev-action-strip {
@@ -462,8 +463,8 @@
 }
 
 .ev-history-chip-pick span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.ev-history-chip-pick { min-width: 0; padding: 0 6px 0 12px; font-size: 13px; }
-.ev-history-chip-remove { padding: 0 9px 0 4px; opacity: 0.72; }
+.ev-history-chip-pick { min-width: 0; padding-inline: 12px 4px; font-size: 13px; }
+.ev-history-chip-remove { flex: 0 0 var(--ev-touch-min); justify-content: center; padding: 0; opacity: 0.72; }
 .ev-history-chip-remove:hover { opacity: 1; }
 
 /* EviloSettingsGroup & MD3 Switch */
@@ -1192,11 +1193,17 @@ html[data-tone="dark"] .ev-capsule-pill::after {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 12px;
+  gap: var(--ev-sp-lg);
   max-width: var(--ev-state-max);
   margin: 0 auto;
 }
 
+.ev-state-box + .ev-state-box { border-top: 1px solid var(--ev-outline-variant); }
+.ev-state-copy { display: grid; gap: var(--ev-sp-sm); max-width: 100%; overflow-wrap: anywhere; }
+.ev-state-copy .ev-row-title { font-size: 1.25rem; line-height: 1.75rem; }
+.ev-state-copy .ev-row-sub { font-size: .875rem; line-height: 1.375rem; user-select: text; }
+.ev-state-box .ev-btn-row { justify-content: center; gap: var(--ev-sp-sm); }
+.ev-state-emblem > span { display: inline-flex; }
 .ev-state-emblem {
   width: 56px;
   height: 56px;
@@ -1207,7 +1214,7 @@ html[data-tone="dark"] .ev-capsule-pill::after {
 }
 
 .ev-state-emblem.is-empty { background: var(--ev-primary-container); color: var(--ev-on-primary-container); }
-.ev-state-emblem.is-retry { background: var(--ev-error-container); color: var(--ev-on-error-container); }
+.ev-state-emblem.is-retry { width: 64px; height: 64px; background: var(--ev-error-container); color: var(--ev-on-error-container); }
 
 /* Retained-Exit AlertDialog & ModalBottomSheet */
 .ev-backdrop {

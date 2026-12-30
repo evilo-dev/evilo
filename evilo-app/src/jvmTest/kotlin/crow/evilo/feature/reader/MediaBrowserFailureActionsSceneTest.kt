@@ -64,8 +64,9 @@ class MediaBrowserFailureActionsSceneTest {
             val retryBounds = retry.boundsInRoot
             assertTrue(retryBounds.height >= 47.5f, "Retry needs a 48dp touch target: $retryBounds")
             assertTrue(retryBounds.left >= -0.5f && retryBounds.right <= 360.5f, "Retry outside 360dp: $retryBounds")
-            assertTrue(retryBounds.bottom <= bounds.top + 0.5f || bounds.bottom <= retryBounds.top + 0.5f,
-                "Recovery and Retry must not overlap: $bounds vs $retryBounds")
+            assertTrue(retryBounds.right <= bounds.left + 0.5f || bounds.right <= retryBounds.left + 0.5f ||
+                retryBounds.bottom <= bounds.top + 0.5f || bounds.bottom <= retryBounds.top + 0.5f,
+                "Recovery and Retry must not overlap on the same or separate lines: $bounds vs $retryBounds")
             capture(scene, "saved-work-recovery-360")
             recovery.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             settle(scene)

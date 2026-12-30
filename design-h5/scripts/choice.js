@@ -1,4 +1,5 @@
 import { iconSvg } from './icons.js';
+import { afterExit } from './motion.js';
 
 // A single anchored listbox, outside clipped cards. Focus stays on the trigger so
 // Tab follows document order and an outside pointer keeps its own focus target.
@@ -81,9 +82,7 @@ export function bindChoice(button, { title, choices, value, onSelect, icon, icon
     leaving.removeAttribute('id');
     for (const row of leaving.children) row.removeAttribute('id');
     leaving.classList.remove('is-open');
-    const transitions = leaving.getAnimations?.() || [];
-    if (transitions.length) Promise.allSettled(transitions.map(a => a.finished)).then(() => leaving.remove());
-    else leaving.remove();
+    afterExit(leaving, () => leaving.remove());
   }
   function choose(index, event) {
     const next = choices[index][0];
@@ -131,12 +130,14 @@ export function bindChoice(button, { title, choices, value, onSelect, icon, icon
   }
   button.onclick = () => open ? close() : show();
   button.onkeydown = e => {
-    if (e.ctrlKey || e.metaKey || e.isComposing || !choices.length) return;
+    if (e.ctrlKey || e.metaKey || e.isComposing || e.keyCode === 229 || !choices.length) return;
     if (e.key === 'Tab') { close(); return; }
     if (e.key === 'Escape' && !open) return;
     if (e.key === 'Escape') close();
-    else if (e.key === 'Enter' || e.key === ' ') open ? choose(active, e) : show();
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    else if (e.key === 'Enter' || e.key === ' ') {
+      // Consume repeats so the button's native click cannot reopen the listbox.
+      if (!e.repeat) open ? choose(active, e) : show();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (open) highlight(active + (e.key === 'ArrowDown' ? 1 : -1)); else show();
     } else if (e.key === 'Home' || e.key === 'End') {
       show(); highlight(e.key === 'Home' ? 0 : choices.length - 1);

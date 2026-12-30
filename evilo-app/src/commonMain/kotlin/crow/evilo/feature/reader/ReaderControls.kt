@@ -46,7 +46,6 @@ import crow.evilo.app.SessionImages
 import crow.evilo.ui.EviloAnimatedText
 import crow.evilo.ui.EviloAppBarAction
 import crow.evilo.ui.EviloBarTransition
-import crow.evilo.ui.eviloTitleAccent
 import crow.evilo.ui.EviloEllipsisText
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
@@ -65,7 +64,7 @@ internal fun ReaderToolbar(title: String, chapter: String, visible: Boolean, onB
         Column(Modifier.fillMaxWidth().windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
         EviloBarTransition(visible) {
         TopAppBar(title = {
-            Column(Modifier.eviloTitleAccent(MaterialTheme.colorScheme.primary)) {
+            Column {
                 EviloEllipsisText(title, maxLines = 1, style = MaterialTheme.typography.titleMedium)
                 EviloEllipsisText(chapter, maxLines = 1, style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)

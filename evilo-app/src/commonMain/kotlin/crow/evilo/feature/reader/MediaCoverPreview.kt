@@ -85,23 +85,14 @@ internal fun DetailCoverToolbar(onBack: () -> Unit, onSettings: () -> Unit, enab
 @Composable
 internal fun DetailAuthorSourceLabels(item: MediaItem, authors: String, source: String, modifier: Modifier = Modifier,
     authorModifier: Modifier = Modifier, sourceModifier: Modifier = Modifier) {
-    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-        if (authors.isNotBlank()) DetailHeaderLabel(stringResource(Res.string.detail_cover_authors, authors),
-            item.id to DetailHeaderPart.AUTHORS, authorModifier)
-        if (source.isNotBlank()) DetailHeaderLabel(stringResource(Res.string.detail_settings_source, source),
-            item.id to DetailHeaderPart.SOURCE, sourceModifier)
-    }
-}
-
-@Composable
-private fun DetailHeaderLabel(label: String, identity: Any, modifier: Modifier) {
-    androidx.compose.material3.Surface(modifier, shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
-        EviloEllipsisText(label, Modifier.padding(horizontal = EviloSpacing.Small,
-            vertical = EviloSpacing.ExtraSmall), style = MaterialTheme.typography.labelMedium,
-            maxLines = 1, identity = identity)
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+        verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+        if (authors.isNotBlank()) EviloEllipsisText(stringResource(Res.string.detail_cover_authors, authors),
+            authorModifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2, identity = item.id to DetailHeaderPart.AUTHORS)
+        if (source.isNotBlank()) EviloEllipsisText(stringResource(Res.string.detail_settings_source, source),
+            sourceModifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, identity = item.id to DetailHeaderPart.SOURCE)
     }
 }
 

@@ -4,38 +4,21 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaKind
 import crow.evilo.ui.EviloContentTransition
-import crow.evilo.ui.EviloIcons
-import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloLoadingState
 import crow.evilo.ui.EviloMotion
-import crow.evilo.ui.EviloSpacing
-import crow.evilo.ui.LocalEviloPageActive
+import crow.evilo.ui.EviloRetryState
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -140,38 +123,7 @@ internal fun mediaContentEntrance(hasContent: Boolean): Modifier {
 
 @Composable
 internal fun MediaLoadFailure(state: MediaBrowserState, onRetry: () -> Unit, modifier: Modifier = Modifier,
-    title: String = mediaFailureTitle(state.page), compactAction: Boolean = false) {
-    val active = LocalEviloPageActive.current
-    Column(modifier.widthIn(max = EviloLayout.PageStateMaxWidth).fillMaxWidth().padding(EviloSpacing.Large),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-        Icon(EviloIcons.Info, null, tint = MaterialTheme.colorScheme.error)
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        state.error?.takeIf(String::isNotBlank)?.let { error ->
-            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer) {
-                Column(Modifier.fillMaxWidth().padding(EviloSpacing.Medium), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                    Text(stringResource(Res.string.catalog_failure_detail), style = MaterialTheme.typography.labelMedium)
-                    androidx.compose.foundation.text.selection.SelectionContainer {
-                        Text(error, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-        }
-        if (compactAction) {
-            MediaDetailActionButton(
-                label = stringResource(Res.string.source_retry),
-                icon = EviloIcons.Refresh,
-                enabled = active,
-                onClick = onRetry,
-            )
-        } else OutlinedButton(
-            onClick = onRetry,
-            enabled = active,
-            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-        ) {
-            Icon(EviloIcons.Refresh, null, Modifier.size(18.dp))
-            Text(stringResource(Res.string.source_retry), Modifier.padding(start = 6.dp))
-        }
-    }
+    title: String = mediaFailureTitle(state.page), secondaryAction: (@Composable () -> Unit)? = null) {
+    EviloRetryState(title, state.error.orEmpty(), onRetry, modifier,
+        retryLabel = stringResource(Res.string.source_retry), secondaryAction = secondaryAction)
 }

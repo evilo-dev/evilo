@@ -234,11 +234,11 @@ URLs have no request. Typed HTTP/policy/format/limit/session failures drive comp
 image states and redacted diagnostics without displaying original exception text.
 Platform decoder failures after header validation are format errors, not HTTP errors.
 
-`PluginNetworkPolicy.mediaRequest` supplies a generic `User-Agent: evilo` when a
-plugin approves the `user-agent` media header and the request omits it. This also
-applies to covers, whose `MediaItem` only carries a URL. Explicit image headers
-are preserved and undergo the same approval and duplicate-header checks; API
-headers and credentials are never copied into image requests.
+`PluginHttpClient.imageBytes` uses `approvedImageRequest` just like pre-cache
+approval. Covers (`MediaItem` carries only a URL) and pages without an explicit
+User-Agent use the platform transport's defaults, not a host-injected app identity.
+Explicit image headers undergo the same approval and duplicate-header checks;
+API headers and credentials are never inherited by image requests.
 
 The current upstream `WasmlineConfig` does not expose guest fuel, execution-time,
 or linear-memory budgets. HTTP/coroutine timeouts cannot interrupt a synchronous
@@ -339,17 +339,27 @@ Text and images have in-app viewing code. Videos open in an external application
 after initial URL approval; custom HTTP headers are rejected. The external
 application controls its subsequent network/redirect/credential behavior.
 
-Implementation inspection is separate from runtime validation. Builds, tests,
-device actions, and screenshots require an explicit user request.
-Parser, compatibility, storage, update-floor, Browse projection/store, connection,
-image-policy/session/decoder, and media-controller test sources
-are present; they have not been executed for this redesign. No claim of successful
-cross-platform compilation, loading, rendering, or live provider access is made.
+Builds, tests, device actions and screenshots require an explicit user request.
+Fixture tests check parsing, policy, storage, update floors and controller behavior.
+Compose scenes can exercise a connected browser with an in-memory provider, but
+neither these scenes nor a successful build establish signed loading or live CDN
+availability. A live image check covers only the original URL, transport and
+network used for that request. Report the response status and whether the image
+decoded, not the path, query, credentials or header values.
+
+`WasmlineLivePluginsVerificationTest` requires two explicit file paths per provider:
+`EVILO_TEST_AO3_MANIFEST` and `EVILO_TEST_AO3_PUBLIC_KEY` for the local HTML fixture,
+or `EVILO_TEST_COPYMANGA_MANIFEST` and `EVILO_TEST_COPYMANGA_PUBLIC_KEY` for **live
+novel and anime requests**, including guest stream resolution. Supply a signed
+manifest and the corresponding publisher's hex-encoded public key file, never a
+private key. With neither path set, that test reports a skip; incomplete or invalid
+inputs fail. Use `:evilo-core:jvmTest --rerun` after changing local fixtures.
+
 Debug image details preserve the typed host rejection and a validated rejected
 header name, without exposing its value; release hides these additional details.
-Exact live requests remain unobserved. Cover-specific request headers and any
-SDK/protocol extension require evidence; browser restrictions cannot be bypassed
-by adding a field. See [the progress ledger](browse-plugin-plan-progress.md).
+Cover-specific request headers and any SDK/protocol extension require runtime
+evidence. Adding a field does not override browser restrictions. See
+[the progress ledger](browse-plugin-plan-progress.md).
 
 ## Debug HTTP tracing
 

@@ -15,8 +15,8 @@ import {
 import { EVILO_ICONS, iconSvg } from './icons.js';
 import { createToastController } from './toast.js';
 import { bindRange, replaceGlyph, setupStudio, showPage, showPanel, showIcon, showText } from './studio.js';
-import { bindChoice, closeChoice } from './choice.js';
-import { renderGlass, setupScrollSample } from './surfaces.js';
+import { closeChoice } from './choice.js';
+import { renderGlass, setupScrollSample, setupSearchSample } from './surfaces.js';
 import {
   MOTION_SPECS,
   prefersReducedMotion,
@@ -31,8 +31,6 @@ import {
   SURFACE_TIERS,
   RADIUS_SCALE,
   BREAKPOINT_SPECS,
-  HISTORY_CHIP_PALETTES,
-  historyChipRole,
 } from './components.js';
 
 const STORAGE = {
@@ -52,7 +50,6 @@ const state = {
   customSeeds: [...DEFAULT_CUSTOM_SEEDS],
   iconPx: 24,
   iconGrid: false,
-  historyTerms: ['星海漂流', '群山以北', '科幻', '已完结'],
   capsuleKind: 'manga',
   capsuleMenu: null,
 };
@@ -124,16 +121,10 @@ function syncAdaptiveChoices() {
   });
 }
 
-let renderStudio, renderScrollSample, renderSimBar;
-let sort = 'recent';
+let renderStudio, renderSearchSample, renderScrollSample, renderSimBar;
 function applyLocale() {
   closeChoice();
   const zh = state.locale === 'zh';
-  bindChoice($('demo-sort'), {
-    title: zh ? '排序方式' : 'Sort order', icon: 'Tune', iconOnly: true, value: sort,
-    choices: [['recent', zh ? '最近在前' : 'Newest first'], ['oldest', zh ? '最早在前' : 'Oldest first'], ['title', zh ? '标题' : 'Title']],
-    onSelect: value => { sort = value; renderHistoryChips(); },
-  });
   renderGlass($('glass-styles'), zh);
   renderScrollSample(zh);
   renderSimBar();
@@ -147,7 +138,7 @@ function applyLocale() {
   renderSurfacesAndRadii();
   renderMotionTable();
   renderStudio();
-  $('demo-search-input').placeholder = state.locale === 'zh' ? '搜索关键词' : 'Search keywords';
+  $('demo-summary-info').setAttribute('aria-label', zh ? '查看详情' : 'View details');
   $('demo-bookmark').setAttribute('aria-label', state.locale === 'zh' ? '书签' : 'Bookmark');
   updateBreakpointMeta();
   syncAppearanceUI();
@@ -246,7 +237,7 @@ function syncAppearanceUI() {
   renderPalettePopover();
   renderSwatches(scheme, dark);
   renderTokenTable(scheme);
-  renderHistoryChips();
+  renderSearchSample(state.locale, state.tone);
 
   try {
     localStorage.setItem(STORAGE.palette, state.palette);
@@ -484,62 +475,6 @@ function bindMd3Slider(el, formatValue, onUpdate) {
 }
 
 /* ==========================================================================
-   Search Field & Colorful History Capsules
-   ========================================================================== */
-function renderHistoryChips() {
-  const host = $('demo-history-chips');
-  const palette = HISTORY_CHIP_PALETTES[state.tone] || HISTORY_CHIP_PALETTES.light;
-  host.replaceChildren();
-  $('demo-count').textContent = String(state.historyTerms.length);
-  const terms = [...state.historyTerms];
-  if (sort === 'oldest') terms.reverse();
-  if (sort === 'title') terms.sort((a, b) => a.localeCompare(b, state.locale));
-  for (const term of terms) {
-    const [bg, fg] = palette[historyChipRole(term)];
-    const chip = document.createElement('span');
-    chip.className = 'ev-history-chip';
-    chip.style.setProperty('--chip-bg', bg);
-    chip.style.setProperty('--chip-fg', fg);
-    const pick = document.createElement('button');
-    pick.className = 'ev-history-chip-pick';
-    pick.type = 'button';
-    pick.dataset.pickTerm = term;
-    const label = document.createElement('span');
-    label.textContent = term;
-    pick.append(label);
-    const remove = document.createElement('button');
-    remove.className = 'ev-history-chip-remove';
-    remove.type = 'button';
-    remove.dataset.rmTerm = term;
-    remove.setAttribute('aria-label', `${state.locale === 'zh' ? '移除' : 'Remove'} ${term}`);
-    remove.innerHTML = iconSvg('Close', 13);
-    chip.append(pick, remove);
-    host.append(chip);
-  }
-
-  host.querySelectorAll('[data-pick-term]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const input = $('demo-search-input');
-      input.value = btn.dataset.pickTerm;
-      input.dispatchEvent(new Event('input'));
-      showToast(`${state.locale === 'zh' ? '已填入搜索词' : 'Selected query'}: ${btn.dataset.pickTerm}`);
-    });
-  });
-
-  host.querySelectorAll('[data-rm-term]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const chip = btn.closest('.ev-history-chip');
-      const term = btn.dataset.rmTerm;
-      chip.classList.add('is-leaving');
-      setTimeout(() => {
-        state.historyTerms = state.historyTerms.filter((t) => t !== term);
-        renderHistoryChips();
-      }, 170);
-    });
-  });
-}
-
-/* ==========================================================================
    Breakpoint & AppBar Simulator
    ========================================================================== */
 let currentSimMode = 'expanded';
@@ -742,25 +677,7 @@ function init() {
     $('pane-cover').style.setProperty('--ev-cover-radius', `${v}px`);
   });
 
-  const searchInput = $('demo-search-input');
-  const searchClear = $('demo-search-clear');
-  searchInput.addEventListener('input', () => {
-    searchClear.disabled = !searchInput.value;
-    searchClear.classList.toggle('is-visible', !searchClear.disabled);
-  });
-  searchInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && searchInput.value.trim()) {
-      const term = searchInput.value.trim();
-      state.historyTerms = [term, ...state.historyTerms.filter((t) => t !== term)].slice(0, 8);
-      renderHistoryChips();
-      showToast(`${state.locale === 'zh' ? '已记录搜索胶囊' : 'Recorded search chip'}: ${term}`);
-    }
-  });
-  searchClear.addEventListener('click', () => {
-    searchInput.value = '';
-    searchInput.dispatchEvent(new Event('input'));
-    searchInput.focus();
-  });
+  renderSearchSample = setupSearchSample(showToast);
 
   // Navigation & Surfaces: Breakpoint simulator, AppBar simulator, Floating Capsule, Expandable Banner
   document.querySelectorAll('[data-sim-mode]').forEach((btn) => {

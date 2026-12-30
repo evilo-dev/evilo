@@ -1,4 +1,5 @@
 <resources>
+    <string name="work_details_title">作品详情</string>
     <string name="detail_settings_title">作品详情显示</string>
     <string name="detail_settings_scope">设置范围</string>
     <string name="detail_settings_header">详情头部</string>

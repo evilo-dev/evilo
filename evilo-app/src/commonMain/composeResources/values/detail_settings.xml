@@ -1,4 +1,5 @@
 <resources>
+    <string name="work_details_title">Work details</string>
     <string name="detail_settings_title">Work details display</string>
     <string name="detail_settings_scope">Preference scope</string>
     <string name="detail_settings_header">Details header</string>

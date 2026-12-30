@@ -3,8 +3,6 @@
     <string name="browse_installed_scope">Current type: %1$s</string>
     <string name="browse_installed_all_types">All types</string>
     <string name="browse_manage_sources_action">Manage sources</string>
-    <string name="browse_source_caption">Source: %1$s</string>
-    <string name="browse_choose_source_caption">Choose a source before opening</string>
     <string name="plugin_version_selected">Selected version</string>
     <string name="plugin_versions_hint">Choose a release, then use the installation action below.</string>
     <string name="plugin_detail_refresh_hint">Pull down to refresh this plugin source and its available versions.</string>

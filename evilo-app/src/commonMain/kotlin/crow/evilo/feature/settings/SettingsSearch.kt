@@ -113,7 +113,7 @@ internal fun SettingsSearchScreen(state: PluginHomeState, host: HostDescriptor, 
                     contentPadding = PaddingValues(start = EviloLayout.PagePadding, end = EviloLayout.PagePadding,
                         top = EviloSpacing.ExtraSmall, bottom = EviloLayout.PagePadding),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    if (history.isNotEmpty()) item(key = "search.history") {
+                    if (normalizedQuery.isEmpty() && history.isNotEmpty()) item(key = "search.history") {
                         EviloSearchHistoryChips(history,
                             onPick = { term ->
                                 if (active) { histories?.record(SearchHistoryScope.Settings, term); submit(term) }

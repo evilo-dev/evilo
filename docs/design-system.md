@@ -15,7 +15,7 @@ background; overlaid titles share the cover's four-corner clip with the image,
 gradient and rim. One tinted Surface owns the background and rounded clip;
 its highlight is painted inside that Surface, never
 behind a transparent shadow-bearing Surface. Ordinary cards are flat; the
-floating primary action and anchored menus have elevation. Cards never blur
+floating detail actions and anchored menus have elevation. Cards never blur
 text or capture another page. Only the floating navigation backdrop samples
 the underlying content, with a tinted fallback when blur is unavailable.
 
@@ -39,12 +39,12 @@ Implementation owners:
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloMotion.kt` | Motion durations/easing, Material motion scheme, page/content transitions |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloToast.kt` | Single floating notification, timeout, dismissal, optional action |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloComponents.kt` | Search fields, section headings, empty states, settings rows |
-| `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloButton.kt` | Shared primary/accent/tonal/outlined/text/danger actions, floating action and 48dp icon buttons |
+| `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloButton.kt` | Shared button tones, compact tools, 52dp floating buttons and 48dp icon buttons |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloChoiceMenu.kt` | App-drawn option and command menus, focus and placement |
-| `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloAppBarTitle.kt` | Leading title marker, subtitle slot and text handover |
+| `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloAppBarTitle.kt` | Plain title, subtitle slot and text handover |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloAppBarActions.kt` | Appearing and replaced action slots with animated widths |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloMotionLayers.kt` | Paint effects driven by the owning transition clock |
-| `evilo-app/src/commonMain/kotlin/crow/evilo/feature/reader/MediaDetailLayout.kt` | Single-owner header and list scrolling, masks and floating action |
+| `evilo-app/src/commonMain/kotlin/crow/evilo/feature/reader/MediaDetailLayout.kt` | Header pinning, list scrolling, edge fades and a separately measured floating action group |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloValueSlider.kt` | Synchronous live values, circular scrubber and press/drag halo |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloMotionEffects.kt` | Independent text, icon and panel replacement transforms |
 | `evilo-app/src/commonMain/kotlin/crow/evilo/ui/EviloCanvas.kt` | Cached, lightly tinted ordinary-page canvas; excludes reading backgrounds |
@@ -73,7 +73,7 @@ text contrast and the system font when translating this hierarchy to Compose.
 | `#actions-inputs` | One flexible filled action and independent tools. Press feedback stays inside the hit area; selection, focus, busy and disabled states preserve size. | `EviloButton`, `MediaDetails` |
 | `#foundations` · Glass | Ten live material swatches update the same cards and floating surfaces. | `EviloGlassSurface`, `EviloNavigationGlass` |
 | `#actions-inputs` · Sort order | A 48dp Tune trigger beside search announces the order. The app-drawn menu marks the selected choice and keeps keyboard focus visible. | `EviloSortMenu`, `EviloChoiceMenu` |
-| `#media-reader` | Cover radius, synchronized overlay captions, four scrolling ranges, overflow fades, a floating primary action and live scrubber feedback. | `MediaCatalogCard`, `MediaDetailLayout`, `ReaderProgressScrubber` |
+| `#media-reader` | Cover radius, synchronized overlay captions, four scrolling ranges, overflow fades, independent floating Favorite, Categories and Read buttons, and live scrubber feedback. | `MediaCatalogCard`, `MediaDetailLayout`, `ReaderProgressScrubber` |
 | `#navigation-surfaces` | Both end buttons share one panel. Repeat taps during opening, switching or closing are ignored, not queued. | `HomeNavigationCapsule`, `HomeCapsuleMenu` |
 
 ## Colors
@@ -344,7 +344,7 @@ spacing scales.
 | Page padding | 16; 24 when the content region is at least 840 wide |
 | Grid/card gaps | Works use 12 between rows/columns in two- and three-column grids; plugin rows 12, plugin columns 16; section gaps 24 or 32 |
 | Works metadata gaps | 4 cover-to-title, 4 title-to-author; compact lists use 4 between cover and metadata |
-| Plugin row padding | 16 |
+| Plugin row padding | 12 |
 | Settings row padding | 16 |
 | Radius scale | 10, 14, 18, 24, 28 |
 | Medium shape, 18 | Standard shared actions and general Material surfaces |
@@ -355,10 +355,10 @@ spacing scales.
 | Control shape, 14 | Search fields, inputs, chapter rows, compact shared actions and tonal icon tools |
 | Outline | 1, using `outlineVariant`; selected choices use `primary` |
 | Elevation | Flat cards at 0; app bars at 3; floating controls at 6 |
-| Icons | 24 viewport/action size, 18 inline size; restored 2.2-unit rounded outlines, no oversized filled silhouettes; settings uses the rounded gear at 2.1 units; selector has no secondary chevron |
+| Icons | 24 viewport/action size, 18 inline size; 2.2-unit rounded outlines, 2.1 for Settings. Favorite fills the same heart path when selected. |
 | Plugin avatar | 48 with medium rounded shape |
-| Plugin row action | One 48-touch-target Info action in an 18-radius container; no separate trailing chevron |
-| Minimum touch target | 48; use Material controls and adequately padded rows |
+| Plugin row action | One independent 48dp circular Info target without a solid tile or trailing chevron |
+| Action height | Standard and icon-only targets ≥48, compact tools ≥40, floating detail actions ≥52 |
 
 `EviloIcons` owns all app glyphs, including carousel arrows, fullscreen, chapter
 navigation, Updates, Refresh, Save, Share, Zoom, Font, Search, Close, and Info. Do not define thin
@@ -499,6 +499,10 @@ Dismiss/back, outside tap, close, and actions share the busy/disabled gating.
   loading. The bottom gradient and title are part of the decoded artwork reveal.
   On failure, place the plain title and retry/diagnostic controls below the
   toolbar, or between its hit targets in very short landscape headers.
+  Put author and quieter source text on a wrapping byline. Give short facts a
+  shared row, with status in the primary color. Give aliases and the latest
+  chapter their own lines (up to two each). Reserve tag shapes for categories
+  and tags, not every field.
   The scroll range defaults to the entire page. The other options pin just the
   cover, the cover and labels, or those plus the description. For a coverless
   work, pin the title instead. In pinned modes the author and source belong to
@@ -533,23 +537,32 @@ instead of raw ISO date headings. Clearing History removes that type's history a
 legacy film/TV history shows readable position/duration or Watched captions reported by the inline player, never raw source chapter IDs. Opening a link
 in an external player leaves the saved progress unchanged. Manga and novel Favorites switch between Bookshelf (favorite works)
 and Chapters (independent chapter bookmarks). Work details has a separate bookmark button beside each supported chapter. Video Favorites lists works only.
-Details has one floating primary action: Start reading/Start watching or
-Resume/Replay. Wait for position lookup before choosing its label. A centered
-52dp minimum-height pill enters above the bottom inset, never inside a list row.
-Reserve its measured clearance even while hidden. Scrolling toward later rows
-hides it; reversing direction restores it after 8dp or a row crossing. The top
-always shows it, even for a short list; the bottom otherwise hides it. An open
-IME, multi-select, blocked access or missing target suppresses the action.
-Favorite/Favorited and Categories are wrapping secondary actions with complete
-accessibility descriptions. Standard `EviloButton` actions have 18dp corners and
-48dp minimum height; compact tools have 14dp corners and a 40dp minimum
-(`EviloLayout.CompactActionHeight` / `.ev-btn-compact`).
+Center the floating detail actions above the bottom inset. Favorite, Categories
+and Start/Resume are separate targets, each at least 52dp high. Favorite works
+without a readable chapter. Disable it during lookup and saving. A filled heart
+and accent surface mark a favorite and reveal the folder action. Keep the saved
+heart and folder icon-only. Also collapse the unsaved heart to its icon below
+318dp of available row width or above 1.25× text scale, with or without a reading
+action. Keep full action descriptions. A failed favorite lookup gets a full-width
+retry in the body.
+Wait for position lookup before introducing Start reading/Start watching or
+Resume/Replay. Keep the 8dp gap to adjacent actions as the reading button
+expands or collapses. Missing or blocked content removes only the reading action.
+
+Measure the group separately from the chapter viewport. Leave 12dp above the
+buttons and the page inset below. When hidden by scrolling, transfer that space
+to the end of the list so the scroll range stays stable. Scrolling toward later
+rows hides the group; reversing direction restores it after 8dp or a row crossing.
+The top takes priority on short lists; the bottom otherwise hides the group.
+An open IME or multi-select suppresses the entire group.
 
 The Chapters/Episodes heading counts filtered rows. Download all and the short
 Select action sit at its trailing edge, moving to the next line together as
-space narrows. Group tabs, underlined read-status choices, search and batch
-controls sit directly on the page, not in a card. Search and its 48dp icon-only
-order control share one row. Chapter rows have a transparent resting fill,
+space narrows. They and Clear selection use compact outlined buttons (14dp
+corners, 40dp minimum height). Standard buttons have 18dp corners and a 48dp
+minimum height. Group tabs, underlined read-status choices, search and batch
+controls sit directly on the page. Search and its 48dp icon-only order control
+share one row. Chapter rows have a transparent resting fill,
 hairline separators, paired selection colors, ordinal badges, 48dp
 download/bookmark/read actions and 8dp vertical padding. Work-details chapter multi-select is entered from the chapter action row and keeps the active group, read-status filter, and search context visible but disabled; its compact action row offers Download (selected count), Select all (visibly switching to All selected with CheckCircle when every visible chapter is selected), Clear selection, and Done. Select all only adds chapters in the current filtered group, Clear selection empties the set, and submission still uses original source order.
 
@@ -833,10 +846,10 @@ that fit without overflow stay non-clickable.
 
 - Ordinary routes share one fixed AppBar outside the body transition. Both home
   and media titles reserve room for a title and subtitle at the current font scale.
-  `eviloTitleAccent` draws a 4 × 26dp rounded primary stroke at the title's
-  logical start with 14dp from that start to the text. A 13% primary wash starts
-  at the stroke and dissolves into the AppBar over at most 144dp. Mirror in RTL;
-  never start at the window edge, tint the Back slot or add a title card.
+  Put plain text at the logical start of the title slot. Do not add a leading
+  pill, local gradient or extra inset to the home, media or reader title. Keep
+  the bar's continuous background. Compact and coverless details use the localized
+  Work details title here; the work name belongs in the content header.
   Reserve one subtitle line and center the title by half a line when alone.
   The default 320ms handoff retreats through 45% and enters from 35%, staggered
   by character where enabled. Other styles use the selected text channel. The
@@ -854,9 +867,9 @@ that fit without overflow stay non-clickable.
   A source catalog uses pull-to-refresh and a
   Source Settings app-bar action, not a media-type selector. Source-management
   Add plugin source, Subscribe (Check icon), Copy source URL, Check updates, and Remove source
-  actions keep the 48dp touch height. Inline retry and
-  empty-state refresh actions use outlined pill buttons with the Refresh icon
-  while retaining the existing 48dp touch height. Its All plugins /
+  actions keep the 48dp touch height. Inline retries and empty-state refreshes
+  use outlined buttons with a Refresh icon; page failures use the shared
+  `EviloRetryState` with a filled primary action. Its All plugins /
   Installed scope uses the connected `EviloSingleChoice` segmented control:
   beside search from the 600dp rail breakpoint, full-width beneath it on
   compact widths, and radio rows when large text cannot fit the segments. Switching
@@ -881,11 +894,16 @@ that fit without overflow stay non-clickable.
   keeping keyboard focus visible. Arrows skip disabled rows; Escape, Back and
   outside presses dismiss. Exiting menus and AppBar groups are not actionable.
   H5 mirrors the trigger with a keyboard-operated combobox and drawn listbox.
-- Connected works omit the loaded-work count. Search opens its own route with
-  source-scoped history and actual editor focus. Its input has a border but no fill
-  or shadow, and the search area uses the same page background as the catalogue.
-  Catalogue and search retain separate query/results/scroll/filter state; returning
-  does not refresh the catalogue.
+  Holding an arrow key moves through options. Enter and Space act once per
+  press; confirming an IME candidate must not open the menu or select an option.
+- Connected works omit the loaded-work count. A new Search opens its own route
+  with editor focus. Show source-scoped history only under a blank draft; choosing
+  a term submits it, records it and dismisses the keyboard just like the Search
+  action. The input has a border but no fill or shadow, and the search area uses
+  the same page background as the catalogue.
+  Catalogue and search retain separate query/results/scroll/filter state. Returning
+  to a loaded list does not refresh it; restoring submitted results must not request
+  editor focus or reopen the keyboard.
   The in-field Search action and IME share submission; Close returns without clearing
   saved results. Repeating an identical normalized submission is a no-op. Empty
   catalogue results retain a Search entrance because the floater is absent. The works grid has transparent
@@ -894,9 +912,12 @@ that fit without overflow stay non-clickable.
   the first visible work's number in a small badge, without a source page number or
   loaded count. The card uses the grid's horizontal page padding, remains centered when
   capped at 480dp, and sits 12dp above the bottom of the content area. Search and supported
-  source filters sit on the right. In empty/failure results, the Source filters entry is an
-  outlined 48dp pill with the Tune icon, and Search/Reload actions use 48dp pills with
-  Search/Refresh icons. Opening source filters shows only provider-scoped fields
+  source filters sit on the right. For healthy empty results, put the 48dp
+  outlined Source filters button (Tune) at the trailing page margin with 12dp
+  vertical space. On failure close the filter sheet and remove both filter
+  entrances, even when previously loaded cards remain. Use primary Retry and,
+  outside search, a separate outlined Search action for a failed first load.
+  Opening source filters shows only provider-scoped fields
   declared for the current surface; independent dynamic option fields auto-expand and
   load when the sheet opens, while dependent fields wait until their inputs are set.
   Dynamic option loaders remain attached after surface projection. A draggable rounded edge scrollbar (without tick marks) tracks
@@ -947,15 +968,19 @@ that fit without overflow stay non-clickable.
   and the no-plugins Sources action is a 48dp primary pill with a Link icon.
   Lookahead defaults off, is sequential and bounded, cancels when inactive, and
   never loads remote pages.
-- Browse starts with a pill local-search field (short "Search plugins" hint, no duplicate
-  inline search icon) beside a labeled source-filter pill showing All sources or the
-  current source. Search history appears below that row only while the query is blank.
+- Browse starts with the flat local search field (short "Search plugins" hint)
+  and a Tune action for All sources or the current source. Below 320dp of usable
+  width or above 1.25× text, keep a 48dp icon target and announce the current
+  selection. In the transfer host, lay out one column: the complete controls row,
+  then the history heading with Clear, then history terms. Only the flying text
+  copy overlays the field. Hide history while the query is not blank.
   The corner search action in the app bar opens global plugin search. Global
   search result cards follow the same catalog title layout preference (on-cover
-  title with authors hidden by default, or below-cover with authors shown). Below, one
-  shared section head for Installed plugins shows a count badge and current type
-  subtitle, then a flat adaptive plugin list. Source names appear as captions on cards,
-  not collapsible parents around them. Source management retains rounded initial avatars.
+  title with authors hidden by default, or below-cover with authors shown).
+  Installed plugins and its count sit opposite the quieter current type, which
+  wraps below when space runs out. Keep the adaptive plugin list flat; source
+  names are captions, not collapsible parents. Source management retains rounded
+  initial avatars.
   Empty Browse, installed-plugin, settings-search, and open-source-library filter Clear
   actions use outlined pills with the Close icon and keep the 48dp touch height, matching
   source-catalog recovery actions; other Browse and Installed Plugins empty-state primary
@@ -979,11 +1004,13 @@ that fit without overflow stay non-clickable.
   use a 48dp text action with an Image icon. Plugin update cards keep their Manage (Info icon) and Update (Download icon) actions at 48dp, the
 updates page keeps Update selected and empty-state Check updates at the same touch height,
 and the Installed Plugins updates banner entry is also 48dp.
-- Compact `PluginRow` uses a 48 avatar, name, up to three compact labels, and one
-  independent Info action. The rest of the row opens installed works directly or
-  explains its blocking condition. Names can use two lines with enlarged fonts;
-  row height is not fixed. Source catalogs and raw installation management reuse
-  the row at higher density, with a short description and installation label.
+- `PluginRow` groups a 48dp avatar, name and quieter source caption on a light
+  glass surface. A source-choice prompt takes the caption's place when required.
+  Keep Info independent from the main action. Give version and applicable status
+  labels a full-width wrapping row below, not the space between the two icons.
+  Activating the rest opens the work list, offers source choice or explains a
+  block. Names can use two lines at larger text sizes; height is not fixed.
+  Source catalogs and installation management can add a short description.
 - Search fields use a flat control surface (`surface` in light mode,
   `surfaceContainerLow` in dark mode), a 14dp rounded control shape, a restrained
   `outlineVariant` border that turns `primary` on focus, readable on-surface text,
@@ -991,28 +1018,30 @@ and the Installed Plugins updates banner entry is also 48dp.
   they carry no app-bar elevation. Focus and enabled colors transition in place.
   The field and its decoration row have a 48dp minimum, not a fixed height or
   viewport-filling height; enlarged text can grow without pushing sibling actions
-  offscreen. History uses compact label visuals like
-  borderless colorful capsules below the full action row. Each CircleShape capsule contains separate
-  term-pick and text-sized Close regions with 48dp hit height. Width follows compact content instead
-  of two 48dp horizontal slots; local horizontal touch expansion is disabled to prevent overlapping
-  actions. Close removes only that
-  term without selecting it or changing focus. A term deterministically retains one
+  offscreen. Below the full controls row, history terms use borderless colored
+  capsules. Each has a text-width pick region and an independent Close region
+  at least 48dp wide. Both have 48dp hit height. Disable automatic horizontal
+  touch expansion so targets do not overlap. Close removes only that term
+  without selecting it or changing focus. A term deterministically retains one
   subdued capsule-color slot with its matching readable on-container color.
   Capsule palettes remain colorful under Default, using stable subdued
   light/dark containers with matching readable content; no stroke is drawn.
   Full-term pick/delete descriptions and explicit delete accessibility actions remain.
-  Long-press deletion and its instructional label are not required. One section-opacity
-  animation owns history replacement and expansion/collapse: fade out, replace the layout
-  while invisible, then fade in. Individual chip placement and parent height do not animate
-  concurrently. Painted capsules use 4dp padding and a Close glyph sized to the text;
-  pick/delete regions keep 48dp hit height without unused horizontal slots or overlapping expansion. Settings, installed Browse, installation management, source catalogues,
-  and connected works retain separate persistent history scopes. A drawing-only
-  overlay moves a copy of measured label text into the field's editable text slot before
-  submitting the exact selected term; the original capsule text stays visible. Capsule
-  width follows full-term intrinsic measurement plus the text-sized Close glyph and 4dp padding,
-  rather than equal-width label/action halves or unused horizontal touch slots. Typing/replacement/inactive pages cancel it.
-  Missing measured counterparts apply directly. History uses the same section fade
-  for expansion and collapse. The editor retains local cursor/IME composition while the owner
+  Long-press deletion and its instructional label are not required. Fade the section
+  out, replace the terms while invisible, then fade it back in. Expanding or collapsing
+  unchanged terms animates only the visible height, not individual chip placement.
+  Center the 32dp painted capsule on the hit row and size the Close glyph to the
+  text. Ellipsize long terms before reducing the Close target.
+  Settings, Browse, installation management, source catalogues, global search
+  and connected works retain separate persistent history scopes. Show recent
+  terms only when the draft is blank. In fields with built-in history the IME,
+  search icon and history selection follow one submit path: record once, notify
+  the caller, then dismiss the keyboard. A drawing-only overlay moves a copy
+  of measured label text into the field's editable slot
+  before submitting the exact term. The original term stays visible during
+  transfer; typing, replacement and page exit cancel it.
+  Missing measured counterparts apply directly. The editor retains local cursor/IME
+  composition while the owner
   acknowledges edits; external text, history picks, and renewed focus place the
   cursor at the end, without forcing it there on every keystroke. Accepted history
   writes finish before normal store disposal. Browse scrolling has no
@@ -1072,9 +1101,11 @@ and the Installed Plugins updates banner entry is also 48dp.
   changes also dismiss them.
 - Empty states and recoverable page failures use centered content on the open page
   surface, not a bordered card. `EviloEmptyState` uses a primary-container icon;
-  `EviloRetryState` uses an error-container retry emblem, centered title/hint, and
-  a labeled Reload pill with a 48dp minimum touch target. Keep content width at most 480dp and allow scrolling
-  for short windows/large text. Distinguish no installations, sources added without
+  `EviloRetryState` uses an error-container emblem, a centered title announced
+  as a polite live region and selectable failure text. Center the filled Retry
+  or Reload button (Refresh icon) and any outlined secondary action in one
+  wrapping row with 8dp gaps. Preserve 48dp targets. Limit content to 480dp
+  and allow scrolling for short windows or large text. Distinguish no installations, sources added without
   installation, disabled sources, unsupported media kind, search/source misses,
   and NSFW-hidden entries without exposing names. Hidden-NSFW notices use a compact
   single-row `surfaceContainerLow` action card with a shield icon, count, and an
@@ -1083,11 +1114,10 @@ and the Installed Plugins updates banner entry is also 48dp.
   A disabled source shows a full-width 48dp Enable source action with a Check icon in its catalog. Source entry accepts an HTTP URL directly, shows the transport warning, and no longer
   requires a separate HTTP-consent checkbox. Actual content/settings retain cards.
   Catalog failures also support pull-to-refresh with Material's expressive loading
-  indicator, and their explicit Retry pill includes a Refresh icon; chapter/detail failures retain explicit reload and the saved failure
-  detail in a labeled rounded error surface directly above Retry. Chapter reload reuses already loaded work details rather than repeating
-  a successful details request. No provider-specific API repair is inferred from
-  this presentation change. Do not replace a failure
-  with an empty successful result, or hide retry just because a toast disappears.
+  indicator. Chapter and detail failures use the same retry state without a second
+  error panel. Chapter reload reuses already loaded work details rather than repeating
+  a successful details request. Do not replace a failure with an empty successful
+  result or hide retry just because a toast disappears.
 - Plugin details use separate rounded identity, introduction, and installation
   cards with inline icons and selectable metadata. Types/languages/installation
   states use badges. Only Chinese UI shows an overseas badge; domestic plugins
@@ -1221,6 +1251,11 @@ and the Installed Plugins updates banner entry is also 48dp.
   component fade. The type and More popups are not sheets.
 - The default body stack moves the foreground a full width and the background
   18% in the opposite direction over 400ms with `(0.48, 0.19, 0.05, 1.03)`.
+  Translate the whole painted body on the page clock, independently of the
+  shared cover's bounds. The deeper route is in front; at equal depth the new
+  route enters in front. On an ordinary pop from rest, restore and lay out the
+  incoming list at zero progress before starting the visible exit. Do not rewind
+  an interrupted transition. Page Off or disabled motion snaps to the destination.
   Push settles the foreground from 1.15 to 1 and the background from 1 to 0.95
   over 500ms with `(0.55, 0.55, 0, 1)`. On Back, keep the departing page in front
   even for direct entries. It grows to 1.06 and waits 100ms before its 300ms fade;
@@ -1264,9 +1299,9 @@ and the Installed Plugins updates banner entry is also 48dp.
   Toolbar and system Back share a 100ms duplicate-click window per navigation key;
   a new route is available immediately, and completion or cancellation releases the
   old token. A rejected return cannot leave the route permanently locked.
-  When returning requires a fresh saved-work session, saved-work recovery Retry uses
-  a 48dp outlined pill with a Refresh icon, and resolve it after the return
-  action is accepted. Reader and details own nested media returns; direct saved
+  If returning needs a fresh saved-work session, resolve it after accepting Back.
+  Offer the shared 48dp primary Retry alongside any source recovery action.
+  Reader and details own nested media returns; direct saved
   launches, catalog, disconnected Back and browser Close use the home transition.
   The parent disables its own platform callback while the browser registers the
   appropriate handler. Session, page, overlay and callback identity checks reject

@@ -98,6 +98,7 @@ internal fun EviloGlassSurface(
     containerColor: Color = Color.Unspecified,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     raised: Boolean = false,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -108,7 +109,7 @@ internal fun EviloGlassSurface(
     val material = eviloGlassMaterial(base, rim, softContent)
     val glass = LocalEviloGlassStyle.current
     val action = if (onClick == null) modifier else modifier.clip(shape).clickable(
-        enabled = LocalEviloPageActive.current, role = Role.Button, onClickLabel = onClickLabel, onClick = onClick,
+        enabled = enabled && LocalEviloPageActive.current, role = Role.Button, onClickLabel = onClickLabel, onClick = onClick,
     )
     // A popup may float over text or artwork without a sampled backdrop. Keep its fill dense.
     Surface(

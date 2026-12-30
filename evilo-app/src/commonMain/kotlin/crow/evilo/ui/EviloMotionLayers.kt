@@ -59,6 +59,14 @@ private fun wipeLayer(phase: State<Float>, direction: Int): Modifier = Modifier.
 @Composable
 internal fun AnimatedVisibilityScope.eviloPageLayer(style: PageTransitionStyle, foreground: Boolean, direction: Int): Modifier =
     when (style) {
+        PageTransitionStyle.SLIDE_FADE -> {
+            // Translate the complete painted page, not the lookahead placement that supplies
+            // shared-cover bounds. A missing, late or unmatched cover owns no page movement.
+            val offset = transition.animateFloat(transitionSpec = { EviloMotion.pageSlideSpec() }, label = "page-travel") {
+                if (it == EnterExitState.Visible) 0f else if (foreground) 1f else -0.18f
+            }
+            Modifier.graphicsLayer { translationX = size.width * direction * offset.value }
+        }
         PageTransitionStyle.BLUR -> blurLayer(phase(EviloMotion.pageSlideSpec()))
         PageTransitionStyle.FLIP -> flipLayer(phase(EviloMotion.pageSlideSpec()), if (foreground) direction else -direction)
         PageTransitionStyle.WIPE -> if (foreground) wipeLayer(phase(EviloMotion.pageSlideSpec()), direction) else Modifier

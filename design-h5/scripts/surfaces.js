@@ -1,5 +1,8 @@
 import { bindChoice } from './choice.js';
+import { HISTORY_CHIP_PALETTES, historyChipRole } from './components.js';
 import { iconSvg } from './icons.js';
+import { afterExit } from './motion.js';
+import { replaceGlyph } from './studio.js';
 
 const materials = [
   ['frost', '磨砂', 'Satin'], ['glow', '柔光', 'Soft glow'], ['mist', '毛玻璃', 'Frosted'],
@@ -31,8 +34,111 @@ export function renderGlass(grid, zh) {
   apply(materials.some(([id]) => id === current) ? current : materials[0][0]);
 }
 
+const $ = id => document.getElementById(id);
+
+export function setupSearchSample(showToast) {
+  const input = $('demo-search-input'), clear = $('demo-search-clear'), reset = $('demo-history-clear');
+  const heading = $('demo-history-heading'), host = $('demo-history-chips'), count = $('demo-count');
+  let history = ['星海漂流', '群山以北', '科幻', '已完结'];
+  let sort = 'recent', locale, palette;
+
+  function sync() {
+    clear.disabled = !input.value;
+    clear.classList.toggle('is-visible', !clear.disabled);
+    count.textContent = String(history.length);
+    reset.disabled = !history.length;
+    heading.hidden = host.hidden = !host.childElementCount || Boolean(input.value.trim());
+  }
+  function record(term) {
+    const key = term.toLowerCase();
+    history = [term, ...history.filter(t => t.toLowerCase() !== key)].slice(0, 8);
+    render();
+  }
+  function fill(value) {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    input.focus();
+  }
+  function render() {
+    const terms = [...history];
+    if (sort === 'oldest') terms.reverse();
+    if (sort === 'title') terms.sort((a, b) => a.localeCompare(b, locale));
+    host.replaceChildren(...terms.map(term => {
+      const [bg, fg] = palette[historyChipRole(term)];
+      const chip = document.createElement('span');
+      chip.className = 'ev-history-chip';
+      chip.style.setProperty('--chip-bg', bg);
+      chip.style.setProperty('--chip-fg', fg);
+      const pick = document.createElement('button');
+      pick.className = 'ev-history-chip-pick';
+      pick.type = 'button';
+      const label = document.createElement('span');
+      label.textContent = term;
+      pick.append(label);
+      pick.onclick = () => {
+        if (chip.inert) return;
+        fill(term);
+        record(term);
+        showToast(`${locale === 'zh' ? '已填入搜索词' : 'Selected query'}: ${term}`);
+      };
+      const remove = document.createElement('button');
+      remove.className = 'ev-history-chip-remove';
+      remove.type = 'button';
+      remove.setAttribute('aria-label', `${locale === 'zh' ? '移除' : 'Remove'} ${term}`);
+      remove.innerHTML = iconSvg('Close', 13);
+      remove.onclick = () => {
+        if (chip.inert) return;
+        history = history.filter(t => t !== term);
+        chip.inert = true;
+        chip.classList.add('is-leaving');
+        sync();
+        // A new submission may already have replaced this chip, even for the same term.
+        afterExit(chip, () => {
+          if (chip.parentElement !== host) return;
+          chip.remove();
+          sync();
+        });
+      };
+      chip.append(pick, remove);
+      return chip;
+    }));
+    sync();
+  }
+
+  clear.onclick = () => fill('');
+  reset.onclick = () => {
+    history = [];
+    render();
+    input.focus();
+  };
+  input.addEventListener('input', sync);
+  input.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.repeat || e.isComposing || e.keyCode === 229) return;
+    const term = input.value.trim();
+    if (!term || term.length > 160 || /[\u0000-\u001f\u007f-\u009f]/.test(term)) return;
+    record(term);
+    showToast(`${locale === 'zh' ? '已记录搜索词' : 'Saved query'}: ${term}`);
+  });
+  return (language, tone) => {
+    if (locale !== language) {
+      locale = language;
+      const zh = locale === 'zh';
+      input.placeholder = zh ? '搜索关键词' : 'Search keywords';
+      input.setAttribute('aria-label', input.placeholder);
+      clear.setAttribute('aria-label', zh ? '清除输入' : 'Clear input');
+      reset.setAttribute('aria-label', zh ? '清空搜索历史' : 'Clear search history');
+      bindChoice($('demo-sort'), {
+        title: zh ? '排序方式' : 'Sort order', icon: 'Tune', iconOnly: true, value: sort,
+        choices: [['recent', zh ? '最近在前' : 'Newest first'], ['oldest', zh ? '最早在前' : 'Oldest first'], ['title', zh ? '标题' : 'Title']],
+        onSelect: value => { sort = value; render(); },
+      });
+    }
+    palette = HISTORY_CHIP_PALETTES[tone] || HISTORY_CHIP_PALETTES.light;
+    render();
+  };
+}
+
 export function setupScrollSample() {
-  const $ = id => document.getElementById(id);
   const list = $('demo-scroll'), floating = $('demo-float'), pinned = $('demo-pinned'), prefix = $('demo-prefix');
   let last = 0, distance = 0, mode = '0';
   const pieces = [...prefix.children];
@@ -48,8 +154,11 @@ export function setupScrollSample() {
     edges(pinned);
     const delta = list.scrollTop - last;
     last = list.scrollTop;
-    distance = Math.sign(delta) === Math.sign(distance) ? distance + delta : delta;
-    if (!top && !bottom && Math.abs(distance) < 8) return;
+    if (!top && !bottom) {
+      if (!delta) return; // The viewport can resize partway through a gesture.
+      distance = Math.sign(delta) === Math.sign(distance) ? distance + delta : delta;
+      if (Math.abs(distance) < 8) return;
+    }
     floating.inert = !top && (bottom || distance > 0);
     distance = 0;
   }
@@ -74,9 +183,24 @@ export function setupScrollSample() {
   $('demo-lines').innerHTML = Array.from({ length: 18 }, (_, n) =>
     `<div>${String(n + 1).padStart(2, '0')}<span style="--line:${48 + n * 23 % 42}%"></span>${iconSvg(n % 2 ? 'Circle' : 'CheckCircle', 18)}</div>`).join('');
   list.addEventListener('scroll', update, { passive: true });
+  list.addEventListener('scrollend', () => { distance = 0; });
   pinned.addEventListener('scroll', () => edges(pinned), { passive: true });
-  new ResizeObserver(update).observe(list);
-  floating.onclick = () => { list.scrollTop = list.scrollHeight; list.focus({ preventScroll: true }); };
+  const regions = new ResizeObserver(update);
+  regions.observe(list);
+  regions.observe(pinned);
+  new ResizeObserver(() => {
+    if (floating.offsetHeight) list.parentElement.style.setProperty('--action-space', `${floating.offsetHeight + 28}px`);
+  }).observe(floating);
+  const favorite = $('demo-favorite');
+  favorite.onclick = () => {
+    const saved = favorite.getAttribute('aria-pressed') !== 'true';
+    favorite.setAttribute('aria-pressed', String(saved));
+    favorite.classList.toggle('ev-btn-outlined', !saved);
+    favorite.classList.toggle('ev-btn-accent', saved);
+    replaceGlyph(favorite.firstElementChild, saved ? 'FavoriteFilled' : 'Favorite', 24);
+    $('demo-categories').hidden = !saved;
+  };
+  $('demo-read').onclick = () => { list.scrollTop = list.scrollHeight; list.focus({ preventScroll: true }); };
   $('demo-cover-replay').onclick = () => {
     const grid = $('pane-cover');
     const targets = grid.querySelectorAll(grid.dataset.placement === 'overlay' ? '.ev-cover-card' : '.ev-cover-art');
@@ -87,12 +211,15 @@ export function setupScrollSample() {
     }
   };
   return zh => {
+    list.setAttribute('aria-label', zh ? '滚动示例' : 'Scroll sample');
+    favorite.setAttribute('aria-label', zh ? '收藏' : 'Favorite');
+    $('demo-categories').setAttribute('aria-label', zh ? '设置分类' : 'Assign categories');
     bindChoice($('demo-pin'), {
       title: zh ? '滚动范围' : 'Scroll range', value: mode, onSelect: layout,
       choices: [zh ? '整页滚动' : 'Scroll entire page', zh ? '固定封面' : 'Pin cover',
         zh ? '固定封面和标签' : 'Pin cover and tags', zh ? '固定封面、标签和简介' : 'Pin cover, tags and summary']
         .map((text, index) => [String(index), text]),
     });
-    layout(mode);
+    update();
   };
 }

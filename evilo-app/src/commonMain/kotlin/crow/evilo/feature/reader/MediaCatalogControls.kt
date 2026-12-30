@@ -53,14 +53,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -90,11 +88,9 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSearchField
-import crow.evilo.ui.EviloSearchHistoryChips
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloDarkTheme
 import crow.evilo.ui.LocalEviloPageActive
-import crow.evilo.ui.LocalEviloSearchHistory
 import crow.evilo.ui.LocalEviloToastState
 import crow.evilo.ui.eviloSheetProperties
 import org.jetbrains.compose.resources.stringResource
@@ -205,37 +201,21 @@ internal fun mediaDetailFieldLabel(field: MediaDetailField): String = stringReso
 
 @Composable
 internal fun MediaCatalogSearch(query: String, onQuery: (String) -> Unit, onSearch: (String) -> Unit,
-    onClose: () -> Unit, focusRequester: FocusRequester, historyScope: SearchHistoryScope?) {
+    onClose: () -> Unit, focusRequester: FocusRequester, historyScope: SearchHistoryScope?, focusOnOpen: Boolean = true) {
     val active = LocalEviloPageActive.current
     val keyboard = LocalSoftwareKeyboardController.current
-    val history = LocalEviloSearchHistory.current
-    val entries = history?.entries?.collectAsState()?.value.orEmpty()
-    val latestActive by androidx.compose.runtime.rememberUpdatedState(active)
-    val latestClose by androidx.compose.runtime.rememberUpdatedState(onClose)
-    // The modifier reaches TextField itself, not its non-focusable layout wrapper.
+    // Returning to submitted results must not resize the list and cover the page exit with the IME.
     LaunchedEffect(active, focusRequester) {
-        if (active) {
+        if (active && focusOnOpen) {
             focusRequester.requestFocus()
             keyboard?.show()
         }
     }
-    crow.evilo.ui.EviloSearchTransferHost(Modifier.fillMaxWidth()) {
-        val transfer = crow.evilo.ui.LocalEviloSearchTransfer.current
-        Column(Modifier.fillMaxWidth().padding(top = EviloSpacing.Medium),
-            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-            EviloSearchField(query, onQuery, stringResource(Res.string.source_search_hint), Modifier.fillMaxWidth(),
-                onSearch = { term -> if (active) onSearch(term) }, historyScope = historyScope, showHistory = false,
-                searchIconActionable = true,
-                onClose = { if (latestActive) { transfer?.cancel(); latestClose() } },
-                closeContentDescription = stringResource(Res.string.media_catalog_close_search),
-                focusRequester = if (active) focusRequester else null,
-                transparentContainer = true)
-            if (historyScope != null && history != null) EviloSearchHistoryChips(entries[historyScope].orEmpty(),
-                onPick = { term -> if (active) { onQuery(term); onSearch(term) } },
-                onRemove = { term -> if (active) history.remove(historyScope, term) },
-                onClear = { if (active) history.clear(historyScope) }, enabled = active)
-        }
-    }
+    EviloSearchField(query, onQuery, stringResource(Res.string.source_search_hint),
+        modifier = Modifier.fillMaxWidth().padding(top = EviloSpacing.Medium),
+        onSearch = onSearch, historyScope = historyScope, searchIconActionable = true,
+        onClose = onClose, closeContentDescription = stringResource(Res.string.media_catalog_close_search),
+        focusRequester = if (active) focusRequester else null, transparentContainer = true)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -348,35 +328,31 @@ internal fun MediaCatalogFullText(text: String, author: Boolean, onDismiss: () -
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun MediaDetailMetadataCapsules(metadata: List<MediaDetailMetadata>, chapterCount: String?, modifier: Modifier = Modifier) {
-    // Capsules present at first composition are static; ones added by a later response fade in.
+internal fun MediaDetailFacts(metadata: List<MediaDetailMetadata>, modifier: Modifier = Modifier) {
+    // Short facts share a baseline. Longer names belong below them, not in a wall of chips.
     var settled by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { settled = true }
-    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-        metadata.forEach { entry ->
-            key(entry) {
-                val label = entry.customLabel ?: mediaDetailFieldLabel(checkNotNull(entry.field))
-                MediaDetailMetadataCapsule("$label: ${entry.value}", entry, settled)
-            }
+    val (names, facts) = metadata.partition { it.field == MediaDetailField.ALIAS || it.field == MediaDetailField.LATEST_CHAPTER }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+        if (facts.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+            itemVerticalAlignment = Alignment.CenterVertically) {
+            facts.forEach { entry -> key(entry) { MediaDetailFact(entry, settled, lines = 1) } }
         }
-        chapterCount?.let { key("chapter-count") { MediaDetailMetadataCapsule(it, "chapter-count", settled) } }
+        names.forEach { entry -> key(entry) { MediaDetailFact(entry, settled, lines = 2) } }
     }
 }
 
 @Composable
-private fun MediaDetailMetadataCapsule(text: String, identity: Any, entering: Boolean) {
+private fun MediaDetailFact(entry: MediaDetailMetadata, entering: Boolean, lines: Int) {
     val alpha = remember { androidx.compose.animation.core.Animatable(if (entering) 0f else 1f) }
     LaunchedEffect(Unit) { alpha.animateTo(1f, crow.evilo.ui.EviloMotion.componentSpec()) }
-    Surface(
-        Modifier.graphicsLayer { this.alpha = alpha.value },
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    ) {
-        crow.evilo.ui.EviloEllipsisText(text = text,
-            modifier = Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
-            style = MaterialTheme.typography.labelMedium, maxLines = 1, identity = identity,
-            enabled = LocalEviloPageActive.current)
-    }
+    val label = entry.customLabel ?: mediaDetailFieldLabel(checkNotNull(entry.field))
+    val status = entry.field == MediaDetailField.STATUS
+    crow.evilo.ui.EviloEllipsisText(text = "$label: ${entry.value}",
+        modifier = Modifier.graphicsLayer { this.alpha = alpha.value },
+        style = if (status) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodySmall,
+        color = if (status) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = lines, identity = entry, enabled = LocalEviloPageActive.current)
 }

@@ -1,14 +1,11 @@
 package crow.evilo.ui
 
-import androidx.compose.animation.animateColorAsState
-
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -150,7 +147,6 @@ internal fun EviloSearchField(
     val inputEnabled = enabled && LocalEviloPageActive.current
     val latestInputEnabled by rememberUpdatedState(inputEnabled)
     val histories = LocalEviloSearchHistory.current
-    val entries = histories?.entries?.collectAsState()?.value.orEmpty()
     val editor = remember(historyScope) { EviloSearchEditor(value) }
     if (editor.synchronize(value)) existingTransfer.cancel()
     val interactions = remember { MutableInteractionSource() }
@@ -159,15 +155,18 @@ internal fun EviloSearchField(
     val latestValue by rememberUpdatedState(value)
     val latestSearch by rememberUpdatedState(onSearch)
     val latestClose by rememberUpdatedState(onClose)
+    // The IME, search icon and completed history transfer share one history write and dismissal.
+    fun submitTerm(term: String) {
+        if (historyScope != null) histories?.record(historyScope, term)
+        latestSearch?.invoke(term)
+        skipBlurHistory = focused
+        focus.clearFocus()
+        keyboard?.hide()
+    }
     val submit: () -> Unit = {
         if (latestInputEnabled) {
             existingTransfer.cancel()
-            val term = editor.value.text
-            if (historyScope != null) histories?.record(historyScope, term)
-            latestSearch?.invoke(term)
-            skipBlurHistory = focused
-            focus.clearFocus()
-            keyboard?.hide()
+            submitTerm(editor.value.text)
         }
     }
     val close: () -> Unit = {
@@ -299,27 +298,20 @@ internal fun EviloSearchField(
                     })
             }
         }
-        val history = historyScope?.let { entries[it] }.orEmpty()
-        val showHistoryNow = showHistory && historyScope != null && histories != null && history.isNotEmpty()
-        AnimatedVisibility(
-            visible = showHistoryNow,
-            enter = expandVertically(EviloMotion.componentSpec()) + fadeIn(EviloMotion.componentSpec()),
-            exit = shrinkVertically(EviloMotion.exitSpec()) + fadeOut(EviloMotion.exitSpec()),
-        ) {
-            if (historyScope != null) EviloSearchHistoryChips(
-                if (showHistory && inputEnabled) history else emptyList(),
-                enabled = showHistory && inputEnabled,
-                onPick = { term ->
-                    if (latestInputEnabled) {
-                        skipBlurHistory = focused
-                        onValueChange(term)
-                        histories?.record(historyScope, term)
-                        onSearch?.invoke(term)
-                        focus.clearFocus()
-                    }
-                },
-                onRemove = { term -> if (latestInputEnabled) histories?.remove(historyScope, term) },
-                onClear = { if (latestInputEnabled) histories?.clear(historyScope) })
+        if (showHistory && historyScope != null && histories != null) {
+            val terms = histories.entries.collectAsState().value[historyScope].orEmpty()
+            val visible = value.isBlank() && terms.isNotEmpty()
+            EviloBarTransition(visible = visible) {
+                EviloSearchHistoryChips(terms, enabled = inputEnabled && visible,
+                    onPick = { term ->
+                        if (latestInputEnabled && visible) {
+                            onValueChange(term)
+                            submitTerm(term)
+                        }
+                    },
+                    onRemove = { term -> if (latestInputEnabled && visible) histories.remove(historyScope, term) },
+                    onClear = { if (latestInputEnabled && visible) histories.clear(historyScope) })
+            }
         }
     }
 }

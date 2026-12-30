@@ -73,7 +73,6 @@ import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSettingSwitch
 import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloSpacing
-import crow.evilo.ui.LocalEviloSearchHistory
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -89,7 +88,6 @@ internal fun GlobalSearchScreen(
     val imageLoader = koinInject<EviloImages>()
     val catalogDisplayStore = koinInject<CatalogDisplaySettingsStore>()
     val catalogDisplay by catalogDisplayStore.state.collectAsState()
-    val historyStore = LocalEviloSearchHistory.current
     val state by store.state.collectAsState()
     var onlyWithResults by rememberSaveable { mutableStateOf(false) }
     var selectedSourceKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -135,10 +133,7 @@ internal fun GlobalSearchScreen(
                             searchIconActionable = true,
                             onSearch = { term ->
                                 val clean = term.trim()
-                                if (clean.isNotEmpty()) {
-                                    historyStore?.record(SearchHistoryScope.GlobalMedia, clean)
-                                    store.search(state.kind, clean)
-                                }
+                                if (clean.isNotEmpty()) store.search(state.kind, clean)
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )

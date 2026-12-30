@@ -6,14 +6,12 @@ import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,10 +26,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.collectAsState
@@ -84,6 +79,7 @@ import crow.evilo.plugin.api.PluginFilterSurface
 import crow.evilo.plugin.api.PluginInteractionLocation
 import crow.evilo.ui.EviloAppBarAction
 import crow.evilo.ui.EviloAppBarTitle
+import crow.evilo.ui.EviloButton
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.eviloImeVisible
@@ -241,7 +237,6 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
         active = LocalEviloPageActive.current && readerHasPage(rawState, connected)) {
         toasts.show(platformFailure, error = true)
     }
-    val history = crow.evilo.ui.LocalEviloSearchHistory.current
     val historyScope = remember(session, installationKey) {
         // The caller supplies a source-qualified installation key, never a provider URL.
         if (session != null && installationKey.isNotBlank())
@@ -656,8 +651,11 @@ internal fun mediaUsesOrdinaryBar(state: MediaBrowserState, connected: Boolean, 
 
 @Composable
 private fun mediaBrowserBarTitle(state: MediaBrowserState, saved: MediaLibraryLaunch?, pluginName: String): String =
-    state.selectedItem?.title ?: saved?.work?.title
-        ?: if (state.page == MediaBrowserPage.SEARCH) stringResource(Res.string.source_search) else pluginName
+    when (state.page) {
+        MediaBrowserPage.DETAILS -> stringResource(Res.string.work_details_title)
+        MediaBrowserPage.SEARCH -> stringResource(Res.string.source_search)
+        else -> state.selectedItem?.title ?: saved?.work?.title ?: pluginName
+    }
 
 @Composable
 private fun mediaBrowserBarSubtitle(state: MediaBrowserState, saved: MediaLibraryLaunch?, version: String): String? =
@@ -767,23 +765,17 @@ internal fun SavedWorkUnavailable(work: MediaLibraryWorkSnapshot, issue: Library
     val active = LocalEviloPageActive.current
     Box(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(pagePadding), contentAlignment = Alignment.Center) {
         if (issue == null) EviloLoadingState(stringResource(Res.string.source_loading_content))
-        else EviloEmptyState(EviloIcons.kind(work.key.mediaId.kind), stringResource(Res.string.library_unavailable), libraryIssueLabel(issue)) {
-            val retry = issue.reason in setOf(LibraryFailure.REQUEST_FAILED, LibraryFailure.SOURCE_CHANGED, LibraryFailure.STORAGE_FAILED)
-            if (retry) OutlinedButton(
-                onClick = onRetry,
-                enabled = active,
-                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-            ) {
-                Icon(EviloIcons.Refresh, null, Modifier.size(18.dp))
-                Text(stringResource(Res.string.source_retry), Modifier.padding(start = 6.dp))
+        else {
+            val title = stringResource(Res.string.library_unavailable)
+            val reason = libraryIssueLabel(issue)
+            val recovery: @Composable () -> Unit = {
+                libraryRecoveryLabel(issue)?.let { label ->
+                    EviloButton(label, { onRecovery(issue) }, enabled = active, maxLines = 2)
+                }
             }
-            libraryRecoveryLabel(issue)?.let { label ->
-                TextButton(
-                    onClick = { onRecovery(issue) },
-                    enabled = active,
-                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                ) { Text(label) }
-            }
+            if (issue.reason in setOf(LibraryFailure.REQUEST_FAILED, LibraryFailure.SOURCE_CHANGED, LibraryFailure.STORAGE_FAILED)) {
+                EviloRetryState(title, reason, onRetry, retryLabel = stringResource(Res.string.source_retry), secondaryAction = recovery)
+            } else EviloEmptyState(EviloIcons.kind(work.key.mediaId.kind), title, reason) { recovery() }
         }
     }
 }
@@ -794,17 +786,11 @@ internal fun PendingPluginCatalog(loading: Boolean, error: String?, kind: MediaK
     Column(modifier.fillMaxWidth().padding(horizontal = pagePadding)) {
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
             if (loading && error == null) EviloLoadingState(stringResource(Res.string.source_loading_content))
-            else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                MediaLoadFailure(MediaBrowserState(kind,
-                    error = error ?: stringResource(Res.string.plugin_session_closed)), onRetry)
+            else MediaLoadFailure(MediaBrowserState(kind,
+                error = error ?: stringResource(Res.string.plugin_session_closed)), onRetry) {
                 onPluginDetails?.let { details ->
-                    TextButton(
-                        onClick = details,
-                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                    ) {
-                        Icon(EviloIcons.Info, null, Modifier.size(18.dp))
-                        Text(stringResource(Res.string.plugin_details), Modifier.padding(start = 6.dp))
-                    }
+                    EviloButton(stringResource(Res.string.plugin_details), details,
+                        icon = EviloIcons.Info, enabled = LocalEviloPageActive.current, maxLines = 2)
                 }
             }
         }

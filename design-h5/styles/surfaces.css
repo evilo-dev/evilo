@@ -1,18 +1,21 @@
-/* Shared title: the tint starts at the marker, not at the navigation edge. */
-.ev-title-accent {
-  position: relative; isolation: isolate; padding-inline-start: 14px; min-height: 36px;
-  justify-content: center;
+.ev-sim-titles { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.ev-sim-titles > :is(#sim-title, #sim-subtitle) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-search-stack { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--ev-sp-sm); }
+.ev-search-stack .ev-count-heading { margin: 0; color: var(--ev-on-surface-variant); font-size: .875rem; }
+.ev-search-stack .ev-count-heading button { margin-inline-start: auto; flex-shrink: 0; border-color: transparent; background: transparent; }
+#demo-history-clear .ev-surface-glass { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; }
+.ev-search-stack .ev-history-chips, .ev-history-chip { margin: 0; min-width: 0; }
+.ev-summary-row { display: grid; grid-template-columns: minmax(0, 1fr); padding: 12px; }
+/* Reserve an empty trailing cell for the independent Info button, not a column through the badges. */
+.ev-summary-main {
+  grid-area: 1 / 1; display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 4px 12px;
+  min-width: 0; padding: 0; border: 0; text-align: start; color: inherit; background: transparent; cursor: pointer;
 }
-.ev-title-accent::before, .ev-title-accent::after {
-  content: ''; pointer-events: none; position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%);
-}
-.ev-title-accent::before {
-  width: min(144px, 100%); height: 26px; z-index: -1;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--ev-primary) 13%, transparent), transparent);
-}
-.ev-title-accent::after { width: 4px; height: 26px; border-radius: 4px; background: var(--ev-primary); }
-.ev-title-accent:dir(rtl)::before { transform: translateY(-50%) scaleX(-1); }
-.ev-title-accent > :is(#sim-title, #sim-subtitle) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-summary-main > .ev-state-emblem { grid-row: 1 / 3; align-self: center; width: 48px; height: 48px; border-radius: var(--ev-r-md); }
+.ev-summary-main > .ev-row-title { font-size: 1rem; font-weight: 600; }
+.ev-summary-main > :is(.ev-row-title, .ev-row-sub) { grid-column: 2; overflow-wrap: anywhere; }
+.ev-summary-main .ev-tag-flow { grid-column: 1 / -1; align-items: center; gap: 4px 8px; margin-top: 4px; }
+.ev-summary-row > .ev-btn-icon { grid-area: 1 / 1; place-self: start end; z-index: 1; background: transparent; border-color: transparent; }
 .ev-search-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .ev-search-tools :is(.ev-search-field, input) { min-width: 0; }
 .ev-count-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
@@ -90,10 +93,16 @@
 .ev-pin-art { position: relative; height: 110px; }
 .ev-pin-stage :is(.ev-tag-flow, .ev-row-sub) { padding: 12px 16px 0; }
 .ev-pin-stage .ev-row-sub { padding-bottom: 12px; }
-.ev-scroll-region { flex: 1; min-height: 0; position: relative; }
+.ev-scroll-region { flex: 1; min-height: 0; position: relative; container-type: inline-size; --action-space: calc(var(--ev-floating-action-h) + 28px); }
 #demo-scroll {
-  height: 100%; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 76px; outline-offset: -2px;
+  height: calc(100% - var(--action-space)); overflow-y: auto; overscroll-behavior: contain; outline-offset: -2px;
 }
+/* Trade the visible action band for equal end padding. Hiding at the end never changes the scroll range. */
+.ev-scroll-region:has(#demo-float[inert]) #demo-scroll { height: 100%; padding-bottom: var(--action-space); }
+.ev-flat-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 16px 0; }
+.ev-byline { font-size: .875rem; line-height: 1.4; color: var(--ev-on-surface); overflow-wrap: anywhere; }
+.ev-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--ev-on-surface-variant); font-size: .8125rem; }
+.ev-facts strong { color: var(--ev-primary); font-weight: 500; }
 :is(#demo-scroll, #demo-pinned) {
   mask-image: linear-gradient(transparent, black var(--edge-top, 0px), black calc(100% - var(--edge-bottom, 0px)), transparent);
 }
@@ -105,9 +114,31 @@
 }
 #demo-lines span { flex: 1; background: var(--ev-outline-variant); height: 6px; border-radius: 999px; clip-path: inset(0 calc(100% - var(--line)) 0 0 round 8px); }
 #demo-float {
-  position: absolute; inset: auto 50% 16px auto; transform: translateX(50%); border-radius: var(--ev-r-pill);
-  min-height: 52px; padding-inline: 24px; box-shadow: var(--ev-shadow-panel); white-space: nowrap;
+  position: absolute; inset: auto 50% 16px auto; transform: translateX(50%);
+  width: max-content; max-width: min(var(--ev-state-max), 100% - 32px);
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center;
   transition: opacity var(--ev-dur-panel), transform var(--ev-dur-panel) var(--ev-ease-standard), filter var(--ev-dur-panel);
+}
+#demo-float .ev-btn {
+  min-height: var(--ev-floating-action-h); min-width: var(--ev-floating-action-h);
+  padding-inline: 16px; border-radius: var(--ev-r-pill); box-shadow: var(--ev-shadow-panel);
+}
+#demo-float .ev-btn > span:first-child { display: inline-flex; flex-shrink: 0; }
+#demo-float #demo-read { min-width: min(128px, 100%); overflow-wrap: anywhere; }
+#demo-float [hidden], .ev-search-stack [hidden] { display: none; }
+#demo-float :is(#demo-favorite[aria-pressed="true"], #demo-categories) { padding: 0; }
+#demo-favorite[aria-pressed="true"] .ev-btn-label { display: none; }
+@container (width >= 350px) {
+  /* Constrain the 24px glyph only when a label shares its button. */
+  #demo-favorite[aria-pressed="false"] .ev-icon { max-width: 18px; max-height: 18px; }
+}
+@container (width < 350px) {
+  #demo-float #demo-favorite { padding: 0; }
+  #demo-favorite .ev-btn-label { display: none; }
+}
+@container (width < 285px) {
+  #demo-float #demo-read { padding-inline: 12px; }
+  #demo-float #demo-read > :first-child { display: none; }
 }
 #demo-float[inert] { opacity: 0; transform: translate(50%, 50%); transition-duration: var(--ev-dur-exit); }
 [data-panel-effect="fade"] #demo-float[inert] { transform: translateX(50%); }

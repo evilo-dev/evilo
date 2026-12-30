@@ -11,12 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -26,13 +24,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -65,6 +60,8 @@ import crow.evilo.plugin.api.PluginFilterValue
 import crow.evilo.plugin.api.resolvePluginFilters
 import crow.evilo.search.SearchHistoryScope
 import crow.evilo.ui.EviloBarTransition
+import crow.evilo.ui.EviloButton
+import crow.evilo.ui.EviloButtonTone
 import crow.evilo.ui.EviloContentTransition
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIcons
@@ -124,7 +121,7 @@ internal fun mediaCatalogProjection(items: List<MediaItem>, sort: MediaCatalogSo
     return keyed.map { it.second }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, historyScope: SearchHistoryScope?,
     displaySettings: CatalogDisplaySettings,
@@ -254,7 +251,8 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
             } finally { jumpState.finish() }
         }
     }
-    if (filterOpen && active) PluginFilterSheet(configuration, state.filters, sort, author, keyword,
+    LaunchedEffect(state.error) { if (state.error != null) filterOpen = false }
+    if (filterOpen && active && state.error == null) PluginFilterSheet(configuration, state.filters, sort, author, keyword,
         onApply = { newSort, newAuthor, newKeyword, values ->
             if (active) {
                 sortName = newSort.name; author = newAuthor; keyword = newKeyword
@@ -283,20 +281,20 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                     stringResource(Res.string.plan_retained_results), Modifier.padding(horizontal = pagePadding, vertical = EviloSpacing.Small),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
-            EviloBarTransition(visible = !state.busy && visibleItems.isEmpty() && providerFields.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth()) {
-                MediaCatalogProviderFiltersAction(
-                    enabled = active,
-                    onOpen = { filterOpen = true },
-                    modifier = Modifier.padding(horizontal = pagePadding),
-                )
+            val showEmptyFilters = state.error == null && !state.busy && !projecting && visibleItems.isEmpty() &&
+                providerFields.isNotEmpty()
+            EviloBarTransition(visible = showEmptyFilters, modifier = Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = pagePadding, vertical = EviloSpacing.Medium),
+                    contentAlignment = Alignment.CenterEnd) {
+                    MediaCatalogProviderFiltersAction(enabled = active && showEmptyFilters, onOpen = { filterOpen = true })
+                }
             }
             AnimatedVisibility(searchOpen, enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec()),
                 modifier = Modifier.eviloTransitionInput(searchOpen && active)) {
                 Box(Modifier.padding(horizontal = pagePadding)) {
                     CompositionLocalProvider(LocalEviloPageActive provides (active && searchOpen)) {
                         MediaCatalogSearch(state.searchDraft, onQuery, { term -> if (active) onSearch(term) },
-                            onSearchClose, searchFocus, historyScope)
+                            onSearchClose, searchFocus, historyScope, focusOnOpen = !state.searchSubmitted)
                     }
                 }
             }
@@ -312,16 +310,9 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                             when {
                                 displayed.busy && loading == CatalogLoadingPlacement.PULL -> Unit
                                 displayed.busy -> EviloLoadingState(stringResource(Res.string.source_loading_content))
-                                displayed.error != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    MediaLoadFailure(displayed, onRetry)
-                                    if (!searchOpen) OutlinedButton(
-                                        onClick = onSearchOpen,
-                                        enabled = active,
-                                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                    ) {
-                                        Icon(EviloIcons.Search, null, Modifier.size(18.dp))
-                                        Text(stringResource(Res.string.source_search), Modifier.padding(start = 6.dp))
-                                    }
+                                displayed.error != null -> MediaLoadFailure(displayed, onRetry) {
+                                    if (!searchOpen) EviloButton(stringResource(Res.string.source_search), onSearchOpen,
+                                        icon = EviloIcons.Search, enabled = active && LocalEviloPageActive.current, maxLines = 2)
                                 }
                                 searchOpen && !displayed.searchSubmitted -> EviloEmptyState(EviloIcons.Search,
                                     stringResource(Res.string.plan_search_title), stringResource(Res.string.plan_search_start)) { }
@@ -332,40 +323,16 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                             else Res.string.source_no_results_description)) {
                                         Column(horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                            if (canLoadNextPage) Button(
-                                                onClick = { if (active) onMore() },
-                                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                            ) {
-                                                Text(stringResource(Res.string.source_load_next_page))
-                                            }
-                                            Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                                if (!searchOpen) OutlinedButton(
-                                                    onClick = onSearchOpen,
-                                                    enabled = active,
-                                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                                ) {
-                                                    Icon(EviloIcons.Search, null, Modifier.size(18.dp))
-                                                    Text(stringResource(Res.string.source_search), Modifier.padding(start = 6.dp))
-                                                }
-                                                if (canLoadNextPage) {
-                                                    OutlinedButton(
-                                                        onClick = { if (active) onRefresh() },
-                                                        enabled = active,
-                                                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                                    ) {
-                                                        Icon(EviloIcons.Refresh, null, Modifier.size(18.dp))
-                                                        Text(stringResource(Res.string.source_reload), Modifier.padding(start = 6.dp))
-                                                    }
-                                                } else {
-                                                    Button(
-                                                        onClick = { if (active) onRefresh() },
-                                                        enabled = active,
-                                                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                                    ) {
-                                                        Icon(EviloIcons.Refresh, null, Modifier.size(18.dp))
-                                                        Text(stringResource(Res.string.source_reload), Modifier.padding(start = 6.dp))
-                                                    }
-                                                }
+                                            val interactive = active && LocalEviloPageActive.current
+                                            if (canLoadNextPage) EviloButton(stringResource(Res.string.source_load_next_page),
+                                                onMore, enabled = interactive, tone = EviloButtonTone.PRIMARY, maxLines = 2)
+                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small, Alignment.CenterHorizontally),
+                                                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                                                EviloButton(stringResource(Res.string.source_reload), onRefresh,
+                                                    icon = EviloIcons.Refresh, enabled = interactive, maxLines = 2,
+                                                    tone = if (canLoadNextPage) EviloButtonTone.OUTLINED else EviloButtonTone.PRIMARY)
+                                                if (!searchOpen) EviloButton(stringResource(Res.string.source_search), onSearchOpen,
+                                                    icon = EviloIcons.Search, enabled = interactive, maxLines = 2)
                                             }
                                         }
                                     }
@@ -381,17 +348,17 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                 bottom = controlsBottomSpace + EviloSpacing.Large),
                             horizontalArrangement = Arrangement.spacedBy(EviloLayout.CatalogGridGap),
                             verticalArrangement = Arrangement.spacedBy(if (listLayout || coverless) EviloSpacing.Medium else EviloLayout.CatalogGridGap)) {
-                            if (projecting && visibleItems.isEmpty()) item(key = "projecting", span = { GridItemSpan(maxLineSpan) }) {
-                                EviloLoadingState(stringResource(Res.string.source_loading_content))
-                            } else if (visibleItems.isEmpty()) item(key = "local-no-matches", span = { GridItemSpan(maxLineSpan) }) {
-                                EviloEmptyState(EviloIcons.Tune, stringResource(Res.string.media_catalog_no_local_matches),
+                            // With retained but filtered-out rows, the error footer owns recovery on its own.
+                            if (visibleItems.isEmpty() && state.error == null) item(
+                                key = if (projecting) "projecting" else "local-no-matches", span = { GridItemSpan(maxLineSpan) },
+                            ) {
+                                if (projecting) EviloLoadingState(stringResource(Res.string.source_loading_content))
+                                else EviloEmptyState(EviloIcons.Tune, stringResource(Res.string.media_catalog_no_local_matches),
                                     stringResource(Res.string.media_catalog_no_local_matches_description)) {
-                                    Button(
-                                        onClick = resetFilters,
-                                        enabled = active,
-                                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                    ) { Text(stringResource(
-                                        if (localValues.isEmpty()) Res.string.media_catalog_reset else Res.string.media_catalog_filter)) }
+                                    EviloButton(stringResource(if (localValues.isEmpty()) Res.string.media_catalog_reset
+                                        else Res.string.media_catalog_filter), resetFilters, icon = EviloIcons.Tune,
+                                        enabled = active && LocalEviloPageActive.current,
+                                        tone = EviloButtonTone.PRIMARY, maxLines = 2)
                                 }
                             }
                             items(visibleItems, key = { "${it.id.pluginId}:${it.id.kind}:${it.id.value}" }) { item ->
@@ -456,7 +423,7 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
             enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec())) {
             MediaCatalogFloatingControls(currentPosition, visibleItems.size, providerFiltered, savedIndex >= 0, jump,
                 onFilter = { if (active) filterOpen = true }, onSearch = onSearchOpen, showSearch = !searchOpen,
-                showProviderFilters = providerFields.isNotEmpty(),
+                showProviderFilters = state.error == null && providerFields.isNotEmpty(),
                 modifier = Modifier.onSizeChanged { controlsHeight = with(density) { it.height.toDp() } })
         }
         }
@@ -465,12 +432,6 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
 
 @Composable
 internal fun MediaCatalogProviderFiltersAction(enabled: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(
-        onClick = onOpen,
-        enabled = enabled,
-        modifier = modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-    ) {
-        Icon(EviloIcons.Tune, null, Modifier.size(18.dp))
-        Text(stringResource(Res.string.media_detail_provider_filters), Modifier.padding(start = 6.dp))
-    }
+    EviloButton(stringResource(Res.string.media_detail_provider_filters), onOpen, modifier,
+        icon = EviloIcons.Tune, enabled = enabled, maxLines = 2)
 }

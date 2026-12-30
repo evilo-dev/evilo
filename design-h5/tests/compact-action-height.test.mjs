@@ -10,5 +10,7 @@ test('compact action height token and button class stay in sync with EviloLayout
   const compact = components.match(/(?:^|\n)\.ev-btn-compact \{([^}]*)\}/);
   assert.ok(compact, 'Missing .ev-btn-compact CSS block');
   assert.match(compact[1], /min-height:\s*var\(--ev-compact-action-h\)/);
-  assert.match(compact[1], /padding:\s*0 16px/);
+  assert.match(compact[1], /padding:\s*0 12px;/);
+  assert.match(compact[1], /gap:\s*6px;/);
+  assert.match(compact[1], /border-radius:\s*var\(--ev-r-sm\)/);
 });

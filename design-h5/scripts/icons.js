@@ -3,13 +3,16 @@
    Uniform 24x24 viewport, 2.2 rounded outline stroke (2.1 gear).
    ========================================================================== */
 
+// Both states use the same optically lowered heart as EviloIcons.
+const FAVORITE_PATH = 'M5,6.5a4,4 0,0 1,7 1.5A4,4 0,0 1,19 6.5q3.5,3.5 0,7L12,20.5l-7,-7q-3.5,-3.5 0,-7z';
+
 export const EVILO_ICONS = [
   { name: 'Browse', path: 'M12,3a9,9 0,1 0,0 18a9,9 0,1 0,0 -18z M15.2,8.5q.8,-.5 .3,.3l-2.3,3.9q-.2,.3 -.5,.5l-3.9,2.3q-.8,.5 -.3,-.3l2.3,-3.9q.2,-.3 .5,-.5z' },
   { name: 'History', path: 'M12,3a9,9 0,1 0,0 18a9,9 0,1 0,0 -18z M12,7.5v4.7l3,1.8' },
   { name: 'Updates', path: 'M12,3v1 M18,10a6,6 0,0 0,-12 0c0,3.2 -0.9,4.7 -1.7,5.7Q3.7,16.5 4.7,17H19.3Q20.3,16.5 19.7,15.7C18.9,14.7 18,13.2 18,10z M9.7,19.8a2.7,2.7 0,0 0,4.6 0' },
   { name: 'Refresh', path: 'M18.5,15.75a7.5,7.5 0,1 1,0 -7.5 M18.5,4.5v3.75h-3.75' },
-  // Optically lowered 1 unit like EviloIcons.Favorite; re-check the offset if this glyph changes.
-  { name: 'Favorite', path: 'M5,6.5a4,4 0,0 1,7 1.5A4,4 0,0 1,19 6.5q3.5,3.5 0,7L12,20.5l-7,-7q-3.5,-3.5 0,-7z' },
+  { name: 'Favorite', path: FAVORITE_PATH },
+  { name: 'FavoriteFilled', path: FAVORITE_PATH, filled: true },
   { name: 'More', path: 'M5,11a1,1 0,1 0,0 2a1,1 0,1 0,0 -2z M12,11a1,1 0,1 0,0 2a1,1 0,1 0,0 -2z M19,11a1,1 0,1 0,0 2a1,1 0,1 0,0 -2z' },
   { name: 'Settings', gear: true, path: 'M12.22,2h-.44a2,2 0,0 0,-2 2v.18a2,2 0,0 1,-1 1.73l-.43.25a2,2 0,0 1,-2 0l-.15-.08a2,2 0,0 0,-2.73.73l-.22.38a2,2 0,0 0,.73 2.73l.15.1a2,2 0,0 1,1 1.72v.51a2,2 0,0 1,-1 1.74l-.15.09a2,2 0,0 0,-.73 2.73l.22.38a2,2 0,0 0,2.73.73l.15-.08a2,2 0,0 1,2 0l.43.25a2,2 0,0 1,1 1.73V20a2,2 0,0 0,2 2h.44a2,2 0,0 0,2-2v-.18a2,2 0,0 1,1-1.73l.43-.25a2,2 0,0 1,2 0l.15.08a2,2 0,0 0,2.73-.73l.22-.39a2,2 0,0 0,-.73-2.73l-.15-.08a2,2 0,0 1,-1-1.74v-.5a2,2 0,0 1,1-1.74l.15-.09a2,2 0,0 0,.73-2.73l-.22-.38a2,2 0,0 0,-2.73-.73l-.15.08a2,2 0,0 1,-2 0l-.43-.25a2,2 0,0 1,-1-1.73V4a2,2 0,0 0,-2-2z M12,9a3,3 0,1 0,0 6a3,3 0,1 0,0 -6z' },
   { name: 'Book', path: 'M12,6c-2.5,-1.7 -5,-1.9 -7.9,-1.2q-1.1,.3 -1.1,1.4V18q0,1 1.1,.7c2.6,-.6 5.3,-.6 7.9,1.3c2.6,-1.9 5.3,-1.9 7.9,-1.3q1.1,.3 1.1,-.7V6.2q0,-1.1 -1.1,-1.4C17,4.1 14.5,4.3 12,6z M12,6v14 M6,9h3 M15,9h3' },
@@ -75,6 +78,6 @@ export function iconEntry(name) {
 
 export function iconSvg(name, size = 24, extraClass = '') {
   const entry = iconEntry(name);
-  const cls = ['ev-icon', entry.gear ? 'is-gear' : '', extraClass].filter(Boolean).join(' ');
+  const cls = ['ev-icon', entry.gear && 'is-gear', entry.filled && 'is-filled', extraClass].filter(Boolean).join(' ');
   return `<svg class="${cls}" style="width:${size}px;height:${size}px" viewBox="0 0 24 24" aria-hidden="true"><path d="${entry.path}"/></svg>`;
 }

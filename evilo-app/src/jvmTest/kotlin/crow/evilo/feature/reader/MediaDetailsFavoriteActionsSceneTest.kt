@@ -49,6 +49,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -61,7 +62,10 @@ import org.jetbrains.skia.EncodedImageFormat
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class, ExperimentalSharedTransitionApi::class)
 class MediaDetailsFavoriteActionsSceneTest {
-    private class Env(scope: TestScope, val library: MediaLibraryStore, fontScale: Float = 1f) {
+    private class Env(scope: TestScope, val library: MediaLibraryStore, fontScale: Float = 1f,
+        hasChapters: Boolean = true, width: Int = 360) {
+        val busy = androidx.compose.runtime.mutableStateOf(false)
+        val opened = mutableListOf<Int>()
         val itemId = MediaId("demo.plugin", MediaKind.MANGA, "favorite-actions")
         val item = MediaItem(itemId, "Favorite Manga", "https://example.invalid/favorite-actions")
         val chapters = listOf(MediaChapter(itemId, "ch-1", "First", "https://example.invalid/1"))
@@ -76,7 +80,7 @@ class MediaDetailsFavoriteActionsSceneTest {
         private val sessionImages = images.sessionImages(session)
         private val downloadManager = OfflineDownloadManager(MemoryOfflineDownloadStore(), scope.backgroundScope)
         private val toasts = EviloToastState()
-        val scene = ImageComposeScene(360, 1000, coroutineContext = scope.backgroundScope.coroutineContext) {
+        val scene = ImageComposeScene(width, 1000, coroutineContext = scope.backgroundScope.coroutineContext) {
             CompositionLocalProvider(LocalEviloToastState provides toasts,
                 LocalDensity provides Density(1f, fontScale)) {
                 EviloTheme(darkTheme = false) {
@@ -87,12 +91,13 @@ class MediaDetailsFavoriteActionsSceneTest {
                                     kind = MediaKind.MANGA,
                                     page = MediaBrowserPage.DETAILS,
                                     selectedItem = item,
-                                    chapters = chapters,
-                                    chapterIndex = 0,
+                                    chapters = if (hasChapters) chapters else emptyList(),
+                                    chapterIndex = if (hasChapters) 0 else null,
                                     detailsLoaded = true,
+                                    busy = busy.value,
                                 ),
                                 images = sessionImages,
-                                onChapter = {},
+                                onChapter = { opened += it },
                                 pagePadding = 16.dp,
                                 onPluginDetails = null,
                                 onRetry = {},
@@ -125,7 +130,7 @@ class MediaDetailsFavoriteActionsSceneTest {
     }
 
     @Test
-    fun favoriteAndCategoryActionsShareCompactPillsWithoutOverlapAndActOnce() = runTest {
+    fun floatingFavoriteCategoriesAndReadingHaveIndependentTargetsAtTheBottom() = runTest {
         val store = MemoryMediaLibraryStore()
         val env = Env(this, store)
         store.setFavorite(env.work, true)
@@ -133,12 +138,16 @@ class MediaDetailsFavoriteActionsSceneTest {
             settle(env.scene)
             val favorite = textAction(env.scene, "Remove from favorites")
             val categories = textAction(env.scene, "Categories")
-            listOf("Remove from favorites" to favorite, "Categories" to categories).forEach { (label, node) ->
+            val read = textAction(env.scene, "Start reading")
+            listOf("Remove from favorites" to favorite, "Categories" to categories, "Start reading" to read).forEach { (label, node) ->
                 val bounds = node.boundsInRoot
-                assertTrue(bounds.height >= 39.5f, "$label must share the compact 40dp action height: $bounds")
-                assertTrue(bounds.left >= -0.5f && bounds.right <= 360.5f, "$label outside 360dp: $bounds")
+                assertTrue(bounds.height >= 51.5f, "$label must retain the 52dp floating target: $bounds")
+                assertTrue(bounds.left >= 15.5f && bounds.right <= 344.5f, "$label outside the page margins: $bounds")
+                assertEquals(984f, bounds.bottom, 0.5f, "$label belongs above the bottom inset")
             }
             assertDisjoint(favorite, categories, "Favorite / Categories")
+            assertDisjoint(favorite, read, "Favorite / Start")
+            assertDisjoint(categories, read, "Categories / Start")
             capture(env.scene, "media-details-favorite-actions-360")
 
             categories.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
@@ -154,13 +163,110 @@ class MediaDetailsFavoriteActionsSceneTest {
             currentFavorite.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             settle(env.scene)
             assertEquals(null, store.favorite(env.workKey).first(), "Favorite toggle must remove the favorite once.")
+            assertEquals(null, textActionOrNull(env.scene, "Categories"))
+            assertTrue(env.opened.isEmpty())
+            textAction(env.scene, "Start reading").config[SemanticsActions.OnClick].action!!.invoke()
+            assertEquals(listOf(0), env.opened)
         } finally {
             env.close()
         }
     }
 
     @Test
-    fun favoriteReadFailureButtonSharesCompactPillAndRetriesOnce() = runTest {
+    fun favoriteWorksWithoutAChapterAndOffersCategoriesAfterSaving() = runTest {
+        val store = MemoryMediaLibraryStore()
+        val env = Env(this, store, fontScale = 1.6f, hasChapters = false, width = 280)
+        try {
+            settle(env.scene)
+            assertEquals(null, textActionOrNull(env.scene, "Start reading"))
+            val add = textAction(env.scene, "Add to favorites")
+            assertEquals(984f, add.boundsInRoot.bottom, 0.5f)
+            add.config[SemanticsActions.OnClick].action!!.invoke()
+            settle(env.scene)
+            assertNotNull(store.favorite(env.workKey).first())
+            val saved = textAction(env.scene, "Remove from favorites")
+            val categories = textAction(env.scene, "Categories")
+            for (target in listOf(saved, categories)) {
+                val bounds = target.boundsInRoot
+                assertTrue(bounds.width >= 51.5f && bounds.height >= 51.5f, "Compressed floating target: $bounds")
+                assertTrue(bounds.left >= 15.5f && bounds.right <= 264.5f, "Outside the page margins: $bounds")
+                assertEquals(984f, bounds.bottom, 0.5f)
+            }
+            assertDisjoint(saved, categories, "Saved / Categories")
+            assertTrue(env.opened.isEmpty())
+        } finally { env.close() }
+    }
+
+    @Test
+    fun busyAndSelectionGateTheWholeRowAtLargeType() = runTest {
+        val store = MemoryMediaLibraryStore()
+        val env = Env(this, store, fontScale = 1.6f)
+        store.setFavorite(env.work, true)
+        try {
+            env.busy.value = true
+            settle(env.scene)
+            val actions = listOf("Remove from favorites", "Categories", "Start reading")
+            actions.forEach { label ->
+                val action = textAction(env.scene, label)
+                assertTrue(SemanticsProperties.Disabled in action.config, label)
+                assertTrue(action.boundsInRoot.left >= 15.5f && action.boundsInRoot.right <= 344.5f, label)
+            }
+            env.busy.value = false
+            settle(env.scene)
+            assertDisjoint(textAction(env.scene, "Categories"), textAction(env.scene, "Start reading"), "Categories / Start")
+            textAction(env.scene, "Select chapters").config[SemanticsActions.OnClick].action!!.invoke()
+            settle(env.scene)
+            actions.forEach { assertEquals(null, textActionOrNull(env.scene, it), it) }
+            textAction(env.scene, "Done").config[SemanticsActions.OnClick].action!!.invoke()
+            settle(env.scene)
+            actions.forEach { assertNotNull(textActionOrNull(env.scene, it), it) }
+            assertTrue(env.opened.isEmpty())
+        } finally { env.close() }
+    }
+
+    @Test
+    fun repeatedFavoriteTapsShareOneWriteAndFailureRestoresTheUnsavedAction() = runTest {
+        val base = MemoryMediaLibraryStore()
+        val finish = CompletableDeferred<Unit>()
+        val writes = mutableListOf<Boolean>()
+        val store = object : MediaLibraryStore by base {
+            override suspend fun setFavorite(work: MediaLibraryWorkSnapshot, favorite: Boolean) {
+                writes += favorite
+                if (writes.size == 1) {
+                    finish.await()
+                    error("Save failed.")
+                }
+                base.setFavorite(work, favorite)
+            }
+        }
+        val env = Env(this, store)
+        try {
+            settle(env.scene)
+            val add = textAction(env.scene, "Add to favorites").config[SemanticsActions.OnClick].action!!
+            repeat(2) { add() } // Both taps arrive before the next frame.
+            settle(env.scene)
+            assertEquals(listOf(true), writes)
+            for (label in listOf("Remove from favorites", "Categories")) {
+                assertTrue(SemanticsProperties.Disabled in textAction(env.scene, label).config, label)
+            }
+            assertTrue(SemanticsProperties.Disabled !in textAction(env.scene, "Start reading").config)
+            finish.complete(Unit)
+            settle(env.scene)
+            assertEquals(null, store.favorite(env.workKey).first())
+            assertEquals(null, textActionOrNull(env.scene, "Categories"))
+            val retry = textAction(env.scene, "Add to favorites")
+            assertTrue(SemanticsProperties.Disabled !in retry.config)
+            retry.config[SemanticsActions.OnClick].action!!.invoke()
+            settle(env.scene)
+            assertEquals(listOf(true, true), writes)
+            assertNotNull(store.favorite(env.workKey).first())
+            assertTrue(SemanticsProperties.Disabled !in textAction(env.scene, "Categories").config)
+            assertTrue(env.opened.isEmpty())
+        } finally { env.close() }
+    }
+
+    @Test
+    fun favoriteReadFailureKeepsItsFullRecoveryLabelAndRetriesOnce() = runTest {
         val base = MemoryMediaLibraryStore()
         var attempts = 0
         val failing = object : MediaLibraryStore by base {

@@ -4,11 +4,11 @@ import crow.evilo.network.ktor.HttpNetworkException
 import crow.evilo.network.ktor.HttpResponseLimitException
 import crow.evilo.network.ktor.HttpTransportTimeoutException
 import crow.evilo.plugin.api.SourceRequest
-import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import okio.IOException
 
 class TransportFailureResponseTest {
     private val request = SourceRequest("https://mapi.example.club/api/v3/comic2/example?platform=1")

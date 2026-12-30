@@ -15,6 +15,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
@@ -48,8 +49,9 @@ class EviloPredictiveBackSceneTest {
         lateinit var back: EviloPredictiveBackAction
         var navigations = 0
         var barTitle = ""
-        var barX = -1f
-        val bodyPositions = mutableMapOf<String, Float>()
+        lateinit var bar: LayoutCoordinates
+        // Read the live transform after rendering. A paint-layer change need not reposition the child.
+        val bodies = mutableMapOf<String, LayoutCoordinates>()
         val active = mutableMapOf<String, Boolean>()
         val scene = ImageComposeScene(400, 800, coroutineContext = backgroundScope.coroutineContext) {
             scope = rememberCoroutineScope()
@@ -58,11 +60,11 @@ class EviloPredictiveBackSceneTest {
             Column {
                 val title = page
                 androidx.compose.runtime.SideEffect { barTitle = title }
-                Box(Modifier.fillMaxWidth().height(64.dp).onGloballyPositioned { barX = it.positionInRoot().x })
+                Box(Modifier.fillMaxWidth().height(64.dp).onGloballyPositioned { bar = it })
                 EviloPageTransition(page, { it }, { if (it == "details") 1 else 0 }, backState = transition) { route ->
                     val enabled = LocalEviloPageActive.current
                     androidx.compose.runtime.SideEffect { active[route] = enabled }
-                    Box(Modifier.fillMaxSize().onGloballyPositioned { bodyPositions[route] = it.positionInRoot().x })
+                    Box(Modifier.fillMaxSize().onGloballyPositioned { bodies[route] = it })
                 }
             }
         }
@@ -71,21 +73,22 @@ class EviloPredictiveBackSceneTest {
             val cancelled = Channel<EviloBackEvent>(Channel.UNLIMITED)
             val firstGesture = scope.launch { back(cancelled.receiveAsFlow()) }
             cancelled.trySend(EviloBackEvent(0.55f))
-            framesUntil(scene) { transition.transition.fraction > 0f && bodyPositions.containsKey("catalog") }
+            framesUntil(scene) { transition.transition.fraction > 0f && bodies.containsKey("catalog") }
+            frame(scene)
             assertEquals(0, navigations)
             assertSame(original, transition.transition.currentState)
             assertEquals("catalog", transition.transition.targetState.key)
             assertEquals("details", barTitle)
-            assertEquals(0f, barX)
+            assertEquals(0f, bar.positionInRoot().x)
             assertEquals(true, active["details"])
             assertEquals(false, active["catalog"])
-            assertTrue(bodyPositions.getValue("details") > 0f)
+            assertTrue(bodies.getValue("details").positionInRoot().x > 0f)
             firstGesture.cancel()
             cancelled.cancel()
             framesUntil(scene) { firstGesture.isCompleted && transition.transition.targetState === original }
             assertEquals(0, navigations)
             assertEquals("details", barTitle)
-            assertEquals(0f, bodyPositions.getValue("details"))
+            assertEquals(0f, bodies.getValue("details").positionInRoot().x)
 
             val committed = Channel<EviloBackEvent>(Channel.UNLIMITED)
             val secondGesture = scope.launch { back(committed.receiveAsFlow()) }
@@ -97,7 +100,7 @@ class EviloPredictiveBackSceneTest {
             assertSame(preview, transition.transition.targetState)
             assertEquals(1, navigations)
             assertEquals("catalog", barTitle)
-            assertEquals(0f, barX)
+            assertEquals(0f, bar.positionInRoot().x)
             assertEquals(true, active["catalog"])
         } finally { scene.close() }
     }
@@ -388,15 +391,16 @@ class EviloPredictiveBackSceneTest {
         for ((style, slides) in listOf(
             PageTransitionStyle.FADE to false,
             PageTransitionStyle.SLIDE to true,
+            PageTransitionStyle.SLIDE_FADE to true,
             PageTransitionStyle.NONE to false,
         )) {
             var page by mutableStateOf("appearance")
             val state = EviloBackTransitionState(page) { it }
-            val positions = mutableMapOf<String, Float>()
+            val bodies = mutableMapOf<String, LayoutCoordinates>()
             val scene = ImageComposeScene(400, 800, coroutineContext = backgroundScope.coroutineContext) {
                 CompositionLocalProvider(LocalEviloPageTransitionStyle provides style) {
                     EviloPageTransition(page, { it }, { if (it == "fonts") 3 else 2 }, backState = state) { route ->
-                        Box(Modifier.fillMaxSize().onGloballyPositioned { positions[route] = it.positionInRoot().x })
+                        Box(Modifier.fillMaxSize().onGloballyPositioned { bodies[route] = it })
                     }
                 }
             }
@@ -410,12 +414,14 @@ class EviloPredictiveBackSceneTest {
                 } else {
                     framesUntil(scene) { state.ordinaryTransitionRunning }
                     repeat(8) { frame(scene) }
+                    val outgoingX = bodies.getValue("appearance").positionInRoot().x
+                    val incomingX = bodies.getValue("fonts").positionInRoot().x
                     if (slides) {
-                        assertTrue(checkNotNull(positions["appearance"]) < 0f)
-                        assertTrue(checkNotNull(positions["fonts"]) > 0f)
+                        assertTrue(outgoingX < 0f, "$style: outgoing page at $outgoingX")
+                        assertTrue(incomingX > 0f, "$style: incoming page at $incomingX")
                     } else {
-                        assertEquals(0f, checkNotNull(positions["appearance"]))
-                        assertEquals(0f, checkNotNull(positions["fonts"]))
+                        assertEquals(0f, outgoingX)
+                        assertEquals(0f, incomingX)
                     }
                     framesUntil(scene) {
                         !state.ordinaryTransitionRunning && state.transition.currentState.key == "fonts"

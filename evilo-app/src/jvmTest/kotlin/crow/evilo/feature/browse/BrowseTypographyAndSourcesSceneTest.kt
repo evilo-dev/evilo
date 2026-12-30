@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -35,6 +37,13 @@ import crow.evilo.plugin.catalog.PluginAuthor
 import crow.evilo.plugin.catalog.PluginCatalog
 import crow.evilo.plugin.catalog.PluginRelease
 import crow.evilo.plugin.catalog.PluginRepositoryState
+import crow.evilo.search.SearchHistory
+import crow.evilo.search.SearchHistoryScope
+import crow.evilo.search.SearchHistoryStore
+import crow.evilo.storage.EviloPreferences
+import crow.evilo.storage.EviloPreferencesRepository
+import crow.evilo.storage.MemoryDataStore
+import crow.evilo.ui.LocalEviloSearchHistory
 import crow.evilo.ui.EviloTheme
 import crow.evilo.ui.EviloToastState
 import crow.evilo.ui.LocalEviloToastState
@@ -100,6 +109,81 @@ class BrowseTypographyAndSourcesSceneTest {
             fixture.close()
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun loadedHistorySitsBelowTheFieldAndSourceControlEvenWithOneLongLine() = runTest {
+        for ((width, scale) in listOf(360 to 1f, 320 to 1.5f)) {
+            val fixture = Fixture(this)
+            val term = "https://example.invalid/" + "catalog".repeat(17)
+            val history = SearchHistoryStore(EviloPreferencesRepository(MemoryDataStore(EviloPreferences(
+                searchHistories = listOf(SearchHistory(SearchHistoryScope.Browse, listOf(term, "mountain"))),
+            ))), backgroundScope)
+            val intents = mutableListOf<PluginHomeIntent>()
+            val scene = fixture.scene(width = width, height = 900) {
+                CompositionLocalProvider(LocalEviloSearchHistory provides history, LocalDensity provides Density(1f, scale)) {
+                    PluginHomeScreen(fixture.browseState, fixture.images, HOST) { intents += it }
+                }
+            }
+            try {
+                fixture.settle(scene)
+                history.initialize()
+                fixture.settle(scene, frames = 40)
+                val input = scene.nodes().single { it.config.getOrNull(SemanticsActions.SetText) != null }
+                val sources = if (width == 360) scene.nodes().single {
+                    it.hasText("All sources") && it.config.getOrNull(SemanticsActions.OnClick) != null
+                } else control(scene, "Filter by source").also {
+                    assertEquals("All sources", it.config.getOrNull(SemanticsProperties.StateDescription))
+                }
+                val heading = scene.nodes().first { it.hasText("Search history") }
+                val clear = control(scene, "Clear history")
+                val pick = scene.nodes().first { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Search for $term" }
+                val remove = control(scene, "Remove $term from history")
+                val toolsBottom = maxOf(input.boundsInRoot.bottom, sources.boundsInRoot.bottom)
+                val headingBottom = maxOf(heading.boundsInRoot.bottom, clear.boundsInRoot.bottom)
+                assertTrue(input.boundsInRoot.right <= sources.boundsInRoot.left)
+                assertTrue(minOf(heading.boundsInRoot.top, clear.boundsInRoot.top) >= toolsBottom, "History overlaps the input at $width")
+                assertTrue(minOf(pick.boundsInRoot.top, remove.boundsInRoot.top) >= headingBottom)
+                assertTrue(pick.boundsInRoot.right <= remove.boundsInRoot.left && remove.boundsInRoot.right <= width - 15.5f)
+                assertTouch(clear, "Clear history")
+                fixture.tap(scene, clear)
+                fixture.settle(scene, frames = 40)
+                assertTrue(history.queries(SearchHistoryScope.Browse).isEmpty())
+                assertFalse(scene.hasText("Search history"))
+                assertTrue(intents.none { it == PluginHomeIntent.ShowBrowseSources || it is PluginHomeIntent.Search })
+            } finally {
+                scene.close()
+                history.close()
+                fixture.close()
+            }
+        }
+    }
+
+    @Test
+    fun installedSummaryAndInfoHaveIndependentTouchTargets() = runTest {
+        val fixture = Fixture(this)
+        val intents = mutableListOf<PluginHomeIntent>()
+        val scene = fixture.scene(width = 360, height = 900) {
+            PluginHomeScreen(fixture.browseState, fixture.images, HOST) { intents += it }
+        }
+        try {
+            fixture.settle(scene, frames = 35)
+            val info = control(scene, "About CopyManga")
+            assertTouch(info, "About CopyManga")
+            val row = scene.nodes().first { it.hasText("CopyManga") && it.config.getOrNull(SemanticsActions.OnClick) != null }
+            assertTrue(row.hasText("CopyManga plugins"), "The source name belongs to the plugin, not its Info action.")
+            assertTrue(row.boundsInRoot.height > info.boundsInRoot.height && info.boundsInRoot.right <= 344.5f)
+            fixture.tap(scene, info)
+            fixture.settle(scene)
+            fixture.tap(scene, row)
+            fixture.settle(scene)
+            assertEquals(listOf<PluginHomeIntent>(PluginHomeIntent.ManagePlugin("copymanga:p1"),
+                PluginHomeIntent.OpenPlugin("copymanga:p1", targetKind = MediaKind.MANGA)),
+                intents.filter { it !is PluginHomeIntent.SetSearchLabels })
+        } finally {
+            scene.close()
+            fixture.close()
         }
     }
 
