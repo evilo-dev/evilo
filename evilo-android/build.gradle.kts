@@ -37,6 +37,8 @@ val releaseStore = localProperty("evilo.releaseStoreFile")
 android {
     namespace = eviloProperty("EVILO_APPLICATION_ID")
     compileSdk = libs.versions.android.compileSdk.get().toInt()
+    // AGP needs the installed NDK's llvm-strip even for prebuilt JNI libraries.
+    providers.gradleProperty("evilo.ndkVersion").orNull?.let { ndkVersion = it }
 
     defaultConfig {
         applicationId = eviloProperty("EVILO_APPLICATION_ID")
@@ -79,6 +81,15 @@ android {
         // A release-like variant that can coexist with the regular app on a test device.
         create("performance") {
             initWith(getByName("release"))
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // Keep the default APK universal for emulators and mixed device fleets.
+            providers.gradleProperty("evilo.performanceAbi").orNull?.let { abi ->
+                require(abi in setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")) {
+                    "evilo.performanceAbi must be arm64-v8a, armeabi-v7a, x86 or x86_64"
+                }
+                ndk.abiFilters.add(abi)
+            }
             applicationIdSuffix = ".performance"
             versionNameSuffix = "-perf"
             resValue("string", "app_name", "Evilo Perf")
