@@ -13,7 +13,9 @@ Add capabilities to `descriptor.protocol` and include the same configuration in 
 | `interaction.pages.v1` | `PluginConfiguration.entries` | Shows declared entries in the catalogue menu, work-search menu, work details, or a matching access notice. The installation information page does not open a plugin just to display it. |
 | `access.session-token.v1` | Existing `access` requirements and `SESSION_TOKEN` actions | Lets a user give the host a token for the current connection. This does not log in to the site. |
 
-No declaration means there is no corresponding control. The host does not interpret labels such as “Popularity”, “Region” or “Login” as built-in behaviors.
+No declaration means there is no corresponding control. The host does not interpret labels such as “Popularity”, “Region” or “Login” as built-in behaviors. Reserve filters for conditions that change the matching works or their order. Keep transport limits in the guest. The work filter sheet omits the legacy optional `requests` / `page-size` range; other ranges remain available.
+
+Use catalogue-only groups for parameters that do not work on a keyword endpoint. For multi-kind plugins, answer `FILTER_OPTIONS` for the requested `operation.kind`: return no choices for an inapplicable field, not a fake “All” choice. An empty successful response to a blank term hides that field; an error offers Retry. Selected IDs that have become unavailable must still be reported. Optional choices without a default get a host-owned Any action that removes the field from the submitted values.
 
 ## Filter a catalogue or work search
 

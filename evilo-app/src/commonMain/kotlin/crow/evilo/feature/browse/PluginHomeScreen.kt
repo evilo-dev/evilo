@@ -1129,9 +1129,11 @@ internal fun PluginRow(entry: PluginEntry, images: EviloImages, enabled: Boolean
     val languages = entry.installation?.release?.languages ?: plugin.languages
     val update = entry.installation?.let { installed -> entry.recommended?.versionCode?.let { it > installed.release.versionCode } } == true
     val interactive = enabled && LocalEviloPageActive.current
-    EviloGlassSurface(modifier, onClick = onOpen, enabled = interactive, softContent = true) {
-        Column(Modifier.fillMaxWidth().padding(EviloSpacing.Medium),
-            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+    val versionUnderName = !compact && status == null && sourceCaption == null
+    EviloGlassSurface(modifier, onClick = onOpen, enabled = interactive, softContent = true,
+        containerColor = if (compact) Color.Unspecified else colors.surface.copy(alpha = .92f)) {
+        Column(Modifier.fillMaxWidth().padding(if (compact) EviloSpacing.Medium else EviloSpacing.Large),
+            verticalArrangement = Arrangement.spacedBy(if (compact) EviloSpacing.Small else EviloSpacing.Medium)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
                 verticalAlignment = Alignment.CenterVertically) {
                 PluginAvatar(plugin.name, plugin.iconUrl, entry.allowHttp, images)
@@ -1141,22 +1143,26 @@ internal fun PluginRow(entry: PluginEntry, images: EviloImages, enabled: Boolean
                         Text(status ?: sourceCaption.orEmpty(), style = MaterialTheme.typography.bodySmall,
                             color = if (status != null) colors.primary else colors.onSurfaceVariant,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    } else if (versionUnderName) {
+                        val version = entry.installation?.release?.version ?: plugin.version
+                        Text(stringResource(Res.string.source_plugin_version, version),
+                            style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 EviloIconButton(EviloIcons.Info, stringResource(Res.string.plugin_about_for, plugin.name),
                     onSettings, enabled = interactive, tonal = false)
             }
-            if (!compact && plugin.description.isNotBlank()) Text(plugin.description, style = MaterialTheme.typography.bodySmall,
+            if (!compact && plugin.description.isNotBlank()) Text(plugin.description, style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            // Give status labels the width of the row, not the narrow gap between two 48dp targets.
+            // Keep the entire width for badges, including on narrow source cards.
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall), itemVerticalAlignment = Alignment.CenterVertically) {
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small), itemVerticalAlignment = Alignment.CenterVertically) {
                 entry.installation?.let { installed ->
-                    Text(stringResource(if (compact) Res.string.source_plugin_version else Res.string.plugin_installed_version,
-                        installed.release.version), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                    if (!versionUnderName) Text(stringResource(Res.string.source_plugin_version, installed.release.version),
+                        style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                     PluginBadge(stringResource(Res.string.home_filter_installed), success = true)
-                } ?: Text(stringResource(Res.string.plugin_not_installed), style = MaterialTheme.typography.labelMedium,
-                    color = colors.onSurfaceVariant)
+                } ?: PluginBadge(stringResource(Res.string.plugin_not_installed))
                 PluginRegionBadge(plugin.overseas)
                 if (nsfw) PluginBadge(stringResource(Res.string.plugin_nsfw), warning = true)
                 if (update) PluginBadge(stringResource(Res.string.plugin_update_available))

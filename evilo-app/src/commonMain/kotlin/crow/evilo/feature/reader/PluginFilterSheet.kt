@@ -13,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -36,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
@@ -50,6 +50,8 @@ import crow.evilo.model.MediaItem
 import crow.evilo.plugin.api.PluginAccessActionKind
 import crow.evilo.plugin.api.PluginConfiguration
 import crow.evilo.plugin.api.PluginFilterControl
+import crow.evilo.plugin.api.PluginFilterGroup
+import crow.evilo.plugin.api.PluginFilterOption
 import crow.evilo.plugin.api.PluginFilterOptionQuery
 import crow.evilo.plugin.api.PluginFilterOptions
 import crow.evilo.plugin.api.PluginFilterField
@@ -60,7 +62,11 @@ import crow.evilo.plugin.api.isPluginFilterEnabled
 import crow.evilo.plugin.api.optionDependencyIds
 import crow.evilo.plugin.api.resolvePluginFilterOptionDraft
 import crow.evilo.plugin.api.resolvePluginFilters
+import crow.evilo.ui.EviloButton
+import crow.evilo.ui.EviloButtonTone
+import crow.evilo.ui.EviloIconButton
 import crow.evilo.ui.EviloIcons
+import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
@@ -75,6 +81,27 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.round
 
+/** Project only working controls. Older plugins exposed transport page size as their only
+ * "filter"; it doesn't narrow the catalog and its default still belongs to the plugin. */
+internal fun PluginConfiguration.workFilterGroups(canLoadOptions: Boolean): List<PluginFilterGroup> {
+    val visible = mutableSetOf<String>()
+    return groups.mapNotNull { group ->
+        val fields = group.fields.filter { field ->
+            if (field.scope != PluginFilterScope.PROVIDER || !visible.containsAll(field.optionDependencyIds())) return@filter false
+            val usable = when (field.control) {
+                PluginFilterControl.CHOICE -> if (field.dynamicOptions) canLoadOptions else field.options.isNotEmpty()
+                PluginFilterControl.RANGE -> field.max - field.min >= field.step &&
+                    !(group.id == "requests" && field.id == "page-size" && !field.required)
+                PluginFilterControl.UNKNOWN -> false
+                else -> true
+            }
+            if (usable) visible += field.id
+            usable
+        }
+        group.copy(fields = fields).takeIf { fields.isNotEmpty() }
+    }
+}
+
 internal fun interface PluginFilterOptionLoader {
     suspend fun load(query: PluginFilterOptionQuery, draft: Map<String, PluginFilterValue>): PluginFilterOptions
 }
@@ -87,25 +114,67 @@ private fun optionDraft(configuration: PluginConfiguration, fieldId: String, act
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
+private fun FilterChoices(field: PluginFilterField, options: List<PluginFilterOption>, selected: List<String>,
+    enabled: Boolean, onSelection: (List<String>) -> Unit) {
+    val hasDefault = !field.defaultValue?.choiceIds.isNullOrEmpty()
+    if (!field.multiple && hasDefault && options.size in 2..3) {
+        EviloSingleChoice(field.label.text(), selected.singleOrNull(), options.map { it.id to it.label.text() },
+            enabled, onSelect = { if (it != null) onSelection(listOf(it)) })
+        return
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+        if (!field.required && !hasDefault) {
+            FilterChip(selected.isEmpty(), onClick = { onSelection(emptyList()) }, enabled = enabled,
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                label = { Text(stringResource(Res.string.media_catalog_filter_any)) })
+        }
+        options.forEach { option ->
+            val chosen = option.id in selected
+            FilterChip(chosen, onClick = {
+                val ids = when {
+                    chosen && field.multiple -> selected - option.id
+                    field.multiple -> selected + option.id
+                    else -> listOf(option.id)
+                }
+                if (ids != selected) onSelection(ids)
+            }, enabled = enabled && (chosen || !field.multiple || selected.size < 64),
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
+                label = { Text(option.label.text()) })
+        }
+    }
+}
+
+@Composable
+private fun FilterHeading(field: PluginFilterField) {
+    Text(field.label.text(), style = MaterialTheme.typography.titleSmall)
+    field.help?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
+@Composable
 private fun DynamicPluginFilterChoices(field: PluginFilterField, selected: List<String>, draft: Map<String, PluginFilterValue>?,
     enabled: Boolean, loader: PluginFilterOptionLoader, onSelection: (List<String>) -> Unit,
-    onResult: (Map<String, PluginFilterValue>, PluginFilterOptions) -> Unit, initiallyExpanded: Boolean = false) {
+    onResult: (Map<String, PluginFilterValue>, PluginFilterOptions, Boolean) -> Unit, initiallyExpanded: Boolean = false) {
     var expanded by remember { mutableStateOf(selected.isNotEmpty() || initiallyExpanded) }
-    var term by remember { mutableStateOf("") }
+    val parents = draft?.minus(field.id)
+    var term by remember(parents) { mutableStateOf("") }
+    var searchable by remember(parents) { mutableStateOf(false) }
     var attempt by remember { mutableStateOf(0) }
     val loadingOptions = enabled && (expanded || selected.isNotEmpty()) && draft != null
-    var result by remember(draft, term, attempt, loadingOptions, loader) { mutableStateOf<Result<PluginFilterOptions>?>(null) }
+    // Keep choices in place while verifying a tap, but never show another query's results.
+    var result by remember(parents, term.trim(), loader, attempt) { mutableStateOf<Result<PluginFilterOptions>?>(null) }
     val latestResultHandler by rememberUpdatedState(onResult)
     LaunchedEffect(draft, term, attempt, loadingOptions, loader) {
         val requested = draft?.takeIf { loadingOptions } ?: return@LaunchedEffect
         val requestedTerm = term.trim()
-        delay(250)
+        if (requestedTerm.isNotEmpty()) delay(250)
         try {
             val options = loader.load(PluginFilterOptionQuery(field.id, requestedTerm), requested)
             currentCoroutineContext().ensureActive()
             if (term.trim() != requestedTerm) return@LaunchedEffect
+            if (requestedTerm.isEmpty()) searchable = options.options.size > 10
             result = Result.success(options)
-            latestResultHandler(requested, options)
+            latestResultHandler(requested, options, requestedTerm.isEmpty())
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -113,40 +182,36 @@ private fun DynamicPluginFilterChoices(field: PluginFilterField, selected: List<
             result = Result.failure(failure)
         }
     }
-    if (!expanded) {
-        TextButton(
-            onClick = { expanded = true },
-            enabled = enabled,
-            modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-        ) { Text(stringResource(Res.string.plugin_filter_options_show)) }
-        return
-    }
-    OutlinedTextField(term, { input -> term = input.filter { it >= ' ' && it != '\u007f' }.take(120) },
-        Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
-        label = { Text(stringResource(Res.string.plugin_filter_options_search)) })
-    if (!enabled) return
     val options = result?.getOrNull()?.options
-    when {
-        draft == null || result?.isFailure == true -> {
-            Text(stringResource(Res.string.plugin_filter_options_failed), color = MaterialTheme.colorScheme.error)
-            if (draft != null) TextButton(
-                onClick = { attempt++ },
-                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-            ) { Text(stringResource(Res.string.source_retry)) }
-        }
-        options == null -> Text(stringResource(Res.string.plugin_filter_options_loading), style = MaterialTheme.typography.bodySmall)
-        options.isEmpty() -> Text(stringResource(Res.string.plugin_filter_options_empty), style = MaterialTheme.typography.bodySmall)
-        else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-            options.forEach { option ->
-                val chosen = option.id in selected
-                FilterChip(chosen, onClick = {
-                    onSelection(when {
-                        chosen -> selected - option.id
-                        field.multiple -> selected + option.id
-                        else -> listOf(option.id)
-                    })
-                }, enabled = chosen || !field.multiple || selected.size < 64, label = { Text(option.label.text()) })
+    // A successful empty initial response means this field does not apply to this catalog.
+    if (options != null && options.isEmpty() && term.isBlank() && selected.isEmpty() && !searchable) return
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+        FilterHeading(field)
+        if (!expanded) {
+            TextButton(onClick = { expanded = true }, enabled = enabled,
+                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)) {
+                Text(stringResource(Res.string.plugin_filter_options_show))
             }
+            return@Column
+        }
+        if (searchable || term.isNotEmpty()) {
+            OutlinedTextField(term, { input -> term = input.filter { it >= ' ' && it != '\u007f' }.take(120) },
+                Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
+                label = { Text(stringResource(Res.string.media_catalog_filter_search, field.label.text())) })
+        }
+        when {
+            draft == null || result?.isFailure == true -> {
+                Text(stringResource(Res.string.plugin_filter_options_failed), color = MaterialTheme.colorScheme.error)
+                Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    if (draft != null) TextButton(onClick = { attempt++ }, enabled = enabled,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)) { Text(stringResource(Res.string.source_retry)) }
+                    if (selected.isNotEmpty()) TextButton(onClick = { onSelection(emptyList()) }, enabled = enabled,
+                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)) { Text(stringResource(Res.string.plan_filter_clear)) }
+                }
+            }
+            options == null -> Text(stringResource(Res.string.plugin_filter_options_loading), style = MaterialTheme.typography.bodySmall)
+            options.isEmpty() -> Text(stringResource(Res.string.plugin_filter_options_empty), style = MaterialTheme.typography.bodySmall)
+            else -> FilterChoices(field, options, selected, enabled, onSelection)
         }
     }
 }
@@ -263,7 +328,8 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
     onCredential: (String, String, String) -> Unit = { _, _, _ -> }, onDismiss: () -> Unit,
     authorizedRequirements: Set<String> = emptySet(), onRevoke: (String) -> Unit = {},
     onRetryAccess: () -> Unit = {}, accessOnly: Boolean = false, providerOnly: Boolean = false,
-    onQueryOptions: PluginFilterOptionLoader? = null) {
+    onQueryOptions: PluginFilterOptionLoader? = null,
+    onNoChoices: () -> Unit = {}) {
     var draft by remember(configuration, committed) { mutableStateOf(pluginFilterDraftValues(configuration, committed)) }
     var draftSort by remember { mutableStateOf(sort) }
     var draftAuthor by remember { mutableStateOf(author) }
@@ -276,7 +342,13 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
     val latestPageActive by rememberUpdatedState(pageActive)
     val enabled = pageActive && !closing
     val activeDraft = remember(configuration, draft) { pluginFilterActiveDraft(configuration, draft) }
-    val dynamicFields = remember(configuration) { configuration.groups.flatMap { it.fields }.filter { it.dynamicOptions } }
+    val groups = remember(configuration, providerOnly, onQueryOptions != null) {
+        if (providerOnly) configuration.workFilterGroups(onQueryOptions != null) else configuration.groups
+    }
+    val dynamicFields = remember(groups) { groups.flatMap { it.fields }.filter { it.dynamicOptions } }
+    var emptyFields by remember(groups, committed) { mutableStateOf(emptySet<String>()) }
+    var resetIndex by remember { mutableStateOf(0) }
+    val noChoices = providerOnly && groups.all { group -> group.fields.all { it.id in emptyFields } }
     var verifiedOptions by remember(configuration, committed) { mutableStateOf<Map<String, Map<String, PluginFilterValue>>>(emptyMap()) }
     val selectionsReady = dynamicFields.all { field ->
         if (activeDraft[field.id]?.choiceIds.isNullOrEmpty()) true
@@ -293,17 +365,21 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
     }
     val accessError = stringResource(Res.string.plan_access_error)
     val filterError = stringResource(Res.string.plan_filter_error)
+    fun dismiss() {
+        if (noChoices) onNoChoices()
+        onDismiss()
+    }
     val cancel: () -> Unit = {
         if (!closing) {
             closing = true
             scope.launch {
-                try { sheet.hide(); if (!sheet.isVisible) onDismiss() }
+                try { sheet.hide(); if (!sheet.isVisible) dismiss() }
                 finally { closing = false }
             }
         }
     }
     MaterialTheme(motionScheme = EviloMotion.SheetScheme) {
-        ModalBottomSheet(onDismissRequest = { if (!closing) onDismiss() }, sheetState = sheet,
+        ModalBottomSheet(onDismissRequest = { if (!closing) dismiss() }, sheetState = sheet,
             sheetMaxWidth = EviloLayout.SheetMaxWidth, sheetGesturesEnabled = !closing,
             properties = eviloSheetProperties(LocalEviloDarkTheme.current, dismissOnBack = !closing, dismissOnOutside = !closing),
             containerColor = crow.evilo.ui.EviloSheetAppearance.containerColor,
@@ -312,13 +388,16 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
             dragHandle = { crow.evilo.ui.EviloSheetAppearance.DragHandle() },
             tonalElevation = crow.evilo.ui.EviloElevation.Flat) {
             Column(Modifier.fillMaxWidth()) {
-                Text(stringResource(when {
-                    accessOnly -> Res.string.plan_filter_access
-                    providerOnly -> Res.string.media_detail_provider_filters
-                    else -> Res.string.media_catalog_filter
-                }),
-                    Modifier.padding(horizontal = EviloSpacing.Large),
-                    style = MaterialTheme.typography.titleLarge)
+                Row(Modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Large),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(when {
+                        accessOnly -> Res.string.plan_filter_access
+                        providerOnly -> Res.string.media_detail_provider_filters
+                        else -> Res.string.media_catalog_filter
+                    }), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    if (providerOnly) EviloIconButton(EviloIcons.Close, stringResource(Res.string.plan_cancel),
+                        cancel, enabled = enabled, tonal = false)
+                }
                 Column(
                     Modifier
                         .weight(1f, fill = false)
@@ -381,85 +460,67 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     )
                     }
-                    configuration.groups.forEach { group ->
+                    if (noChoices) Text(stringResource(Res.string.media_catalog_filter_no_choices),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    groups.forEach { group ->
                         val fields = group.fields.filter { it.control != PluginFilterControl.UNKNOWN &&
-                            (if (providerOnly) it.scope == PluginFilterScope.PROVIDER
-                             else it.scope != PluginFilterScope.LOCAL || it.localMetadataKey != null) }
+                            (it.scope != PluginFilterScope.LOCAL || it.localMetadataKey != null) }
                         if (fields.isEmpty()) return@forEach
-                        HorizontalDivider()
-                        Text(group.label.text(), style = MaterialTheme.typography.titleSmall)
-                        group.help?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall) }
-                        fields.forEach { field ->
-                            val fieldEnabled = enabled && isPluginFilterEnabled(field, activeDraft)
-                            val value = draft[field.id] ?: field.defaultValue ?: PluginFilterValue()
-                            Text(field.label.text(), style = MaterialTheme.typography.labelLarge)
-                            Text(stringResource(if (field.scope == PluginFilterScope.LOCAL) Res.string.plan_filter_local
-                                else Res.string.plan_filter_provider), style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            field.help?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall) }
-                            if (!fieldEnabled && enabled) Text(stringResource(Res.string.plan_filter_dependency),
-                                style = MaterialTheme.typography.bodySmall)
-                            fun update(next: PluginFilterValue) = changeField(field.id, next)
-                            if (!field.required && field.defaultValue == null) {
-                                if (field.id !in draft) Text(stringResource(Res.string.plan_filter_unset), style = MaterialTheme.typography.bodySmall)
-                                else TextButton(
-                                    enabled = fieldEnabled,
-                                    onClick = { changeField(field.id, null) },
-                                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                ) {
-                                    Text(stringResource(Res.string.plan_filter_clear))
-                                }
-                            }
-                            val loader = onQueryOptions
-                            if (field.dynamicOptions) {
-                                if (loader != null) key(field.id) {
-                                    val requestDraft = optionDraft(configuration, field.id, activeDraft)
-                                    DynamicPluginFilterChoices(field, value.choiceIds, requestDraft, fieldEnabled, loader,
-                                        onSelection = { ids -> changeField(field.id, PluginFilterValue(choiceIds = ids).takeIf { ids.isNotEmpty() }) },
-                                        onResult = { requested, result ->
-                                            val latest = optionDraft(configuration, field.id, pluginFilterActiveDraft(configuration, draft))
-                                            if (latest == requested) {
-                                                if (result.unavailableChoiceIds.isEmpty()) verifiedOptions += field.id to requested
-                                                else {
-                                                    verifiedOptions -= field.id
-                                                    val remaining = draft[field.id]?.choiceIds.orEmpty() - result.unavailableChoiceIds
-                                                    changeField(field.id, PluginFilterValue(choiceIds = remaining).takeIf { remaining.isNotEmpty() })
-                                                }
-                                            }
-                                        },
-                                        initiallyExpanded = providerOnly && field.optionDependencyIds().isEmpty())
-                                }
-                            } else when (field.control) {
-                                PluginFilterControl.CHOICE -> FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                    field.options.forEach { option -> FilterChip(option.id in value.choiceIds,
-                                        enabled = fieldEnabled, onClick = {
-                                            val ids = if (field.multiple) {
-                                                if (option.id in value.choiceIds) value.choiceIds - option.id else value.choiceIds + option.id
-                                            } else if (option.id in value.choiceIds && !field.required) emptyList() else listOf(option.id)
-                                            update(PluginFilterValue(choiceIds = ids))
-                                        }, label = { Text(option.label.text()) }) }
-                                }
-                                PluginFilterControl.TOGGLE -> PluginFilterToggleControl(
-                                    label = field.label.text(),
-                                    checked = value.toggle ?: false,
-                                    enabled = fieldEnabled,
-                                    onCheckedChange = { update(PluginFilterValue(toggle = it)) },
-                                )
-                                PluginFilterControl.RANGE -> PluginFilterRangeControl(
-                                    label = field.label.text(),
-                                    number = value.number ?: field.min,
-                                    min = field.min,
-                                    max = field.max,
-                                    step = field.step,
-                                    enabled = fieldEnabled,
-                                    onNumberChange = { update(PluginFilterValue(number = it)) },
-                                )
-                                PluginFilterControl.TEXT -> OutlinedTextField(value.text.orEmpty(),
-                                    { update(PluginFilterValue(text = it.take(field.maxLength))) }, Modifier.fillMaxWidth(),
-                                    singleLine = true, enabled = fieldEnabled)
-                                PluginFilterControl.UNKNOWN -> Unit
-                            }
+                        if (!providerOnly || groups.size > 1 && fields.any { it.id !in emptyFields }) {
+                            HorizontalDivider()
+                            Text(group.label.text(), style = MaterialTheme.typography.titleMedium)
                         }
+                        group.help?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall) }
+                        fields.forEach { field -> key(field.id, resetIndex) {
+                            val available = isPluginFilterEnabled(field, activeDraft)
+                            val fieldEnabled = enabled && available
+                            val value = draft[field.id] ?: field.defaultValue ?: PluginFilterValue()
+                            fun select(ids: List<String>) {
+                                changeField(field.id, PluginFilterValue(choiceIds = ids).takeIf { ids.isNotEmpty() })
+                            }
+                            if (field.dynamicOptions && available && onQueryOptions != null) {
+                                val requestDraft = optionDraft(configuration, field.id, activeDraft)
+                                DynamicPluginFilterChoices(field, value.choiceIds, requestDraft, fieldEnabled, onQueryOptions,
+                                    onSelection = ::select,
+                                    onResult = { requested, result, unfiltered ->
+                                        val latest = optionDraft(configuration, field.id, pluginFilterActiveDraft(configuration, draft))
+                                        if (latest == requested) {
+                                            if (unfiltered) emptyFields = if (result.options.isEmpty()) emptyFields + field.id else emptyFields - field.id
+                                            if (result.unavailableChoiceIds.isEmpty()) verifiedOptions += field.id to requested
+                                            else select(draft[field.id]?.choiceIds.orEmpty() - result.unavailableChoiceIds)
+                                        }
+                                    }, initiallyExpanded = providerOnly)
+                            } else if (!field.dynamicOptions || !available) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) { FilterHeading(field) }
+                                        if (field.control == PluginFilterControl.TOGGLE) PluginFilterToggleControl(
+                                            field.label.text(), value.toggle ?: false, fieldEnabled,
+                                            onCheckedChange = { changeField(field.id, PluginFilterValue(toggle = it)) })
+                                        if (field.control != PluginFilterControl.CHOICE && !field.required &&
+                                            field.defaultValue == null && field.id in draft) {
+                                            TextButton(onClick = { changeField(field.id, null) }, enabled = fieldEnabled,
+                                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)) {
+                                                Text(stringResource(Res.string.plan_filter_clear))
+                                            }
+                                        }
+                                    }
+                                    if (!available) Text(stringResource(Res.string.plan_filter_dependency),
+                                        style = MaterialTheme.typography.bodySmall)
+                                    else when (field.control) {
+                                        PluginFilterControl.CHOICE -> FilterChoices(field, field.options, value.choiceIds,
+                                            fieldEnabled, ::select)
+                                        PluginFilterControl.RANGE -> PluginFilterRangeControl(field.label.text(), value.number ?: field.min,
+                                            field.min, field.max, field.step, fieldEnabled,
+                                            onNumberChange = { changeField(field.id, PluginFilterValue(number = it)) })
+                                        PluginFilterControl.TEXT -> OutlinedTextField(value.text.orEmpty(),
+                                            { changeField(field.id, PluginFilterValue(text = it.take(field.maxLength))) },
+                                            Modifier.fillMaxWidth(), singleLine = true, enabled = fieldEnabled)
+                                        else -> Unit
+                                    }
+                                }
+                            }
+                        } }
                     }
                     }
                     if (accessOnly) {
@@ -526,41 +587,45 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
                             draft = if (providerOnly) pluginProviderFilterReset(configuration, draft)
                                 else pluginFilterDraftValues(configuration, emptyMap())
                             verifiedOptions = emptyMap()
+                            emptyFields = emptySet()
+                            resetIndex++
                             if (!providerOnly) { draftSort = MediaCatalogSort.SOURCE; draftAuthor = ""; draftKeyword = "" }
                             error = null
                         },
                         enabled = enabled,
                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                     ) { Text(stringResource(Res.string.media_catalog_reset)) }
-                    TextButton(
+                    if (!providerOnly) TextButton(
                         onClick = cancel,
                         enabled = enabled,
                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                     ) { Text(stringResource(Res.string.plan_cancel)) }
-                    if (!accessOnly) Button(enabled = enabled && selectionsReady, modifier = Modifier.weight(1f), onClick = {
-                        try {
-                            val resolved = resolvePluginFilters(configuration, activeDraft)
-                            val submittedSort = draftSort
-                            val submittedAuthor = draftAuthor
-                            val submittedKeyword = draftKeyword
-                            closing = true
-                            scope.launch {
-                                try {
-                                    sheet.hide()
-                                    if (sheet.isVisible || !latestPageActive) { closing = false; return@launch }
-                                    onApply(submittedSort, submittedAuthor, submittedKeyword, resolved)
-                                    onDismiss()
-                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                    closing = false
-                                    throw cancelled
-                                } catch (_: Exception) {
-                                    closing = false; error = filterError
-                                    sheet.show()
+                    if (!accessOnly) EviloButton(
+                        label = stringResource(if (providerOnly) Res.string.plan_filter_results else Res.string.media_catalog_apply),
+                        enabled = enabled && selectionsReady && (!noChoices || committed.isNotEmpty()),
+                        modifier = Modifier.weight(1f), tone = EviloButtonTone.PRIMARY, maxLines = 2,
+                        onClick = {
+                            try {
+                                val resolved = resolvePluginFilters(configuration, activeDraft)
+                                closing = true
+                                scope.launch {
+                                    try {
+                                        sheet.hide()
+                                        if (sheet.isVisible || !latestPageActive) { closing = false; return@launch }
+                                        onApply(draftSort, draftAuthor, draftKeyword, resolved)
+                                        dismiss()
+                                    } catch (cancelled: CancellationException) {
+                                        closing = false
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        closing = false; error = filterError
+                                        sheet.show()
+                                    }
                                 }
-                            }
-                        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                        catch (_: Exception) { error = filterError }
-                    }) { Text(stringResource(Res.string.media_catalog_apply)) }
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { error = filterError }
+                        },
+                    )
                 }
             }
         }

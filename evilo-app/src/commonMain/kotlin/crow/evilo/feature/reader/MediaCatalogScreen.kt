@@ -140,9 +140,11 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
     var keyword by rememberSaveable { mutableStateOf("") }
     val sort = MediaCatalogSort.valueOf(sortName)
     val localValues = remember(configuration, state.filters) { resolvePluginFilters(configuration, state.filters, PluginFilterScope.LOCAL) }
-    val providerFields = remember(configuration) { configuration.groups.flatMap { it.fields }.filter {
-        it.scope == PluginFilterScope.PROVIDER && it.control != crow.evilo.plugin.api.PluginFilterControl.UNKNOWN
-    } }
+    val workFilters = remember(configuration, onQueryFilterOptions != null) {
+        configuration.workFilterGroups(onQueryFilterOptions != null)
+    }
+    var optionsUnavailable by remember(workFilters, state.page, state.itemsIdentity, state.accountGeneration) { mutableStateOf(false) }
+    val canFilter = workFilters.isNotEmpty() && !optionsUnavailable && state.error == null && (!searchOpen || state.searchSubmitted)
     val providerFiltered = remember(configuration, state.filters) {
         resolvePluginFilters(configuration, state.filters, PluginFilterScope.PROVIDER) !=
             resolvePluginFilters(configuration, emptyMap(), PluginFilterScope.PROVIDER)
@@ -186,11 +188,21 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
     val colors = MaterialTheme.colorScheme
     val resetFilters: () -> Unit = { if (active) {
         sortName = MediaCatalogSort.SOURCE.name; author = ""; keyword = ""
-        if (localValues.isNotEmpty()) filterOpen = true
+        if (localValues.isNotEmpty()) onFilters(state.filters - localValues.keys)
     } }
+    val clearWorkFilters: () -> Unit = {
+        if (active && !state.busy) onFilters(pluginProviderFilterReset(configuration, state.filters))
+    }
+    val filterRecovery: @Composable () -> Unit = {
+        if (providerFiltered) EviloButton(stringResource(Res.string.source_clear_filters_short), clearWorkFilters,
+            icon = EviloIcons.Close, enabled = active && LocalEviloPageActive.current)
+    }
     val pullState = rememberPullToRefreshState()
     var refreshing by remember { mutableStateOf(false) }
-    LaunchedEffect(active, state.busy, state.error) { if (active && !state.busy) refreshing = false }
+    LaunchedEffect(active, state.busy, state.error) {
+        if (active && !state.busy) refreshing = false
+        if (active && state.busy && state.listRequest?.page == 1) optionsUnavailable = false
+    }
     val loading = catalogLoadingPlacement(state.busy, state.items.isNotEmpty(), refreshing, state.error)
     val contentEntrance = mediaContentEntrance(state.items.isNotEmpty())
     // Provider page numbers remain request state; the overlay reports the current projected work.
@@ -251,15 +263,16 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
             } finally { jumpState.finish() }
         }
     }
-    LaunchedEffect(state.error) { if (state.error != null) filterOpen = false }
-    if (filterOpen && active && state.error == null) PluginFilterSheet(configuration, state.filters, sort, author, keyword,
+    LaunchedEffect(canFilter) { if (!canFilter) filterOpen = false }
+    if (filterOpen && active && canFilter) PluginFilterSheet(configuration, state.filters, sort, author, keyword,
         onApply = { newSort, newAuthor, newKeyword, values ->
             if (active) {
                 sortName = newSort.name; author = newAuthor; keyword = newKeyword
                 onFilters(values)
             }
         }, onDismiss = { filterOpen = false }, providerOnly = true,
-        onQueryOptions = onQueryFilterOptions)
+        onQueryOptions = onQueryFilterOptions,
+        onNoChoices = { if (!providerFiltered) optionsUnavailable = true })
     if (fullText != null && active) MediaCatalogFullText(fullText.orEmpty(), fullTextAuthor) { fullText = null }
     PullToRefreshBox(isRefreshing = loading == CatalogLoadingPlacement.PULL,
         onRefresh = { if (active && !state.busy && (!searchOpen || state.searchSubmitted)) { refreshing = true; onRefresh() } },
@@ -281,14 +294,6 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                     stringResource(Res.string.plan_retained_results), Modifier.padding(horizontal = pagePadding, vertical = EviloSpacing.Small),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
-            val showEmptyFilters = state.error == null && !state.busy && !projecting && visibleItems.isEmpty() &&
-                providerFields.isNotEmpty()
-            EviloBarTransition(visible = showEmptyFilters, modifier = Modifier.fillMaxWidth()) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = pagePadding, vertical = EviloSpacing.Medium),
-                    contentAlignment = Alignment.CenterEnd) {
-                    MediaCatalogProviderFiltersAction(enabled = active && showEmptyFilters, onOpen = { filterOpen = true })
-                }
-            }
             AnimatedVisibility(searchOpen, enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec()),
                 modifier = Modifier.eviloTransitionInput(searchOpen && active)) {
                 Box(Modifier.padding(horizontal = pagePadding)) {
@@ -300,17 +305,18 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
             }
             EviloContentTransition(state.items.isNotEmpty(),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentKey = { it }, label = "catalog-content") { hasContent ->
+                contentKey = { it }, label = "catalog-content", inlineContent = true) { hasContent ->
                 if (!hasContent) {
                     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                         .padding(start = pagePadding, end = pagePadding, top = EviloSpacing.Large,
                             bottom = EviloSpacing.Large), contentAlignment = Alignment.Center) {
                         EviloContentTransition(state, contentKey = { mediaLoadPhase(it.busy, it.error, it.items.isNotEmpty()) },
-                            label = "catalog-load-state") { displayed ->
+                            label = "catalog-load-state", inlineContent = true) { displayed ->
                             when {
                                 displayed.busy && loading == CatalogLoadingPlacement.PULL -> Unit
                                 displayed.busy -> EviloLoadingState(stringResource(Res.string.source_loading_content))
                                 displayed.error != null -> MediaLoadFailure(displayed, onRetry) {
+                                    filterRecovery()
                                     if (!searchOpen) EviloButton(stringResource(Res.string.source_search), onSearchOpen,
                                         icon = EviloIcons.Search, enabled = active && LocalEviloPageActive.current, maxLines = 2)
                                 }
@@ -355,8 +361,7 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                 if (projecting) EviloLoadingState(stringResource(Res.string.source_loading_content))
                                 else EviloEmptyState(EviloIcons.Tune, stringResource(Res.string.media_catalog_no_local_matches),
                                     stringResource(Res.string.media_catalog_no_local_matches_description)) {
-                                    EviloButton(stringResource(if (localValues.isEmpty()) Res.string.media_catalog_reset
-                                        else Res.string.media_catalog_filter), resetFilters, icon = EviloIcons.Tune,
+                                    EviloButton(stringResource(Res.string.media_catalog_reset), resetFilters, icon = EviloIcons.Tune,
                                         enabled = active && LocalEviloPageActive.current,
                                         tone = EviloButtonTone.PRIMARY, maxLines = 2)
                                 }
@@ -396,13 +401,13 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                     showEnd = true,
                                 )
                                 EviloContentTransition(footerPhase to state, modifier = Modifier.fillMaxWidth(),
-                                    contentKey = { it.first }, label = "catalog-footer") { (phase, displayed) ->
+                                    contentKey = { it.first }, label = "catalog-footer", inlineContent = true) { (phase, displayed) ->
                                     EviloPageFooter(phase, mediaCatalogCanLoadMore(state, active) &&
                                         displayed.itemsIdentity == state.itemsIdentity && displayed.searchPage == state.searchPage,
                                         stringResource(Res.string.source_load_more), onMore,
                                         modifier = Modifier.animateContentSize(EviloMotion.componentSpec()),
                                         endLabel = stringResource(Res.string.source_results_end)) {
-                                        MediaLoadFailure(displayed, onRetry)
+                                        MediaLoadFailure(displayed, onRetry, secondaryAction = filterRecovery)
                                     }
                                 }
                             }
@@ -415,6 +420,14 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                     }
                 }
             }
+            // Reserve space below the scrollable empty state, even with the IME up.
+            val showEmptyFilters = state.items.isEmpty() && !state.busy && canFilter
+            EviloBarTransition(visible = showEmptyFilters, modifier = Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = pagePadding, vertical = controlsBottomInset),
+                    contentAlignment = Alignment.Center) {
+                    MediaCatalogProviderFiltersAction(active && showEmptyFilters, onOpen = { filterOpen = true })
+                }
+            }
         }
         val showControls = visibleItems.isNotEmpty() && controlsVisible
         AnimatedVisibility(showControls, Modifier.align(Alignment.BottomCenter)
@@ -423,7 +436,7 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
             enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec())) {
             MediaCatalogFloatingControls(currentPosition, visibleItems.size, providerFiltered, savedIndex >= 0, jump,
                 onFilter = { if (active) filterOpen = true }, onSearch = onSearchOpen, showSearch = !searchOpen,
-                showProviderFilters = state.error == null && providerFields.isNotEmpty(),
+                showProviderFilters = canFilter,
                 modifier = Modifier.onSizeChanged { controlsHeight = with(density) { it.height.toDp() } })
         }
         }

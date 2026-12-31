@@ -119,22 +119,25 @@ class PluginFilterInteractionTouchSceneTest {
         try {
             settle(scene, frames = 60)
             assertTrue(nodes(scene).any { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Source filters" } == true
-            }, "The source filter sheet must keep its provider-only title.")
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Filter works" } == true
+            }, "The sheet must describe filtering works, not choosing a source.")
             assertTrue(nodes(scene).any { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Region" } == true
             }, "Dynamic provider fields must be rendered.")
             assertTrue(nodes(scene).any { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Order" } == true
             }, "Every provider field must be rendered.")
-            listOf("Loaded works only", "Local group", "Local note", "Local only",
+            listOf("Provider query", "Not set; the provider default applies", "Leave this value unset",
+                "Loaded works only", "Local group", "Local note", "Local only",
                 "Hidden choice", "Author", "Title or description", "Source order").forEach { hidden ->
                 assertTrue(nodes(scene).none { node ->
                     node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == hidden } == true
                 }, "Provider-only source filters must not render local content: $hidden")
             }
-            assertEquals(2, textFields(scene).size,
-                "Only the auto-expanded provider option search fields should be present.")
+            assertTrue(textFields(scene).isEmpty(), "Do not put a search box in front of every choice list.")
+            assertEquals(2, nodes(scene).count { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Any" } == true
+            }, "Each optional choice must offer a way to remove that condition.")
             assertEquals(setOf("region", "order"), queries.toSet(),
                 "Independent provider dynamic fields must auto-load their options.")
             assertEquals(1, queries.count { it == "region" }, "Region options must load once on open.")
@@ -156,9 +159,9 @@ class PluginFilterInteractionTouchSceneTest {
             settle(scene, frames = 12)
             capture(scene, "source-filter-provider-selected-360")
 
-            tap(scene, sheetSceneTextButton(scene, "Apply").boundsInRoot.center)
+            tap(scene, sheetSceneTextButton(scene, "Show results").boundsInRoot.center)
             settle(scene, frames = 40)
-            val result = applied ?: error("Apply must submit the provider filters.")
+            val result = applied ?: error("Show results must submit the work filters.")
             assertEquals(MediaCatalogSort.TITLE_ASCENDING, result.first,
                 "Provider-only filters must not overwrite the local sort.")
             assertEquals(listOf("jp"), result.second["region"]?.choiceIds,
@@ -168,6 +171,75 @@ class PluginFilterInteractionTouchSceneTest {
         } finally {
             scene.close()
         }
+    }
+
+    @Test
+    fun aSearchWithNoMatchesDoesNotHideTheCatalogFilter() = runTest {
+        val field = PluginFilterField("genres", PluginLabel("Genres"), control = PluginFilterControl.CHOICE,
+            dynamicOptions = true)
+        val config = PluginConfiguration(groups = listOf(PluginFilterGroup("catalog", PluginLabel("Catalog"), listOf(field))))
+        val options = List(12) { PluginFilterOption("g$it", PluginLabel("Genre $it")) }
+        val loader = PluginFilterOptionLoader { query, _ ->
+            PluginFilterOptions(query.fieldId, options.filter { it.label.fallback.contains(query.term) })
+        }
+        var markedEmpty = false
+        var dismissed = false
+        val scene = ImageComposeScene(360, 920, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                PluginFilterSheet(config, emptyMap(), MediaCatalogSort.SOURCE, "", "",
+                    onApply = { _, _, _, _ -> error("Closing must discard the draft.") }, onDismiss = { dismissed = true },
+                    providerOnly = true, onQueryOptions = loader, onNoChoices = { markedEmpty = true })
+            }
+        }
+        try {
+            settle(scene, frames = 40)
+            textFields(scene).single().config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("no match"))
+            settle(scene, frames = 40)
+            assertTrue(nodes(scene).any { node -> node.config.getOrNull(SemanticsProperties.Text)
+                ?.any { it.text == "No matching options" } == true })
+            assertEquals(1, textFields(scene).size)
+            tap(scene, control(scene, "Cancel").boundsInRoot.center)
+            settle(scene, frames = 40)
+            assertTrue(dismissed && !markedEmpty, "An empty search result is not an unsupported field.")
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun workSheetHidesUnsupportedFieldsAndResetsChoicesBeforeSubmission() = runTest {
+        val descending = PluginFilterValue(choiceIds = listOf("desc"))
+        val fields = listOf(
+            PluginFilterField("status", PluginLabel("Serialization status"), control = PluginFilterControl.CHOICE,
+                dynamicOptions = true),
+            PluginFilterField("order", PluginLabel("Order"), control = PluginFilterControl.CHOICE,
+                defaultValue = descending, options = listOf(
+                    PluginFilterOption("desc", PluginLabel("Descending")), PluginFilterOption("asc", PluginLabel("Ascending")))),
+        )
+        val config = PluginConfiguration(groups = listOf(PluginFilterGroup("catalog", PluginLabel("Catalog"), fields)))
+        var submitted: Map<String, PluginFilterValue>? = null
+        val loader = PluginFilterOptionLoader { query, _ -> PluginFilterOptions(query.fieldId) }
+        val scene = ImageComposeScene(360, 800, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = true) {
+                PluginFilterSheet(config, emptyMap(), MediaCatalogSort.SOURCE, "", "",
+                    onApply = { _, _, _, values -> submitted = values }, onDismiss = {},
+                    providerOnly = true, onQueryOptions = loader)
+            }
+        }
+        try {
+            settle(scene, frames = 40)
+            assertTrue(nodes(scene).none { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Serialization status" } == true
+            })
+            tap(scene, scene.nodeWithText("Ascending").boundsInRoot.center)
+            settle(scene)
+            assertEquals(true, scene.nodeWithText("Ascending").config.getOrNull(SemanticsProperties.Selected))
+            tap(scene, scene.nodeWithText("Reset").boundsInRoot.center)
+            settle(scene)
+            assertEquals(null, submitted)
+            assertEquals(true, scene.nodeWithText("Descending").config.getOrNull(SemanticsProperties.Selected))
+            tap(scene, scene.nodeWithText("Show results").boundsInRoot.center)
+            settle(scene, frames = 40)
+            assertEquals(mapOf("order" to descending), submitted)
+        } finally { scene.close() }
     }
 
     @Test
@@ -340,17 +412,16 @@ class PluginFilterInteractionTouchSceneTest {
         }
         try {
             settle(scene, frames = 40)
-            val clear = scene.nodeWithText("Leave this value unset")
+            val clear = scene.nodeWithText("Any")
             val show = scene.nodeWithText("Show options")
-            assertTouchTarget(clear, "Leave this value unset")
+            assertTouchTarget(clear, "Any")
             assertTouchTarget(show, "Show options")
             capture(scene, "plugin-filter-sheet-options-360")
 
             tap(scene, clear.boundsInRoot.center)
             settle(scene, frames = 12)
-            assertTrue(nodes(scene).any { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Not set; the provider default applies" } == true
-            }, "Leave this value unset must clear the field value.")
+            assertEquals(true, scene.nodeWithText("Any").config.getOrNull(SemanticsProperties.Selected),
+                "Any must clear the selection without leaving the editor.")
 
             tap(scene, scene.nodeWithText("Show options").boundsInRoot.center)
             settle(scene, frames = 60)

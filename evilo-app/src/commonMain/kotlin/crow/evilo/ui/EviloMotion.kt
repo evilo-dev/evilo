@@ -333,10 +333,12 @@ internal fun <T> EviloContentTransition(
     contentKey: (T) -> Any? = { it },
     label: String = "content",
     direction: (T, T) -> Int = { _, _ -> 0 },
+    inlineContent: Boolean = false,
     content: @Composable (T) -> Unit,
 ) {
     val parentActive = LocalEviloPageActive.current
-    val panelStyle = LocalEviloMotionSettings.current.panel
+    val preference = LocalEviloMotionSettings.current.panel
+    val panelStyle = if (inlineContent && preference != PanelTransitionStyle.NONE) PanelTransitionStyle.FADE else preference
     val distance = with(LocalDensity.current) { EviloMotion.NavigationSlideDistance.roundToPx() }
     val layoutDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
     val payloads = remember { EviloTransitionPayloadCache(targetState, contentKey) }
@@ -361,8 +363,10 @@ internal fun <T> EviloContentTransition(
         val displayed = payload.value
         val active = parentActive && contentKey(displayed) == contentKey(targetState)
         CompositionLocalProvider(LocalEviloPageActive provides active) {
-            // Fade the surface with its content instead of drawing two sets of text together.
-            Box(eviloPanelLayer(panelStyle).background(MaterialTheme.colorScheme.background).eviloTransitionInput(active)) {
+            // Inline states share the page canvas. Standalone panels cover the outgoing surface.
+            val layer = eviloPanelLayer(panelStyle)
+            val surface = if (inlineContent) layer else layer.background(MaterialTheme.colorScheme.background)
+            Box(surface.eviloTransitionInput(active)) {
                 content(displayed)
             }
         }

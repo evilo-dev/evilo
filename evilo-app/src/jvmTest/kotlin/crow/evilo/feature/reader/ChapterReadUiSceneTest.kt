@@ -327,6 +327,26 @@ class ChapterReadUiSceneTest {
     }
 
     @Test
+    fun detailStatusesStayEqualAndFullyClickableAtLargeFontScale() = runTest {
+        var selected = ChapterReadFilter.ALL
+        val scene = ImageComposeScene(320, 320, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1.8f)) {
+                EviloTheme(darkTheme = true) {
+                    ChapterReadFilterSelector(ChapterReadFilter.ALL, { selected = it }, underline = true)
+                }
+            }
+        }
+        try {
+            settle(scene)
+            assertReadFilterOptions(scene, "All")
+            val bounds = filterOptions(scene).map { it.boundsInRoot }
+            assertTrue(bounds.all { it.width == 96f && it.height == bounds.first().height }, "$bounds")
+            tap(scene, bounds.last().center)
+            assertEquals(ChapterReadFilter.READ, selected)
+        } finally { scene.close() }
+    }
+
+    @Test
     fun detailsReadFilterCombinesGroupSearchOrderAndUpdatesWhenToggled() = runTest {
         val itemId = MediaId("demo.plugin", MediaKind.MANGA, "details-filter")
         val vol1 = MediaChapterGroup("v1", "Vol 1")
@@ -354,6 +374,11 @@ class ChapterReadUiSceneTest {
             settle(fixture.scene)
             assertTrue(hasText(fixture.scene, "Chapters"))
             assertReadFilterOptions(fixture.scene, selectedLabel = "All")
+            val segments = filterOptions(fixture.scene).map { it.boundsInRoot }
+            assertTrue(segments.all { kotlin.math.abs(it.width - segments.first().width) <= 1f },
+                "Read statuses must share the row equally: $segments")
+            assertTrue(segments.first().left <= 16.5f && segments.last().right >= 343.5f,
+                "Read statuses must fill the chapter column: $segments")
             assertEquals("Vol 1 · 9", tab(fixture.scene, "Vol 1 · 9").textLabel())
             assertEquals("Vol 2 · 2", tab(fixture.scene, "Vol 2 · 2").textLabel())
             capture(fixture.scene, "media-details-read-filter-360")

@@ -6,8 +6,7 @@
     <string name="plan_description_expanded">Description expanded</string>
     <string name="plan_description_collapsed">Description collapsed</string>
     <string name="plan_filter_local">Loaded works only</string>
-    <string name="plan_filter_provider">Provider query</string>
-    <string name="plan_filter_dependency">Change the required option above to enable this control</string>
+    <string name="plan_filter_dependency">Choose the required option above first</string>
     <string name="plan_filter_access">Account and access</string>
     <string name="plan_access_session_only">The token is kept only for this connection and is sent only to the listed API destinations</string>
     <string name="plan_access_account">Account name</string>
@@ -24,6 +23,6 @@
     <string name="plan_access_challenge">Complete the step required by this plugin</string>
     <string name="plan_access_ready">Session access granted</string>
     <string name="plan_retained_results">Showing the previous results. Retry to load the new query or filters.</string>
-    <string name="plan_filter_unset">Not set; the provider default applies</string>
-    <string name="plan_filter_clear">Leave this value unset</string>
+    <string name="plan_filter_clear">Clear filter</string>
+    <string name="plan_filter_results">Show results</string>
 </resources>

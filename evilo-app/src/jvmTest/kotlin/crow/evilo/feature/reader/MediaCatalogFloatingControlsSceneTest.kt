@@ -54,9 +54,9 @@ class MediaCatalogFloatingControlsSceneTest {
         }
         try {
             settle(scene)
-            val filter = control(scene, "Source filters")
+            val filter = control(scene, "Filter works")
             val search = control(scene, "Search")
-            val controls = listOf("Source filters" to filter, "Search" to search)
+            val controls = listOf("Filter works" to filter, "Search" to search)
             controls.forEach { (label, node) ->
                 val bounds = node.boundsInRoot
                 assertTrue(bounds.width >= 47.5f && bounds.height >= 47.5f,
@@ -69,7 +69,7 @@ class MediaCatalogFloatingControlsSceneTest {
             assertTrue(a.right <= b.left + 0.5f || b.right <= a.left + 0.5f ||
                 a.bottom <= b.top + 0.5f || b.bottom <= a.top + 0.5f,
                 "Catalog filter and search must not overlap: $a / $b")
-            assertEquals("Source filters applied", filter.config.getOrNull(SemanticsProperties.StateDescription))
+            assertEquals("Filters applied", filter.config.getOrNull(SemanticsProperties.StateDescription))
             val position = nodes(scene).single { node ->
                 node.config.getOrNull(SemanticsActions.CustomActions)?.any { it.label == "Go to top" } == true
             }

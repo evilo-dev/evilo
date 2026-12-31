@@ -45,7 +45,7 @@ class MediaCatalogProviderFiltersActionSceneTest {
             settle(scene)
             val node = nodes(scene).single { node ->
                 node.config.getOrNull(SemanticsActions.OnClick) != null &&
-                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Source filters" } == true
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Filter works" } == true
             }
             val bounds = node.boundsInRoot
             assertTrue(bounds.height >= 47.5f, "Provider filters needs a 48dp touch target: $bounds")

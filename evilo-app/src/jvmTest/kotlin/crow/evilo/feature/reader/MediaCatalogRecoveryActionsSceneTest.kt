@@ -28,6 +28,7 @@ import crow.evilo.plugin.api.PluginConfiguration
 import crow.evilo.plugin.api.PluginFilterControl
 import crow.evilo.plugin.api.PluginFilterField
 import crow.evilo.plugin.api.PluginFilterGroup
+import crow.evilo.plugin.api.PluginFilterValue
 import crow.evilo.plugin.api.PluginLabel
 import crow.evilo.plugin.api.PluginDescriptor
 import crow.evilo.plugin.api.PluginOperation
@@ -62,6 +63,7 @@ class MediaCatalogRecoveryActionsSceneTest {
         var refreshes = 0
         var loadMores = 0
         var retries = 0
+        var submittedFilters: Map<String, PluginFilterValue>? = null
         val configuration = PluginConfiguration(groups = listOf(
             PluginFilterGroup("provider", PluginLabel("Provider"), listOf(
                 PluginFilterField("available", PluginLabel("Available"), control = PluginFilterControl.TOGGLE),
@@ -83,8 +85,9 @@ class MediaCatalogRecoveryActionsSceneTest {
                             images = sessionImages,
                             historyScope = null,
                             configuration = configuration,
+                            onFilters = { submittedFilters = it },
                             displaySettings = CatalogDisplaySettings(),
-                            searchOpen = false,
+                            searchOpen = state.page == MediaBrowserPage.SEARCH,
                             searchFocus = searchFocus,
                             onSearchOpen = { searchOpens++ },
                             onSearchClose = {},
@@ -126,9 +129,10 @@ class MediaCatalogRecoveryActionsSceneTest {
                 items = emptyList(),
             )
             settle(scene)
-            val filters = action(scene, "Source filters")
-            assertTouch(filters, "Source filters")
-            assertTrue(filters.boundsInRoot.right <= 344.5f && filters.boundsInRoot.top >= 11.5f)
+            val filters = action(scene, "Filter works")
+            assertTouch(filters, "Filter works")
+            assertTrue(filters.boundsInRoot.right <= 344.5f && filters.boundsInRoot.top >= 700f,
+                "Empty result recovery belongs at the bottom, not above search: ${filters.boundsInRoot}")
             val search = action(scene, "Search")
             val reload = action(scene, "Reload")
             assertTouch(search, "Search")
@@ -172,11 +176,24 @@ class MediaCatalogRecoveryActionsSceneTest {
                 "Retained", "https://example.invalid/one")
             state = state.copy(items = listOf(work), hasNextPage = false)
             settle(scene)
-            assertTrue(nodes(scene).any { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Source filters") == true })
+            assertTrue(nodes(scene).any { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Filter works") == true })
             state = state.copy(error = "Next page failed")
             settle(scene)
             assertNoSourceFilters(scene)
             assertTrue(nodes(scene).any { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open work" })
+
+            state = MediaBrowserState(MediaKind.MANGA, error = "Unavailable category",
+                filters = mapOf("available" to PluginFilterValue(toggle = true)))
+            settle(scene)
+            assertNoSourceFilters(scene)
+            action(scene, "Clear filters").config[SemanticsActions.OnClick].action!!.invoke()
+            assertEquals(emptyMap(), submittedFilters, "A rejected filter must not leave the user stuck on Retry.")
+
+            state = MediaBrowserState(MediaKind.MANGA, page = MediaBrowserPage.SEARCH)
+            settle(scene)
+            assertNoSourceFilters(scene)
+            assertTrue(nodes(scene).any { it.config.getOrNull(SemanticsActions.SetText) != null },
+                "Search must open directly on the editor without a filter row.")
         } finally {
             scene.close()
             sessionImages.close()
@@ -187,9 +204,9 @@ class MediaCatalogRecoveryActionsSceneTest {
 
     private fun assertNoSourceFilters(scene: ImageComposeScene) {
         assertTrue(nodes(scene).none { node ->
-            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Source filters" } == true ||
-                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Source filters") == true
-        }, "A failed request is not an empty filter result.")
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Filter works" } == true ||
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Filter works") == true
+        }, "Loading failures and a fresh search must not expose filtering.")
     }
 
     private fun action(scene: ImageComposeScene, label: String): SemanticsNode = nodes(scene).single { node ->
