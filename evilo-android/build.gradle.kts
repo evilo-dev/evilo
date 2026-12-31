@@ -90,6 +90,11 @@ android {
         }
     }
     buildTypes {
+        getByName("debug") {
+            // Keep test installs and their private storage separate from the regular app.
+            applicationIdSuffix = ".debug"
+            resValue("string", "app_name", "Evilo Debug")
+        }
         release {
             if (releaseStore != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false

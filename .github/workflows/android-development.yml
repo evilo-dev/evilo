@@ -1,5 +1,8 @@
 name: Android signed build
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       variant:
@@ -21,8 +24,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      APK_VARIANT: ${{ inputs.variant }}
-      APK_ABI: ${{ inputs.abi }}
+      APK_VARIANT: ${{ inputs.variant || 'debug' }}
+      APK_ABI: ${{ inputs.abi || 'universal' }}
       EVILO_PUBLIC_KEY_HEX: ${{ secrets.EVILO_PUBLIC_KEY_HEX }}
     steps:
       - uses: actions/checkout@v7

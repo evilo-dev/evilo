@@ -45,14 +45,30 @@ exercise playback on a device.
 
 ## Officially signed Android APKs
 
-The manual [Android signed build](../.github/workflows/android-development.yml)
-uses the repository Secrets `ANDROID_KEYSTORE_BASE64`,
+The [Android signed build](../.github/workflows/android-development.yml) runs
+automatically on every push to `main`, including merged pull requests. Automatic
+runs build a debug universal APK; manual dispatch still selects the variant and ABI.
+The workflow uploads Actions artifacts only and never creates a GitHub Release.
+Selecting the release APK variant does not change that publication policy.
+
+It uses the repository Secrets `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`.
 It restores the existing keystore under the runner's temporary directory, not
 in the checkout. Missing or partial signing inputs fail instead of silently
 using the default Android debug key. Both debug and release use this identity.
 The restored key is removed even when building or certificate verification fails;
 only APKs, checksums, and public build metadata are uploaded.
+
+Debug installs as **Evilo Debug** (`crow.evilo.app.debug`), separate from release
+(`crow.evilo.app`). They can coexist and use independent preferences, databases,
+downloads and files. Release keeps its original application ID so installing a new
+debug build never replaces it or requires uninstalling it. Do not add a version-name
+suffix: the APK filename already distinguishes debug from release.
+
+Older debug APKs used the release application ID. Leave that installation intact
+to retain its data; the new Evilo Debug installation starts with its own empty
+storage. Use the app's explicit backup/import controls if data needs to be copied.
+No uninstall, data clearing or automatic migration is performed.
 
 `EVILO_PUBLIC_KEY_HEX` is separate: it verifies media plugins and is not the
 Android application signing certificate. The workflow needs both identities.
@@ -69,8 +85,10 @@ evilo-<version>-<yyMMdd>-<release|debug>-<abi>.apk
 The version comes from AGP output metadata; the date is the UTC build date,
 for example `evilo-1.0.0-261231-debug-universal.apk`. A single-ABI filename is
 accepted only when that is the APK's actual native architecture. `apk-info.json`
-records the source commit, certificate and APK digests; `SHA256SUMS` checks the
-uploaded bytes. The default workflow still builds a debug universal APK.
+records the application ID, source commit, certificate and APK digests; `SHA256SUMS`
+checks the uploaded bytes. Publication also checks the application ID against
+`project.properties` and the selected variant, rejecting debug APKs without the
+`.debug` suffix. The default workflow still builds a debug universal APK.
 
 Local builds retain the gitignored `evilo.releaseStoreFile`,
 `evilo.releaseStorePassword`, `evilo.releaseKeyAlias` and

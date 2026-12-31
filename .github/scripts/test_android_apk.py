@@ -26,20 +26,25 @@ class AndroidApkTest(unittest.TestCase):
         self.output = self.root / "public"
         self.environment = {"GITHUB_OUTPUT": str(self.root / "github-output"), "GITHUB_SHA": "b" * 40}
         self.certificate = "a" * 64
+        self.base_application_id = "crow.fixture.app"
 
-    def build(self, abis, variant="debug", version="1.0.0", filename="app.apk"):
+    def build(self, abis, variant="debug", version="1.0.0", filename="app.apk", application_id=None):
         with ZipFile(self.directory / "app.apk", "w") as archive:
             archive.writestr("AndroidManifest.xml", b"manifest")
             archive.writestr("classes.dex", b"code")
             for abi in abis:
                 archive.writestr(f"lib/{abi}/libwasmline.so", b"native")
+        if application_id is None:
+            application_id = self.base_application_id + (".debug" if variant == "debug" else "")
         (self.directory / "output-metadata.json").write_text(json.dumps({
-            "variantName": variant, "elements": [{"versionName": version, "versionCode": 2, "outputFile": filename}],
+            "variantName": variant, "applicationId": application_id,
+            "elements": [{"versionName": version, "versionCode": 2, "outputFile": filename}],
         }))
 
     def package(self, variant="debug", abi="universal"):
         return apk.package_apks(self.directory, self.output, variant, abi, self.certificate,
-                                Path("apksigner"), self.environment, build_date="261231")
+                                Path("apksigner"), self.environment, build_date="261231",
+                                base_application_id=self.base_application_id)
 
     def signing_environment(self):
         return {**self.environment, "RUNNER_TEMP": str(self.root),
@@ -104,12 +109,26 @@ class AndroidApkTest(unittest.TestCase):
         digest = hashlib.sha256((self.output / name).read_bytes()).hexdigest()
         self.assertEqual((self.output / "SHA256SUMS").read_text(), f"{digest}  {name}\n")
         self.assertEqual(record["sourceCommit"], "b" * 40)
+        self.assertEqual(record["applicationId"], self.base_application_id + ".debug")
+
+    def test_debug_and_release_application_ids_are_distinct(self):
+        self.assertEqual(apk.expected_application_id("release", self.base_application_id), self.base_application_id)
+        self.assertEqual(apk.expected_application_id("debug", self.base_application_id), self.base_application_id + ".debug")
+
+    def test_wrong_application_id_prevents_artifact_creation(self):
+        for variant, suffix in [("debug", ""), ("release", ".debug")]:
+            with self.subTest(variant=variant):
+                self.build(apk.ABIS, variant=variant, application_id=self.base_application_id + suffix)
+                with self.assertRaisesRegex(ValueError, "APK application ID"):
+                    self.package(variant)
+                self.assertFalse(self.output.exists())
 
     def test_release_single_abi_is_not_mislabeled_universal(self):
         self.build({"arm64-v8a"}, variant="release", version="1.2.3")
         with patch.object(apk, "verify_apk"):
             record = self.package("release", "arm64-v8a")
         self.assertEqual(record["filename"], "evilo-1.2.3-261231-release-arm64-v8a.apk")
+        self.assertEqual(record["applicationId"], self.base_application_id)
 
     def test_wrong_abi_wrong_variant_and_filename_escape_do_not_publish(self):
         for abis, built_variant, output_name in [

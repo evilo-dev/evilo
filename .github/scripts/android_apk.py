@@ -95,8 +95,22 @@ def native_abis(apk):
                 if re.fullmatch(r"lib/[^/]+/[^/]+\.so", entry.filename) and entry.file_size}
 
 
+def expected_application_id(variant, base_application_id=None):
+    if base_application_id is None:
+        properties = Path(__file__).resolve().parents[2] / "project.properties"
+        values = [line.partition("=")[2].strip() for line in properties.read_text(encoding="utf-8").splitlines()
+                  if line.partition("=")[0].strip() == "EVILO_APPLICATION_ID"]
+        if len(values) != 1:
+            raise ValueError("Expected one EVILO_APPLICATION_ID in project.properties.")
+        base_application_id = values[0]
+    if variant not in {"debug", "release"} or not re.fullmatch(
+            r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+", base_application_id):
+        raise ValueError("Invalid Android application identity.")
+    return base_application_id + (".debug" if variant == "debug" else "")
+
+
 def package_apks(apk_directory, output_directory, variant, abi, certificate, apksigner,
-                 environment, build_date=None):
+                 environment, build_date=None, base_application_id=None):
     if variant not in {"debug", "release"} or abi not in ABIS | {"universal"}:
         raise ValueError("Unsupported APK variant or ABI.")
     if not re.fullmatch(r"[0-9a-fA-F]{64}", certificate):
@@ -107,6 +121,9 @@ def package_apks(apk_directory, output_directory, variant, abi, certificate, apk
     metadata = json.loads((apk_directory / "output-metadata.json").read_text(encoding="utf-8"))
     if metadata.get("variantName") != variant:
         raise ValueError("APK metadata is for another build variant.")
+    application_id = expected_application_id(variant, base_application_id)
+    if metadata.get("applicationId") != application_id:
+        raise ValueError("APK application ID does not match the isolated build variant.")
     elements = metadata.get("elements", [])
     if len(elements) != 1:
         raise ValueError("Expected one APK for the selected ABI.")
@@ -135,7 +152,7 @@ def package_apks(apk_directory, output_directory, variant, abi, certificate, apk
     (output_directory / "SHA256SUMS").write_text(f"{digest}  {name}\n", encoding="utf-8")
     record = {
         "filename": name, "versionName": version, "versionCode": element.get("versionCode"),
-        "variant": variant, "abis": sorted(actual_abis), "buildDate": stamp,
+        "applicationId": application_id, "variant": variant, "abis": sorted(actual_abis), "buildDate": stamp,
         "apkSha256": digest, "signingCertificateSha256": certificate.lower(),
         "sourceCommit": environment.get("GITHUB_SHA", ""),
     }
@@ -145,7 +162,8 @@ def package_apks(apk_directory, output_directory, variant, abi, certificate, apk
     if summary:
         with Path(summary).open("a", encoding="utf-8") as stream:
             stream.write(f"### Officially signed Android APK\n\n- File: `{name}`\n"
-                         f"- Source: `{record['sourceCommit']}`\n- Certificate SHA-256: `{certificate.lower()}`\n"
+                         f"- Application ID: `{application_id}`\n- Source: `{record['sourceCommit']}`\n"
+                         f"- Certificate SHA-256: `{certificate.lower()}`\n"
                          f"- APK SHA-256: `{digest}`\n")
     print(f"Verified official APK: {name}; {destination.stat().st_size} bytes")
     return record
