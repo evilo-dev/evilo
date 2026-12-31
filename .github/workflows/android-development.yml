@@ -1,11 +1,29 @@
-name: Android development build
+name: Android signed build
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: APK build type
+        required: true
+        default: debug
+        type: choice
+        options: [debug, release]
+      abi:
+        description: Native architecture (universal contains all four ABIs)
+        required: true
+        default: universal
+        type: choice
+        options: [universal, arm64-v8a, armeabi-v7a, x86, x86_64]
 permissions:
   contents: read
 jobs:
   android:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      APK_VARIANT: ${{ inputs.variant }}
+      APK_ABI: ${{ inputs.abi }}
+      EVILO_PUBLIC_KEY_HEX: ${{ secrets.EVILO_PUBLIC_KEY_HEX }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -14,29 +32,52 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # The runner image ships the Android SDK. The setup-android action is not used:
-      # its default package list still requests the removed `tools` package and fails
-      # before any Gradle task runs.
-      - name: Check the preinstalled Android SDK
+      # Keep using the preinstalled SDK; do not request the removed tools package.
+      - name: Check build inputs and the preinstalled Android SDK
         run: |
-          test -n "$ANDROID_HOME" && test -d "$ANDROID_HOME" || { echo 'No Android SDK on the runner.'; exit 1; }
-          echo "Android SDK at $ANDROID_HOME"
-
-      - name: Run the portable tests
-        env:
-          # The app configuration task needs the authority; without it the task falls back
-          # to a local key file that a runner does not have.
-          EVILO_PUBLIC_KEY_HEX: ${{ secrets.EVILO_PUBLIC_KEY_HEX }}
-        run: ./gradlew :evilo-core:jvmTest :evilo-app:jvmTest --no-daemon --no-configuration-cache
-
-      - name: Build development APK with the preserved official public key
-        env:
-          EVILO_PUBLIC_KEY_HEX: ${{ secrets.EVILO_PUBLIC_KEY_HEX }}
+          test -n "$ANDROID_HOME" && test -d "$ANDROID_HOME" || { printf 'No Android SDK on the runner.\n'; exit 1; }
+          test -n "$EVILO_PUBLIC_KEY_HEX" || { printf 'Configure repository Secret EVILO_PUBLIC_KEY_HEX.\n'; exit 1; }
+          case "$APK_VARIANT" in debug|release) ;; *) exit 1 ;; esac
+          case "$APK_ABI" in universal|arm64-v8a|armeabi-v7a|x86|x86_64) ;; *) exit 1 ;; esac
+      - name: Run the portable and APK preparation tests
         run: |
-          test -n "$EVILO_PUBLIC_KEY_HEX" || { printf 'Configure repository Secret EVILO_PUBLIC_KEY_HEX; no authority is generated.\n'; exit 1; }
-          ./gradlew :evilo-android:assembleDebug --no-daemon --no-configuration-cache --no-build-cache
+          python3 -I .github/scripts/test_android_apk.py
+          ./gradlew :evilo-core:jvmTest :evilo-app:jvmTest --no-daemon --no-configuration-cache
+      - name: Restore the official Android signing identity
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: python3 -I .github/scripts/android_apk.py restore-signing
+      - name: Build the officially signed APK
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ steps.signing.outputs.keystore_file }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          case "$APK_VARIANT" in debug) task=assembleDebug ;; release) task=assembleRelease ;; *) exit 1 ;; esac
+          ./gradlew ":evilo-android:$task" "-Pevilo.androidAbi=$APK_ABI" \
+            --no-daemon --no-configuration-cache --no-build-cache
+      - name: Verify the certificate and name the APK
+        id: package
+        env:
+          CERTIFICATE_SHA256: ${{ steps.signing.outputs.certificate_sha256 }}
+        run: |
+          apksigner="$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$apksigner" || { printf 'No apksigner in the Android SDK.\n'; exit 1; }
+          python3 -I .github/scripts/android_apk.py package \
+            --apk-directory "evilo-android/build/outputs/apk/$APK_VARIANT" \
+            --output-directory "$RUNNER_TEMP/evilo-apks" \
+            --variant "$APK_VARIANT" --abi "$APK_ABI" \
+            --certificate-sha256 "$CERTIFICATE_SHA256" --apksigner "$apksigner"
+      - name: Remove restored Android signing material
+        if: ${{ always() }}
+        run: rm -rf -- "$RUNNER_TEMP/evilo-android-signing"
       - uses: actions/upload-artifact@v7
         with:
-          name: android-development
-          path: evilo-android/build/outputs/apk/debug/*.apk
+          name: ${{ steps.package.outputs.artifact_name }}
+          path: ${{ runner.temp }}/evilo-apks/
           if-no-files-found: error
