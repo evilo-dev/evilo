@@ -37,7 +37,9 @@ jobs:
             tasks: :evilo-app:compileKotlinJs :evilo-app:compileKotlinWasmJs
           - name: macOS iOS Simulator Compilation
             target: ios-simulator
-            os: macos-latest
+            # ARM64 hosted capacity can cancel jobs before a runner is allocated.
+            # Compile the same ARM64 simulator target on a standard Intel Mac instead.
+            os: macos-15-intel
             tasks: :evilo-app:compileKotlinIosSimulatorArm64
 
     steps:

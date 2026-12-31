@@ -176,33 +176,63 @@ class MediaBrowserNavigationSceneTest {
 
     private enum class ListEntry { CATALOG, TYPED_SEARCH, HISTORY }
 
+    // Software-rendered scenes take wall-clock time even when animations use virtual time.
+    // Keep each entry/artwork scenario inside its own timeout, without weakening assertions.
     @Test
-    fun loadedCatalogAndSubmittedSearchReturnThroughTheManagedBrowser() = runTest {
+    fun coverlessCatalogReturnsThroughTheManagedBrowser() = runTest {
         verifyReturn(Artwork.ABSENT, DetailHeaderMode.COMPACT, ListEntry.CATALOG, toolbar = true)
+    }
+
+    @Test
+    fun failedCoverCatalogReturnsThroughTheManagedBrowser() = runTest {
         verifyReturn(Artwork.FORBIDDEN, DetailHeaderMode.COMPACT, ListEntry.CATALOG, toolbar = true)
+    }
+
+    @Test
+    fun fullWidthArtworkCatalogReturnsThroughTheManagedBrowser() = runTest {
         verifyReturn(Artwork.PNG, DetailHeaderMode.FULL_WIDTH, ListEntry.CATALOG, toolbar = false)
+    }
+
+    @Test
+    fun submittedSearchReturnsThroughTheManagedBrowser() = runTest {
         verifyReturn(Artwork.DAMAGED, DetailHeaderMode.COMPACT, ListEntry.TYPED_SEARCH, toolbar = false)
+    }
+
+    @Test
+    fun historySearchReturnsThroughTheManagedBrowser() = runTest {
         verifyReturn(Artwork.PNG, DetailHeaderMode.FULL_WIDTH, ListEntry.HISTORY, toolbar = true)
     }
 
     private data class Viewport(val width: Int = 360, val height: Int = 900, val dark: Boolean = false)
 
     @Test
-    fun darkPhoneAndWideLayoutsRestoreTheLoadedListWithVisibleBodyTravel() = runTest {
+    fun darkPhoneRestoresTheLoadedListWithVisibleBodyTravel() = runTest {
         verifyReturn(Artwork.FORBIDDEN, DetailHeaderMode.COMPACT, ListEntry.CATALOG, toolbar = false,
             viewport = Viewport(height = 800, dark = true))
-        for (dark in listOf(false, true)) {
-            verifyReturn(Artwork.PNG, DetailHeaderMode.COMPACT, ListEntry.HISTORY, toolbar = true,
-                viewport = Viewport(width = 1024, dark = dark))
-        }
     }
 
     @Test
-    fun eitherPageOffOrMotionOffRestoresTheLoadedListWithoutResidualTravel() = runTest {
-        for (appearance in listOf(AppearanceSettings(pageTransition = PageTransitionStyle.NONE),
-            AppearanceSettings(motionPace = MotionPace.OFF))) {
-            verifyReturn(Artwork.ABSENT, DetailHeaderMode.COMPACT, ListEntry.CATALOG, toolbar = true, appearance = appearance)
-        }
+    fun lightWideLayoutRestoresTheLoadedListWithVisibleBodyTravel() = runTest {
+        verifyReturn(Artwork.PNG, DetailHeaderMode.COMPACT, ListEntry.HISTORY, toolbar = true,
+            viewport = Viewport(width = 1024, dark = false))
+    }
+
+    @Test
+    fun darkWideLayoutRestoresTheLoadedListWithVisibleBodyTravel() = runTest {
+        verifyReturn(Artwork.PNG, DetailHeaderMode.COMPACT, ListEntry.HISTORY, toolbar = true,
+            viewport = Viewport(width = 1024, dark = true))
+    }
+
+    @Test
+    fun pageMotionOffRestoresTheLoadedListWithoutResidualTravel() = runTest {
+        verifyReturn(Artwork.ABSENT, DetailHeaderMode.COMPACT, ListEntry.CATALOG, toolbar = true,
+            appearance = AppearanceSettings(pageTransition = PageTransitionStyle.NONE))
+    }
+
+    @Test
+    fun motionPaceOffRestoresTheLoadedListWithoutResidualTravel() = runTest {
+        verifyReturn(Artwork.ABSENT, DetailHeaderMode.COMPACT, ListEntry.CATALOG, toolbar = true,
+            appearance = AppearanceSettings(motionPace = MotionPace.OFF))
     }
 
     private suspend fun TestScope.verifyReturn(artwork: Artwork, header: DetailHeaderMode, entry: ListEntry,
