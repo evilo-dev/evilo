@@ -1,7 +1,6 @@
 package crow.evilo.feature.reader
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
@@ -22,8 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
@@ -36,6 +33,7 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
+import crow.evilo.ui.eviloVerticalEdgeFade
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -54,7 +52,7 @@ internal fun ExpandableMediaDescription(description: String, workKey: String,
     val stateText = stringResource(if (expanded) Res.string.plan_description_expanded else Res.string.plan_description_collapsed)
     val textStyle = MaterialTheme.typography.bodyMedium
     Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth()) {
+        val fade = (1f - progress).coerceIn(0f, 1f)
         Layout(content = {
             SelectionContainer {
                 Text(description, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
@@ -63,16 +61,14 @@ internal fun ExpandableMediaDescription(description: String, workKey: String,
                         collapsedHeight = if (result.lineCount > 3) kotlin.math.ceil(result.getLineBottom(2)).toInt() else result.size.height
                     })
             }
-        }, modifier = Modifier.fillMaxWidth().clipToBounds()) { measurables, constraints ->
+        }, modifier = Modifier.fillMaxWidth().clipToBounds()
+            .eviloVerticalEdgeFade(top = false, bottom = overflow && fade > 0f, length = EviloSpacing.ExtraLarge * fade),
+        ) { measurables, constraints ->
             val placeable = measurables.single().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
             val collapsed = minOf(placeable.height,
                 collapsedHeight.takeIf { it > 0 } ?: textStyle.lineHeight.toPx().roundToInt() * 3)
             val visible = collapsed + ((placeable.height - collapsed) * progress).roundToInt()
             layout(placeable.width, visible) { placeable.placeRelative(0, 0) }
-        }
-        if (overflow) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
-            .graphicsLayer { alpha = 1f - progress }
-            .background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.background))))
         }
         if (overflow) Box(Modifier.fillMaxWidth().height(48.dp)
             .clickable(enabled = active, interactionSource = remember { MutableInteractionSource() },

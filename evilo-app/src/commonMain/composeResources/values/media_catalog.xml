@@ -25,8 +25,11 @@
     <string name="media_catalog_full_authors">Full author list</string>
     <string name="media_catalog_copy">Copy</string>
     <string name="media_catalog_copied">Copied</string>
-    <string name="media_detail_provider_filters">Source filters</string>
-    <string name="media_detail_provider_filters_active">Source filters applied</string>
+    <string name="media_detail_provider_filters">Filter works</string>
+    <string name="media_detail_provider_filters_active">Filters applied</string>
+    <string name="media_catalog_filter_any">Any</string>
+    <string name="media_catalog_filter_search">Search %1$s</string>
+    <string name="media_catalog_filter_no_choices">No filters are available right now</string>
     <string name="media_detail_status">Status</string>
     <string name="media_detail_alias">Also known as</string>
     <string name="media_detail_updated">Updated</string>

@@ -13,6 +13,22 @@ import kotlin.test.assertTrue
 
 class MediaBrowserFilterOptionsTest {
     @Test
+    fun onlyWorkFiltersWithUsableControlsAreOffered() {
+        val label = PluginLabel("Option")
+        val pageSize = PluginFilterField("page-size", label, control = PluginFilterControl.RANGE, min = 1.0, max = 20.0)
+        val region = PluginFilterField("region", label, control = PluginFilterControl.CHOICE, dynamicOptions = true)
+        val group = PluginFilterGroup("requests", label, listOf(pageSize, region,
+            PluginFilterField("empty", label, control = PluginFilterControl.CHOICE),
+            PluginFilterField("unknown", label, control = PluginFilterControl.UNKNOWN)))
+        val configuration = PluginConfiguration(groups = listOf(group))
+        assertTrue(configuration.workFilterGroups(canLoadOptions = false).isEmpty())
+        assertTrue(configuration.workFilterGroups(canLoadOptions = true).single().fields == listOf(region))
+        val range = pageSize.copy(id = "year", min = 1950.0, max = 2026.0)
+        assertTrue(PluginConfiguration(groups = listOf(group.copy(fields = listOf(range))))
+            .workFilterGroups(false).single().fields == listOf(range))
+    }
+
+    @Test
     fun scopedDynamicProviderFiltersEnableOptionLoaderForTheirSurface() {
         val configuration = PluginConfiguration(
             scopedGroups = listOf(

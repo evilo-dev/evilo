@@ -502,7 +502,11 @@ Dismiss/back, outside tap, close, and actions share the busy/disabled gating.
   Put author and quieter source text on a wrapping byline. Give short facts a
   shared row, with status in the primary color. Give aliases and the latest
   chapter their own lines (up to two each). Reserve tag shapes for categories
-  and tags, not every field.
+  and tags, not every field. The synopsis clips at the measured bottom of its
+  third line and masks only the overflowing text, not the canvas. Remove the mask
+  when expanded. Pending details/chapters use a 4dp progress slot anchored to
+  the bottom of the header, above any late facts or synopsis, with an accessible
+  loading description instead of a separate page-sized loading surface.
   The scroll range defaults to the entire page. The other options pin just the
   cover, the cover and labels, or those plus the description. For a coverless
   work, pin the title instead. In pinned modes the author and source belong to
@@ -724,10 +728,12 @@ that fit without overflow stay non-clickable.
   state, both details and the chapter picker show an All/Unread/Read filter that combines
   with the selected group, chapter search, and order. Detail ordinals stay tied to their
   original group positions before filtering; optimistic toggles and failed-write rollbacks
-  update or restore filtered rows immediately. Both selectors wrap, expose radio
-  semantics and keep 48dp targets. Details uses a 3dp rounded underline on a
-  quiet baseline; the picker uses 14dp corners and reserves an animated Check
-  slot on every option. Selection never shifts labels or relies on color alone.
+  update or restore filtered rows immediately. Both selectors expose radio
+  semantics and keep 48dp targets. Details distributes the three centered labels
+  across equal-width columns with a shared height and a single sliding 3dp
+  rounded underline. Labels wrap at large text sizes. The picker uses 14dp
+  corners and reserves an animated Check slot on every option. Selection never
+  shifts labels or relies on color alone.
   When the selected group already contains downloaded chapters, the picker additionally
   shows a Downloaded only checkbox filter above the read-status chips; it combines with the
   selected group, chapter search, read status, and order, and Clear filters resets it along with
@@ -767,10 +773,12 @@ that fit without overflow stay non-clickable.
   Keyed picker rows animate in place on flat divided surfaces with ordinal badges,
   two-line titles, wrapping status/current captions and a trailing read toggle.
   The compact empty state keeps its clear action on one line. Detail chapter
-  lists use the Chapters/Episodes section header instead of a duplicate metadata capsule
-  and transparent scroll-edge fades. Provider-declared groups
-  are projected from portable or unambiguous namespaced chapter extensions, without inferring
-  editions from titles. Previous/next and chapter-position labels stay inside the current group;
+  lists use a leading media glyph, Chapters/Episodes heading and count on the same
+  margin as the controls. Download all and Select stay together at the trailing end
+  or wrap below. Only show a group selector for two or more groups, before the
+  independent read-status row. Prefer `MediaChapter.group`, then portable or
+  unambiguous namespaced chapter extensions. Never infer editions from titles.
+  Previous/next and chapter-position labels stay inside the current group;
   exact picker/resume indices still address the original source list. Legacy chapters without
   extensions remain flat.
 - Room stores verified work positions and recent reading outside plugin KV. A
@@ -911,16 +919,23 @@ that fit without overflow stay non-clickable.
   The card appears once works are visible. Its left side shows a Position label and
   the first visible work's number in a small badge, without a source page number or
   loaded count. The card uses the grid's horizontal page padding, remains centered when
-  capped at 480dp, and sits 12dp above the bottom of the content area. Search and supported
-  source filters sit on the right. For healthy empty results, put the 48dp
-  outlined Source filters button (Tune) at the trailing page margin with 12dp
-  vertical space. On failure close the filter sheet and remove both filter
-  entrances, even when previously loaded cards remain. Use primary Retry and,
-  outside search, a separate outlined Search action for a failed first load.
-  Opening source filters shows only provider-scoped fields
-  declared for the current surface; independent dynamic option fields auto-expand and
-  load when the sheet opens, while dependent fields wait until their inputs are set.
-  Dynamic option loaders remain attached after surface projection. A draggable rounded edge scrollbar (without tick marks) tracks
+  capped at 480dp, and sits 12dp above the bottom of the content area. Filter works
+  (Tune) sits next to Search. Never insert an action above the search field. An
+  unsubmitted search has no filter action. When results are empty, reserve a bottom
+  row for the 48dp Filter works action if supported, below the scrollable recovery
+  content. Errors close the sheet and hide filtering even over retained results.
+  Use primary Retry and, outside search, an outlined Search action on first-load failure.
+  If a provider rejects an active filter, offer Clear filters alongside Retry so an
+  invalid selection cannot trap the user in a failed request.
+  Catalogue, search, inline loading and their footers fade over the same page canvas
+  (`EviloContentTransition` with `inlineContent`, H5 `.ev-swap-stage.is-inline`).
+  Filter works shows only usable provider fields declared for the current surface,
+  not transport page sizes, local controls or scope labels. Load dynamic choices on
+  opening, respecting dependencies. Hide unsupported fields with no initial options,
+  allow retry on failure and offer option search for longer lists. Optional choices
+  show Any, small single-select sets with defaults use equal-width segments. Reset
+  edits only the draft; Show results applies it. Closing without applying discards it.
+  A draggable rounded edge scrollbar (without tick marks) tracks
   and scrubs the scroll position across manga, novel, anime, and film/TV catalogs. No unconditional local-filter action is shown. Scrolling toward later
   works hides the card; reverse scrolling or reaching the top restores it. Double-tapping the position
   alternates between the top and a retained item/offset; long press explains this.
@@ -1006,11 +1021,13 @@ updates page keeps Update selected and empty-state Check updates at the same tou
 and the Installed Plugins updates banner entry is also 48dp.
 - `PluginRow` groups a 48dp avatar, name and quieter source caption on a light
   glass surface. A source-choice prompt takes the caption's place when required.
-  Keep Info independent from the main action. Give version and applicable status
-  labels a full-width wrapping row below, not the space between the two icons.
+  Keep Info independent from the main action. Compact rows keep the version and
+  applicable status labels in a full-width wrapping row. Source catalog and
+  installation cards use 16dp insets and 12dp between sections. In place of a
+  source caption, show the installed (or available) version beneath the name,
+  followed by a two-line description and a separate wrapping row of status badges.
   Activating the rest opens the work list, offers source choice or explains a
   block. Names can use two lines at larger text sizes; height is not fixed.
-  Source catalogs and installation management can add a short description.
 - Search fields use a flat control surface (`surface` in light mode,
   `surfaceContainerLow` in dark mode), a 14dp rounded control shape, a restrained
   `outlineVariant` border that turns `primary` on focus, readable on-surface text,

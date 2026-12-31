@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -84,6 +86,7 @@ import crow.evilo.plugin.api.PluginInteractionLocation
 import crow.evilo.ui.EviloButton
 import crow.evilo.ui.EviloButtonSize
 import crow.evilo.ui.EviloButtonTone
+import crow.evilo.ui.EviloContentTransition
 import crow.evilo.ui.EviloEllipsisText
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIconButton
@@ -353,11 +356,13 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
         with(density) { topInset.toDp() } + EviloLayout.MinimumTouchTarget else 0.dp
     val separateLabels = scrollMode != DetailScrollMode.PAGE
     val showLabels = separateLabels && (authors.isNotBlank() || sourceName.isNotBlank())
+    val pendingChapters = state.chapters.isEmpty() && !needsAccess &&
+        !state.savedChapterMissing && !state.savedChapterListIncomplete
     Box(Modifier.fillMaxSize()) {
         MediaDetailLayout(
             mode = scrollMode, list = listState, pagePadding = pagePadding,
             headerMinimum = toolbarHeight + titleHeight + pagePadding * 2,
-            readLabel = readLabel, reserveReadAction = !needsAccess && (chapters.isNotEmpty() || showResume),
+            readLabel = readLabel, reserveReadAction = !needsAccess && (state.busy || chapters.isNotEmpty() || showResume),
             video = video, enabled = toolsEnabled,
             favorite = favorite, suppressActions = selectingDownloads,
             onRead = {
@@ -377,10 +382,11 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                         val contentWidth = if (mode == DetailHeaderMode.COMPACT)
                             Modifier.widthIn(max = EviloLayout.ContentMaxWidth) else Modifier
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                            Box(contentWidth.fillMaxWidth()) {
+                            Column(contentWidth.fillMaxWidth()) {
                                 MediaDetailHeader(item, images, coverTransitions, shareCovers, onPluginDetails,
-                                    mode, headerKey, sourceName, pagePadding, bodyPadding, limit, separateLabels = separateLabels,
-                                    onCover = { if (showHeader) onCover(it) })
+                                    mode, headerKey, sourceName, pagePadding, bodyPadding, limit - EviloSpacing.ExtraSmall,
+                                    separateLabels = separateLabels, onCover = { if (showHeader) onCover(it) })
+                                DetailHeaderProgress(pendingChapters && state.busy && mode == headerTransition.targetState, bodyPadding)
                             }
                         }
                     }
@@ -477,8 +483,11 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
                 ) {
-                    Box(Modifier.heightIn(min = EviloLayout.CompactActionHeight).padding(end = EviloSpacing.Small),
-                        contentAlignment = Alignment.CenterStart) {
+                    Row(Modifier.heightIn(min = EviloLayout.CompactActionHeight).padding(end = EviloSpacing.Small),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                        Icon(if (video) EviloIcons.Episodes else EviloIcons.kind(state.kind), null,
+                            Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
                         EviloSectionLabel(chapterHeaderTitle, displayedChapters.size.toString(), maxLines = 1)
                     }
                     AnimatedVisibility(canBatchDownload && !selectingDownloads,
@@ -610,10 +619,12 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     )
                 }
             }
-            if (state.chapters.isEmpty() && !needsAccess && !state.savedChapterMissing && !state.savedChapterListIncomplete) item(key = "chapter-status") {
-                MediaLoadStateTransition(state, hasContent = false, label = "chapter-load-state",
-                    modifier = Modifier.padding(horizontal = bodyPadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
-                        placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())) { displayed ->
+            if (pendingChapters && !state.busy) item(key = "chapter-status") {
+                EviloContentTransition(state, contentKey = { mediaLoadPhase(it.busy, it.error, false) },
+                    label = "chapter-load-state", inlineContent = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = bodyPadding)
+                        .animateItem(fadeInSpec = EviloMotion.componentSpec(), placementSpec = null,
+                            fadeOutSpec = EviloMotion.exitSpec())) { displayed ->
                     if (displayed.error != null) MediaLoadFailure(displayed, onRetry,
                         // A failed details request leaves the chapter area empty too; name the
                         // request that actually failed instead of blaming the chapter list.
@@ -833,6 +844,23 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             library = library,
             onDismiss = { manageCategoriesOpen = false },
         )
+    }
+}
+
+/** Facts and the synopsis can arrive before chapters. Keep progress above them in a stable slot. */
+@Composable
+private fun DetailHeaderProgress(visible: Boolean, padding: Dp) {
+    Box(Modifier.fillMaxWidth().height(EviloSpacing.ExtraSmall).padding(horizontal = padding)) {
+        AnimatedVisibility(visible, enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec())) {
+            val loading = stringResource(Res.string.source_loading_content)
+            // Label the measured slot and preserve the child's indeterminate progress semantics.
+            Box(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+                contentDescription = loading
+                liveRegion = LiveRegionMode.Polite
+            }) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        }
     }
 }
 

@@ -161,6 +161,9 @@ class SourceCatalogMotionSceneTest {
             assertTrue(fixture.scene.hasText("1"))
             assertTrue(fixture.scene.hasText("Clear filters"))
             assertTrue(fixture.scene.hasText("Alpha Reader"))
+            assertTrue(fixture.scene.hasText("v1.0.0"), "The version belongs beneath the plugin name.")
+            assertTrue(fixture.scene.hasText("Scene fixture description."))
+            assertFalse(fixture.scene.hasText("Installed version: 1.0.0"))
             assertFalse(fixture.scene.hasText("Delta Novel"))
             val filter = fixture.scene.node(Role.RadioButton, "All plugins").boundsInRoot
             val notice = fixture.scene.nodeText("Hidden NSFW plugins: 1").boundsInRoot

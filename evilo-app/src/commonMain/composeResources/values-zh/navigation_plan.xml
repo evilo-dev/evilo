@@ -6,8 +6,7 @@
     <string name="plan_description_expanded">简介已展开</string>
     <string name="plan_description_collapsed">简介已收起</string>
     <string name="plan_filter_local">仅筛选已加载作品</string>
-    <string name="plan_filter_provider">插件查询条件</string>
-    <string name="plan_filter_dependency">先更改上方依赖选项以启用此项</string>
+    <string name="plan_filter_dependency">请先选择上方的条件</string>
     <string name="plan_filter_access">账号与访问条件</string>
     <string name="plan_access_session_only">令牌仅保留在本次连接中，只发送到下方列出的 API 地址</string>
     <string name="plan_access_account">账号名称</string>
@@ -24,6 +23,6 @@
     <string name="plan_access_challenge">请完成插件要求的操作</string>
     <string name="plan_access_ready">已批准本次连接访问</string>
     <string name="plan_retained_results">当前保留上一次结果，请重试以加载新查询或筛选条件。</string>
-    <string name="plan_filter_unset">未设置，使用插件默认行为</string>
-    <string name="plan_filter_clear">不设置此值</string>
+    <string name="plan_filter_clear">清除条件</string>
+    <string name="plan_filter_results">查看结果</string>
 </resources>

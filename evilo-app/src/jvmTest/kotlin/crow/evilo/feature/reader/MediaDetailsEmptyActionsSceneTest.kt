@@ -67,13 +67,14 @@ class MediaDetailsEmptyActionsSceneTest {
             chapters = emptyList(),
             detailsLoaded = true,
         )
+        val current = androidx.compose.runtime.mutableStateOf(state.copy(busy = true, detailsLoaded = false))
         val scene = ImageComposeScene(360, 900, coroutineContext = backgroundScope.coroutineContext) {
             CompositionLocalProvider(LocalEviloToastState provides toasts) {
                 EviloTheme(darkTheme = false) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         SharedTransitionLayout {
                             MediaDetails(
-                                state = state,
+                                state = current.value,
                                 images = sessionImages,
                                 onChapter = {},
                                 pagePadding = 16.dp,
@@ -97,6 +98,28 @@ class MediaDetailsEmptyActionsSceneTest {
         }
         try {
             settle(scene)
+            val progress = nodes(scene).single {
+                it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Loading content…") == true
+            }
+            val progressBounds = progress.boundsInRoot
+            assertEquals(4f, progressBounds.height, "The loading slot must not use a full page placeholder.")
+            assertTrue(nodes(scene).any { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) != null },
+                "The line must expose progress to accessibility services.")
+            val titleTop = nodes(scene).first { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == item.title } == true
+            }.boundsInRoot.top
+            val details = state.copy(selectedItem = item.copy(tags = listOf("Adventure"),
+                description = "An unusually long description. ".repeat(20)))
+            current.value = details.copy(busy = true)
+            settle(scene)
+            assertEquals(progressBounds, nodes(scene).single {
+                it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Loading content…") == true
+            }.boundsInRoot, "Late metadata must not move the loading line.")
+            current.value = details
+            settle(scene)
+            assertEquals(titleTop, nodes(scene).first { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == item.title } == true
+            }.boundsInRoot.top)
             val reload = scene.action("Reload")
             assertCompact(reload, "Reload")
             capture(scene, "media-details-empty-reload-360")

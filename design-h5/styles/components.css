@@ -979,6 +979,12 @@ html[data-tone="dark"] .ev-capsule-pill::after {
   visibility: visible;
 }
 
+/* Inline content shares its parent's canvas, including through both sides of a fade. */
+.ev-swap-stage.is-inline > .ev-swap-pane {
+  background: transparent;
+  transform: none;
+}
+
 /* Linear Progress & Loading Ring */
 .ev-linear-track {
   height: 4px;
