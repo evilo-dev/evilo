@@ -37,7 +37,12 @@ verification key for a distributable build.
 
 The matrix checks both JVM suites, desktop compilation, the
 [example catalog](example-catalog.json), Android shared code, JS and WasmJS
-shared code, and the ARM64 iOS simulator target on macOS. The Android job
+shared code, and the ARM64 iOS simulator target on `macos-15-intel`. The explicit
+Intel host avoids ARM64 hosted-capacity cancellations without dropping the iOS
+target. Navigation scene tests give each viewport/entry scenario its own default
+coroutine timeout: software-rendered frames consume wall-clock time, not only
+virtual animation time. Assertions and the default timeout remain unchanged.
+The Android job
 also builds an optimized ARM64 performance APK and checks its native
 libraries and the Wasmline JNI callback in R8's keep report. JVM test failures
 upload test reports for seven days. The matrix does not install apps or
