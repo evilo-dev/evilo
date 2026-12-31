@@ -60,6 +60,10 @@ jobs:
           test -n "$ANDROID_HOME" && test -d "$ANDROID_HOME" || { echo 'No Android SDK on the runner.'; exit 1; }
           echo "Android SDK at $ANDROID_HOME"
 
+      - name: Test Android signing and APK publication helpers
+        if: matrix.target == 'jvm'
+        run: python3 -I .github/scripts/test_android_apk.py
+
       - name: Run Gradle tasks
         env:
           # Public test fixture only. Never publish apps built with this authority.

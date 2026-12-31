@@ -43,6 +43,55 @@ libraries and the Wasmline JNI callback in R8's keep report. JVM test failures
 upload test reports for seven days. The matrix does not install apps or
 exercise playback on a device.
 
+## Officially signed Android APKs
+
+The manual [Android signed build](../.github/workflows/android-development.yml)
+uses the repository Secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`.
+It restores the existing keystore under the runner's temporary directory, not
+in the checkout. Missing or partial signing inputs fail instead of silently
+using the default Android debug key. Both debug and release use this identity.
+The restored key is removed even when building or certificate verification fails;
+only APKs, checksums, and public build metadata are uploaded.
+
+`EVILO_PUBLIC_KEY_HEX` is separate: it verifies media plugins and is not the
+Android application signing certificate. The workflow needs both identities.
+
+Choose `debug` or `release` and a native ABI when dispatching. `universal`
+includes arm64-v8a, armeabi-v7a, x86 and x86_64. The workflow verifies the APK
+signature and compares its certificate SHA-256 to the certificate exported
+from the restored keystore, then names the verified file:
+
+```text
+evilo-<version>-<yyMMdd>-<release|debug>-<abi>.apk
+```
+
+The version comes from AGP output metadata; the date is the UTC build date,
+for example `evilo-1.0.0-261231-debug-universal.apk`. A single-ABI filename is
+accepted only when that is the APK's actual native architecture. `apk-info.json`
+records the source commit, certificate and APK digests; `SHA256SUMS` checks the
+uploaded bytes. The default workflow still builds a debug universal APK.
+
+Local builds retain the gitignored `evilo.releaseStoreFile`,
+`evilo.releaseStorePassword`, `evilo.releaseKeyAlias` and
+`evilo.releaseKeyPassword` properties in `local.properties`. CI can instead
+supply `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` as environment variables.
+No password is passed as a Gradle command-line option. CI disables the Gradle
+configuration cache while signing. Without either identity, an ordinary local
+debug build still uses the default debug key and must not be described as an
+official build.
+
+```sh
+./gradlew :evilo-android:assembleDebug -Pevilo.androidAbi=arm64-v8a
+./gradlew :evilo-android:assembleRelease -Pevilo.androidAbi=universal
+python3 -I .github/scripts/test_android_apk.py
+```
+
+Do not uninstall or clear application data to work around a certificate mismatch.
+An APK signed with a different key cannot replace an existing installation;
+use the matching signing identity for updates.
+
 ## Android performance APK
 
 Build with the official plugin public key. The non-debuggable performance

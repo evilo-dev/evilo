@@ -21,8 +21,8 @@ dependencies {
     debugImplementation(libs.compose.uiTooling)
 }
 
-// Signing credentials stay outside the repository: each machine's gitignored local.properties
-// points at the keystore shared by debug and release builds.
+// CI reads the official identity from environment variables. Local builds retain the
+// gitignored local.properties keystore shared by debug and release builds.
 val localProperties = Properties().apply {
     providers.fileContents(rootProject.layout.projectDirectory.file("local.properties"))
         .asText.orNull
@@ -32,7 +32,26 @@ val localProperties = Properties().apply {
 
 fun localProperty(name: String): String? = localProperties.getProperty(name)
 
-val releaseStore = localProperty("evilo.releaseStoreFile")
+val signingEnvironment = listOf(
+    "ANDROID_KEYSTORE_FILE", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD",
+).associateWith { providers.environmentVariable(it).orNull }
+val useEnvironmentSigning = signingEnvironment.values.any { it != null }
+if (useEnvironmentSigning) {
+    require(signingEnvironment.values.all { !it.isNullOrBlank() }) {
+        "Official Android signing requires ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD."
+    }
+}
+fun signingProperty(localName: String, environmentName: String): String? =
+    if (useEnvironmentSigning) signingEnvironment.getValue(environmentName) else localProperty(localName)
+
+val releaseStore = signingProperty("evilo.releaseStoreFile", "ANDROID_KEYSTORE_FILE")
+val releaseStorePassword = signingProperty("evilo.releaseStorePassword", "ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingProperty("evilo.releaseKeyAlias", "ANDROID_KEY_ALIAS")
+val releaseKeyPassword = signingProperty("evilo.releaseKeyPassword", "ANDROID_KEY_PASSWORD")
+val apkAbi = providers.gradleProperty("evilo.androidAbi").orNull?.takeUnless { it == "universal" }
+require(apkAbi == null || apkAbi in setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")) {
+    "evilo.androidAbi must be universal, arm64-v8a, armeabi-v7a, x86 or x86_64."
+}
 
 android {
     namespace = eviloProperty("EVILO_APPLICATION_ID")
@@ -47,6 +66,7 @@ android {
         versionCode = eviloProperty("EVILO_VERSION_CODE").toInt()
         versionName = eviloProperty("EVILO_VERSION_NAME")
         resValue("string", "app_name", eviloProperty("EVILO_NAME"))
+        apkAbi?.let { ndk.abiFilters.add(it) }
     }
     packaging {
         resources {
@@ -57,15 +77,15 @@ android {
         if (releaseStore != null) {
             getByName("debug") {
                 storeFile = rootProject.file(releaseStore)
-                storePassword = localProperty("evilo.releaseStorePassword")
-                keyAlias = localProperty("evilo.releaseKeyAlias")
-                keyPassword = localProperty("evilo.releaseKeyPassword")
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
             create("release") {
                 storeFile = rootProject.file(releaseStore)
-                storePassword = localProperty("evilo.releaseStorePassword")
-                keyAlias = localProperty("evilo.releaseKeyAlias")
-                keyPassword = localProperty("evilo.releaseKeyPassword")
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -87,6 +107,9 @@ android {
             providers.gradleProperty("evilo.performanceAbi").orNull?.let { abi ->
                 require(abi in setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")) {
                     "evilo.performanceAbi must be arm64-v8a, armeabi-v7a, x86 or x86_64"
+                }
+                require(apkAbi == null || apkAbi == abi) {
+                    "evilo.androidAbi and evilo.performanceAbi must select the same ABI when combined."
                 }
                 ndk.abiFilters.add(abi)
             }
