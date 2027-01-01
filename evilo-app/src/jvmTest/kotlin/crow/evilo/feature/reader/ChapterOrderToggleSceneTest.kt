@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import coil3.PlatformContext
 import crow.evilo.app.EviloImages
@@ -160,7 +161,10 @@ class ChapterOrderToggleSceneTest {
     @Test
     fun chapterHeadingAndBothActionsShareTheSameVerticalCenter() = checkDetailHeader(420)
 
-    private fun checkDetailHeader(width: Int) = runTest {
+    @Test
+    fun wideChapterLabelsKeepThePairBesideTheHeading() = checkDetailHeader(360, FontFamily.Monospace)
+
+    private fun checkDetailHeader(width: Int, fontFamily: FontFamily = FontFamily.Default) = runTest {
         val itemId = MediaId("demo.plugin", MediaKind.MANGA, "work-1")
         val item = MediaItem(itemId, "Starlight Manga", "https://example.invalid/work-1")
         val chapters = sampleChapters(itemId)
@@ -188,7 +192,7 @@ class ChapterOrderToggleSceneTest {
         )
         val scene = ImageComposeScene(width, 1000, coroutineContext = backgroundScope.coroutineContext) {
             CompositionLocalProvider(LocalEviloToastState provides toasts) {
-                EviloTheme(darkTheme = false) {
+                EviloTheme(darkTheme = false, fontFamily = fontFamily) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         SharedTransitionLayout {
                             MediaDetails(

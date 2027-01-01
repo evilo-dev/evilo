@@ -506,6 +506,7 @@ Dismiss/back, outside tap, close, and actions share the busy/disabled gating.
   single declared source language separately from the date/popularity/progress
   strip. Never infer a work's language from region. Divide each strip row equally
   between the available values, centering each icon/label and number together.
+  Allow labels to break at spaces and reserve the tallest label height per row.
   Short custom facts can join the strip. Long labels or prose stay in wrapping
   rows below it. Never insert blank columns. Count reads across the complete work, not the visible
   subset, and show the saved title only when it resolves. Give latest chapter a
@@ -569,8 +570,8 @@ The top takes priority on short lists; the bottom otherwise hides the group.
 An open IME or multi-select suppresses the entire group.
 
 The Chapters/Episodes heading counts filtered rows. Its icon, text and count are
-vertically centered with Download all and Select. These trailing actions move to
-the next line together as space narrows. The toolbar uses 8dp horizontal insets
+vertically centered with Download all and Select. Drop the two decorative action
+icons before wrapping the pair onto a new line. The toolbar uses 8dp horizontal insets
 and a 4dp icon gap, preserving compact 14dp corners, 40dp minimum visual height
 and separate touch targets. Standard buttons have 18dp corners and a 48dp
 minimum height. Chapter groups are scrollable, underlined tabs with no check slot.

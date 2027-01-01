@@ -22,6 +22,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,6 +74,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import crow.evilo.app.resources.*
@@ -513,42 +515,15 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                 }
             }
             if (chapters.isNotEmpty()) item(key = "chapter-header") {
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(start = bodyPadding, end = bodyPadding, top = EviloSpacing.Small)
+                ChapterToolbar(
+                    chapterHeaderTitle, displayedChapters.size.toString(), if (video) EviloIcons.Episodes else EviloIcons.kind(state.kind),
+                    showActions = canBatchDownload && !selectingDownloads, enabled = toolsEnabled,
+                    onDownload = { enqueue(chapters.filterNot { it.chapter.id in downloadedIds }) },
+                    onSelect = { selectedDownloadIds = emptySet(); selectingDownloads = true },
+                    modifier = Modifier.fillMaxWidth().padding(start = bodyPadding, end = bodyPadding, top = EviloSpacing.Small)
                         .animateItem(fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
                             fadeOutSpec = EviloMotion.exitSpec()).animateContentSize(EviloMotion.componentSpec()),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(Modifier.heightIn(min = EviloLayout.MinimumTouchTarget).padding(end = EviloSpacing.ExtraSmall),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                        Icon(if (video) EviloIcons.Episodes else EviloIcons.kind(state.kind), null,
-                            Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
-                        EviloSectionLabel(chapterHeaderTitle, displayedChapters.size.toString(), maxLines = 1)
-                    }
-                    AnimatedVisibility(canBatchDownload && !selectingDownloads,
-                        modifier = Modifier.eviloTransitionInput(canBatchDownload && !selectingDownloads),
-                        enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec())) {
-                        // Move both tools to the next line together before wrapping individual labels.
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
-                            itemVerticalAlignment = Alignment.CenterVertically) {
-                            MediaDetailActionButton(
-                                label = stringResource(Res.string.downloads_download_all),
-                                icon = EviloIcons.Download, enabled = toolsEnabled, size = EviloButtonSize.TOOLBAR,
-                                onClick = { enqueue(chapters.filterNot { it.chapter.id in downloadedIds }) },
-                            )
-                            MediaDetailActionButton(
-                                label = stringResource(Res.string.downloads_select_mode_compact),
-                                contentDescription = stringResource(Res.string.downloads_select_mode),
-                                icon = EviloIcons.CheckCircle, enabled = toolsEnabled, size = EviloButtonSize.TOOLBAR,
-                                onClick = { selectedDownloadIds = emptySet(); selectingDownloads = true },
-                            )
-                        }
-                    }
-                }
+                )
             }
             if (showChapterControls) item(key = "chapter-controls") {
                 Column(
@@ -1032,6 +1007,49 @@ private fun detailHeaderSharedBounds(transitions: SharedTransitionScope, work: A
         resizeMode = if (part == DetailHeaderPart.TITLE) SharedTransitionScope.ResizeMode.RemeasureToBounds
             else SharedTransitionScope.ResizeMode.scaleToBounds(), zIndexInOverlay = 2f)
 } else Modifier
+
+/** Keep both labels rather than wrapping the action group just to accommodate its decorative icons. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ChapterToolbar(title: String, count: String, icon: ImageVector, showActions: Boolean, enabled: Boolean,
+    onDownload: () -> Unit, onSelect: () -> Unit, modifier: Modifier) {
+    val download = stringResource(Res.string.downloads_download_all)
+    val select = stringResource(Res.string.downloads_select_mode_compact)
+    val typography = MaterialTheme.typography
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier) {
+        val iconSlot = EviloLayout.InlineIconSize + EviloSpacing.ExtraSmall
+        val textWidth = with(density) {
+            val heading = measurer.measure(title, typography.titleMedium, softWrap = false).size.width
+            val other = listOf(count, download, select).sumOf {
+                measurer.measure(it, typography.labelMedium, softWrap = false).size.width
+            }
+            (heading + other).toDp()
+        }
+        // Heading icon, count gap and insets, trailing gap, button insets and the gap between buttons.
+        val compactWidth = textWidth + iconSlot + EviloSpacing.Small * 3 + EviloSpacing.ExtraSmall + EviloSpacing.Small * 5
+        val showIcons = maxWidth >= compactWidth + iconSlot * 2 || maxWidth < compactWidth
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall), itemVerticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.heightIn(min = EviloLayout.MinimumTouchTarget).padding(end = EviloSpacing.ExtraSmall),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize), tint = MaterialTheme.colorScheme.primary)
+                EviloSectionLabel(title, count, maxLines = 1)
+            }
+            AnimatedVisibility(showActions, modifier = Modifier.eviloTransitionInput(showActions),
+                enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec())) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall), itemVerticalAlignment = Alignment.CenterVertically) {
+                    MediaDetailActionButton(download, if (showIcons) EviloIcons.Download else null, enabled,
+                        onDownload, size = EviloButtonSize.TOOLBAR)
+                    MediaDetailActionButton(select, if (showIcons) EviloIcons.CheckCircle else null, enabled,
+                        onSelect, size = EviloButtonSize.TOOLBAR, contentDescription = stringResource(Res.string.downloads_select_mode))
+                }
+            }
+        }
+    }
+}
 
 /** Compact pill actions keep details-page secondary actions visually matched to the order toggle. */
 @Composable

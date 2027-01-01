@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.mediaKindLabel
@@ -140,14 +141,25 @@ private fun DetailValues(values: List<DetailValue>) {
         val density = LocalDensity.current
         val textStyle = MaterialTheme.typography.labelMedium
         val measurer = rememberTextMeasurer()
+        val labelInsets = 14.dp + EviloSpacing.ExtraSmall * 3 // icon, gap and both cell insets
         val minWidth = remember(values, textStyle, measurer, density) {
-            val widest = values.maxOf { measurer.measure(it.label, textStyle, softWrap = false, maxLines = 1).size.width }
-            maxOf(96.dp * density.fontScale.coerceAtLeast(1f),
-                with(density) { widest.toDp() } + 14.dp + EviloSpacing.ExtraSmall * 3)
+            val widest = values.flatMap { it.label.split(' ') }.maxOf {
+                measurer.measure(it, textStyle, softWrap = false, maxLines = 1).size.width
+            }
+            maxOf(96.dp * density.fontScale.coerceAtLeast(1f), with(density) { widest.toDp() } + labelInsets)
         }
         val columns = (maxWidth / minWidth).toInt().coerceIn(1, values.size)
+        val rowWidth = constraints.maxWidth
         Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
             for (line in values.chunked(columns)) {
+                // A translated label may take two lines. Reserve the same title height for its peers.
+                val labelHeight = with(density) {
+                    val width = (rowWidth / line.size - 14.dp.roundToPx() - EviloSpacing.ExtraSmall.roundToPx() * 3).coerceAtLeast(1)
+                    val tallest = line.maxOf {
+                        measurer.measure(it.label, textStyle, constraints = Constraints(maxWidth = width)).size.height
+                    }
+                    maxOf(EviloLayout.InlineIconSize, tallest.toDp())
+                }
                 // Only actual values participate in each row. A missing field never leaves a blank slot.
                 Row(Modifier.fillMaxWidth()) {
                     for ((index, entry) in line.withIndex()) key(index, entry.label) {
@@ -155,7 +167,7 @@ private fun DetailValues(values: List<DetailValue>) {
                             .semantics(mergeDescendants = true) {},
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                            Row(Modifier.heightIn(min = EviloLayout.InlineIconSize), verticalAlignment = Alignment.CenterVertically,
+                            Row(Modifier.heightIn(min = labelHeight), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall, Alignment.CenterHorizontally)) {
                                 Icon(entry.icon, null, Modifier.size(14.dp), tint = colors.primary)
                                 Text(entry.label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,

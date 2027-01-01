@@ -439,6 +439,27 @@ class MediaCatalogCardTitleLayoutSceneTest {
     }
 
     @Test
+    fun wideLabelsCanWrapWithoutDisplacingAnotherValue() = runTest {
+        val fields = listOf(MediaDetailMetadata(MediaDetailField.UPDATED, "2026-12-31"),
+            MediaDetailMetadata(MediaDetailField.POPULARITY, "3241588"))
+        val scene = ImageComposeScene(328, 200, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) {
+                androidx.compose.foundation.layout.Column {
+                    MediaDetailFacts(fields, MediaKind.MANGA, "1 / 10", null)
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val cells = listOf("2026-12-31", "3,241,588", "1 / 10").map { value ->
+                scene.semantics().single { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == value } == true }.boundsInRoot
+            }
+            assertTrue(cells.zipWithNext().all { (a, b) -> a.right < b.left && a.bottom == b.bottom }, cells.toString())
+            assertTrue(scene.hasText("Chapters read"))
+        } finally { scene.close() }
+    }
+
+    @Test
     fun detailFactsLineUpAndReorderingPreservesTheOriginalChapterTarget() = runTest {
         val item = MediaItem(MediaId("demo.plugin", MediaKind.MANGA, "night"), "星海漂流：月影之后",
             "https://example.invalid/work", coverUrl = COVER_URL, authors = listOf("林野", "秋白"),
