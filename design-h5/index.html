@@ -286,7 +286,7 @@
               </div>
 
               <div>
-                <h2 class="ev-section-title" style="margin-bottom:10px;" data-zh="分段控件、筛选胶囊与状态徽章" data-en="Segmented Controls, Filter Chips & Badges">分段控件、筛选胶囊与状态徽章</h2>
+                <h2 class="ev-section-title" style="margin-bottom:10px;" data-zh="分段控件、等宽筛选与状态徽章" data-en="Segments, filter grid and badges">分段控件、等宽筛选与状态徽章</h2>
                 <div class="ev-btn-row" style="margin-bottom:12px;">
                   <div class="ev-seg" data-ev-seg role="group">
                     <button class="ev-seg-btn is-active" type="button" data-zh="两列网格" data-en="2 Columns">两列网格</button>
@@ -294,11 +294,14 @@
                     <button class="ev-seg-btn" type="button" data-zh="列表模式" data-en="List">列表模式</button>
                   </div>
                 </div>
-                <h3 class="ev-field-title"><span data-ev-icon="Tune" data-ev-size="18"></span><span data-zh="筛选条件" data-en="Filters">筛选条件</span></h3>
-                <div class="ev-btn-row ev-filter-options">
-                  <button class="ev-filter-chip is-active" type="button" data-ev-chip data-zh="已完结" data-en="Completed">已完结</button>
-                  <button class="ev-filter-chip" type="button" data-ev-chip data-zh="中文" data-en="Chinese">中文</button>
-                  <button class="ev-filter-chip" type="button" data-ev-chip data-zh="按热度" data-en="Popular">按热度</button>
+                <h3 class="ev-field-title" id="filter-options-title"><span data-ev-icon="Folder" data-ev-size="18"></span><span data-zh="分类" data-en="Genres">分类</span></h3>
+                <div class="ev-filter-options" role="group" aria-labelledby="filter-options-title">
+                  <button class="ev-filter-chip is-active" type="button" data-ev-chip data-zh="校园" data-en="School">校园</button>
+                  <button class="ev-filter-chip" type="button" data-ev-chip data-zh="爱情" data-en="Romance">爱情</button>
+                  <button class="ev-filter-chip" type="button" data-ev-chip data-zh="科幻" data-en="Sci-fi">科幻</button>
+                  <button class="ev-filter-chip" type="button" data-ev-chip data-zh="冒险" data-en="Adventure">冒险</button>
+                  <button class="ev-filter-chip" type="button" data-ev-chip data-zh="悬疑" data-en="Mystery">悬疑</button>
+                  <button class="ev-filter-chip" type="button" data-ev-chip data-zh="日常生活" data-en="Slice of life">日常生活</button>
                 </div>
                 <div class="ev-btn-row">
                   <span class="ev-badge ev-badge-installed">Installed</span>
@@ -340,11 +343,16 @@
               <div class="ev-summary-row ev-surface-glass">
                 <button type="button" class="ev-summary-main" data-toast-demo="Open">
                   <span class="ev-state-emblem is-empty" data-ev-icon="Book"></span>
-                  <span class="ev-row-title" data-zh="图文摘要行" data-en="Summary row">图文摘要行</span>
-                  <span class="ev-row-sub" data-zh="来源名称" data-en="Source name">来源名称</span>
-                  <span class="ev-tag-flow"><span class="ev-row-sub">v1.0.3</span><span class="ev-badge ev-badge-installed" data-zh="已安装" data-en="Installed">已安装</span></span>
+                  <span class="ev-row-title"><span data-zh="图文摘要行" data-en="Summary row">图文摘要行</span><span class="ev-badge ev-badge-neutral">v1.0.3</span></span>
+                  <span class="ev-tag-flow"><span class="ev-badge ev-badge-tertiary" data-zh="海外" data-en="Overseas">海外</span><span class="ev-badge ev-badge-primary" data-zh="有更新" data-en="Update available">有更新</span></span>
                 </button>
                 <button id="demo-summary-info" class="ev-btn ev-btn-icon" type="button" data-toast-demo="Details" aria-label="View details"><span data-ev-icon="Info" data-ev-size="24"></span></button>
+              </div>
+              <div class="ev-identity">
+                <span class="ev-identity-mark" data-ev-icon="Book" data-ev-size="32"></span>
+                <h3 data-zh="应用标识" data-en="App identity">应用标识</h3>
+                <p data-zh="一句话介绍，随可用宽度换行。" data-en="A short introduction that wraps to fit.">一句话介绍，随可用宽度换行。</p>
+                <span class="ev-badge ev-badge-primary" data-zh="版本 1.0.0" data-en="Version 1.0.0">版本 1.0.0</span>
               </div>
             </div>
 
@@ -504,18 +512,24 @@
                     <div id="demo-prefix">
                       <div class="ev-pin-art ev-peaks" aria-hidden="true"></div>
                       <div>
-                        <div class="ev-tag-flow"><span class="ev-byline" data-zh="作者：林野" data-en="By Lin Ye">作者：林野</span><span class="ev-meta-tag is-tag" data-zh="旅行" data-en="Travel">旅行</span></div>
+                        <div class="ev-credit"><span><span data-ev-icon="Link" data-ev-size="18"></span><span data-zh="来源：示例书库" data-en="Source: Sample library">来源：示例书库</span></span><span class="ev-lang"><span data-ev-icon="Language" data-ev-size="16"></span><span data-zh="中文" data-en="Chinese">中文</span></span></div>
+                        <div class="ev-credit"><span><span data-ev-icon="Author" data-ev-size="18"></span><span data-zh="作者：林野、秋白" data-en="Authors: Lin Ye, Qiu Bai">作者：林野、秋白</span></span></div>
                         <dl class="ev-value-strip">
                           <div><dt><span data-ev-icon="History" data-ev-size="14"></span><span data-zh="更新日期" data-en="Updated">更新日期</span></dt><dd>2026-12-31</dd></div>
                           <div><dt><span data-ev-icon="BarChart" data-ev-size="14"></span><span data-zh="热度" data-en="Popularity">热度</span></dt><dd>24,806</dd></div>
                           <div><dt><span data-ev-icon="CheckCircle" data-ev-size="14"></span><span data-zh="阅读进度" data-en="Chapters read">阅读进度</span></dt><dd>7 / 18</dd></div>
                         </dl>
+                        <div class="ev-update-line"><span><span data-ev-icon="Updates" data-ev-size="16"></span><span data-zh="最新章节" data-en="Latest chapter">最新章节</span></span><span data-zh="第 18 话 · 初雪" data-en="18 · First snow">第 18 话 · 初雪</span></div>
+                        <div class="ev-tag-flow"><span class="ev-meta-tag is-tag" data-zh="旅行" data-en="Travel">旅行</span><span class="ev-meta-tag is-tag" data-zh="冒险" data-en="Adventure">冒险</span></div>
                       </div>
                       <div class="ev-row-sub" data-zh="向下滚动隐藏操作组，向上滚动再次显示。" data-en="Scroll down to hide the actions or up to bring them back.">向下滚动隐藏操作组，向上滚动再次显示。</div>
                     </div>
                     <div class="ev-flat-tools">
-                      <button type="button" class="ev-btn ev-btn-outlined ev-btn-compact" data-toast-demo="Download"><span data-ev-icon="Download" data-ev-size="18"></span><span data-zh="全部下载" data-en="Download all">全部下载</span></button>
-                      <button type="button" class="ev-btn ev-btn-outlined ev-btn-compact" data-toast-demo="Select"><span data-ev-icon="CheckCircle" data-ev-size="18"></span><span data-zh="多选" data-en="Select">多选</span></button>
+                      <div class="ev-label-count"><span data-ev-icon="Book" data-ev-size="18"></span><span data-zh="章节" data-en="Chapters">章节</span><span class="ev-badge ev-badge-primary" id="demo-chapters-count">18</span></div>
+                      <div class="ev-flat-actions">
+                        <button type="button" class="ev-btn ev-btn-outlined ev-btn-compact" data-toast-demo="Download"><span data-ev-icon="Download" data-ev-size="18"></span><span data-zh="全部下载" data-en="Download all">全部下载</span></button>
+                        <button type="button" class="ev-btn ev-btn-outlined ev-btn-compact" data-toast-demo="Select"><span data-ev-icon="CheckCircle" data-ev-size="18"></span><span data-zh="多选" data-en="Select">多选</span></button>
+                      </div>
                     </div>
                     <div class="ev-flat-filters">
                       <label><input type="radio" name="flat" value="all" checked><span data-zh="全部" data-en="All">全部</span></label>
@@ -552,16 +566,51 @@
                 </div>
                 <div id="pane-cover" class="ev-cover-grid ev-swap-pane is-active" data-placement="overlay">
                   <div class="ev-cover-card">
-                    <div class="ev-cover-art ev-peaks" aria-hidden="true"></div>
+                    <div class="ev-cover-art ev-peaks" aria-hidden="true">
+                      <svg viewBox="0 0 100 125" fill="currentColor">
+                        <circle cx="67" cy="31" r="15" fill="var(--ev-surface)" opacity=".4"/>
+                        <circle cx="67" cy="31" r="11" fill="var(--ev-tertiary)"/>
+                        <g class="ev-clouds" stroke="var(--ev-surface)" stroke-linecap="round" stroke-width="2" opacity=".85"><path d="M16 27h18 M24 32h20 M61 46h23"/></g>
+                        <path d="M0 73L24 49L41 64L73 42L100 61V125H0Z" opacity=".27"/>
+                        <path d="M0 84L37 39L76 80L92 66L100 72V125H0Z" opacity=".55"/>
+                        <path d="M23 56L37 39L54 57L42 51L38 56L33 51Z" fill="var(--ev-surface)" opacity=".9"/>
+                        <path d="M0 71Q23 80 38 81T100 66V125H0Z" opacity=".83"/>
+                        <path d="M48 80Q64 83 40 88T59 96T28 125" stroke="var(--ev-surface)" fill="none" opacity=".62" stroke-width="2"/>
+                      </svg>
+                    </div>
                     <span class="ev-cover-caption" data-zh="群山以北" data-en="North of the peaks">群山以北</span>
                     <span class="ev-row-sub" data-zh="林野" data-en="Lin Ye">林野</span>
                   </div>
                   <div class="ev-cover-card">
-                    <div class="ev-cover-art ev-orbit" aria-hidden="true"></div>
+                    <div class="ev-cover-art ev-orbit" aria-hidden="true">
+                      <svg viewBox="0 0 100 125" fill="currentColor">
+                        <path d="M21 23v8m-4-4h8 M76 68v6m-3-3h6 M73 22v4m-2-2h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                        <g transform="rotate(-28 50 52.5)" stroke="currentColor" fill="none">
+                          <ellipse cx="50" cy="52.5" rx="37" ry="15" opacity=".65"/>
+                          <circle cx="50" cy="52.5" r="30" opacity=".28"/>
+                          <circle cx="50" cy="52.5" r="19" stroke="none" fill="currentColor"/>
+                          <path d="M32 49Q49 58 68 51M34 61Q54 67 65 60" stroke="var(--art-paper)" stroke-width="2.5" opacity=".62"/>
+                          <path d="M13 52.5a37 15 0 0 0 74 0" stroke="var(--ev-tertiary)" stroke-width="2"/>
+                        </g>
+                        <g class="ev-satellite"><circle cx="20" cy="52.5" r="3.3" fill="var(--ev-tertiary)"/><circle cx="80" cy="52.5" r="1.7"/></g>
+                      </svg>
+                    </div>
                     <span class="ev-cover-caption" data-zh="星海漂流：月影之后" data-en="Star tides: beyond the moon">星海漂流：月影之后</span>
                     <span class="ev-row-sub" data-zh="秋白" data-en="Qiu Bai">秋白</span>
                   </div>
                 </div>
+              </div>
+              <div class="ev-cover-options">
+                <label><span data-zh="样式" data-en="Art">样式</span><select id="demo-art-style">
+                  <option value="pair" data-zh="双图对照" data-en="Compare">双图对照</option>
+                  <option value="peaks" data-zh="山峦" data-en="Peaks">山峦</option>
+                  <option value="orbit" data-zh="星轨" data-en="Orbit">星轨</option>
+                  <option value="wash" data-zh="微光" data-en="Shimmer">微光</option>
+                  <option value="solid" data-zh="纯色" data-en="Solid">纯色</option>
+                </select></label>
+                <label><span data-zh="配色" data-en="Color">配色</span><select id="demo-art-palette"></select></label>
+                <label id="demo-art-custom" hidden><span data-zh="自定义颜色" data-en="Custom color">自定义颜色</span><input type="color" id="demo-art-color"></label>
+                <label><input type="checkbox" id="demo-art-motion" checked><span data-zh="封面动效" data-en="Animate">封面动效</span></label>
               </div>
               <div class="ev-btn-row">
                 <label class="ev-cover-sync"><input id="demo-cover-sync" type="checkbox"><span data-zh="标题随封面淡入" data-en="Fade title with cover">标题随封面淡入</span></label>

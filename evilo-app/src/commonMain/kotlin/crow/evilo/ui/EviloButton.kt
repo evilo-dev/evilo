@@ -33,7 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 internal enum class EviloButtonTone { PRIMARY, TONAL, OUTLINED, TEXT, DANGER, ACCENT }
-internal enum class EviloButtonSize { STANDARD, COMPACT, FLOATING }
+internal enum class EviloButtonSize { STANDARD, COMPACT, TOOLBAR, FLOATING }
 internal val StandardButtonHorizontalPadding = 18.dp
 
 /** Shared action with stable hit geometry, a restrained shape, and in-place state feedback. */
@@ -84,17 +84,22 @@ internal fun EviloButton(
     val content by animateColorAsState(contentTarget, EviloMotion.componentSpec(), label = "evilo-button-fg")
     val border by animateColorAsState(borderTarget, EviloMotion.componentSpec(), label = "evilo-button-border")
     val height = when (size) {
-        EviloButtonSize.COMPACT -> EviloLayout.CompactActionHeight
+        EviloButtonSize.COMPACT, EviloButtonSize.TOOLBAR -> EviloLayout.CompactActionHeight
         EviloButtonSize.STANDARD -> EviloLayout.MinimumTouchTarget
         EviloButtonSize.FLOATING -> EviloLayout.FloatingActionHeight
     }
     val horizontalPadding = if (iconOnly) 0.dp else when (size) {
         EviloButtonSize.COMPACT -> if (tone == EviloButtonTone.TEXT) EviloSpacing.Small else EviloSpacing.Medium
+        EviloButtonSize.TOOLBAR -> EviloSpacing.Small
         EviloButtonSize.STANDARD -> StandardButtonHorizontalPadding
         EviloButtonSize.FLOATING -> if (icon == null) EviloSpacing.Medium else EviloSpacing.Large
     }
-    val gap = if (size == EviloButtonSize.COMPACT) 6.dp else EviloSpacing.Small
-    val labelStyle = if (size == EviloButtonSize.COMPACT) MaterialTheme.typography.labelMedium
+    val gap = when (size) {
+        EviloButtonSize.TOOLBAR -> EviloSpacing.ExtraSmall
+        EviloButtonSize.COMPACT -> 6.dp
+        else -> EviloSpacing.Small
+    }
+    val labelStyle = if (size == EviloButtonSize.COMPACT || size == EviloButtonSize.TOOLBAR) MaterialTheme.typography.labelMedium
         else MaterialTheme.typography.labelLarge
     Surface(
         onClick = onClick,
@@ -104,7 +109,7 @@ internal fun EviloButton(
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f; scaleX = pressScale; scaleY = pressScale }
             .semantics { role = Role.Button; if (description != null) this.contentDescription = description },
         shape = when (size) {
-            EviloButtonSize.COMPACT -> MaterialTheme.shapes.small
+            EviloButtonSize.COMPACT, EviloButtonSize.TOOLBAR -> MaterialTheme.shapes.small
             EviloButtonSize.STANDARD -> MaterialTheme.shapes.medium
             EviloButtonSize.FLOATING -> CircleShape
         },

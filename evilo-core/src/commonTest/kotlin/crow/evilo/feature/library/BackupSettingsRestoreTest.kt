@@ -65,7 +65,7 @@ class BackupSettingsRestoreTest {
         layout = CatalogLayout.GRID, columns = 3, preloadCovers = 2,
         detailHeaderMode = DetailHeaderMode.COMPACT, cardTitleLayout = CatalogCardTitleLayout.BELOW, coverRadiusDp = 24,
         detailScrollMode = DetailScrollMode.PIN_DESCRIPTION, titleWithCover = true,
-        coverPlaceholder = crow.evilo.feature.reader.CatalogCoverPlaceholder.ORBIT,
+        coverPlaceholder = crow.evilo.feature.reader.CatalogCoverPlaceholder.ORBIT, coverColorRgb = 0x25409A, animateCover = false,
     )
     private val sourceCatalogOverrideB = CatalogDisplaySettings(
         layout = CatalogLayout.LIST, columns = 2, preloadCovers = 4,
@@ -147,25 +147,35 @@ class BackupSettingsRestoreTest {
     }
 
     @Test
-    fun schemaEightKeepsLayoutAndUsesImmediateTitlesAndShimmerForMissingCoverOptions() = runTest {
+    fun schemaEightKeepsLayoutAndUsesImmediateTitlesAndShimmerForMissingCoverOptions() =
+        checkLegacyCoverSettings(8, sourceCatalogOverrideA.copy(titleWithCover = false,
+            coverPlaceholder = crow.evilo.feature.reader.CatalogCoverPlaceholder.SHIMMER))
+
+    @Test
+    fun schemaNineKeepsArtworkAndTitleTimingWithoutColorOrMotionOverrides() =
+        checkLegacyCoverSettings(9, sourceCatalogOverrideA)
+
+    private fun checkLegacyCoverSettings(version: Int, expected: CatalogDisplaySettings) = runTest {
         val source = Runtime(this)
         try {
             source.preferences.updateCatalogDisplayPreferences { sourceCatalog }
             val document = Json.parseToJsonElement(source.service.exportJson()).jsonObject
             val catalog = document.getValue("catalogDisplayPreferences").jsonObject
-            fun legacy(settings: JsonObject) = JsonObject(settings - setOf("titleWithCover", "coverPlaceholder"))
+            val missing = if (version == 8) setOf("titleWithCover", "coverPlaceholder", "coverColorRgb", "animateCover")
+                else setOf("coverColorRgb", "animateCover")
+            fun legacy(settings: JsonObject) = JsonObject(settings - missing)
             val overrides = catalog.getValue("overrides").jsonArray.map {
                 val entry = it.jsonObject
                 JsonObject(entry + ("settings" to legacy(entry.getValue("settings").jsonObject)))
             }
-            val old = JsonObject(document + mapOf("schemaVersion" to JsonPrimitive(8),
+            val old = JsonObject(document + mapOf("schemaVersion" to JsonPrimitive(version),
                 "catalogDisplayPreferences" to JsonObject(catalog + mapOf(
                     "global" to legacy(catalog.getValue("global").jsonObject), "overrides" to JsonArray(overrides)))))
             source.service.importJson(old.toString(), BackupRestoreMode.REPLACE)
             val restored = source.preferences.catalogDisplayPreferences.first()
             assertEquals(sourceCatalog.global, restored.global)
-            assertEquals(sourceCatalogOverrideA.copy(titleWithCover = false,
-                coverPlaceholder = crow.evilo.feature.reader.CatalogCoverPlaceholder.SHIMMER), restored.effective("src:plug.a"))
+            assertEquals(expected.copy(coverColorRgb = CatalogDisplaySettings.FollowTheme, animateCover = true),
+                restored.effective("src:plug.a"))
             assertEquals(sourceCatalogOverrideB, restored.effective("src:plug.b"))
         } finally { source.close() }
     }

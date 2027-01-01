@@ -190,9 +190,10 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                         EviloSettingsGroup(stringResource(Res.string.catalog_cover_placeholder), icon = EviloIcons.Palette,
                             color = EviloSheetAppearance.groupColor) {
                             CatalogSettingsChoices {
-                                CatalogPlaceholderChoices(settings.coverPlaceholder, enabled) {
+                                CatalogPlaceholderChoices(settings, enabled) {
                                     update(settings.copy(coverPlaceholder = it))
                                 }
+                                CoverStyleAction(settings, enabled, update)
                                 Text(stringResource(Res.string.catalog_title_timing), style = MaterialTheme.typography.titleSmall)
                                 EviloSingleChoice(
                                     title = stringResource(Res.string.catalog_title_timing),
@@ -288,7 +289,7 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
 }
 
 @Composable
-private fun CatalogPlaceholderChoices(current: CatalogCoverPlaceholder, enabled: Boolean,
+internal fun CatalogPlaceholderChoices(settings: CatalogDisplaySettings, enabled: Boolean,
     onSelect: (CatalogCoverPlaceholder) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
         val columns = if (maxWidth >= 264.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) 4 else 2
@@ -296,7 +297,7 @@ private fun CatalogPlaceholderChoices(current: CatalogCoverPlaceholder, enabled:
             CatalogCoverPlaceholder.entries.chunked(columns).forEach { styles ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                     for (style in styles) {
-                        val selected = current == style
+                        val selected = settings.coverPlaceholder == style
                         val colors = MaterialTheme.colorScheme
                         val border by animateColorAsState(if (selected) colors.primary else Color.Transparent,
                             EviloMotion.componentSpec(), label = "cover-swatch-border")
@@ -306,8 +307,9 @@ private fun CatalogPlaceholderChoices(current: CatalogCoverPlaceholder, enabled:
                             .selectable(selected, enabled, Role.RadioButton) { if (!selected) onSelect(style) }
                             .padding(EviloSpacing.ExtraSmall), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                            EviloCoverPlaceholder(style, Modifier.size(48.dp, 60.dp).clip(MaterialTheme.shapes.extraSmall),
-                                loading = enabled)
+                            EviloCoverPlaceholder(settings.coverArt.copy(style = style),
+                                Modifier.size(48.dp, 60.dp).clip(MaterialTheme.shapes.extraSmall),
+                                loading = enabled && selected)
                             Text(stringResource(when (style) {
                                 CatalogCoverPlaceholder.SHIMMER -> Res.string.catalog_cover_shimmer
                                 CatalogCoverPlaceholder.PEAKS -> Res.string.catalog_cover_peaks

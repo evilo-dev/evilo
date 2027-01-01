@@ -267,7 +267,7 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
     cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
     coverRadiusDp: Int = CatalogDisplaySettings.DefaultCoverRadiusDp,
     titleWithCover: Boolean = false,
-    coverPlaceholder: CatalogCoverPlaceholder = CatalogCoverPlaceholder.SHIMMER) {
+    coverPlaceholder: CatalogCoverArt = CatalogCoverArt()) {
     val coverShape = RoundedCornerShape(coverRadiusDp.dp)
     val rim = MaterialTheme.colorScheme.outline.copy(alpha = 0.32f)
     val active = LocalEviloPageActive.current

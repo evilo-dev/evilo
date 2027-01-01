@@ -2,12 +2,13 @@ package crow.evilo.feature.reader
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,6 +29,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
@@ -43,7 +46,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Source languages are not necessarily the language of a particular work. */
 @Composable
-private fun sourceLanguageLabel(code: String): String = when (code.lowercase()) {
+internal fun sourceLanguageLabel(code: String): String = when (code.lowercase()) {
     "zh" -> stringResource(Res.string.detail_language_zh)
     "en" -> stringResource(Res.string.detail_language_en)
     "ja" -> stringResource(Res.string.detail_language_ja)
@@ -55,8 +58,7 @@ private data class DetailValue(val icon: ImageVector, val label: String, val val
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun MediaDetailFacts(metadata: List<MediaDetailMetadata>, kind: MediaKind, sourceLanguage: String?,
-    progress: String?, lastChapter: String?) {
+internal fun MediaDetailFacts(metadata: List<MediaDetailMetadata>, kind: MediaKind, progress: String?, lastChapter: String?) {
     val colors = MaterialTheme.colorScheme
     val type = mediaKindLabel(kind)
     val status = metadata.firstOrNull { it.field == MediaDetailField.STATUS }?.value
@@ -72,11 +74,6 @@ internal fun MediaDetailFacts(metadata: List<MediaDetailMetadata>, kind: MediaKi
             style = MaterialTheme.typography.labelMedium, color = colors.onPrimaryContainer, maxLines = 1, identity = status)
         if (region != null) EviloEllipsisText(region, style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant, maxLines = 1, identity = region)
-        if (!sourceLanguage.isNullOrBlank()) {
-            Text(stringResource(Res.string.detail_source_language, sourceLanguageLabel(sourceLanguage)),
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
     }
     val stats = mutableListOf<DetailValue>()
     val date = metadata.firstOrNull { it.field == MediaDetailField.UPDATED }?.value
@@ -90,6 +87,10 @@ internal fun MediaDetailFacts(metadata: List<MediaDetailMetadata>, kind: MediaKi
         stats += DetailValue(EviloIcons.CheckCircle, stringResource(if (video) Res.string.detail_progress_watched
             else Res.string.detail_progress_read), progress)
     }
+    // Provider-defined short facts use the same layout, not a hard-coded fourth slot.
+    // Leave long labels and prose in the wrapping text area below.
+    val compactFacts = metadata.filter { it.customLabel != null && it.customLabel.length <= 12 && it.value.length <= 16 }
+    for (entry in compactFacts) stats += DetailValue(EviloIcons.Info, checkNotNull(entry.customLabel), entry.value)
     if (stats.isNotEmpty()) DetailValues(stats)
     if (!lastChapter.isNullOrBlank()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
@@ -98,8 +99,22 @@ internal fun MediaDetailFacts(metadata: List<MediaDetailMetadata>, kind: MediaKi
                 style = MaterialTheme.typography.bodyMedium, color = colors.onSurface, maxLines = 1, identity = lastChapter)
         }
     }
-    val remaining = metadata.filter { it.field == null || it.field == MediaDetailField.ACCESS ||
-        it.field == MediaDetailField.LATEST_CHAPTER || it.field == MediaDetailField.ALIAS }
+    metadata.firstOrNull { it.field == MediaDetailField.LATEST_CHAPTER }?.let { latest ->
+        FlowRow(Modifier.fillMaxWidth().background(colors.secondaryContainer, MaterialTheme.shapes.small)
+            .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small),
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall), itemVerticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                Icon(EviloIcons.Updates, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.onSecondaryContainer)
+                Text(mediaDetailFieldLabel(MediaDetailField.LATEST_CHAPTER), style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSecondaryContainer)
+            }
+            EviloEllipsisText(latest.value, style = MaterialTheme.typography.titleSmall, color = colors.onSecondaryContainer,
+                maxLines = 2, identity = latest)
+        }
+    }
+    val remaining = metadata.filter { (it.field == null && it !in compactFacts) ||
+        it.field == MediaDetailField.ACCESS || it.field == MediaDetailField.ALIAS }
     if (remaining.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
         var settled by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { settled = true }
@@ -117,25 +132,40 @@ internal fun MediaDetailFacts(metadata: List<MediaDetailMetadata>, kind: MediaKi
 @Composable
 private fun DetailValues(values: List<DetailValue>) {
     val colors = MaterialTheme.colorScheme
-    BoxWithConstraints(Modifier.fillMaxWidth().background(colors.surfaceContainerHigh.copy(alpha = .58f), MaterialTheme.shapes.medium)
-        .animateContentSize(EviloMotion.componentSpec()).padding(EviloSpacing.Medium)) {
-        val columns = (maxWidth / LocalDensity.current.fontScale / 92.dp).toInt().coerceIn(1, values.size)
-        Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+    val shape = MaterialTheme.shapes.medium
+    BoxWithConstraints(Modifier.fillMaxWidth().background(colors.surfaceContainerLow, shape)
+        .border(EviloLayout.BorderWidth, colors.outlineVariant, shape)
+        .animateContentSize(EviloMotion.componentSpec())
+        .padding(horizontal = EviloSpacing.ExtraSmall, vertical = EviloSpacing.Medium)) {
+        val density = LocalDensity.current
+        val textStyle = MaterialTheme.typography.labelMedium
+        val measurer = rememberTextMeasurer()
+        val minWidth = remember(values, textStyle, measurer, density) {
+            val widest = values.maxOf { measurer.measure(it.label, textStyle, softWrap = false, maxLines = 1).size.width }
+            maxOf(96.dp * density.fontScale.coerceAtLeast(1f),
+                with(density) { widest.toDp() } + 14.dp + EviloSpacing.ExtraSmall * 3)
+        }
+        val columns = (maxWidth / minWidth).toInt().coerceIn(1, values.size)
+        Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
             for (line in values.chunked(columns)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    for (entry in line) key(entry.label) {
-                        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                // Only actual values participate in each row. A missing field never leaves a blank slot.
+                Row(Modifier.fillMaxWidth()) {
+                    for ((index, entry) in line.withIndex()) key(index, entry.label) {
+                        Column(Modifier.weight(1f).padding(horizontal = EviloSpacing.ExtraSmall)
+                            .semantics(mergeDescendants = true) {},
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                            Row(verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                            Row(Modifier.heightIn(min = EviloLayout.InlineIconSize), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall, Alignment.CenterHorizontally)) {
                                 Icon(entry.icon, null, Modifier.size(14.dp), tint = colors.primary)
-                                Text(entry.label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                                Text(entry.label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                                    color = colors.onSurfaceVariant)
                             }
                             EviloAnimatedText(entry.value, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                                color = colors.onSurface, label = "detail-value", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                color = colors.onSurface, textAlign = TextAlign.Center, label = "detail-value",
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

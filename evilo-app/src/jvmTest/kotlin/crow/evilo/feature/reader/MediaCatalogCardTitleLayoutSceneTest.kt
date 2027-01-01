@@ -220,7 +220,7 @@ class MediaCatalogCardTitleLayoutSceneTest {
                 SharedTransitionLayout {
                     MediaCatalogCard(item, session, this, shareCovers = false, listLayout = false,
                         onItem = {}, onTitle = {}, onAuthors = {}, onPluginDetails = null,
-                        cardTitleLayout = layout.value, titleWithCover = true, coverPlaceholder = CatalogCoverPlaceholder.ORBIT)
+                        cardTitleLayout = layout.value, titleWithCover = true, coverPlaceholder = CatalogCoverArt(CatalogCoverPlaceholder.ORBIT))
                 }
             }
         }
@@ -371,6 +371,74 @@ class MediaCatalogCardTitleLayoutSceneTest {
     }
 
     @Test
+    fun illustratedPlaceholdersMoveOnlyWhenAllowedAndSolidUsesTheExactColor() = runTest {
+        val art = mutableStateOf(CatalogCoverArt(CatalogCoverPlaceholder.PEAKS))
+        val loading = mutableStateOf(true)
+        val reduced = mutableStateOf(false)
+        val scene = ImageComposeScene(96, 120, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false, appearance = crow.evilo.appearance.AppearanceSettings(
+                motionPace = if (reduced.value) crow.evilo.appearance.MotionPace.OFF else crow.evilo.appearance.MotionPace.STANDARD)) {
+                crow.evilo.ui.EviloCoverPlaceholder(art.value, Modifier.fillMaxSize(), loading.value)
+            }
+        }
+        fun sample(): List<androidx.compose.ui.graphics.Color> {
+            settle(scene, 5)
+            val frame = pixels(scene)
+            return (0 until 120 step 2).flatMap { y -> (0 until 96 step 2).map { x -> frame[x, y] } }
+        }
+        try {
+            for (style in listOf(CatalogCoverPlaceholder.PEAKS, CatalogCoverPlaceholder.ORBIT)) {
+                art.value = CatalogCoverArt(style); loading.value = true; reduced.value = false
+                assertTrue(sample() != sample(), "$style must animate while loading")
+                art.value = art.value.copy(animated = false)
+                assertTrue(sample() == sample(), "$style must honor the local switch")
+                art.value = art.value.copy(animated = true); reduced.value = true
+                assertTrue(sample() == sample(), "$style must honor reduced motion")
+                reduced.value = false; loading.value = false
+                assertTrue(sample() == sample(), "Missing artwork must not animate forever")
+            }
+            art.value = CatalogCoverArt(CatalogCoverPlaceholder.PLAIN, colorRgb = 0x2162A0)
+            assertTrue(sample().all { it == androidx.compose.ui.graphics.Color(0xFF2162A0) })
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun detailStripCentersOnlyTheFieldsProvidedByTheSource() = runTest {
+        val date = MediaDetailMetadata(MediaDetailField.UPDATED, "2026-12-31")
+        val loaded = mutableStateOf(false)
+        val fields = mutableStateOf(listOf(date))
+        val scene = ImageComposeScene(360, 440, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                    MediaDetailFacts(fields.value, MediaKind.MANGA, if (loaded.value) "8 / 16" else null, null)
+                }
+            }
+        }
+        fun cell(label: String) = scene.semantics().single { n ->
+            n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+        }.boundsInRoot
+        try {
+            settle(scene)
+            assertEquals(180f, cell("2026-12-31").center.x, 1f)
+            assertFalse(scene.hasText("Popularity"))
+            assertFalse(scene.hasText("Latest chapter"))
+            loaded.value = true; settle(scene)
+            val left = cell("2026-12-31"); val right = cell("8 / 16")
+            assertEquals(92f, left.center.x, 1f)
+            assertEquals(268f, right.center.x, 1f)
+            assertEquals(left.width, right.width, 1f)
+            assertEquals(left.top, right.top, 1f)
+            fields.value = listOf(date, MediaDetailMetadata(null, "Print", "Edition"),
+                MediaDetailMetadata(null, "First published in 1991", "Note"))
+            settle(scene)
+            assertEquals(180f, cell("8 / 16").center.x, 1f)
+            assertEquals(cell("Edition"), cell("Print"))
+            assertTrue(scene.hasText("Note: First published in 1991"))
+            assertFalse(scene.hasText("Edition: Print"))
+        } finally { scene.close() }
+    }
+
+    @Test
     fun detailFactsLineUpAndReorderingPreservesTheOriginalChapterTarget() = runTest {
         val item = MediaItem(MediaId("demo.plugin", MediaKind.MANGA, "night"), "星海漂流：月影之后",
             "https://example.invalid/work", coverUrl = COVER_URL, authors = listOf("林野", "秋白"),
@@ -420,6 +488,10 @@ class MediaCatalogCardTitleLayoutSceneTest {
             settle(scene)
             val strip = listOf("2026-12-31", "3,241,588", "1 / 10").map { textNode(it).boundsInRoot }
             assertTrue(strip.zipWithNext().all { (a, b) -> a.right < b.left && kotlin.math.abs(a.top - b.top) < 1f }, strip.toString())
+            assertEquals(strip[1].center.x - strip[0].center.x, strip[2].center.x - strip[1].center.x, 1f,
+                "All three value centers must be equally spaced")
+            assertEquals(180f, strip[1].center.x, 1f)
+            assertTrue(textNode("Source: Demo").boundsInRoot.bottom <= textNode("Author: 林野, 秋白").boundsInRoot.top)
             assertTrue(scene.hasText("Source language: Chinese"))
             assertTrue(scene.hasText("连载中"))
             val editor = scene.semantics().single { it.config.getOrNull(SemanticsActions.SetText) != null }.boundsInRoot

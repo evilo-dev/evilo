@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { setupProgressSample, setupScrollSample, setupSearchSample } from '../scripts/surfaces.js';
+import { setupCoverStyles, setupProgressSample, setupScrollSample, setupSearchSample } from '../scripts/surfaces.js';
 
 // Supply events and measurements, not a layout engine. Use the real choice, search and scroll handlers.
 class Control extends EventTarget {
@@ -351,7 +351,9 @@ test('the last edge hides actions, the top wins for a short list, and filtering 
     filter.onchange();
     assert.equal(list.scrollTop, 0);
     assert.equal(floating.inert, false);
-    assert.equal($('lines').children.filter(item => !item.hidden).length, filter.value === 'all' ? 18 : 9);
+    const visible = $('lines').children.filter(item => !item.hidden).length;
+    assert.equal(visible, filter.value === 'all' ? 18 : 9);
+    assert.equal($('chapters-count').textContent, String(visible));
   }
   list.scrollHeight = list.clientHeight;
   list.resize();
@@ -377,6 +379,36 @@ test('keyboard choices move the same three sections and never reset the list on 
   render(false);
   assert.equal(list.scrollTop, 90);
   assert.equal(pin.getAttribute('aria-label'), 'Scroll range: Scroll entire page');
+});
+
+test('cover styles keep custom color and motion local and disable artwork tools for text rows', t => {
+  const $ = controls(t), grid = document.getElementById('pane-cover');
+  const cards = [new Control(), new Control()];
+  for (const [i, card] of cards.entries()) {
+    const drawing = new Control(['peaks', 'orbit'][i]);
+    drawing.cloneNode = function () { return Object.assign(new Control(this.id), { cloneNode: this.cloneNode }); };
+    card.append(drawing);
+  }
+  grid.querySelectorAll = () => cards;
+  grid.toggleAttribute = (key, visible) => grid.classList.toggle(key, visible);
+  $('art-style').value = 'pair';
+  $('art-motion').checked = true;
+  const update = setupCoverStyles();
+  assert.deepEqual(cards.map(el => el.firstElementChild.id), ['peaks', 'orbit']);
+  assert.equal($('art-palette').children.length, 15);
+  $('art-style').value = 'orbit'; $('art-style').onchange();
+  assert.ok(cards.every(card => card.firstElementChild.id === 'orbit'));
+  $('art-palette').value = 'custom'; $('art-palette').onchange();
+  $('art-color').value = '#123456'; $('art-color').oninput();
+  assert.equal(grid.style['--art-color'], '#123456');
+  assert.equal($('art-custom').hidden, false);
+  $('art-motion').checked = false; $('art-motion').onchange();
+  assert.ok(grid.classes.has('data-still'));
+  $('art-style').value = 'solid'; $('art-style').onchange();
+  assert.ok(cards.every(card => !card.childElementCount && card.classes.has('ev-solid')));
+  assert.equal($('art-motion').disabled, true);
+  grid.dataset.placement = 'coverless'; update();
+  assert.ok(['style', 'palette', 'color', 'motion'].every(id => $(`art-${id}`).disabled));
 });
 
 test('cover replay leaves titles visible by default and can synchronize both layouts', t => {

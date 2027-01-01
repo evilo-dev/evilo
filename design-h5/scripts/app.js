@@ -16,7 +16,7 @@ import { EVILO_ICONS, iconSvg } from './icons.js';
 import { createToastController } from './toast.js';
 import { bindRange, replaceGlyph, setupStudio, showPage, showPanel, showIcon, showText } from './studio.js';
 import { closeChoice } from './choice.js';
-import { renderGlass, setupProgressSample, setupScrollSample, setupSearchSample } from './surfaces.js';
+import { renderGlass, setupCoverStyles, setupProgressSample, setupScrollSample, setupSearchSample } from './surfaces.js';
 import {
   MOTION_SPECS,
   prefersReducedMotion,
@@ -693,6 +693,7 @@ function init() {
   });
 
   renderScrollSample = setupScrollSample();
+  const updateCoverStyles = setupCoverStyles();
   let simSubpage = false;
   renderSimBar = () => {
     for (const [id, visible] of [['sim-back-btn', simSubpage], ['sim-refresh-btn', !simSubpage]]) {
@@ -1098,6 +1099,7 @@ function init() {
       $('demo-radius').disabled = coverless;
       $('demo-cover-replay').disabled = coverless;
       $('demo-cover-sync').disabled = coverless;
+      updateCoverStyles();
       if (!coverless) showPanel($('pane-cover'));
     });
   });

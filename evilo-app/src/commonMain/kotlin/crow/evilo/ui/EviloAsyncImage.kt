@@ -21,7 +21,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.collectAsState
+import crow.evilo.feature.reader.CatalogCoverArt
 import crow.evilo.feature.reader.CatalogCoverPlaceholder
+import crow.evilo.feature.reader.CatalogDisplaySettings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -84,7 +86,7 @@ internal fun EviloAsyncImage(
     fallbackImage: coil3.Image? = null,
     containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     coverToolbarHeight: Dp = 0.dp,
-    coverPlaceholder: CatalogCoverPlaceholder? = null,
+    coverPlaceholder: CatalogCoverArt? = null,
     titleWithCover: Boolean = true,
     onTitleReady: ((State<Float>) -> Unit)? = null,
     coverCaption: (@Composable BoxScope.(height: Dp) -> Unit)? = null,
@@ -176,16 +178,17 @@ internal fun EviloAsyncImage(
             androidx.compose.foundation.Image(remember(fallbackImage, context) { fallbackImage.asPainter(context) },
                 contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = contentScale)
         }
-        val illustratedFallback = request == null &&
-            (coverPlaceholder == CatalogCoverPlaceholder.PEAKS || coverPlaceholder == CatalogCoverPlaceholder.ORBIT)
+        val illustratedFallback = request == null && coverPlaceholder != null &&
+            (coverPlaceholder.style == CatalogCoverPlaceholder.PEAKS || coverPlaceholder.style == CatalogCoverPlaceholder.ORBIT ||
+                coverPlaceholder.colorRgb != CatalogDisplaySettings.FollowTheme)
         if (presentation == ImagePresentation.COVER && !hasFallback && placeholder == null) {
             androidx.compose.animation.AnimatedVisibility(
                 visible = (request != null || illustratedFallback) && image == null && failure == null,
                 enter = androidx.compose.animation.EnterTransition.None,
                 exit = androidx.compose.animation.fadeOut(EviloMotion.componentSpec()),
             ) {
-                EviloCoverPlaceholder(coverPlaceholder ?: CatalogCoverPlaceholder.SHIMMER,
-                    Modifier.fillMaxSize(), loading = loadingVisible && active && revealScale > 0f)
+                EviloCoverPlaceholder(coverPlaceholder ?: CatalogCoverArt(),
+                    Modifier.fillMaxSize(), loading = request != null && loadingVisible && active && revealScale > 0f)
             }
         }
         if (request != null) {

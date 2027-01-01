@@ -66,7 +66,8 @@ class SettingsSearchItemTest {
     @Test
     fun themingAndFontsRemainNestedRatherThanExtraRootCategories() {
         assertEquals(listOf(SettingsSection.APPEARANCE, SettingsSection.BROWSE, SettingsSection.PLUGINS,
-            SettingsSection.IMAGES, SettingsSection.DATA, SettingsSection.SECURITY), settingsHomeSections)
+            SettingsSection.IMAGES, SettingsSection.DATA, SettingsSection.SECURITY, SettingsSection.ABOUT), settingsHomeSections)
+        assertEquals(listOf("about", "about.licenses"), settingsLazyKeys(SettingsSection.ABOUT))
         assertFalse(SettingsSection.THEMING in settingsHomeSections)
         assertFalse(SettingsSection.FONTS in settingsHomeSections)
         assertFalse(SettingsSection.MOTION in settingsHomeSections)

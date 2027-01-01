@@ -4,20 +4,25 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import crow.evilo.ui.EviloContentTransition
 import crow.evilo.ui.EviloPlaceholder
 import crow.evilo.ui.rememberEviloShimmer
@@ -143,24 +148,52 @@ private fun FilterChoices(field: PluginFilterField, options: List<PluginFilterOp
             enabled, onSelect = { if (it != null) onSelection(listOf(it)) })
         return
     }
-    FlowRow(Modifier.fillMaxWidth().then(if (!field.multiple) Modifier.selectableGroup() else Modifier),
-        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-        if (!field.required && !hasDefault) {
-            FilterPill(stringResource(Res.string.media_catalog_filter_any), selected.isEmpty(), enabled, field.multiple) {
-                onSelection(emptyList())
-            }
-        }
-        options.forEach { option ->
-            val chosen = option.id in selected
-            key(option.id) {
-                FilterPill(option.label.text(), chosen, enabled && (chosen || !field.multiple || selected.size < 64), field.multiple) {
-                    val ids = when {
-                        chosen && field.multiple -> selected - option.id
-                        field.multiple -> selected + option.id
-                        else -> listOf(option.id)
+    val showAny = !field.required && !hasDefault
+    val count = options.size + if (showAny) 1 else 0
+    val anyLabel = stringResource(Res.string.media_catalog_filter_any)
+    val labels = options.map { it.label.text() }
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    val density = LocalDensity.current
+    // A long translated label can wrap between words without widening every option.
+    // Bound a single unbroken provider string so it cannot force a 64-row layout.
+    val minWidth = remember(labels, anyLabel, showAny, measurer, style, density) {
+        val words = (if (showAny) labels + anyLabel else labels).flatMap { it.split(' ') }
+        val widest = words.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0
+        val scale = density.fontScale.coerceAtLeast(1f)
+        (with(density) { widest.toDp() } + EviloSpacing.Small * 2 + EviloLayout.BorderWidth * 2)
+            .coerceIn(72.dp * scale, 144.dp * scale)
+    }
+    // Keep the partial last row on the same tracks. The sheet owns scrolling.
+    BoxWithConstraints(Modifier.fillMaxWidth().then(if (!field.multiple) Modifier.selectableGroup() else Modifier)) {
+        val gap = EviloSpacing.Small
+        val columns = ((maxWidth + gap) / (minWidth + gap)).toInt().coerceIn(1, count.coerceIn(1, 6))
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            for (start in 0 until count step columns) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    repeat(columns) { column ->
+                        val index = start + column
+                        val cell = Modifier.weight(1f).fillMaxHeight()
+                        if (index >= count) Spacer(Modifier.weight(1f))
+                        else if (index == 0 && showAny) {
+                            FilterPill(anyLabel, selected.isEmpty(), enabled, field.multiple, cell) { onSelection(emptyList()) }
+                        } else {
+                            val optionIndex = if (showAny) index - 1 else index
+                            val option = options[optionIndex]
+                            val chosen = option.id in selected
+                            key(option.id) {
+                                FilterPill(labels[optionIndex], chosen,
+                                    enabled && (chosen || !field.multiple || selected.size < 64), field.multiple, cell) {
+                                    val ids = when {
+                                        chosen && field.multiple -> selected - option.id
+                                        field.multiple -> selected + option.id
+                                        else -> listOf(option.id)
+                                    }
+                                    if (ids != selected) onSelection(ids)
+                                }
+                            }
+                        }
                     }
-                    if (ids != selected) onSelection(ids)
                 }
             }
         }
@@ -168,7 +201,8 @@ private fun FilterChoices(field: PluginFilterField, options: List<PluginFilterOp
 }
 
 @Composable
-private fun FilterPill(label: String, chosen: Boolean, enabled: Boolean, multiple: Boolean, onClick: () -> Unit) {
+private fun FilterPill(label: String, chosen: Boolean, enabled: Boolean, multiple: Boolean,
+    modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val fill by animateColorAsState(if (chosen) colors.primaryContainer else colors.surface.copy(alpha = .66f),
         EviloMotion.componentSpec(), label = "choice-fill")
@@ -179,11 +213,12 @@ private fun FilterPill(label: String, chosen: Boolean, enabled: Boolean, multipl
         chosen -> colors.onPrimaryContainer
         else -> colors.onSurfaceVariant
     }, EviloMotion.componentSpec(), label = "choice-ink")
-    Row(Modifier.widthIn(min = EviloLayout.MinimumTouchTarget).heightIn(min = EviloLayout.MinimumTouchTarget)
-        .clip(CircleShape).background(fill).border(EviloLayout.BorderWidth, stroke, CircleShape)
+    val shape = MaterialTheme.shapes.small
+    Row(modifier.heightIn(min = EviloLayout.MinimumTouchTarget)
+        .clip(shape).background(fill).border(EviloLayout.BorderWidth, stroke, shape)
         .then(if (multiple) Modifier.toggleable(chosen, enabled, Role.Checkbox) { onClick() }
             else Modifier.selectable(chosen, enabled, Role.RadioButton, onClick = onClick))
-        .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small),
+        .padding(EviloSpacing.Small),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         Text(label, color = ink, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
@@ -192,8 +227,7 @@ private fun FilterPill(label: String, chosen: Boolean, enabled: Boolean, multipl
 @Composable
 private fun FilterHeading(field: PluginFilterField) {
     val colors = MaterialTheme.colorScheme
-    val tint = colors.primary.copy(alpha = .13f)
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val tint = colors.primary.copy(alpha = .17f)
     // Hints affect the glyph only. Controls, choices and labels always come from the provider.
     val icon = when (field.id.lowercase()) {
         "region", "country", "area" -> EviloIcons.Browse
@@ -206,16 +240,36 @@ private fun FilterHeading(field: PluginFilterField) {
             else -> EviloIcons.Tune
         }
     }
-    Row(Modifier.semantics { heading() }.background(Brush.horizontalGradient(
-        if (rtl) listOf(Color.Transparent, tint) else listOf(tint, Color.Transparent)), CircleShape)
-        .padding(start = EviloSpacing.Medium, end = EviloSpacing.ExtraLarge,
-            top = EviloSpacing.ExtraSmall, bottom = EviloSpacing.ExtraSmall),
+    Row(Modifier.semantics { heading() }.drawWithCache {
+        // Stretch a soft, fully transparent perimeter around the heading, not a clipped pill.
+        val radius = (size.height / 2f).coerceAtLeast(1f)
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val wash = Brush.radialGradient(listOf(tint, tint.copy(alpha = 0f)), center, radius)
+        onDrawBehind {
+            scale(size.width / (radius * 2), 1f, center) { drawCircle(wash, radius, center) }
+        }
+    }.padding(start = EviloSpacing.Medium, end = EviloSpacing.ExtraLarge,
+            top = EviloSpacing.Small, bottom = EviloSpacing.Small),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
         Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
         Text(field.label.text(), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
     }
     field.help?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
+/** Keep the provider's selections and invalidations authoritative even on a full 64-option page. */
+internal fun mergeOptionMatches(response: PluginFilterOptions, local: List<PluginFilterOption>,
+    localSearch: Boolean, selected: List<String>): List<PluginFilterOption> {
+    if (local.isEmpty()) return response.options
+    if (localSearch) {
+        val matches = local.mapTo(mutableSetOf()) { it.id }
+        return response.options.filter { it.id in selected || it.id in matches }
+    }
+    val pinned = response.options.filter { it.id in selected }
+    val byId = response.options.associateBy { it.id }
+    val extra = local.filterNot { it.id in response.unavailableChoiceIds }.map { byId[it.id] ?: it }
+    return (pinned + extra + response.options).distinctBy { it.id }.take(64)
 }
 
 @Composable
@@ -227,28 +281,33 @@ private fun DynamicPluginFilterChoices(field: PluginFilterField, selected: List<
     var term by remember(parents) { mutableStateOf("") }
     var attempt by remember { mutableStateOf(0) }
     val loadingOptions = enabled && (expanded || selected.isNotEmpty()) && draft != null
-    val query = remember(field.id, term) { PluginFilterOptionQuery(field.id, term.trim()) }
-    // Paint the prefetched response on the opening frame, not a loading state for one frame.
-    val cached = remember(loader, draft, query, attempt) {
-        if (draft != null && query.term.isEmpty()) loader.cached(query, draft) else null
+    val initialQuery = remember(field.id) { PluginFilterOptionQuery(field.id) }
+    // Preserve the original provider labels as an index only within this dependency set.
+    val cached = remember(loader, draft, initialQuery, attempt) {
+        if (draft != null) loader.cached(initialQuery, draft) else null
     }
-    var searchable by remember(parents, loader) { mutableStateOf((cached?.options?.size ?: 0) > 10) }
-    // Keep choices in place while verifying a tap, but never show another query's results.
+    var initial by remember(parents, loader) { mutableStateOf(cached) }
+    val searchable = (initial?.options?.size ?: 0) > 10
+    val local = remember(initial, term) {
+        if (term.isBlank()) emptyList() else matchingFilterOptions(initial?.options.orEmpty(), term)
+    }
+    // For an already visible category use the cached provider result, including when
+    // 爱情 matches 愛情. Unknown terms and potentially truncated sets still go to the plugin.
+    val localSearch = local.isNotEmpty() && (initial?.options?.size ?: 0) < 64
+    val query = if (localSearch) initialQuery else PluginFilterOptionQuery(field.id, term.trim())
     var result by remember(parents, query, loader, attempt) {
-        mutableStateOf(cached?.let { Result.success(it) })
+        mutableStateOf(if (query.term.isEmpty()) cached?.let { Result.success(it) } else null)
     }
     val latestResultHandler by rememberUpdatedState(onResult)
-    LaunchedEffect(draft, term, attempt, loadingOptions, loader) {
+    LaunchedEffect(draft, query, attempt, loadingOptions, loader) {
         val requested = draft?.takeIf { loadingOptions } ?: return@LaunchedEffect
-        val requestedTerm = term.trim()
-        if (requestedTerm.isNotEmpty()) delay(250)
+        if (query.term.isNotEmpty()) delay(250)
         try {
-            val options = cached ?: loader.load(query, requested)
+            val options = if (query.term.isEmpty() && cached != null) cached else loader.load(query, requested)
             currentCoroutineContext().ensureActive()
-            if (term.trim() != requestedTerm) return@LaunchedEffect
-            if (requestedTerm.isEmpty()) searchable = options.options.size > 10
+            if (query.term.isEmpty()) initial = options
             result = Result.success(options)
-            latestResultHandler(requested, options, requestedTerm.isEmpty())
+            latestResultHandler(requested, options, query.term.isEmpty())
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -256,7 +315,10 @@ private fun DynamicPluginFilterChoices(field: PluginFilterField, selected: List<
             result = Result.failure(failure)
         }
     }
-    val options = result?.getOrNull()?.options
+    val response = result?.getOrNull()
+    val options = remember(response, local, localSearch, selected) {
+        response?.let { mergeOptionMatches(it, local, localSearch, selected) }
+    }
     // An empty unfiltered response means this field does not apply, not a failed search.
     val unavailable = options?.isEmpty() == true && term.isBlank() && selected.isEmpty() && !searchable
     crow.evilo.ui.EviloBarTransition(!unavailable) {

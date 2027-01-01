@@ -13,6 +13,7 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
@@ -210,7 +211,15 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     val active = LocalEviloPageActive.current
     val colors = MaterialTheme.colorScheme
     val metadata = remember(item) { mediaDetailMetadata(item) }
-    val facts = metadata.filter { it.field != MediaDetailField.CATEGORY }
+    val chapterProjection = remember(state.chapters) { chapterGroups(state.chapters) }
+    val facts = remember(metadata, chapterProjection, state.chapterListComplete) {
+        val visible = metadata.filter { it.field != MediaDetailField.CATEGORY }
+        // Providers do not promise chronological order. Never guess from a list position,
+        // a partial response or incomparable edition numbers.
+        val latest = if (state.chapterListComplete && visible.none { it.field == MediaDetailField.LATEST_CHAPTER })
+            chapterProjection.latestNumberedTitle() else null
+        if (latest == null) visible else visible + MediaDetailMetadata(MediaDetailField.LATEST_CHAPTER, latest)
+    }
     val categoryLabel = mediaDetailFieldLabel(MediaDetailField.CATEGORY)
     val genreTags = item.tags.map(String::trim).filter(String::isNotEmpty).distinct()
     val tags = genreTags + metadata.filter { it.field == MediaDetailField.CATEGORY &&
@@ -269,7 +278,6 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     val readChapterIds = readState?.readIds.orEmpty()
     val readFilterAvailable = readState?.isAvailable == true
     val listState = rememberLazyListState()
-    val chapterProjection = remember(state.chapters) { chapterGroups(state.chapters) }
     var groupNamespace by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
     var groupValue by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
     var chaptersReversed by rememberSaveable(item.id) { mutableStateOf(false) }
@@ -366,14 +374,14 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     }) else null
     val description = item.description?.takeIf(String::isNotBlank)
     val descriptionExpanded = rememberSaveable(item.id) { mutableStateOf(false) }
-    val authors = item.authors.map(String::trim).filter(String::isNotEmpty).distinct().joinToString(", ")
+    val authors = remember(item.authors) { item.authors.map(String::trim).filter(String::isNotEmpty).distinct().joinToString(", ") }
     val density = LocalDensity.current
     val topInset = WindowInsets.safeDrawing.getTop(density)
     val titleHeight = with(density) { MaterialTheme.typography.titleLarge.lineHeight.toDp() }
     val toolbarHeight = if (effectiveHeaderMode == DetailHeaderMode.FULL_WIDTH)
         with(density) { topInset.toDp() } + EviloLayout.MinimumTouchTarget else 0.dp
     val separateLabels = scrollMode != DetailScrollMode.PAGE
-    val showLabels = separateLabels && (authors.isNotBlank() || sourceName.isNotBlank())
+    val showLabels = separateLabels && (authors.isNotBlank() || sourceName.isNotBlank() || !sourceLanguage.isNullOrBlank())
     val pendingChapters = state.chapters.isEmpty() && !needsAccess &&
         !state.savedChapterMissing && !state.savedChapterListIncomplete
     // Counts are for the whole work, never just the current search result or group.
@@ -412,7 +420,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                             Column(contentWidth.fillMaxWidth()) {
                                 MediaDetailHeader(item, images, coverTransitions, shareCovers, onPluginDetails,
-                                    mode, headerKey, sourceName, pagePadding, bodyPadding, limit,
+                                    mode, headerKey, authors, sourceName, sourceLanguage, pagePadding, bodyPadding, limit,
                                     separateLabels = separateLabels, onCover = { if (showHeader) onCover(it) })
                             }
                         }
@@ -423,18 +431,20 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                 Column(Modifier.fillMaxWidth().padding(horizontal = bodyPadding).animateContentSize(EviloMotion.spatialSpec()),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                     if (showLabels) {
-                        DetailAuthorSourceLabels(item, authors, sourceName)
+                        DetailAuthorSourceLabels(item, authors, sourceName, sourceLanguage)
                     }
-                    MediaDetailFacts(facts, state.kind, sourceLanguage, progress, lastChapter)
+                    MediaDetailFacts(facts, state.kind, progress, lastChapter)
                     if (tags.isNotEmpty()) FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                         verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                         tags.forEach { tag ->
-                            Surface(shape = MaterialTheme.shapes.small, color = colors.surfaceContainerHigh,
-                                contentColor = colors.onSurface) {
+                            Surface(shape = MaterialTheme.shapes.extraSmall, color = colors.primaryContainer,
+                                border = BorderStroke(EviloLayout.BorderWidth, colors.primary.copy(alpha = .32f)),
+                                contentColor = colors.onPrimaryContainer) {
                                 EviloEllipsisText(text = tag,
                                     modifier = Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
-                                    style = MaterialTheme.typography.labelMedium, maxLines = 1, identity = item.id to tag, enabled = active)
+                                    style = MaterialTheme.typography.labelMedium, color = colors.onPrimaryContainer,
+                                    maxLines = 1, identity = item.id to tag, enabled = active)
                             }
                         }
                     }
@@ -509,8 +519,9 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                             fadeOutSpec = EviloMotion.exitSpec()).animateContentSize(EviloMotion.componentSpec()),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(Modifier.heightIn(min = EviloLayout.CompactActionHeight).padding(end = EviloSpacing.ExtraSmall),
+                    Row(Modifier.heightIn(min = EviloLayout.MinimumTouchTarget).padding(end = EviloSpacing.ExtraSmall),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
                         Icon(if (video) EviloIcons.Episodes else EviloIcons.kind(state.kind), null,
@@ -522,16 +533,17 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                         enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec())) {
                         // Move both tools to the next line together before wrapping individual labels.
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+                            itemVerticalAlignment = Alignment.CenterVertically) {
                             MediaDetailActionButton(
                                 label = stringResource(Res.string.downloads_download_all),
-                                icon = EviloIcons.Download, enabled = toolsEnabled,
+                                icon = EviloIcons.Download, enabled = toolsEnabled, size = EviloButtonSize.TOOLBAR,
                                 onClick = { enqueue(chapters.filterNot { it.chapter.id in downloadedIds }) },
                             )
                             MediaDetailActionButton(
                                 label = stringResource(Res.string.downloads_select_mode_compact),
                                 contentDescription = stringResource(Res.string.downloads_select_mode),
-                                icon = EviloIcons.CheckCircle, enabled = toolsEnabled,
+                                icon = EviloIcons.CheckCircle, enabled = toolsEnabled, size = EviloButtonSize.TOOLBAR,
                                 onClick = { selectedDownloadIds = emptySet(); selectingDownloads = true },
                             )
                         }
@@ -914,11 +926,10 @@ private fun ChapterPlaceholders(modifier: Modifier) {
 @Composable
 private fun MediaDetailHeader(item: MediaItem, images: SessionImages, coverTransitions: SharedTransitionScope,
     shareCovers: Boolean, onPluginDetails: (() -> Unit)?, mode: DetailHeaderMode, headerKey: Any,
-    sourceName: String, pagePadding: Dp, bodyPadding: Dp, heightLimit: Dp, separateLabels: Boolean,
+    authors: String, sourceName: String, sourceLanguage: String?, pagePadding: Dp, bodyPadding: Dp, heightLimit: Dp, separateLabels: Boolean,
     onCover: (MediaCoverPreviewTarget) -> Unit) {
     val header = LocalMediaCoverHeader.current
     val active = LocalEviloPageActive.current && header?.retained != true
-    val authors = item.authors.map(String::trim).filter(String::isNotEmpty).distinct().joinToString(", ")
     val title = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.TITLE, header?.visibility)
     val authorLabel = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.AUTHORS, header?.visibility)
     val sourceLabel = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.SOURCE, header?.visibility)
@@ -927,7 +938,7 @@ private fun MediaDetailHeader(item: MediaItem, images: SessionImages, coverTrans
             verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
             EviloEllipsisText(text = item.title, modifier = title, style = MaterialTheme.typography.headlineSmall,
                 maxLines = 3, identity = item.id, enabled = active)
-            if (!separateLabels) DetailAuthorSourceLabels(item, authors, sourceName, authorModifier = authorLabel, sourceModifier = sourceLabel)
+            if (!separateLabels) DetailAuthorSourceLabels(item, authors, sourceName, sourceLanguage, authorModifier = authorLabel, sourceModifier = sourceLabel)
         }
     } else if (mode == DetailHeaderMode.FULL_WIDTH) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
@@ -960,7 +971,7 @@ private fun MediaDetailHeader(item: MediaItem, images: SessionImages, coverTrans
                     }
                 }
             }
-            if (!separateLabels) DetailAuthorSourceLabels(item, authors, sourceName, Modifier.padding(horizontal = bodyPadding), authorLabel, sourceLabel)
+            if (!separateLabels) DetailAuthorSourceLabels(item, authors, sourceName, sourceLanguage, Modifier.padding(horizontal = bodyPadding), authorLabel, sourceLabel)
         }
     } else {
         val topPadding = if (heightLimit < 128.dp) EviloSpacing.ExtraSmall else pagePadding
@@ -974,7 +985,7 @@ private fun MediaDetailHeader(item: MediaItem, images: SessionImages, coverTrans
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                 EviloEllipsisText(text = item.title, modifier = title, style = MaterialTheme.typography.titleLarge,
                     maxLines = if (available >= titleHeight * 2) 2 else 1, identity = item.id, enabled = active)
-                if (!separateLabels) DetailAuthorSourceLabels(item, authors, sourceName, authorModifier = authorLabel, sourceModifier = sourceLabel)
+                if (!separateLabels) DetailAuthorSourceLabels(item, authors, sourceName, sourceLanguage, authorModifier = authorLabel, sourceModifier = sourceLabel)
             }
         }
     }

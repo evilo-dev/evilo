@@ -142,8 +142,16 @@ Local unsubmitted form text and version selection may remain Compose state.
   warms dynamic fields on that surface in declaration order. Each controller owns
   up to 64 results for five minutes, keyed by surface, field and resolved draft
   dependencies (including selections). Blank queries share in-flight work even when
-  the sheet closes. Typed option searches and failures never enter the cache. Page
-  changes cancel pending lookups, account changes evict results, and manual refresh
+  the sheet closes. Typed option searches and failures never enter the cache.
+  `FilterOptionSearch.kt` compares simplified keys for short category labels (including
+  localized alternatives) without changing provider IDs or displayed text. When a
+  lookup is needed the plugin receives the original option query first. Only a miss
+  with no newly matching IDs and no invalidations can trigger one alternate-script
+  lookup. Both results use the same SDK validation. This is not translation of work
+  searches or reading content. `scripts/generate-filter-chinese.py` generates sorted
+  single-character BMP maps from OpenCC 1.4.2; clients do not load native OpenCC or
+  use an online service. See `files/OpenCC-LICENSE.txt` in the app resources.
+  Page changes cancel pending lookups, account changes evict results, and manual refresh
   invalidates the current surface. The route closes the controller, including pending
   lookups, the session and the image scope on disposal. `MediaBrowserState.backDestination()`
   supplies the same previous-page snapshot to both preview and committed Back.

@@ -17,6 +17,13 @@
     <string name="catalog_cover_peaks">山峦</string>
     <string name="catalog_cover_orbit">星轨</string>
     <string name="catalog_cover_plain">纯色</string>
+    <string name="catalog_cover_styles">样式与配色</string>
+    <string name="catalog_cover_tint">封面配色</string>
+    <string name="catalog_cover_theme">跟随主题</string>
+    <string name="catalog_cover_animation">封面动效</string>
+    <string name="catalog_cover_animation_hint">仅在加载时播放，跟随系统和应用的动效设置</string>
+    <string name="catalog_cover_custom">自定义颜色</string>
+    <string name="catalog_cover_preview">封面预览</string>
     <string name="detail_progress_read">阅读进度</string>
     <string name="detail_progress_watched">观看进度</string>
     <string name="detail_source_language">来源语言：%1$s</string>

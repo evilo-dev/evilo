@@ -200,6 +200,8 @@ class PluginFilterInteractionTouchSceneTest {
             val bounds = options.map { scene.nodeWithText(it.label.fallback).boundsInRoot }
             val rows = bounds.groupBy { it.top }.toSortedMap().values.toList()
             assertTrue(rows.size > 1)
+            assertTrue(bounds.all { kotlin.math.abs(it.width - bounds.first().width) <= 1f },
+                "Category options must keep equal widths, even on a partial last row: $bounds")
             for (row in rows) {
                 assertTrue(row.zipWithNext().all { (a, b) -> a.right + 7.5f <= b.left })
                 assertTrue(row.all { it.height >= 47.5f })
@@ -207,6 +209,40 @@ class PluginFilterInteractionTouchSceneTest {
             assertTrue(rows.zipWithNext().all { (a, b) -> a.maxOf { it.bottom } + 7.5f <= b.first().top })
             assertEquals(0, calls)
             capture(scene, "filter-cached-360")
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun simplifiedSearchMatchesTraditionalCategoriesAndAppliesTheProviderId() = runTest {
+        val field = PluginFilterField("genres", PluginLabel("Category"), control = PluginFilterControl.CHOICE, dynamicOptions = true)
+        val config = PluginConfiguration(groups = listOf(PluginFilterGroup("catalog", PluginLabel("Catalog"), listOf(field))))
+        val options = listOf(PluginFilterOption("romance", PluginLabel("愛情"))) +
+            List(11) { PluginFilterOption("g$it", PluginLabel("Genre $it")) }
+        val loader = PluginFilterOptionLoader { query, draft ->
+            PluginFilterOptions(query.fieldId, options.filter {
+                it.label.fallback.contains(query.term) || it.id in draft[field.id]?.choiceIds.orEmpty()
+            })
+        }
+        var applied: List<String>? = null
+        val scene = ImageComposeScene(360, 920, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = true) {
+                PluginFilterSheet(config, emptyMap(), MediaCatalogSort.SOURCE, "", "",
+                    onApply = { _, _, _, values -> applied = values[field.id]?.choiceIds },
+                    onDismiss = {}, providerOnly = true, onQueryOptions = loader)
+            }
+        }
+        try {
+            settle(scene, 40)
+            textFields(scene).single().config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("爱情"))
+            settle(scene, 40)
+            assertTrue(nodes(scene).none { node -> node.config.getOrNull(SemanticsProperties.Text)
+                ?.any { it.text.startsWith("Genre ") } == true }, "Only matching categories should stay visible")
+            tap(scene, scene.nodeWithText("愛情").boundsInRoot.center)
+            settle(scene, 40)
+            assertEquals(true, scene.nodeWithText("愛情").config.getOrNull(SemanticsProperties.Selected))
+            tap(scene, sheetSceneTextButton(scene, "Show results").boundsInRoot.center)
+            settle(scene, 40)
+            assertEquals(listOf("romance"), applied)
         } finally { scene.close() }
     }
 

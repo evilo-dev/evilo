@@ -1,6 +1,7 @@
 import { bindChoice } from './choice.js';
 import { HISTORY_CHIP_PALETTES, historyChipRole } from './components.js';
 import { iconSvg } from './icons.js';
+import { PALETTE_PRESETS, intToRgb, rgbToHex } from './palettes.js';
 import { afterExit, prefersReducedMotion } from './motion.js';
 import { replaceGlyph } from './studio.js';
 
@@ -164,6 +165,52 @@ export function setupProgressSample(schedule = setTimeout) {
   };
 }
 
+// Artwork is inline and independent of the application palette. No images are fetched.
+export function setupCoverStyles() {
+  const grid = $('pane-cover'), style = $('demo-art-style'), palette = $('demo-art-palette');
+  const color = $('demo-art-color'), motion = $('demo-art-motion');
+  const cards = [...grid.querySelectorAll('.ev-cover-art')];
+  const drawings = cards.map(card => card.firstElementChild.cloneNode(true));
+  const colors = PALETTE_PRESETS.map(p => [rgbToHex(intToRgb(p.seeds[0])), p.zh, p.en]);
+  color.value = colors[0][0];
+  for (const [value, zh, en] of [['', '跟随主题', 'Use theme'], ...colors, ['custom', '自定义', 'Custom']]) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.dataset.zh = zh;
+    option.dataset.en = en;
+    option.textContent = zh;
+    palette.append(option);
+  }
+  const paint = () => {
+    const custom = palette.value === 'custom';
+    $('demo-art-custom').hidden = !custom;
+    grid.style.setProperty('--art-color', custom ? color.value : palette.value);
+    grid.toggleAttribute('data-still', !motion.checked || motion.disabled);
+  };
+  const update = () => {
+    const disabled = grid.dataset.placement === 'coverless';
+    for (const input of [style, palette, color]) input.disabled = disabled;
+    motion.disabled = disabled || style.value === 'solid';
+    cards.forEach((card, index) => {
+      const art = style.value === 'pair' ? ['peaks', 'orbit'][index] : style.value;
+      card.classList.remove('ev-peaks', 'ev-orbit', 'ev-wash', 'ev-solid');
+      card.classList.add(`ev-${art}`);
+      card.replaceChildren();
+      if (art === 'peaks' || art === 'orbit') card.append(drawings[art === 'peaks' ? 0 : 1].cloneNode(true));
+      if (art === 'wash') {
+        const sheen = document.createElement('span');
+        sheen.className = 'ev-sheen';
+        card.append(sheen);
+      }
+    });
+    paint();
+  };
+  palette.onchange = color.oninput = motion.onchange = paint;
+  style.onchange = update;
+  update();
+  return update;
+}
+
 export function setupScrollSample() {
   const list = $('demo-scroll'), floating = $('demo-float'), pinned = $('demo-pinned'), prefix = $('demo-prefix');
   let last = 0, distance = 0, mode = '0';
@@ -199,9 +246,12 @@ export function setupScrollSample() {
   const filters = [...list.querySelectorAll('input')];
   function filter() {
     const value = filters.find(input => input.checked).value;
+    let count = 0;
     for (const [index, item] of [...$('demo-lines').children].entries()) {
       item.hidden = value !== 'all' && (index % 2 === 0) !== (value === 'read');
+      if (!item.hidden) count++;
     }
+    $('demo-chapters-count').textContent = String(count);
     list.scrollTop = 0;
     update();
   }

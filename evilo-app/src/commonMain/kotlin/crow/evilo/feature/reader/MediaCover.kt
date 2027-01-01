@@ -52,7 +52,7 @@ internal fun mediaCoverKey(item: MediaItem, scope: Any, sourceKey: String, origi
 internal fun MediaCover(item: MediaItem, images: SessionImages, transitions: SharedTransitionScope,
     enabled: Boolean, modifier: Modifier, onPluginDetails: (() -> Unit)?,
     shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium, onPreview: ((MediaCoverPreviewTarget) -> Unit)? = null,
-    toolbarHeight: Dp = 0.dp, coverPlaceholder: CatalogCoverPlaceholder? = null, titleWithCover: Boolean = true,
+    toolbarHeight: Dp = 0.dp, coverPlaceholder: CatalogCoverArt? = null, titleWithCover: Boolean = true,
     onTitleReady: ((State<Float>) -> Unit)? = null, caption: (@Composable BoxScope.(height: Dp) -> Unit)? = null) {
     val context = LocalMediaCoverTransitionContext.current
     val header = LocalMediaCoverHeader.current
@@ -136,7 +136,7 @@ internal fun mediaCoverSharedModifier(coverKey: MediaCoverKey?, transitions: Sha
 internal fun MediaImage(url: String?, headers: Map<String, String>, loader: SessionImages, description: String,
     modifier: Modifier = Modifier, naturalSize: Boolean = false, pageNumber: Int? = null, onPluginDetails: (() -> Unit)? = null,
     onDecodedImage: ((coil3.Image?) -> Unit)? = null, toolbarHeight: Dp = 0.dp,
-    coverPlaceholder: CatalogCoverPlaceholder? = null, titleWithCover: Boolean = true, onTitleReady: ((State<Float>) -> Unit)? = null,
+    coverPlaceholder: CatalogCoverArt? = null, titleWithCover: Boolean = true, onTitleReady: ((State<Float>) -> Unit)? = null,
     caption: (@Composable BoxScope.(height: Dp) -> Unit)? = null) {
     var attempt by remember(url, headers, loader) { mutableStateOf(0) }
     val request = remember(url, headers, loader, attempt, naturalSize) { loader.request(url, headers, attempt, naturalSize) }

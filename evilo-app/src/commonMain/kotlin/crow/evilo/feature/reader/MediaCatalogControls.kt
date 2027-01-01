@@ -156,6 +156,22 @@ internal fun mediaDetailMetadata(item: MediaItem): List<MediaDetailMetadata> {
     }
 }
 
+/** Only a complete, unambiguous sequence can supply a missing latest title. */
+internal fun ChapterGroups.latestNumberedTitle(): String? {
+    if (groups.size > 1 || entries.isEmpty()) return null
+    var highest = Double.NEGATIVE_INFINITY
+    var latest: String? = null
+    for (entry in entries) {
+        val number = entry.chapter.number?.takeIf { it.isFinite() && it >= 0 } ?: return null
+        if (number > highest) {
+            highest = number
+            latest = entry.displayTitle
+        } else if (number == highest) latest = null
+    }
+    return latest?.trim()?.takeIf { it.isNotEmpty() && isMediaMetadataText(it, MediaMetadataLimits.TEXT_LENGTH) &&
+        !it.contains(detailAddressOrCredential) }
+}
+
 @Composable
 internal fun mediaDetailFieldLabel(field: MediaDetailField): String = stringResource(when (field) {
     MediaDetailField.STATUS -> Res.string.media_detail_status

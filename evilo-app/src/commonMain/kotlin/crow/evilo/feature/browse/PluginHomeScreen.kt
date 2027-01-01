@@ -1131,6 +1131,24 @@ internal fun PluginRow(entry: PluginEntry, images: EviloImages, enabled: Boolean
     val update = entry.installation?.let { installed -> entry.recommended?.versionCode?.let { it > installed.release.versionCode } } == true
     val interactive = enabled && LocalEviloPageActive.current
     val versionUnderName = !compact && status == null && sourceCaption == null
+    val showRegion = showOverseasBadge(plugin.overseas, androidx.compose.ui.text.intl.Locale.current.language)
+    val badges: @Composable () -> Unit = {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall), itemVerticalAlignment = Alignment.CenterVertically) {
+            if (!compact) {
+                val installed = entry.installation
+                if (installed == null) PluginBadge(stringResource(Res.string.plugin_not_installed))
+                else {
+                    if (!versionUnderName) PluginBadge(stringResource(Res.string.source_plugin_version, installed.release.version))
+                    PluginBadge(stringResource(Res.string.home_filter_installed), success = true)
+                }
+            }
+            if (showRegion) PluginBadge(stringResource(Res.string.plugin_overseas))
+            if (nsfw) PluginBadge(stringResource(Res.string.plugin_nsfw), warning = true)
+            if (update) PluginBadge(stringResource(Res.string.plugin_update_available))
+            if (!nsfw && !update && languages.size == 1) PluginBadge(languages.single())
+        }
+    }
     EviloGlassSurface(modifier, onClick = onOpen, enabled = interactive, softContent = true,
         containerColor = if (compact) Color.Unspecified else colors.surface.copy(alpha = .92f)) {
         Column(Modifier.fillMaxWidth().padding(if (compact) EviloSpacing.Medium else EviloSpacing.Large),
@@ -1155,30 +1173,19 @@ internal fun PluginRow(entry: PluginEntry, images: EviloImages, enabled: Boolean
                             style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    // Both side controls center on the whole summary, including wrapped badges.
+                    if (compact && (nsfw || update || showRegion || languages.size == 1)) badges()
+                    if (compact && status == null) pluginBlockLabel(entry.openBlock)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = colors.error, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 EviloIconButton(EviloIcons.Info, stringResource(Res.string.plugin_about_for, plugin.name),
                     onSettings, enabled = interactive, tonal = false)
             }
             if (!compact && plugin.description.isNotBlank()) Text(plugin.description, style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            // Compact rows already identify the installed version. Only reserve another line for useful labels.
-            val showRegion = showOverseasBadge(plugin.overseas, androidx.compose.ui.text.intl.Locale.current.language)
-            if (!compact || nsfw || update || showRegion || languages.size == 1) FlowRow(
-                Modifier.fillMaxWidth().then(if (compact) Modifier.padding(start = EviloLayout.AvatarSize + EviloSpacing.Medium) else Modifier),
-                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small), itemVerticalAlignment = Alignment.CenterVertically) {
-                entry.installation?.let { installed ->
-                    if (!compact) {
-                        if (!versionUnderName) PluginBadge(stringResource(Res.string.source_plugin_version, installed.release.version))
-                        PluginBadge(stringResource(Res.string.home_filter_installed), success = true)
-                    }
-                } ?: PluginBadge(stringResource(Res.string.plugin_not_installed))
-                PluginRegionBadge(plugin.overseas)
-                if (nsfw) PluginBadge(stringResource(Res.string.plugin_nsfw), warning = true)
-                if (update) PluginBadge(stringResource(Res.string.plugin_update_available))
-                if (!nsfw && !update && languages.size == 1) PluginBadge(languages.single())
-            }
-            if (status == null) pluginBlockLabel(entry.openBlock)?.let {
+            if (!compact) badges()
+            if (!compact && status == null) pluginBlockLabel(entry.openBlock)?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = colors.error, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }

@@ -273,10 +273,12 @@ data class BackupCatalogDisplaySettings(
     val detailScrollMode: crow.evilo.feature.reader.DetailScrollMode = crow.evilo.feature.reader.DetailScrollMode.PAGE,
     val titleWithCover: Boolean = false,
     val coverPlaceholder: CatalogCoverPlaceholder = CatalogCoverPlaceholder.SHIMMER,
+    val coverColorRgb: Int = CatalogDisplaySettings.FollowTheme,
+    val animateCover: Boolean = true,
 ) {
     fun toDomain(): CatalogDisplaySettings {
         val value = CatalogDisplaySettings(layout, columns, preloadCovers, detailHeaderMode, cardTitleLayout,
-            coverRadiusDp, detailScrollMode, titleWithCover, coverPlaceholder)
+            coverRadiusDp, detailScrollMode, titleWithCover, coverPlaceholder, coverColorRgb, animateCover)
         require(value.isValid()) { value.validationError() ?: "Invalid catalog display settings." }
         return value
     }
@@ -292,6 +294,8 @@ data class BackupCatalogDisplaySettings(
             detailScrollMode = value.detailScrollMode,
             titleWithCover = value.titleWithCover,
             coverPlaceholder = value.coverPlaceholder,
+            coverColorRgb = value.coverColorRgb,
+            animateCover = value.animateCover,
         )
     }
 }
@@ -404,7 +408,7 @@ data class BackupRestoreSummary(
     val fontRestore: BackupFontRestoreOutcome? = null,
 )
 
-const val CURRENT_BACKUP_SCHEMA_VERSION = 9
+const val CURRENT_BACKUP_SCHEMA_VERSION = 10
 private const val MAX_BACKUP_JSON_BYTES = 32 * 1024 * 1024
 
 class MediaLibraryBackupService(

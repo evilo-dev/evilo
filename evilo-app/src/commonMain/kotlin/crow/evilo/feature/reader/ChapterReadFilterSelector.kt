@@ -3,6 +3,10 @@ package crow.evilo.feature.reader
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -17,6 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,23 +67,30 @@ internal fun ChapterReadFilterSelector(
         EviloMotion.componentSpec(), label = "read-status-segment")
     Row(modifier.fillMaxWidth().padding(horizontal = horizontalPadding).height(IntrinsicSize.Min)
         .selectableGroup().graphicsLayer { alpha = if (enabled) 1f else .55f }
-        .clip(MaterialTheme.shapes.medium).background(colors.surfaceContainer).drawBehind {
+        .clip(MaterialTheme.shapes.medium).background(colors.surface)
+        .border(EviloLayout.BorderWidth, colors.outline, MaterialTheme.shapes.medium).drawBehind {
             val segment = size.width / labels.size
             val center = segment * (indicator + .5f)
             val x = if (layoutDirection == LayoutDirection.Rtl) size.width - center else center
             val inset = EviloSpacing.ExtraSmall.toPx()
             val radius = EviloRadius.Small.toPx()
-            drawRoundRect(colors.primaryContainer, Offset(x - segment / 2 + inset, inset),
-                Size(segment - 2 * inset, size.height - 2 * inset), CornerRadius(radius))
+            val topLeft = Offset(x - segment / 2 + inset, inset)
+            val bounds = Size(segment - 2 * inset, size.height - 2 * inset)
+            drawRoundRect(colors.primaryContainer, topLeft, bounds, CornerRadius(radius))
+            drawRoundRect(colors.primary, topLeft, bounds, CornerRadius(radius),
+                style = Stroke(EviloLayout.BorderWidth.toPx()))
         }) {
         labels.forEach { (filter, label) ->
             val current = selected == filter
             val ink by animateColorAsState(if (current) colors.onPrimaryContainer else colors.onSurfaceVariant,
                 EviloMotion.componentSpec(), label = "filter-ink")
+            val interaction = remember { MutableInteractionSource() }
+            // The whole segment responds, but press feedback stays inside the sliding fill.
             Row(Modifier.weight(1f).heightIn(min = EviloLayout.MinimumTouchTarget).fillMaxHeight()
-                .clip(MaterialTheme.shapes.small)
-                .selectable(current, enabled, Role.RadioButton) { if (!current) onSelect(filter) }
-                .padding(horizontal = EviloSpacing.ExtraSmall, vertical = EviloSpacing.Small),
+                .selectable(current, interactionSource = interaction, indication = null, enabled = enabled,
+                    role = Role.RadioButton) { if (!current) onSelect(filter) }
+                .padding(EviloSpacing.ExtraSmall).clip(MaterialTheme.shapes.small)
+                .indication(interaction, LocalIndication.current).padding(vertical = EviloSpacing.ExtraSmall),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 Text(label, color = ink, style = if (episode) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                     textAlign = TextAlign.Center)

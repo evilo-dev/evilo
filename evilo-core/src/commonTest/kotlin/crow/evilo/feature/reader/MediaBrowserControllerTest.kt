@@ -833,6 +833,39 @@ class MediaBrowserControllerTest {
     }
 
     @Test
+    fun optionSearchRetriesTheOtherScriptOnlyWhenNoNewResultsAreReturned() = runTest {
+        val field = PluginFilterField("genre", PluginLabel("Genre"), control = PluginFilterControl.CHOICE, dynamicOptions = true)
+        val surface = PluginFilterSurface.CATALOG
+        val group = PluginScopedFilterGroup(PluginFilterGroup("browse", PluginLabel("Browse"), listOf(field)), setOf(surface))
+        val options = listOf(PluginFilterOption("romance", PluginLabel("愛情")),
+            PluginFilterOption("school", PluginLabel("School", mapOf("zh-Hant" to "校園"))),
+            PluginFilterOption("combat", PluginLabel("战斗")))
+        assertEquals("romance", matchingFilterOptions(options, "爱情").single().id)
+        assertEquals("school", matchingFilterOptions(options, "校园").single().id)
+        assertEquals("combat", matchingFilterOptions(options, "戰鬥").single().id)
+        assertEquals("school", matchingFilterOptions(options, "sChOoL").single().id)
+        val terms = mutableListOf<String>()
+        val session = FakeSession(PluginConfiguration(scopedGroups = listOf(group))) { op ->
+            val query = checkNotNull(op.filterOptionQuery)
+            terms += query.term
+            val selected = op.filters[field.id]?.choiceIds.orEmpty()
+            PluginResult(filterOptions = PluginFilterOptions(field.id, options.filter {
+                it.id in selected || it.label.fallback.contains(query.term)
+            }))
+        }
+        val controller = MediaBrowserController(session, MediaKind.MANGA, this)
+        try {
+            suspend fun search(term: String) = controller.queryFilterOptions(surface, PluginFilterOptionQuery(field.id, term),
+                mapOf(field.id to PluginFilterValue(choiceIds = listOf("school")))).options.map { it.id }
+            assertEquals(listOf("romance", "school"), search("爱情"))
+            assertEquals(listOf("school", "combat"), search("戰鬥"))
+            assertEquals(listOf("romance", "school"), search("愛情"))
+            assertEquals(listOf("school"), search("missing"))
+            assertEquals(listOf("爱情", "愛情", "戰鬥", "战斗", "愛情", "missing"), terms)
+        } finally { controller.close() }
+    }
+
+    @Test
     fun leavingTheListDiscardsLateOptionsEvenAfterReturningToTheSameSurface() = runTest {
         val field = PluginFilterField("genre", PluginLabel("Genre"), control = PluginFilterControl.CHOICE, dynamicOptions = true)
         val surface = PluginFilterSurface.CATALOG

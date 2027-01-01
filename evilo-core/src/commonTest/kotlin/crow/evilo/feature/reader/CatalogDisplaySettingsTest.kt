@@ -36,8 +36,12 @@ class CatalogDisplaySettingsTest {
         val old = EviloPreferencesCodec.decode(byteArrayOf()).catalogDisplaySettings
         assertEquals(false, old.titleWithCover)
         assertEquals(CatalogCoverPlaceholder.SHIMMER, old.coverPlaceholder)
+        assertEquals(CatalogDisplaySettings.FollowTheme, old.coverColorRgb)
+        assertTrue(old.animateCover)
+        assertFalse(old.copy(coverColorRgb = -2).isValid())
+        assertFalse(old.copy(coverColorRgb = 0x1000000).isValid())
         for (style in CatalogCoverPlaceholder.entries) {
-            val local = old.copy(titleWithCover = true, coverPlaceholder = style)
+            val local = old.copy(titleWithCover = true, coverPlaceholder = style, coverColorRgb = 0x294B6A, animateCover = false)
             val input = EviloPreferences(catalogDisplayOverrides = mapOf("source-a:one" to local))
             val restored = EviloPreferencesCodec.decode(EviloPreferencesCodec.encode(input))
             assertEquals(old, restored.catalogDisplaySettings)

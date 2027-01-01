@@ -411,7 +411,7 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                                         cardTitleLayout = displaySettings.cardTitleLayout,
                                         coverRadiusDp = displaySettings.coverRadiusDp,
                                         titleWithCover = displaySettings.titleWithCover,
-                                        coverPlaceholder = displaySettings.coverPlaceholder)
+                                        coverPlaceholder = displaySettings.coverArt)
                                 }
                             }
                             item(key = "catalog-footer", span = { GridItemSpan(maxLineSpan) }) {

@@ -17,6 +17,13 @@
     <string name="catalog_cover_peaks">Peaks</string>
     <string name="catalog_cover_orbit">Orbit</string>
     <string name="catalog_cover_plain">Solid</string>
+    <string name="catalog_cover_styles">Style and color</string>
+    <string name="catalog_cover_tint">Cover palette</string>
+    <string name="catalog_cover_theme">Use theme</string>
+    <string name="catalog_cover_animation">Animate placeholder</string>
+    <string name="catalog_cover_animation_hint">Only while loading. Respects system and app motion settings.</string>
+    <string name="catalog_cover_custom">Custom color</string>
+    <string name="catalog_cover_preview">Cover preview</string>
     <string name="detail_progress_read">Chapters read</string>
     <string name="detail_progress_watched">Episodes watched</string>
     <string name="detail_source_language">Source language: %1$s</string>

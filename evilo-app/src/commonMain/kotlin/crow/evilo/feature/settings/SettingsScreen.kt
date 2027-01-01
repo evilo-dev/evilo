@@ -3,7 +3,14 @@ package crow.evilo.feature.settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -161,7 +168,7 @@ internal fun SettingsScreen(state: PluginHomeState, section: SettingsSection, ho
 }
 
 internal val settingsHomeSections = listOf(SettingsSection.APPEARANCE, SettingsSection.BROWSE,
-    SettingsSection.PLUGINS, SettingsSection.IMAGES, SettingsSection.DATA, SettingsSection.SECURITY)
+    SettingsSection.PLUGINS, SettingsSection.IMAGES, SettingsSection.DATA, SettingsSection.SECURITY, SettingsSection.ABOUT)
 
 internal fun settingsHorizontalPadding(
     viewportWidth: Dp,
@@ -191,7 +198,7 @@ internal fun SettingsDetailList(
 }
 
 @Composable
-private fun SettingsHome(dispatch: (PluginHomeIntent) -> Unit) {
+internal fun SettingsHome(dispatch: (PluginHomeIntent) -> Unit) {
     val active = LocalEviloPageActive.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val verticalPadding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
@@ -200,7 +207,8 @@ private fun SettingsHome(dispatch: (PluginHomeIntent) -> Unit) {
         LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
-            settingsHomeSections.forEach { section -> item(key = section.name) {
+            settingsHomeSections.forEach { section -> item(key = section.name,
+                span = { GridItemSpan(if (section == SettingsSection.ABOUT) maxLineSpan else 1) }) {
                 val shape = MaterialTheme.shapes.large
                 val label = settingsSectionTitle(section)
                 Surface(
@@ -275,8 +283,26 @@ internal fun AppAboutScreen(host: HostDescriptor, dispatch: (PluginHomeIntent) -
     }
     SettingsDetailList(state = rememberSettingsListState(settingsLazyKeys(SettingsSection.ABOUT))) {
         item(key = "about") { SettingsDetailGroup {
-            SettingsSearchAnchor("about.version") { EviloSettingContent(EviloIcons.Info, stringResource(Res.string.app_name),
-                stringResource(Res.string.settings_experience_app_version, host.appVersion)) }
+            val colors = MaterialTheme.colorScheme
+            SettingsSearchAnchor("about.version") {
+                Column(Modifier.fillMaxWidth().padding(EviloSpacing.ExtraLarge), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    Surface(shape = MaterialTheme.shapes.large, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
+                        Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                            Icon(EviloIcons.Book, null, Modifier.size(32.dp))
+                        }
+                    }
+                    Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.headlineLarge,
+                        color = colors.onSurface, textAlign = TextAlign.Center)
+                    Text(stringResource(Res.string.settings_about_intro), style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                    Surface(shape = CircleShape, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
+                        Text(stringResource(Res.string.settings_experience_app_version, host.appVersion),
+                            Modifier.padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.ExtraSmall),
+                            style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                    }
+                }
+            }
             SettingsDivider()
             SettingsSearchAnchor("about.project") { SettingLink(EviloIcons.Link, stringResource(Res.string.settings_project), "github.com/evilo-dev/evilo") { open("https://github.com/evilo-dev/evilo") } }
         } }
@@ -288,6 +314,13 @@ internal fun AppAboutScreen(host: HostDescriptor, dispatch: (PluginHomeIntent) -
             SettingsDivider()
             SettingLink(EviloIcons.Link, stringResource(Res.string.settings_licenses), stringResource(Res.string.app_name)) {
                 open("https://github.com/evilo-dev/evilo/blob/main/LICENSE")
+            }
+            SettingsDivider()
+            SettingsSearchAnchor("about.dictionary") {
+                SettingLink(EviloIcons.Language, stringResource(Res.string.settings_about_dictionary),
+                    stringResource(Res.string.settings_about_dictionary_credit), descriptionMaxLines = 3) {
+                    open("https://github.com/BYVoid/OpenCC")
+                }
             }
             SettingsDivider()
             SettingsSearchAnchor("about.font_license") {

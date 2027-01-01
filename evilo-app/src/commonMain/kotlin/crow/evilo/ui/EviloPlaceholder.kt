@@ -24,13 +24,16 @@ import crow.evilo.appearance.PanelTransitionStyle
 
 /** One clock per group, read only while drawing. Motion off keeps the same silhouettes. */
 @Composable
-internal fun rememberEviloShimmer(): State<Float>? {
+internal fun rememberEviloShimmer(): State<Float>? = rememberPlaceholderLoop(1600, -1f, 1.2f)
+
+@Composable
+internal fun rememberPlaceholderLoop(millis: Int, start: Float = 0f, end: Float = 1f): State<Float>? {
     val scale = LocalEviloMotionScale.current
     val system = rememberCoroutineScope().coroutineContext[MotionDurationScale]
     if (scale <= 0f || system?.scaleFactor == 0f || !LocalEviloPageActive.current ||
         LocalEviloMotionSettings.current.panel == PanelTransitionStyle.NONE) return null
     return rememberInfiniteTransition(label = "placeholder").animateFloat(
-        -1f, 1.2f, infiniteRepeatable(tween((1600 * scale).toInt().coerceAtLeast(1), easing = LinearEasing)),
+        start, end, infiniteRepeatable(tween((millis * scale).toInt().coerceAtLeast(1), easing = LinearEasing)),
         label = "placeholder-sweep",
     )
 }

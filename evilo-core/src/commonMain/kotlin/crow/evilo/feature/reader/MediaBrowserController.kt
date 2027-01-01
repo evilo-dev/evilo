@@ -143,17 +143,21 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
         val configuration = session.pluginConfiguration.forFilterSurface(surface)
         val filters = resolvePluginFilterOptionDraft(configuration, query, draft).immutableValues()
         val revision = credentialRevision
-        suspend fun fetch(): PluginFilterOptions {
+        val selected = filters[query.fieldId]?.choiceIds.orEmpty()
+        suspend fun fetch(lookup: PluginFilterOptionQuery): PluginFilterOptions {
             val response = session.source.execute(PluginOperation(PluginOperationKind.FILTER_OPTIONS, state.value.kind,
-                filters = filters, credentialRefs = credentials.toMap(), filterSurface = surface, filterOptionQuery = query))
+                filters = filters, credentialRefs = credentials.toMap(), filterSurface = surface, filterOptionQuery = lookup))
             currentCoroutineContext().ensureActive()
             check(!closed && surface == filterSurface(state.value.page) && revision == credentialRevision) { "The filter context changed." }
-            return requireNotNull(response.filterOptions).also {
-                validatePluginFilterOptionsResult(query, filters[query.fieldId]?.choiceIds.orEmpty(), it)
-            }
+            return requireNotNull(response.filterOptions).also { validatePluginFilterOptionsResult(lookup, selected, it) }
         }
-        if (query.term.isNotEmpty()) return fetch()
-        return optionCache.load(FilterOptionCache.Key(surface, query.fieldId, filters), ::fetch)
+        if (query.term.isEmpty()) return optionCache.load(FilterOptionCache.Key(surface, query.fieldId, filters)) { fetch(query) }
+        val result = fetch(query)
+        // Selected IDs are echoed even for an unmatched query. Only retry a genuine miss,
+        // and never retry an error or override the provider's invalidation of a selection.
+        if (result.unavailableChoiceIds.isNotEmpty() || result.options.any { it.id !in selected }) return result
+        val alternate = alternateFilterTerm(query.term) ?: return result
+        return fetch(query.copy(term = alternate))
     }
 
     private fun warmFilterOptions() {

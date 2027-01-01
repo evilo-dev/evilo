@@ -63,7 +63,10 @@ auto-increments if `8081` is occupied).
   speed and effects persist only in browser storage. Reduced motion and each
   channel's None option show the final state immediately. `#media-reader`
   demonstrates the 0–28dp cover radius, immediate and synchronized titles,
-  adaptive metadata, sliding read-status selection, scroll ranges and live scrub feedback.
+  animated local artwork, independent preset/custom colors, centered metadata,
+  inset read-status selection, scroll ranges and live scrub feedback. `#actions-inputs`
+  also includes the edge-faded heading, equal-width filter tiles, two-line summary
+  and app identity primitives. These components have no catalog or plugin logic.
 - `scripts/components.js`: Structured metadata for reference views, surface
   tiers, radius scale, cross-platform breakpoints, and history chip palettes.
 - `scripts/app.js`: Shell & interactive component controller.
