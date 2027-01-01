@@ -1,64 +1,36 @@
 package crow.evilo.feature.reader
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.key
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -86,13 +58,10 @@ import kotlinx.serialization.json.contentOrNull
 import crow.evilo.ui.EviloGlassSurface
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
-import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSpacing
-import crow.evilo.ui.LocalEviloDarkTheme
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloToastState
-import crow.evilo.ui.eviloSheetProperties
 import org.jetbrains.compose.resources.stringResource
 
 internal enum class MediaCatalogSort { SOURCE, TITLE_ASCENDING, TITLE_DESCENDING }
@@ -324,35 +293,4 @@ internal fun MediaCatalogFullText(text: String, author: Boolean, onDismiss: () -
             toasts.show(copiedMessage)
         },
     )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun MediaDetailFacts(metadata: List<MediaDetailMetadata>, modifier: Modifier = Modifier) {
-    // Short facts share a baseline. Longer names belong below them, not in a wall of chips.
-    var settled by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { settled = true }
-    val (names, facts) = metadata.partition { it.field == MediaDetailField.ALIAS || it.field == MediaDetailField.LATEST_CHAPTER }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-        if (facts.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
-            verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
-            itemVerticalAlignment = Alignment.CenterVertically) {
-            facts.forEach { entry -> key(entry) { MediaDetailFact(entry, settled, lines = 1) } }
-        }
-        names.forEach { entry -> key(entry) { MediaDetailFact(entry, settled, lines = 2) } }
-    }
-}
-
-@Composable
-private fun MediaDetailFact(entry: MediaDetailMetadata, entering: Boolean, lines: Int) {
-    val alpha = remember { androidx.compose.animation.core.Animatable(if (entering) 0f else 1f) }
-    LaunchedEffect(Unit) { alpha.animateTo(1f, crow.evilo.ui.EviloMotion.componentSpec()) }
-    val label = entry.customLabel ?: mediaDetailFieldLabel(checkNotNull(entry.field))
-    val status = entry.field == MediaDetailField.STATUS
-    crow.evilo.ui.EviloEllipsisText(text = "$label: ${entry.value}",
-        modifier = Modifier.graphicsLayer { this.alpha = alpha.value },
-        style = if (status) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodySmall,
-        color = if (status) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = lines, identity = entry, enabled = LocalEviloPageActive.current)
 }

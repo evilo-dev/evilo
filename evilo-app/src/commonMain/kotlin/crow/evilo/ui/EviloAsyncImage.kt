@@ -21,17 +21,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.collectAsState
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.geometry.Offset
+import crow.evilo.feature.reader.CatalogCoverPlaceholder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,6 +84,9 @@ internal fun EviloAsyncImage(
     fallbackImage: coil3.Image? = null,
     containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     coverToolbarHeight: Dp = 0.dp,
+    coverPlaceholder: CatalogCoverPlaceholder? = null,
+    titleWithCover: Boolean = true,
+    onTitleReady: ((State<Float>) -> Unit)? = null,
     coverCaption: (@Composable BoxScope.(height: Dp) -> Unit)? = null,
 ) {
     val progressFlow = remember(request) { runCatching { crow.evilo.app.imageRequestLoadState(request) }.getOrNull() }
@@ -109,9 +106,10 @@ internal fun EviloAsyncImage(
     val revealScale = if (coverMotionOff) 0f else (motionDurationScale?.scaleFactor ?: 1f) * pace
     val hasFallback = fallbackImage != null
     val captioned = coverCaption != null && presentation == ImagePresentation.COVER
-    val transform: (AsyncImagePainter.State) -> AsyncImagePainter.State = remember(presentation, contentScale, revealScale, pageFade, hasFallback, captioned) {
+    val layered = captioned || coverPlaceholder != null
+    val transform: (AsyncImagePainter.State) -> AsyncImagePainter.State = remember(presentation, contentScale, revealScale, pageFade, hasFallback, layered) {
         { next ->
-            if (next is AsyncImagePainter.State.Success && !hasFallback && !captioned) next.copy(painter = imageRevealPainter(
+            if (next is AsyncImagePainter.State.Success && !hasFallback && !layered) next.copy(painter = imageRevealPainter(
                 next.painter, next.result.dataSource, presentation, pageFade,
                 revealScale, contentScale,
             )) else next
@@ -125,9 +123,12 @@ internal fun EviloAsyncImage(
     val latestActive by rememberUpdatedState(active)
     val latestRequest by rememberUpdatedState(request)
     val latestFailure by rememberUpdatedState(failure)
-    val retrySequence = remember(loader, (request?.data as? EviloImageData)?.rawKey ?: request) {
-        CoverRetrySequence()
-    }
+    val coverIdentity = (request?.data as? EviloImageData)?.rawKey ?: request
+    val retrySequence = remember(loader, coverIdentity) { CoverRetrySequence() }
+    // Retrying a failed cover must not hide the only readable title again.
+    var failedOnce by remember(loader, coverIdentity) { mutableStateOf(false) }
+    if (captioned && failure != null && !failedOnce) SideEffect { failedOnce = true }
+    val syncCaption = titleWithCover && !failedOnce
     val manualRetry: (() -> Unit)? = onRetry?.let { callback ->
         { retrySequence.stop(); callback() }
     }
@@ -141,6 +142,10 @@ internal fun EviloAsyncImage(
     val image = (state as? AsyncImagePainter.State.Success)?.result?.image
     val latestDecodedImage by rememberUpdatedState(onDecodedImage)
     if (onDecodedImage != null) SideEffect { latestDecodedImage?.invoke(image) }
+    if (onTitleReady != null && (request == null || failure != null)) {
+        val opaque = remember { mutableStateOf(1f) }
+        SideEffect { onTitleReady(opaque) }
+    }
     LaunchedEffect(request, loader, image != null, failure != null, active, phase) {
         if (request == null || image != null || failure != null || !active) loadingVisible = false
         else if (!loadingVisible && phase != crow.evilo.app.ImageLoadPhase.READY) {
@@ -171,17 +176,29 @@ internal fun EviloAsyncImage(
             androidx.compose.foundation.Image(remember(fallbackImage, context) { fallbackImage.asPainter(context) },
                 contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = contentScale)
         }
+        val illustratedFallback = request == null &&
+            (coverPlaceholder == CatalogCoverPlaceholder.PEAKS || coverPlaceholder == CatalogCoverPlaceholder.ORBIT)
+        if (presentation == ImagePresentation.COVER && !hasFallback && placeholder == null) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = (request != null || illustratedFallback) && image == null && failure == null,
+                enter = androidx.compose.animation.EnterTransition.None,
+                exit = androidx.compose.animation.fadeOut(EviloMotion.componentSpec()),
+            ) {
+                EviloCoverPlaceholder(coverPlaceholder ?: CatalogCoverPlaceholder.SHIMMER,
+                    Modifier.fillMaxSize(), loading = loadingVisible && active && revealScale > 0f)
+            }
+        }
         if (request != null) {
             val picture: @Composable () -> Unit = {
                 AsyncImage(model = request, contentDescription = description, imageLoader = loader,
                     modifier = Modifier.fillMaxSize(), contentScale = contentScale, transform = transform, onState = { state = it })
             }
-            if (!captioned) picture() else {
-                // Do not fade the painter a second time. Success (not byte progress) releases both
-                // the picture and its foreground into one layer, reset on retry or URL changes.
+            if (!layered) picture() else {
+                // Only the synchronized mode puts the caption inside the image's arrival layer.
                 val source = (state as? AsyncImagePainter.State.Success)?.result?.dataSource
                 val instant = source == DataSource.MEMORY_CACHE || revealScale <= 0f || hasFallback
                 val arrival = remember(request, loader, source) { Animatable(if (instant && image != null) 1f else 0f) }
+                if (onTitleReady != null && image != null) SideEffect { onTitleReady(arrival.asState()) }
                 LaunchedEffect(arrival, instant) {
                     if (image == null) return@LaunchedEffect
                     if (instant) arrival.snapTo(1f) else arrival.animateTo(1f, EviloMotion.componentSpec())
@@ -190,45 +207,39 @@ internal fun EviloAsyncImage(
                     alpha = if (image == null) 0f else if (instant) 1f else arrival.value
                 }) {
                     picture()
-                    if (image != null) coverCaption?.invoke(this, this@BoxWithConstraints.maxHeight)
+                    if (image != null && syncCaption) coverCaption?.invoke(this, this@BoxWithConstraints.maxHeight)
                 }
+                if (!syncCaption && failure == null) coverCaption?.invoke(this, maxHeight)
             }
+        } else if (illustratedFallback) {
+            coverCaption?.invoke(this, maxHeight)
         }
+        val indicatorSize = if (presentation == ImagePresentation.COVER)
+            minOf(40.dp, maxWidth - 8.dp, maxHeight - 8.dp).coerceAtLeast(1.dp) else EviloLayout.MinimumTouchTarget
+        // An immediate caption can occupy most of a three-column card or a short pinned header.
+        // Give the title and toolbar priority over the centered transfer indicator.
+        val indicatorFits = if (captioned && !syncCaption) {
+            val header = coverToolbarHeight > 0.dp
+            val style = if (header) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall
+            val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
+            val captionSpace = lineHeight * 2 + if (header) EviloSpacing.ExtraLarge else EviloSpacing.Large
+            (maxHeight - indicatorSize) / 2 >= maxOf(captionSpace, coverToolbarHeight)
+        } else true
         androidx.compose.animation.AnimatedVisibility(
-            visible = loadingVisible && image == null && failure == null && request != null && placeholder == null &&
-                !hasFallback && presentation != ImagePresentation.ICON,
+            visible = indicatorFits && loadingVisible && image == null && failure == null && request != null && placeholder == null &&
+                !hasFallback && presentation != ImagePresentation.ICON &&
+                (coverPlaceholder == null || (loadState?.value?.progress?.totalBytes ?: 0L) > 0L),
             enter = androidx.compose.animation.fadeIn(EviloMotion.componentSpec()),
             exit = androidx.compose.animation.fadeOut(EviloMotion.componentSpec()),
         ) {
-            ImageTransferIndicator(loadState?.value?.progress, request,
-                if (presentation == ImagePresentation.COVER) minOf(40.dp, maxWidth - 8.dp, maxHeight - 8.dp).coerceAtLeast(1.dp)
-                else EviloLayout.MinimumTouchTarget)
+            ImageTransferIndicator(loadState?.value?.progress, request, indicatorSize)
         }
-        if (image == null) {
-            if (!hasFallback && loadingVisible && request != null && failure == null && presentation == ImagePresentation.COVER &&
-                active && revealScale > 0f) {
-                val shimmer = rememberInfiniteTransition(label = "cover shimmer")
-                val fraction by shimmer.animateFloat(-1f, 2f,
-                    infiniteRepeatable(tween((1600 * pace).toInt().coerceAtLeast(1))), label = "cover shimmer position")
-                val highlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f)
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().drawWithCache {
-                    val clear = highlight.copy(alpha = 0f)
-                    val brush = Brush.linearGradient(listOf(clear, highlight, clear),
-                        start = Offset.Zero, end = Offset(size.width, size.height))
-                    onDrawBehind {
-                        val x = size.width * fraction
-                        val shift = x - size.width / 2
-                        translate(left = shift) {
-                            drawRect(brush, topLeft = Offset(-shift, 0f))
-                        }
-                    }
-                })
-            }
+        if (image == null && !illustratedFallback) {
             // Keep the failure controls below the immersive toolbar. In a very short landscape
             // header they share the toolbar's row, between the Back and Settings targets.
             val toolbar = if (failure != null && captioned) coverToolbarHeight else 0.dp
             val top = minOf(toolbar, (maxHeight - EviloLayout.MinimumTouchTarget).coerceAtLeast(0.dp))
-            val side = if (top < toolbar) EviloLayout.MinimumTouchTarget else 0.dp
+            val side = if (top < toolbar) EviloLayout.MinimumTouchTarget + EviloSpacing.Small else 0.dp
             val availableWidth = maxWidth - side * 2
             val availableHeight = maxHeight - top
             val failureArea = Modifier.padding(start = side, end = side, top = top)
@@ -236,7 +247,7 @@ internal fun EviloAsyncImage(
                 availableHeight < 148.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
             if (placeholder != null) placeholder()
             else if (compactFailure) {
-                val retry = failure?.canRetry == true && manualRetry != null
+                val retry = failure.canRetry && manualRetry != null
                 val actions: @Composable () -> Unit = {
                     ImageFailureActions(description, retry, imageFailureShowsDetails(retry, availableWidth),
                         onRetry = { manualRetry?.invoke() }, onDetails = { showDetails = true })

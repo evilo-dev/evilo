@@ -107,7 +107,7 @@ class ReaderWorkAppearanceTest {
             source.preferences.setReaderSettings(global)
             source.preferences.setReaderWorkOverride(local)
             val json = source.service.exportJson()
-            assertEquals(8, CURRENT_BACKUP_SCHEMA_VERSION)
+            assertEquals(9, CURRENT_BACKUP_SCHEMA_VERSION)
             val unrelated = local.copy(work = work.copy(sourceId = "unrelated"), background = ReaderBackground.THEME)
             target.preferences.setReaderWorkOverride(unrelated)
             target.service.importJson(json, BackupRestoreMode.MERGE)

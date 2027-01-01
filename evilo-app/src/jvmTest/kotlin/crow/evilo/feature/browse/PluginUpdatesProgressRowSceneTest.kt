@@ -32,6 +32,39 @@ import org.jetbrains.skia.EncodedImageFormat
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class PluginUpdatesProgressRowSceneTest {
     @Test
+    fun pluginDownloadShowsBytesAndSpeedButOnlyKnownTotalsGetAProgressBar() = runTest {
+        val transfer = crow.evilo.app.PluginTransferProgress(1536 * 1024L, 3 * 1024 * 1024L, 400 * 1024L)
+        val connection = androidx.compose.runtime.mutableStateOf(crow.evilo.app.PluginConnectionState(
+            busy = true, installationKey = "source:demo", phase = crow.evilo.app.PluginLoadPhase.DOWNLOADING_ARTIFACT,
+            transfer = transfer))
+        val scene = ImageComposeScene(320, 260, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1.6f)) {
+                EviloTheme(darkTheme = true) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        PluginInstallProgress(connection.value, Modifier.padding(16.dp))
+                    }
+                }
+            }
+        }
+        fun texts() = nodes(scene).flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
+        fun progress() = nodes(scene).mapNotNull { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) }
+        try {
+            settle(scene)
+            assertTrue(texts().containsAll(listOf("50%", "1.5 MB / 3.0 MB", "400 KB/s")), texts().toString())
+            assertEquals(.5f, progress().single().current, .001f)
+            capture(scene, "plugin-download-320")
+            connection.value = connection.value.copy(transfer = transfer.copy(totalBytes = null))
+            settle(scene)
+            assertTrue(texts().containsAll(listOf("1.5 MB received", "400 KB/s")))
+            assertTrue(progress().isEmpty() && texts().none { '%' in it })
+            connection.value = connection.value.copy(phase = crow.evilo.app.PluginLoadPhase.INITIALIZING_RUNTIME, transfer = null)
+            settle(scene)
+            assertTrue("Checking plugin" in texts())
+            assertTrue(progress().isEmpty() && texts().none { "MB" in it || "KB/s" in it })
+        } finally { scene.close() }
+    }
+
+    @Test
     fun dismissButtonMeets48dpWithoutOverlappingSummary() = runTest {
         var dismissed = 0
         val summary = "Updated 3 plugins. 2 failed: Demo Plugin, Another Plugin With A Long Name"

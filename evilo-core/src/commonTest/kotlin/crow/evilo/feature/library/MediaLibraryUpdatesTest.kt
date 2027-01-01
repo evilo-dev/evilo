@@ -3,7 +3,7 @@
 package crow.evilo.feature.library
 
 import crow.evilo.app.AppPluginController
-import crow.evilo.app.PluginLoadPhase
+import crow.evilo.app.PluginLoadObserver
 import crow.evilo.app.PluginSessionConnector
 import crow.evilo.app.TestPluginSession
 import crow.evilo.feature.reader.MediaSourceSession
@@ -233,7 +233,7 @@ class MediaLibraryUpdatesTest {
         var reply: suspend () -> PluginResult = { chapters }
         private val connector = object : PluginSessionConnector {
             override suspend fun connect(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
-                onPhase: (PluginLoadPhase) -> Unit): MediaSourceSession {
+                onPhase: PluginLoadObserver): MediaSourceSession {
                 foregroundConnections++
                 return foreground
             }

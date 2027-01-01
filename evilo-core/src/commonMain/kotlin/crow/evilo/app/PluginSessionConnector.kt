@@ -14,12 +14,18 @@ enum class PluginLoadPhase {
 data class PluginLoadTiming(val phase: PluginLoadPhase, val startedAtMs: Long, val finishedAtMs: Long? = null,
     val started: TimeMark = TimeSource.Monotonic.markNow())
 
+/** Host-only observations. Neither package addresses nor headers reach the UI. */
+fun interface PluginLoadObserver {
+    operator fun invoke(phase: PluginLoadPhase)
+    fun onTransfer(progress: PluginTransferProgress) {}
+}
+
 fun interface PluginSessionConnector {
     suspend fun connect(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
-        onPhase: (PluginLoadPhase) -> Unit): MediaSourceSession
+        onPhase: PluginLoadObserver): MediaSourceSession
 
     suspend fun connectInstalled(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
-        approvedManifestSha256: String?, onPhase: (PluginLoadPhase) -> Unit): MediaSourceSession =
+        approvedManifestSha256: String?, onPhase: PluginLoadObserver): MediaSourceSession =
         connect(plugin, release, allowHttp, onPhase)
 
     /** A pinned session with fresh credentials and no durable guest settings writes. */

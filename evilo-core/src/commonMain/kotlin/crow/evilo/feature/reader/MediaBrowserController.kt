@@ -58,6 +58,7 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
     override val state = mutableState.asStateFlow()
     private val operations = LatestOperation(parentScope)
     private val interactionOperations = LatestOperation(parentScope)
+    private val optionCache = FilterOptionCache(parentScope)
     private val mutableInteraction = MutableStateFlow(PluginInteractionState())
     val interaction = mutableInteraction.asStateFlow()
     private var interactionRequest: PluginInteractionRequest? = null
@@ -129,18 +130,49 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
                 state.value.filters, PluginFilterScope.PROVIDER),
             credentialRefs = credentials.toMap(), filterSurface = filterSurface)
 
+    fun cachedFilterOptions(surface: PluginFilterSurface, query: PluginFilterOptionQuery,
+        draft: Map<String, PluginFilterValue>): PluginFilterOptions? {
+        if (closed || query.term.isNotEmpty() || surface != filterSurface(state.value.page)) return null
+        val values = resolvePluginFilterOptionDraft(session.pluginConfiguration.forFilterSurface(surface), query, draft)
+        return optionCache.peek(FilterOptionCache.Key(surface, query.fieldId, values))
+    }
+
     suspend fun queryFilterOptions(surface: PluginFilterSurface, query: PluginFilterOptionQuery,
         draft: Map<String, PluginFilterValue>): PluginFilterOptions {
         check(!closed && surface == filterSurface(state.value.page)) { "This filter surface is no longer open." }
         val configuration = session.pluginConfiguration.forFilterSurface(surface)
-        val filters = resolvePluginFilterOptionDraft(configuration, query, draft)
+        val filters = resolvePluginFilterOptionDraft(configuration, query, draft).immutableValues()
         val revision = credentialRevision
-        val response = session.source.execute(PluginOperation(PluginOperationKind.FILTER_OPTIONS, state.value.kind,
-            filters = filters, credentialRefs = credentials.toMap(), filterSurface = surface, filterOptionQuery = query))
-        currentCoroutineContext().ensureActive()
-        check(!closed && surface == filterSurface(state.value.page) && revision == credentialRevision) { "The filter context changed." }
-        return requireNotNull(response.filterOptions).also {
-            validatePluginFilterOptionsResult(query, filters[query.fieldId]?.choiceIds.orEmpty(), it)
+        suspend fun fetch(): PluginFilterOptions {
+            val response = session.source.execute(PluginOperation(PluginOperationKind.FILTER_OPTIONS, state.value.kind,
+                filters = filters, credentialRefs = credentials.toMap(), filterSurface = surface, filterOptionQuery = query))
+            currentCoroutineContext().ensureActive()
+            check(!closed && surface == filterSurface(state.value.page) && revision == credentialRevision) { "The filter context changed." }
+            return requireNotNull(response.filterOptions).also {
+                validatePluginFilterOptionsResult(query, filters[query.fieldId]?.choiceIds.orEmpty(), it)
+            }
+        }
+        if (query.term.isNotEmpty()) return fetch()
+        return optionCache.load(FilterOptionCache.Key(surface, query.fieldId, filters), ::fetch)
+    }
+
+    private fun warmFilterOptions() {
+        val current = state.value
+        val surface = filterSurface(current.page) ?: return
+        if (current.page == MediaBrowserPage.SEARCH && !current.searchSubmitted || current.error != null) return
+        val fields = session.pluginConfiguration.forFilterSurface(surface).groups.flatMap { it.fields }
+            .filter { it.dynamicOptions && it.scope == PluginFilterScope.PROVIDER }.map { it.id }
+        if (fields.isNotEmpty()) optionCache.warm(fields) { id ->
+            // The SDK checks dependencies and defaults before issuing any provider operation.
+            val choices = queryFilterOptions(surface, PluginFilterOptionQuery(id), current.filters)
+            currentCoroutineContext().ensureActive()
+            mutableState.update { latest ->
+                if (latest.page != current.page || latest.filters != current.filters ||
+                    latest.accountGeneration != current.accountGeneration) latest
+                else if (choices.options.isEmpty()) latest.copy(emptyFilterFields = latest.emptyFilterFields + id)
+                else if (id in latest.emptyFilterFields) latest.copy(emptyFilterFields = latest.emptyFilterFields - id)
+                else latest
+            }
         }
     }
 
@@ -175,6 +207,7 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
     }
 
     private fun invalidateLists(accountChanged: Boolean = false) {
+        optionCache.invalidate()
         fun MediaListSnapshot.invalidated() = copy(searchPage = 0, items = emptyList(), hasNextPage = false,
             error = null, listRequest = null, itemsIdentity = null, needsReload = true,
             filters = if (accountChanged) emptyMap() else filters,
@@ -372,8 +405,12 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
     }
 
     private fun requestList(request: MediaListRequest, begin: (MediaBrowserState) -> MediaBrowserState = { it }) {
-        replace(begin = { begin(it).copy(query = request.identity.query, listRequest = request, listNeedsReload = false) }) {
+        replace(begin = { current ->
+            begin(current).copy(query = request.identity.query, listRequest = request, listNeedsReload = false,
+                emptyFilterFields = if (request.page == 1) emptySet() else current.emptyFilterFields)
+        }) {
             fetchSearch(request)
+            if (request.page == 1 && state.value.itemsIdentity == request.identity) warmFilterOptions()
         }
     }
 
@@ -409,6 +446,7 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
     private fun refreshList() {
         val current = state.value
         if (current.page !in listPages || current.busy || current.page == MediaBrowserPage.SEARCH && !current.searchSubmitted) return
+        optionCache.invalidate(filterSurface(current.page))
         requestList(listRequest(current.query, current.filters, 1))
     }
 
@@ -609,6 +647,7 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
         if (closed) return@withContext
         closed = true
         closeInteraction()
+        optionCache.close()
         interactionOperations.close()
         operations.close()
         val configurable = session as? ConfigurableMediaSourceSession
@@ -643,15 +682,23 @@ class MediaBrowserController(private val session: MediaSourceSession, kind: Medi
     private fun replace(busy: Boolean = true, clearError: Boolean = true,
         begin: (MediaBrowserState) -> MediaBrowserState = { it }, block: suspend () -> Unit) {
         if (closed) return
+        val previousPage = state.value.page
         operations.launch(
-            onStart = { mutableState.update { current ->
-                val next = begin(current)
-                retainList(next.copy(busy = busy, error = if (clearError) null else next.error))
-            } },
+            onStart = {
+                mutableState.update { current ->
+                    val next = begin(current)
+                    retainList(next.copy(busy = busy, error = if (clearError) null else next.error))
+                }
+                // Cancel the old surface before an immediate dispatcher can start the next lookup.
+                if (state.value.page != previousPage) optionCache.cancelQueries()
+            },
             onFailure = { failure -> mutableState.update { retainList(it.copy(error = (failure.message ?: failure.toString()).take(4000))) } },
             onFinish = { mutableState.update { retainList(it.copy(busy = false)) } },
             block = block,
         )
+        if (!busy && state.value.page != previousPage && state.value.page in listPages && !state.value.listNeedsReload) {
+            warmFilterOptions()
+        }
     }
 
     private fun Map<String, PluginFilterValue>.immutableValues() = mapValues { (_, value) ->

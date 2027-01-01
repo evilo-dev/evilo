@@ -1,0 +1,143 @@
+package crow.evilo.feature.reader
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import crow.evilo.app.resources.*
+import crow.evilo.feature.browse.mediaKindLabel
+import crow.evilo.model.MediaKind
+import crow.evilo.ui.EviloAnimatedText
+import crow.evilo.ui.EviloEllipsisText
+import crow.evilo.ui.EviloIcons
+import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloMotion
+import crow.evilo.ui.EviloSpacing
+import org.jetbrains.compose.resources.stringResource
+
+/** Source languages are not necessarily the language of a particular work. */
+@Composable
+private fun sourceLanguageLabel(code: String): String = when (code.lowercase()) {
+    "zh" -> stringResource(Res.string.detail_language_zh)
+    "en" -> stringResource(Res.string.detail_language_en)
+    "ja" -> stringResource(Res.string.detail_language_ja)
+    "ko" -> stringResource(Res.string.detail_language_ko)
+    else -> code
+}
+
+private data class DetailValue(val icon: ImageVector, val label: String, val value: String)
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun MediaDetailFacts(metadata: List<MediaDetailMetadata>, kind: MediaKind, sourceLanguage: String?,
+    progress: String?, lastChapter: String?) {
+    val colors = MaterialTheme.colorScheme
+    val type = mediaKindLabel(kind)
+    val status = metadata.firstOrNull { it.field == MediaDetailField.STATUS }?.value
+    val region = metadata.firstOrNull { it.field == MediaDetailField.REGION }?.value
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+        verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall), itemVerticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+            Icon(EviloIcons.kind(kind), null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
+            Text(type, style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
+        }
+        if (status != null) EviloEllipsisText(status,
+            Modifier.background(colors.primaryContainer, CircleShape).padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
+            style = MaterialTheme.typography.labelMedium, color = colors.onPrimaryContainer, maxLines = 1, identity = status)
+        if (region != null) EviloEllipsisText(region, style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant, maxLines = 1, identity = region)
+        if (!sourceLanguage.isNullOrBlank()) {
+            Text(stringResource(Res.string.detail_source_language, sourceLanguageLabel(sourceLanguage)),
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    val stats = mutableListOf<DetailValue>()
+    val date = metadata.firstOrNull { it.field == MediaDetailField.UPDATED }?.value
+    val popularity = metadata.firstOrNull { it.field == MediaDetailField.POPULARITY }?.value
+    if (date != null) stats += DetailValue(EviloIcons.History, stringResource(Res.string.media_detail_updated),
+        date.substringBefore('T').substringBefore(' '))
+    if (popularity != null) stats += DetailValue(EviloIcons.BarChart, stringResource(Res.string.media_detail_popularity),
+        popularity.reversed().chunked(3).joinToString(",").reversed())
+    if (progress != null) {
+        val video = kind == MediaKind.ANIME || kind == MediaKind.FILM
+        stats += DetailValue(EviloIcons.CheckCircle, stringResource(if (video) Res.string.detail_progress_watched
+            else Res.string.detail_progress_read), progress)
+    }
+    if (stats.isNotEmpty()) DetailValues(stats)
+    if (!lastChapter.isNullOrBlank()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            Icon(EviloIcons.Bookmark, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
+            EviloEllipsisText(stringResource(Res.string.detail_last_position, lastChapter),
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurface, maxLines = 1, identity = lastChapter)
+        }
+    }
+    val remaining = metadata.filter { it.field == null || it.field == MediaDetailField.ACCESS ||
+        it.field == MediaDetailField.LATEST_CHAPTER || it.field == MediaDetailField.ALIAS }
+    if (remaining.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+        var settled by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { settled = true }
+        for (entry in remaining) key(entry) {
+            val alpha = remember { androidx.compose.animation.core.Animatable(if (settled) 0f else 1f) }
+            LaunchedEffect(Unit) { alpha.animateTo(1f, EviloMotion.componentSpec()) }
+            val label = entry.customLabel ?: mediaDetailFieldLabel(checkNotNull(entry.field))
+            EviloEllipsisText("$label: ${entry.value}", Modifier.graphicsLayer { this.alpha = alpha.value },
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, identity = entry)
+        }
+    }
+}
+
+/** Compact values share a band; large text gets another line instead of narrower columns. */
+@Composable
+private fun DetailValues(values: List<DetailValue>) {
+    val colors = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxWidth().background(colors.surfaceContainerHigh.copy(alpha = .58f), MaterialTheme.shapes.medium)
+        .animateContentSize(EviloMotion.componentSpec()).padding(EviloSpacing.Medium)) {
+        val columns = (maxWidth / LocalDensity.current.fontScale / 92.dp).toInt().coerceIn(1, values.size)
+        Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            for (line in values.chunked(columns)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    for (entry in line) key(entry.label) {
+                        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                            Row(verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                                Icon(entry.icon, null, Modifier.size(14.dp), tint = colors.primary)
+                                Text(entry.label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                            }
+                            EviloAnimatedText(entry.value, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                color = colors.onSurface, label = "detail-value", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}

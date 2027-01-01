@@ -9,6 +9,7 @@ import crow.evilo.appearance.ThemeMode
 import crow.evilo.appearance.ThemePreset
 import crow.evilo.appearance.currentPreset
 import crow.evilo.feature.reader.CatalogCardTitleLayout
+import crow.evilo.feature.reader.CatalogCoverPlaceholder
 import crow.evilo.feature.reader.CatalogDisplayPreferences
 import crow.evilo.feature.reader.CatalogDisplaySettings
 import crow.evilo.feature.reader.CatalogDisplaySettingsStore
@@ -270,10 +271,12 @@ data class BackupCatalogDisplaySettings(
     val cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
     val coverRadiusDp: Int = CatalogDisplaySettings.DefaultCoverRadiusDp,
     val detailScrollMode: crow.evilo.feature.reader.DetailScrollMode = crow.evilo.feature.reader.DetailScrollMode.PAGE,
+    val titleWithCover: Boolean = false,
+    val coverPlaceholder: CatalogCoverPlaceholder = CatalogCoverPlaceholder.SHIMMER,
 ) {
     fun toDomain(): CatalogDisplaySettings {
         val value = CatalogDisplaySettings(layout, columns, preloadCovers, detailHeaderMode, cardTitleLayout,
-            coverRadiusDp, detailScrollMode)
+            coverRadiusDp, detailScrollMode, titleWithCover, coverPlaceholder)
         require(value.isValid()) { value.validationError() ?: "Invalid catalog display settings." }
         return value
     }
@@ -287,6 +290,8 @@ data class BackupCatalogDisplaySettings(
             cardTitleLayout = value.cardTitleLayout,
             coverRadiusDp = value.coverRadiusDp,
             detailScrollMode = value.detailScrollMode,
+            titleWithCover = value.titleWithCover,
+            coverPlaceholder = value.coverPlaceholder,
         )
     }
 }
@@ -399,7 +404,7 @@ data class BackupRestoreSummary(
     val fontRestore: BackupFontRestoreOutcome? = null,
 )
 
-const val CURRENT_BACKUP_SCHEMA_VERSION = 8
+const val CURRENT_BACKUP_SCHEMA_VERSION = 9
 private const val MAX_BACKUP_JSON_BYTES = 32 * 1024 * 1024
 
 class MediaLibraryBackupService(

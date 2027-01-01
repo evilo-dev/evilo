@@ -3,6 +3,7 @@ package crow.evilo.feature.reader
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,19 +62,21 @@ internal fun DetailCoverToolbar(onBack: () -> Unit, onSettings: () -> Unit, enab
         Box(Modifier.matchParentSize().then(scrimModifier).background(Brush.verticalGradient(
             listOf(Color.Black.copy(alpha = 0.78f), Color.Black.copy(alpha = 0.36f), Color.Transparent))))
         Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(
-            WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(bottom = EviloSpacing.Small),
+            WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             IconButton(
                 onClick = onBack,
                 enabled = enabled,
-                modifier = backModifier.then(Modifier.size(EviloLayout.MinimumTouchTarget)),
+                modifier = backModifier.then(Modifier.size(EviloLayout.MinimumTouchTarget))
+                    .background(Color.Black.copy(alpha = .28f), CircleShape),
             ) {
                 Icon(EviloIcons.Back, stringResource(Res.string.source_back), tint = Color.White)
             }
             IconButton(
                 onClick = onSettings,
                 enabled = enabled,
-                modifier = settingsModifier.then(Modifier.size(EviloLayout.MinimumTouchTarget)),
+                modifier = settingsModifier.then(Modifier.size(EviloLayout.MinimumTouchTarget))
+                    .background(Color.Black.copy(alpha = .28f), CircleShape),
             ) {
                 Icon(EviloIcons.Settings, stringResource(Res.string.detail_settings_title), tint = Color.White)
             }
@@ -86,7 +89,7 @@ internal fun DetailCoverToolbar(onBack: () -> Unit, onSettings: () -> Unit, enab
 internal fun DetailAuthorSourceLabels(item: MediaItem, authors: String, source: String, modifier: Modifier = Modifier,
     authorModifier: Modifier = Modifier, sourceModifier: Modifier = Modifier) {
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
-        verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+        verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall), itemVerticalAlignment = Alignment.CenterVertically) {
         if (authors.isNotBlank()) EviloEllipsisText(stringResource(Res.string.detail_cover_authors, authors),
             authorModifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2, identity = item.id to DetailHeaderPart.AUTHORS)

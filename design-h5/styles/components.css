@@ -285,6 +285,19 @@
 @media (prefers-reduced-motion: reduce) { .ev-choice-option { transition: none; } }
 @media (forced-colors: active) { .ev-choice-option:has(input:checked) { outline: 2px solid Highlight; outline-offset: -4px; } }
 
+/* Field headings fade into the sheet. Choice labels stay centered in both states. */
+.ev-field-title {
+  margin: 0 0 var(--ev-sp-sm); display: flex; align-items: center; gap: var(--ev-sp-sm);
+  width: fit-content; max-width: 100%; overflow-wrap: anywhere; font-size: .9375rem;
+  padding-block: var(--ev-sp-xs); padding-inline: var(--ev-sp-md) var(--ev-sp-xl);
+  color: var(--ev-on-surface); border-radius: var(--ev-r-pill); font-weight: var(--ev-font-weight);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ev-primary) 13%, transparent), transparent);
+}
+.ev-field-title .ev-icon { color: var(--ev-primary); }
+.ev-field-title:dir(rtl) { background-image: linear-gradient(-90deg, color-mix(in srgb, var(--ev-primary) 13%, transparent), transparent); }
+.ev-filter-options.ev-btn-row { gap: var(--ev-sp-sm); margin-bottom: var(--ev-sp-lg); }
+.ev-filter-options .ev-filter-chip { justify-content: center; min-width: 48px; border-radius: var(--ev-r-pill); }
+
 /* Filter Chips */
 .ev-filter-chip {
   min-height: 48px;
@@ -985,6 +998,23 @@ html[data-tone="dark"] .ev-capsule-pill::after {
   transform: none;
 }
 
+/* Only received bytes or completed items move the pill end. */
+.ev-wave-progress {
+  appearance: none; border: 0 solid; overflow: clip; width: 100%; height: 12px;
+  border-radius: var(--ev-r-pill); background: var(--ev-surface-container-highest);
+  --wave-duration: var(--ev-dur-component);
+  --wave: radial-gradient(12px 6px at 50% 0, var(--ev-primary) 96%, transparent 100%) 0 100% / 24px 50% repeat-x,
+          radial-gradient(12px 6px at 50% 100%, var(--ev-primary) 96%, transparent 100%) 12px 0 / 24px 50% repeat-x,
+          linear-gradient(var(--ev-primary), var(--ev-primary)) center / 100% 4px no-repeat;
+}
+.ev-wave-progress::-webkit-progress-bar { background: transparent; }
+.ev-wave-progress::-webkit-progress-value { background: var(--wave); border-radius: var(--ev-r-pill); transition: inline-size var(--wave-duration); }
+.ev-wave-progress::-moz-progress-bar { background: var(--wave); border-radius: var(--ev-r-pill); }
+.ev-wave-progress.is-complete { --wave: var(--ev-primary); }
+.ev-wave-progress[value="0"], :root[data-reduced-motion="true"] .ev-wave-progress { --wave-duration: 0ms; }
+@media (prefers-reduced-motion: reduce) { .ev-wave-progress { --wave-duration: 0ms; } }
+@media (forced-colors: active) { .ev-wave-progress { appearance: auto; } }
+
 /* Linear Progress & Loading Ring */
 .ev-linear-track {
   height: 4px;
@@ -1087,7 +1117,8 @@ html[data-tone="dark"] .ev-capsule-pill::after {
   pointer-events: none;
 }
 .ev-cover-grid[data-placement="overlay"] .ev-cover-art { border-radius: 0; box-shadow: none; }
-.ev-cover-grid[data-placement="overlay"] .ev-cover-art::after {
+.ev-cover-grid[data-placement="overlay"] .ev-cover-card::before {
+  z-index: 1; pointer-events: none;
   content: "";
   position: absolute;
   inset: auto 0 0;
@@ -1097,6 +1128,7 @@ html[data-tone="dark"] .ev-capsule-pill::after {
 .ev-cover-grid[data-placement="overlay"] .ev-cover-caption {
   position: absolute;
   inset: auto var(--ev-sp-md) var(--ev-sp-md);
+  z-index: 2;
   color: var(--ev-cover-ink);
 }
 .ev-cover-grid[data-placement="overlay"] .ev-row-sub { display: none; }

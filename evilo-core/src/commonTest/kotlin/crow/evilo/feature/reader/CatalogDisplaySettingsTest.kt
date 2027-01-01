@@ -32,6 +32,20 @@ class CatalogDisplaySettingsTest {
     }
 
     @Test
+    fun oldSettingsShowTitlesImmediatelyAndPlaceholderChoicesAreSourceQualified() {
+        val old = EviloPreferencesCodec.decode(byteArrayOf()).catalogDisplaySettings
+        assertEquals(false, old.titleWithCover)
+        assertEquals(CatalogCoverPlaceholder.SHIMMER, old.coverPlaceholder)
+        for (style in CatalogCoverPlaceholder.entries) {
+            val local = old.copy(titleWithCover = true, coverPlaceholder = style)
+            val input = EviloPreferences(catalogDisplayOverrides = mapOf("source-a:one" to local))
+            val restored = EviloPreferencesCodec.decode(EviloPreferencesCodec.encode(input))
+            assertEquals(old, restored.catalogDisplaySettings)
+            assertEquals(local, restored.catalogDisplayOverrides["source-a:one"])
+        }
+    }
+
+    @Test
     fun cardTitleLayoutRoundTripsForGlobalAndSourceOverrides() {
         val global = CatalogDisplaySettings(
             layout = CatalogLayout.GRID,

@@ -1,6 +1,26 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
+import crow.evilo.ui.EviloContentTransition
+import crow.evilo.ui.EviloPlaceholder
+import crow.evilo.ui.rememberEviloShimmer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -104,6 +124,7 @@ internal fun PluginConfiguration.workFilterGroups(canLoadOptions: Boolean): List
 
 internal fun interface PluginFilterOptionLoader {
     suspend fun load(query: PluginFilterOptionQuery, draft: Map<String, PluginFilterValue>): PluginFilterOptions
+    fun cached(query: PluginFilterOptionQuery, draft: Map<String, PluginFilterValue>): PluginFilterOptions? = null
 }
 
 private fun optionDraft(configuration: PluginConfiguration, fieldId: String, activeDraft: Map<String, PluginFilterValue>) = try {
@@ -122,31 +143,77 @@ private fun FilterChoices(field: PluginFilterField, options: List<PluginFilterOp
             enabled, onSelect = { if (it != null) onSelection(listOf(it)) })
         return
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+    FlowRow(Modifier.fillMaxWidth().then(if (!field.multiple) Modifier.selectableGroup() else Modifier),
+        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
         if (!field.required && !hasDefault) {
-            FilterChip(selected.isEmpty(), onClick = { onSelection(emptyList()) }, enabled = enabled,
-                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                label = { Text(stringResource(Res.string.media_catalog_filter_any)) })
+            FilterPill(stringResource(Res.string.media_catalog_filter_any), selected.isEmpty(), enabled, field.multiple) {
+                onSelection(emptyList())
+            }
         }
         options.forEach { option ->
             val chosen = option.id in selected
-            FilterChip(chosen, onClick = {
-                val ids = when {
-                    chosen && field.multiple -> selected - option.id
-                    field.multiple -> selected + option.id
-                    else -> listOf(option.id)
+            key(option.id) {
+                FilterPill(option.label.text(), chosen, enabled && (chosen || !field.multiple || selected.size < 64), field.multiple) {
+                    val ids = when {
+                        chosen && field.multiple -> selected - option.id
+                        field.multiple -> selected + option.id
+                        else -> listOf(option.id)
+                    }
+                    if (ids != selected) onSelection(ids)
                 }
-                if (ids != selected) onSelection(ids)
-            }, enabled = enabled && (chosen || !field.multiple || selected.size < 64),
-                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                label = { Text(option.label.text()) })
+            }
         }
     }
 }
 
 @Composable
+private fun FilterPill(label: String, chosen: Boolean, enabled: Boolean, multiple: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val fill by animateColorAsState(if (chosen) colors.primaryContainer else colors.surface.copy(alpha = .66f),
+        EviloMotion.componentSpec(), label = "choice-fill")
+    val stroke by animateColorAsState(if (chosen) colors.primary else colors.outlineVariant.copy(alpha = .6f),
+        EviloMotion.componentSpec(), label = "choice-outline")
+    val ink by animateColorAsState(when {
+        !enabled -> colors.onSurface.copy(alpha = .38f)
+        chosen -> colors.onPrimaryContainer
+        else -> colors.onSurfaceVariant
+    }, EviloMotion.componentSpec(), label = "choice-ink")
+    Row(Modifier.widthIn(min = EviloLayout.MinimumTouchTarget).heightIn(min = EviloLayout.MinimumTouchTarget)
+        .clip(CircleShape).background(fill).border(EviloLayout.BorderWidth, stroke, CircleShape)
+        .then(if (multiple) Modifier.toggleable(chosen, enabled, Role.Checkbox) { onClick() }
+            else Modifier.selectable(chosen, enabled, Role.RadioButton, onClick = onClick))
+        .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        Text(label, color = ink, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
 private fun FilterHeading(field: PluginFilterField) {
-    Text(field.label.text(), style = MaterialTheme.typography.titleSmall)
+    val colors = MaterialTheme.colorScheme
+    val tint = colors.primary.copy(alpha = .13f)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Hints affect the glyph only. Controls, choices and labels always come from the provider.
+    val icon = when (field.id.lowercase()) {
+        "region", "country", "area" -> EviloIcons.Browse
+        "status", "availability" -> EviloIcons.CheckCircle
+        "sort", "order" -> EviloIcons.Episodes
+        "direction" -> EviloIcons.Down
+        else -> when {
+            field.dynamicOptions -> EviloIcons.Folder
+            field.control == PluginFilterControl.TEXT -> EviloIcons.Search
+            else -> EviloIcons.Tune
+        }
+    }
+    Row(Modifier.semantics { heading() }.background(Brush.horizontalGradient(
+        if (rtl) listOf(Color.Transparent, tint) else listOf(tint, Color.Transparent)), CircleShape)
+        .padding(start = EviloSpacing.Medium, end = EviloSpacing.ExtraLarge,
+            top = EviloSpacing.ExtraSmall, bottom = EviloSpacing.ExtraSmall),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+        Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
+        Text(field.label.text(), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+    }
     field.help?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
@@ -158,18 +225,25 @@ private fun DynamicPluginFilterChoices(field: PluginFilterField, selected: List<
     var expanded by remember { mutableStateOf(selected.isNotEmpty() || initiallyExpanded) }
     val parents = draft?.minus(field.id)
     var term by remember(parents) { mutableStateOf("") }
-    var searchable by remember(parents) { mutableStateOf(false) }
     var attempt by remember { mutableStateOf(0) }
     val loadingOptions = enabled && (expanded || selected.isNotEmpty()) && draft != null
+    val query = remember(field.id, term) { PluginFilterOptionQuery(field.id, term.trim()) }
+    // Paint the prefetched response on the opening frame, not a loading state for one frame.
+    val cached = remember(loader, draft, query, attempt) {
+        if (draft != null && query.term.isEmpty()) loader.cached(query, draft) else null
+    }
+    var searchable by remember(parents, loader) { mutableStateOf((cached?.options?.size ?: 0) > 10) }
     // Keep choices in place while verifying a tap, but never show another query's results.
-    var result by remember(parents, term.trim(), loader, attempt) { mutableStateOf<Result<PluginFilterOptions>?>(null) }
+    var result by remember(parents, query, loader, attempt) {
+        mutableStateOf(cached?.let { Result.success(it) })
+    }
     val latestResultHandler by rememberUpdatedState(onResult)
     LaunchedEffect(draft, term, attempt, loadingOptions, loader) {
         val requested = draft?.takeIf { loadingOptions } ?: return@LaunchedEffect
         val requestedTerm = term.trim()
         if (requestedTerm.isNotEmpty()) delay(250)
         try {
-            val options = loader.load(PluginFilterOptionQuery(field.id, requestedTerm), requested)
+            val options = cached ?: loader.load(query, requested)
             currentCoroutineContext().ensureActive()
             if (term.trim() != requestedTerm) return@LaunchedEffect
             if (requestedTerm.isEmpty()) searchable = options.options.size > 10
@@ -183,35 +257,60 @@ private fun DynamicPluginFilterChoices(field: PluginFilterField, selected: List<
         }
     }
     val options = result?.getOrNull()?.options
-    // A successful empty initial response means this field does not apply to this catalog.
-    if (options != null && options.isEmpty() && term.isBlank() && selected.isEmpty() && !searchable) return
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-        FilterHeading(field)
-        if (!expanded) {
-            TextButton(onClick = { expanded = true }, enabled = enabled,
-                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)) {
-                Text(stringResource(Res.string.plugin_filter_options_show))
+    // An empty unfiltered response means this field does not apply, not a failed search.
+    val unavailable = options?.isEmpty() == true && term.isBlank() && selected.isEmpty() && !searchable
+    crow.evilo.ui.EviloBarTransition(!unavailable) {
+        Column(Modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            FilterHeading(field)
+            if (!expanded) {
+                TextButton(onClick = { expanded = true }, enabled = enabled,
+                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)) {
+                    Text(stringResource(Res.string.plugin_filter_options_show))
+                }
+                return@Column
             }
-            return@Column
-        }
-        if (searchable || term.isNotEmpty()) {
-            OutlinedTextField(term, { input -> term = input.filter { it >= ' ' && it != '\u007f' }.take(120) },
-                Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
-                label = { Text(stringResource(Res.string.media_catalog_filter_search, field.label.text())) })
-        }
-        when {
-            draft == null || result?.isFailure == true -> {
-                Text(stringResource(Res.string.plugin_filter_options_failed), color = MaterialTheme.colorScheme.error)
-                Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    if (draft != null) TextButton(onClick = { attempt++ }, enabled = enabled,
-                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)) { Text(stringResource(Res.string.source_retry)) }
-                    if (selected.isNotEmpty()) TextButton(onClick = { onSelection(emptyList()) }, enabled = enabled,
-                        modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)) { Text(stringResource(Res.string.plan_filter_clear)) }
+            if (searchable || term.isNotEmpty()) {
+                crow.evilo.ui.EviloSearchField(term, { input -> term = input.filter { it >= ' ' && it != '\u007f' }.take(120) },
+                    hint = stringResource(Res.string.media_catalog_filter_search, field.label.text()),
+                    modifier = Modifier.fillMaxWidth(), enabled = enabled, showHistory = false)
+            }
+            val phase = when {
+                draft == null || result?.isFailure == true -> MediaLoadPhase.ERROR
+                options == null -> MediaLoadPhase.LOADING
+                options.isEmpty() -> MediaLoadPhase.EMPTY
+                else -> MediaLoadPhase.CONTENT
+            }
+            EviloContentTransition(phase to options, contentKey = { it.first }, inlineContent = true,
+                label = "filter-options", modifier = Modifier.fillMaxWidth()) { (state, displayed) ->
+                val interactive = enabled && LocalEviloPageActive.current
+                when (state) {
+                    MediaLoadPhase.ERROR -> Column {
+                        Text(stringResource(Res.string.plugin_filter_options_failed), color = MaterialTheme.colorScheme.error)
+                        Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                            if (draft != null) TextButton(onClick = { attempt++ }, enabled = interactive,
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)) { Text(stringResource(Res.string.source_retry)) }
+                            if (selected.isNotEmpty()) TextButton(onClick = { onSelection(emptyList()) }, enabled = interactive,
+                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)) { Text(stringResource(Res.string.plan_filter_clear)) }
+                        }
+                    }
+                    MediaLoadPhase.LOADING -> FilterChoicePlaceholders()
+                    MediaLoadPhase.EMPTY -> Text(stringResource(Res.string.plugin_filter_options_empty), style = MaterialTheme.typography.bodySmall)
+                    MediaLoadPhase.CONTENT -> FilterChoices(field, displayed.orEmpty(), selected, interactive, onSelection)
                 }
             }
-            options == null -> Text(stringResource(Res.string.plugin_filter_options_loading), style = MaterialTheme.typography.bodySmall)
-            options.isEmpty() -> Text(stringResource(Res.string.plugin_filter_options_empty), style = MaterialTheme.typography.bodySmall)
-            else -> FilterChoices(field, options, selected, enabled, onSelection)
+        }
+    }
+}
+
+@Composable
+private fun FilterChoicePlaceholders() {
+    val loading = stringResource(Res.string.plugin_filter_options_loading)
+    val shimmer = rememberEviloShimmer()
+    Row(Modifier.fillMaxWidth().height(EviloLayout.MinimumTouchTarget).semantics { contentDescription = loading },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+        listOf(.8f, 1.2f, 1f, .9f).forEach { width ->
+            EviloPlaceholder(shimmer, Modifier.weight(width).height(EviloLayout.CompactActionHeight))
         }
     }
 }
@@ -360,6 +459,7 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
         verifiedOptions = verifiedOptions.filter { (fieldId, verified) ->
             optionDraft(configuration, fieldId, nextActive) == verified
         }
+        emptyFields = emptyFields.intersect(verifiedOptions.keys)
         draft = next
         error = null
     }
@@ -402,14 +502,15 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
                     Modifier
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState())
-                        .padding(EviloSpacing.Large)
-                        .animateContentSize(EviloMotion.spatialSpec()),
-                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
+                        .padding(horizontal = EviloSpacing.Large, vertical = EviloSpacing.Medium)
+                        .animateContentSize(EviloMotion.componentSpec()),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
                 ) {
                     if (!accessOnly) {
                     if (!providerOnly) {
                     Text(stringResource(Res.string.plan_filter_local), style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                         MediaCatalogSort.entries.forEach { option -> FilterChip(option == draftSort,
                             onClick = { draftSort = option }, enabled = enabled,
                             label = { Text(stringResource(when (option) {
@@ -491,7 +592,7 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
                                         }
                                     }, initiallyExpanded = providerOnly)
                             } else if (!field.dynamicOptions || !available) {
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) { FilterHeading(field) }
                                         if (field.control == PluginFilterControl.TOGGLE) PluginFilterToggleControl(

@@ -138,8 +138,14 @@ Local unsubmitted form text and version selection may remain Compose state.
   retains it. Explicit source persistence is part of the cancellable open operation,
   with installation/kind/blocking checks before an active session is published.
 - `MediaBrowserController` receives `MediaBrowserIntent` for search, pagination,
-  details, chapters, retry, and back. Its route closes the controller/session and
-  image scope when it leaves composition. `MediaBrowserState.backDestination()`
+  details, chapters, retry, and back. After a successful first page, `FilterOptionCache`
+  warms dynamic fields on that surface in declaration order. Each controller owns
+  up to 64 results for five minutes, keyed by surface, field and resolved draft
+  dependencies (including selections). Blank queries share in-flight work even when
+  the sheet closes. Typed option searches and failures never enter the cache. Page
+  changes cancel pending lookups, account changes evict results, and manual refresh
+  invalidates the current surface. The route closes the controller, including pending
+  lookups, the session and the image scope on disposal. `MediaBrowserState.backDestination()`
   supplies the same previous-page snapshot to both preview and committed Back.
   The home shell owns a single ordinary AppBar outside `EviloPageTransition`.
   Catalog, search, and compact work details publish their title/actions by route
@@ -209,9 +215,14 @@ Compose's saveable state holders retain owning-page list/grid positions and loca
 input. Media details/back keep catalog results in `MediaBrowserController` rather
 than executing another search. `HomePage.PluginBrowser` mounts `MediaBrowserRoute`
 immediately, even before a verified session exists. The route displays the approved
-plugin name/version, disabled search, and an in-page Material3 loading indicator
-with the stable "Loading content…" label. Package phases remain available in the
-load diagnostics without changing this label.
+plugin name/version and disabled search. `PluginLoadObserver` reports the current
+phase separately from the artifact transfer. The package network client forwards
+only artifact byte counts from the bounded transport; manifest and cache reads do
+not simulate package progress. `PluginTransferSampler` measures byte deltas against
+a monotonic clock before switching to the controller's dispatcher. The active
+operation alone can update `PluginConnectionState.transfer`; phase changes and
+cancellation clear it. The same progress view appears in installation, pending
+browse and plugin updates. Detailed timings remain diagnostic-only.
 A nullable session gates controller/image-scope creation; it never permits content
 execution before signed loading and installation acceptance. Session arrival changes
 content without changing the home/media catalog route key or replacing the app bar.
@@ -220,7 +231,7 @@ from its own current connection value rather than briefly reusing the absent
 session's disconnected value. Genuine scope closure still shows Reopen.
 Loading failures remain on that page with a centered Reload action; connected
 catalogs additionally support pull-to-refresh. Catalog operations choose exactly
-one indicator location (center, pagination footer, or pull-refresh top). An observed
+one loading location (initial card placeholders, pagination footer, or pull-refresh top). An observed
 content load remains presented for at least 400ms before showing success/failure;
 this does not delay network operations or cancellation. Loading/error states
 crossfade, and the home progress bar stays hidden on this route.

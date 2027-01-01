@@ -40,7 +40,7 @@ class AppPluginControllerTest {
         val connector = object : PluginSessionConnector {
             override suspend fun connect(plugin: CatalogPlugin,
                 release: PluginRelease, allowHttp: Boolean,
-                onPhase: (PluginLoadPhase) -> Unit): MediaSourceSession =
+                onPhase: PluginLoadObserver): MediaSourceSession =
                 TestPluginSession(plugin.descriptor(release)).also { acquired += it }
             override suspend fun cacheVerifiedManifest(session: MediaSourceSession) {
                 assertSame(acquired.last(), session)
@@ -72,7 +72,7 @@ class AppPluginControllerTest {
         val connector = object : PluginSessionConnector {
             override suspend fun connect(plugin: CatalogPlugin,
                 release: PluginRelease, allowHttp: Boolean,
-                onPhase: (PluginLoadPhase) -> Unit): MediaSourceSession =
+                onPhase: PluginLoadObserver): MediaSourceSession =
                 error("Signed loading failed.")
             override suspend fun cacheVerifiedManifest(session: MediaSourceSession) { commits++ }
         }
@@ -98,7 +98,7 @@ class AppPluginControllerTest {
         val connector = object : PluginSessionConnector {
             override suspend fun connect(plugin: CatalogPlugin,
                 release: PluginRelease, allowHttp: Boolean,
-                onPhase: (PluginLoadPhase) -> Unit): MediaSourceSession = session
+                onPhase: PluginLoadObserver): MediaSourceSession = session
             override suspend fun cacheVerifiedManifest(session: MediaSourceSession) { commits++ }
         }
         val controller = AppPluginController(fixture.repository, connector, this)
@@ -179,6 +179,35 @@ class AppPluginControllerTest {
             assertTrue(phases.containsAll(listOf(PluginLoadPhase.PRECHECK, PluginLoadPhase.LOADING_PACKAGE,
                 PluginLoadPhase.NEGOTIATING, PluginLoadPhase.RECORDING_INSTALLATION)))
             assertTrue(controller.state.value.loadTimings.isEmpty())
+        } finally { controller.close(); fixture.transport.close() }
+    }
+
+    @Test
+    fun installPublishesArtifactBytesOnlyDuringTheMatchingTransfer() = runTest {
+        val fixture = RepositoryFixture(pluginCatalog())
+        fixture.initialize()
+        val listing = fixture.repository.state.value.listings.single()
+        val release = listing.plugin.latestRelease
+        val progress = PluginTransferProgress(1024, 4096, 512)
+        lateinit var observer: PluginLoadObserver
+        val controller = AppPluginController(fixture.repository, PluginSessionConnector { _, _, _, phase ->
+            observer = phase
+            phase(PluginLoadPhase.DOWNLOADING_ARTIFACT)
+            phase.onTransfer(progress)
+            phase(PluginLoadPhase.INITIALIZING_RUNTIME)
+            phase.onTransfer(progress.copy(receivedBytes = 2048))
+            TestPluginSession(listing.plugin.descriptor(release))
+        }, this)
+        val events = mutableListOf<PluginConnectionState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { controller.state.collect { events += it } }
+        try {
+            controller.install(listing, release)
+            controller.awaitIdle()
+            observer.onTransfer(progress)
+            assertEquals(listOf(progress), events.mapNotNull { it.transfer })
+            assertEquals(.25f, progress.fraction)
+            assertNull(controller.state.value.transfer)
+            assertNull(controller.state.value.error)
         } finally { controller.close(); fixture.transport.close() }
     }
 

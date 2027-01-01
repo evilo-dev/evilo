@@ -294,10 +294,11 @@
                     <button class="ev-seg-btn" type="button" data-zh="列表模式" data-en="List">列表模式</button>
                   </div>
                 </div>
-                <div class="ev-btn-row" style="margin-bottom:12px;">
-                  <button class="ev-filter-chip is-active" type="button" data-ev-chip><span class="ev-chip-check" data-ev-icon="Check" data-ev-size="14"></span><span data-zh="已完结" data-en="Completed">已完结</span></button>
-                  <button class="ev-filter-chip" type="button" data-ev-chip><span class="ev-chip-check" data-ev-icon="Check" data-ev-size="14"></span><span data-zh="中文" data-en="Chinese">中文</span></button>
-                  <button class="ev-filter-chip" type="button" data-ev-chip><span class="ev-chip-check" data-ev-icon="Check" data-ev-size="14"></span><span data-zh="按热度" data-en="Popular">按热度</span></button>
+                <h3 class="ev-field-title"><span data-ev-icon="Tune" data-ev-size="18"></span><span data-zh="筛选条件" data-en="Filters">筛选条件</span></h3>
+                <div class="ev-btn-row ev-filter-options">
+                  <button class="ev-filter-chip is-active" type="button" data-ev-chip data-zh="已完结" data-en="Completed">已完结</button>
+                  <button class="ev-filter-chip" type="button" data-ev-chip data-zh="中文" data-en="Chinese">中文</button>
+                  <button class="ev-filter-chip" type="button" data-ev-chip data-zh="按热度" data-en="Popular">按热度</button>
                 </div>
                 <div class="ev-btn-row">
                   <span class="ev-badge ev-badge-installed">Installed</span>
@@ -461,12 +462,12 @@
                 </button>
               </div>
 
-              <div id="sim-status-reveal" class="ev-reveal">
+              <div id="sim-status-reveal" class="ev-reveal" inert>
                 <div class="ev-reveal-inner">
                   <div style="margin:12px 16px 0;padding:12px 14px;border-radius:var(--ev-r-lg);background:var(--ev-surface-container-low);border:1px solid var(--ev-outline-variant);display:flex;flex-direction:column;gap:8px;">
-                    <div class="ev-linear-track"><div id="sim-progress-fill" class="ev-linear-fill" style="--prog:0%"></div></div>
+                    <progress id="sim-progress-fill" class="ev-wave-progress" value="0" max="6" aria-labelledby="sim-title"></progress>
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                      <span id="sim-progress-label" class="ev-row-sub">0 / 6</span>
+                      <span id="sim-progress-label" class="ev-row-sub" role="status">0 / 6</span>
                       <button id="sim-banner-dismiss" class="ev-btn ev-btn-text ev-btn-sm" type="button" data-zh="收起" data-en="Dismiss">收起</button>
                     </div>
                   </div>
@@ -502,7 +503,14 @@
                   <div id="demo-scroll" tabindex="0" role="region" aria-label="Scroll sample">
                     <div id="demo-prefix">
                       <div class="ev-pin-art ev-peaks" aria-hidden="true"></div>
-                      <div class="ev-tag-flow"><span class="ev-byline" data-zh="作者：林野" data-en="By Lin Ye">作者：林野</span><span class="ev-meta-tag is-tag" data-zh="旅行" data-en="Travel">旅行</span></div>
+                      <div>
+                        <div class="ev-tag-flow"><span class="ev-byline" data-zh="作者：林野" data-en="By Lin Ye">作者：林野</span><span class="ev-meta-tag is-tag" data-zh="旅行" data-en="Travel">旅行</span></div>
+                        <dl class="ev-value-strip">
+                          <div><dt><span data-ev-icon="History" data-ev-size="14"></span><span data-zh="更新日期" data-en="Updated">更新日期</span></dt><dd>2026-12-31</dd></div>
+                          <div><dt><span data-ev-icon="BarChart" data-ev-size="14"></span><span data-zh="热度" data-en="Popularity">热度</span></dt><dd>24,806</dd></div>
+                          <div><dt><span data-ev-icon="CheckCircle" data-ev-size="14"></span><span data-zh="阅读进度" data-en="Chapters read">阅读进度</span></dt><dd>7 / 18</dd></div>
+                        </dl>
+                      </div>
                       <div class="ev-row-sub" data-zh="向下滚动隐藏操作组，向上滚动再次显示。" data-en="Scroll down to hide the actions or up to bring them back.">向下滚动隐藏操作组，向上滚动再次显示。</div>
                     </div>
                     <div class="ev-flat-tools">
@@ -555,7 +563,10 @@
                   </div>
                 </div>
               </div>
-              <button id="demo-cover-replay" type="button" class="ev-btn ev-btn-accent"><span data-ev-icon="Refresh"></span><span data-zh="重播封面淡入" data-en="Replay cover fade">重播封面淡入</span></button>
+              <div class="ev-btn-row">
+                <label class="ev-cover-sync"><input id="demo-cover-sync" type="checkbox"><span data-zh="标题随封面淡入" data-en="Fade title with cover">标题随封面淡入</span></label>
+                <button id="demo-cover-replay" type="button" class="ev-btn ev-btn-accent"><span data-ev-icon="Refresh"></span><span data-zh="重播封面淡入" data-en="Replay cover fade">重播封面淡入</span></button>
+              </div>
               <div id="demo-corner-size">
                 <div class="ev-slider-head"><label for="demo-radius" data-zh="封面圆角" data-en="Cover radius">封面圆角</label><output id="demo-radius-value" for="demo-radius" class="ev-slider-val">16 dp</output></div>
                 <input class="ev-range" id="demo-radius" type="range" min="0" max="28" value="16">

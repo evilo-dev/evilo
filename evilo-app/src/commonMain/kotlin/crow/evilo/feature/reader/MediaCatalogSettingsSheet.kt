@@ -7,6 +7,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.border
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import crow.evilo.ui.EviloCoverPlaceholder
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -87,7 +99,8 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                EviloSettingsGroup(stringResource(Res.string.detail_settings_scope), color = EviloSheetAppearance.groupColor) {
+                EviloSettingsGroup(stringResource(Res.string.detail_settings_scope), icon = EviloIcons.Settings,
+                    color = EviloSheetAppearance.groupColor) {
                     Surface(
                         modifier = Modifier.toggleable(
                             value = global,
@@ -105,7 +118,8 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                 }
                 if (!coverless) {
                     if (!detailsOnly) {
-                        EviloSettingsGroup(stringResource(Res.string.catalog_display_layout), color = EviloSheetAppearance.groupColor) {
+                        EviloSettingsGroup(stringResource(Res.string.catalog_display_layout), icon = EviloIcons.Episodes,
+                            color = EviloSheetAppearance.groupColor) {
                             CatalogSettingsChoices {
                                 EviloSingleChoice(
                                     title = stringResource(Res.string.catalog_display_layout),
@@ -173,7 +187,25 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                                 ) { update(settings.copy(coverRadiusDp = it)) }
                             }
                         }
-                        EviloSettingsGroup(stringResource(Res.string.catalog_display_preload), color = EviloSheetAppearance.groupColor) {
+                        EviloSettingsGroup(stringResource(Res.string.catalog_cover_placeholder), icon = EviloIcons.Palette,
+                            color = EviloSheetAppearance.groupColor) {
+                            CatalogSettingsChoices {
+                                CatalogPlaceholderChoices(settings.coverPlaceholder, enabled) {
+                                    update(settings.copy(coverPlaceholder = it))
+                                }
+                                Text(stringResource(Res.string.catalog_title_timing), style = MaterialTheme.typography.titleSmall)
+                                EviloSingleChoice(
+                                    title = stringResource(Res.string.catalog_title_timing),
+                                    current = settings.titleWithCover,
+                                    choices = listOf(false to stringResource(Res.string.catalog_title_immediate),
+                                        true to stringResource(Res.string.catalog_title_together)),
+                                    enabled = enabled,
+                                    onSelect = { update(settings.copy(titleWithCover = it)) },
+                                )
+                            }
+                        }
+                        EviloSettingsGroup(stringResource(Res.string.catalog_display_preload), icon = EviloIcons.Download,
+                            color = EviloSheetAppearance.groupColor) {
                             CatalogSettingsChoices {
                                 Text(stringResource(Res.string.catalog_display_preload_hint), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -190,7 +222,8 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                             }
                         }
                     }
-                    EviloSettingsGroup(stringResource(Res.string.detail_settings_header), color = EviloSheetAppearance.groupColor) {
+                    EviloSettingsGroup(stringResource(Res.string.detail_settings_header), icon = EviloIcons.Image,
+                        color = EviloSheetAppearance.groupColor) {
                         CatalogSettingsChoices {
                             Text(stringResource(Res.string.detail_settings_header_hint), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -208,7 +241,8 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                         }
                     }
                 }
-                EviloSettingsGroup(stringResource(Res.string.detail_scroll_title), color = EviloSheetAppearance.groupColor) {
+                EviloSettingsGroup(stringResource(Res.string.detail_scroll_title), icon = EviloIcons.Tune,
+                    color = EviloSheetAppearance.groupColor) {
                     CatalogSettingsChoices {
                         Text(stringResource(Res.string.detail_scroll_hint), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -245,6 +279,42 @@ internal fun MediaCatalogSettingsSheet(state: CatalogDisplaySettingsState, insta
                                     Text(stringResource(Res.string.source_retry))
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CatalogPlaceholderChoices(current: CatalogCoverPlaceholder, enabled: Boolean,
+    onSelect: (CatalogCoverPlaceholder) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+        val columns = if (maxWidth >= 264.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) 4 else 2
+        Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            CatalogCoverPlaceholder.entries.chunked(columns).forEach { styles ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    for (style in styles) {
+                        val selected = current == style
+                        val colors = MaterialTheme.colorScheme
+                        val border by animateColorAsState(if (selected) colors.primary else Color.Transparent,
+                            EviloMotion.componentSpec(), label = "cover-swatch-border")
+                        val ink = if (selected) colors.primary else colors.onSurfaceVariant
+                        Column(Modifier.weight(1f).clip(MaterialTheme.shapes.small)
+                            .border(EviloLayout.BorderWidth * 2, border, MaterialTheme.shapes.small)
+                            .selectable(selected, enabled, Role.RadioButton) { if (!selected) onSelect(style) }
+                            .padding(EviloSpacing.ExtraSmall), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                            EviloCoverPlaceholder(style, Modifier.size(48.dp, 60.dp).clip(MaterialTheme.shapes.extraSmall),
+                                loading = enabled)
+                            Text(stringResource(when (style) {
+                                CatalogCoverPlaceholder.SHIMMER -> Res.string.catalog_cover_shimmer
+                                CatalogCoverPlaceholder.PEAKS -> Res.string.catalog_cover_peaks
+                                CatalogCoverPlaceholder.ORBIT -> Res.string.catalog_cover_orbit
+                                CatalogCoverPlaceholder.PLAIN -> Res.string.catalog_cover_plain
+                            }), modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelMedium,
+                                textAlign = TextAlign.Center, color = if (enabled) ink else ink.copy(alpha = .38f))
                         }
                     }
                 }

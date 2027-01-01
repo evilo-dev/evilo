@@ -1,7 +1,7 @@
 import { bindChoice } from './choice.js';
 import { HISTORY_CHIP_PALETTES, historyChipRole } from './components.js';
 import { iconSvg } from './icons.js';
-import { afterExit } from './motion.js';
+import { afterExit, prefersReducedMotion } from './motion.js';
 import { replaceGlyph } from './studio.js';
 
 const materials = [
@@ -138,6 +138,32 @@ export function setupSearchSample(showToast) {
   };
 }
 
+export function setupProgressSample(schedule = setTimeout) {
+  const start = $('sim-refresh-btn'), banner = $('sim-status-reveal'), dismiss = $('sim-banner-dismiss');
+  const progress = $('sim-progress-fill'), label = $('sim-progress-label');
+  banner.inert = true;
+  function update(count) {
+    progress.value = count;
+    progress.classList.toggle('is-complete', count === progress.max);
+    label.textContent = `${count} / ${progress.max}`;
+    dismiss.disabled = count < progress.max;
+    start.classList.toggle('is-spinning', dismiss.disabled);
+  }
+  start.onclick = () => {
+    if (dismiss.disabled) return;
+    update(0);
+    banner.inert = false;
+    banner.classList.add('is-open');
+    [1, 3, 5, progress.max].forEach((count, i) => schedule(() => update(count), (i + 1) * 280));
+  };
+  dismiss.onclick = () => {
+    if (dismiss.disabled) return;
+    if (document.activeElement === dismiss) (start.inert ? $('sim-subpage-btn') : start).focus({ preventScroll: true });
+    banner.inert = true;
+    banner.classList.remove('is-open');
+  };
+}
+
 export function setupScrollSample() {
   const list = $('demo-scroll'), floating = $('demo-float'), pinned = $('demo-pinned'), prefix = $('demo-prefix');
   let last = 0, distance = 0, mode = '0';
@@ -201,13 +227,25 @@ export function setupScrollSample() {
     $('demo-categories').hidden = !saved;
   };
   $('demo-read').onclick = () => { list.scrollTop = list.scrollHeight; list.focus({ preventScroll: true }); };
+  let replayTargets = [];
+  function stopReplay() {
+    for (const element of replayTargets) element.classList.remove('ev-replay-cover');
+    replayTargets = [];
+  }
+  $('demo-cover-sync').onchange = stopReplay;
   $('demo-cover-replay').onclick = () => {
+    // Never compound the card and artwork fades when switching timing mid-replay.
+    stopReplay();
+    if (prefersReducedMotion() || document.documentElement.dataset.panelEffect === 'none') return;
     const grid = $('pane-cover');
-    const targets = grid.querySelectorAll(grid.dataset.placement === 'overlay' ? '.ev-cover-card' : '.ev-cover-art');
+    const targets = grid.querySelectorAll($('demo-cover-sync').checked ? '.ev-cover-card' : '.ev-cover-art');
+    replayTargets = targets;
+    void grid.offsetWidth;
     for (const element of targets) {
-      element.classList.remove('ev-replay-cover');
-      void element.offsetWidth;
       element.classList.add('ev-replay-cover');
+      afterExit(element, () => {
+        if (replayTargets === targets) element.classList.remove('ev-replay-cover');
+      });
     }
   };
   return zh => {

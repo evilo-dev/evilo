@@ -174,6 +174,43 @@ class PluginFilterInteractionTouchSceneTest {
     }
 
     @Test
+    fun prefetchedChoicesOpenWithoutLoadingAndWrappedPillsKeepBothGutters() = runTest {
+        val field = PluginFilterField("genres", PluginLabel("Category"), control = PluginFilterControl.CHOICE,
+            dynamicOptions = true)
+        val config = PluginConfiguration(groups = listOf(PluginFilterGroup("catalog", PluginLabel("Catalog"), listOf(field))))
+        val options = listOf("Adventure", "School", "Mystery", "Fantasy", "History", "Romance", "Travel", "Short stories",
+            "Comedy", "Sports", "Slice of life", "Drama").mapIndexed { i, label -> PluginFilterOption("g$i", PluginLabel(label)) }
+        var calls = 0
+        val loader = object : PluginFilterOptionLoader {
+            override fun cached(query: crow.evilo.plugin.api.PluginFilterOptionQuery, draft: Map<String, PluginFilterValue>) =
+                PluginFilterOptions(query.fieldId, options)
+            override suspend fun load(query: crow.evilo.plugin.api.PluginFilterOptionQuery, draft: Map<String, PluginFilterValue>): PluginFilterOptions {
+                calls++
+                error("A warmed field need not reload.")
+            }
+        }
+        val scene = ImageComposeScene(360, 800, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                PluginFilterSheet(config, emptyMap(), MediaCatalogSort.SOURCE, "", "", onApply = { _, _, _, _ -> },
+                    onDismiss = {}, providerOnly = true, onQueryOptions = loader)
+            }
+        }
+        try {
+            settle(scene, 40)
+            val bounds = options.map { scene.nodeWithText(it.label.fallback).boundsInRoot }
+            val rows = bounds.groupBy { it.top }.toSortedMap().values.toList()
+            assertTrue(rows.size > 1)
+            for (row in rows) {
+                assertTrue(row.zipWithNext().all { (a, b) -> a.right + 7.5f <= b.left })
+                assertTrue(row.all { it.height >= 47.5f })
+            }
+            assertTrue(rows.zipWithNext().all { (a, b) -> a.maxOf { it.bottom } + 7.5f <= b.first().top })
+            assertEquals(0, calls)
+            capture(scene, "filter-cached-360")
+        } finally { scene.close() }
+    }
+
+    @Test
     fun aSearchWithNoMatchesDoesNotHideTheCatalogFilter() = runTest {
         val field = PluginFilterField("genres", PluginLabel("Genres"), control = PluginFilterControl.CHOICE,
             dynamicOptions = true)

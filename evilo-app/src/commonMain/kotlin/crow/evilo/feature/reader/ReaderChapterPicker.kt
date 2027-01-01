@@ -1,6 +1,7 @@
 package crow.evilo.feature.reader
 
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -47,9 +48,6 @@ import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryWorkKey
-import crow.evilo.ui.EviloButton
-import crow.evilo.ui.EviloButtonSize
-import crow.evilo.ui.EviloButtonTone
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIconButton
 import crow.evilo.ui.EviloIcons
@@ -208,7 +206,7 @@ internal fun ReaderChapterPicker(
                             showHistory = false,
                         )
                         EviloIconButton(
-                            icon = if (reversed) EviloIcons.Up else EviloIcons.Down,
+                            icon = EviloIcons.Down, iconRotationDegrees = if (reversed) 180f else 0f,
                             contentDescription = stringResource(
                                 if (reversed) Res.string.reader_chapter_order_desc else Res.string.reader_chapter_order_asc,
                             ),
@@ -287,9 +285,10 @@ internal fun ReaderChapterPicker(
                                 color = if (current) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                                     else Color.Transparent,
                                 shape = MaterialTheme.shapes.medium,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Small)
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.ExtraSmall)
                                     .animateItem(fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec())
                                     .heightIn(min = 64.dp)
+                                    .clip(MaterialTheme.shapes.medium)
                                     .clickable(
                                         enabled = !state.busy && !selecting,
                                         role = Role.Button,

@@ -35,7 +35,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -294,9 +293,10 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
             Column(Modifier.widthIn(max = EviloLayout.ReaderMaxWidth).fillMaxWidth()
                 .animateContentSize(EviloMotion.componentSpec()).padding(EviloSpacing.Large),
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                if (state.connection.installationKey == entry.key && state.connection.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                val installing = state.connection.installationKey == entry.key && state.connection.busy
+                PluginInstallNotice(state.connection, installing)
                 var showLoadDiagnostics by remember(entry.key) { mutableStateOf(false) }
-                if (LocalAppDiagnostics.current && state.connection.installationKey == entry.key && state.connection.loadTimings.isNotEmpty()) {
+                if (!installing && LocalAppDiagnostics.current && state.connection.installationKey == entry.key && state.connection.loadTimings.isNotEmpty()) {
                     TextButton(
                         onClick = { showLoadDiagnostics = true },
                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
@@ -338,21 +338,21 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
                 }
                 val hasSecondary = installed != null || reviewRelease != null
                 val actions = mutableListOf<@Composable (Modifier) -> Unit>()
-                if (canBrowse && reviewRelease != null) actions.add { modifier ->
+                if (!installing && canBrowse && reviewRelease != null) actions.add { modifier ->
                     OutlinedButton(onClick = { dispatch(PluginHomeIntent.ReviewRelease(entry.key, reviewRelease.versionCode)) },
                         modifier = modifier, enabled = canInstall) {
                         Icon(EviloIcons.Add, null, Modifier.padding(end = EviloSpacing.Small).size(EviloLayout.InlineIconSize))
                         Text(releaseActionLabel(entry, reviewRelease))
                     }
                 }
-                if (hasSecondary) actions.add(secondary)
+                if (hasSecondary && !installing) actions.add(secondary)
                 if (state.connection.busy) actions.add { modifier ->
                     OutlinedButton(onClick = { dispatch(PluginHomeIntent.ClosePlugin) }, modifier = modifier) {
                         Text(stringResource(Res.string.home_cancel))
                     }
                 }
                 // Keep the primary Browse/Install action at the trailing edge.
-                if (hasPrimary) actions.add(primary)
+                if (hasPrimary && !installing) actions.add(primary)
                 // One width rule for all actions, including updates and cancellation.
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val gapWidth = EviloSpacing.Small * (actions.size - 1).coerceAtLeast(0)

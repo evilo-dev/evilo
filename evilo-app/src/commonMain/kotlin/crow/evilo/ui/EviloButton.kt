@@ -115,7 +115,8 @@ internal fun EviloButton(
             BorderStroke(EviloLayout.BorderWidth, border)
         } else null,
         shadowElevation = when {
-            size == EviloButtonSize.FLOATING -> EviloElevation.Floating
+            // The shared detail toolbar owns the perimeter, including through width changes.
+            size == EviloButtonSize.FLOATING -> EviloElevation.Flat
             tone == EviloButtonTone.PRIMARY -> 1.dp
             else -> 0.dp
         },
@@ -151,7 +152,9 @@ internal fun EviloIconButton(
     enabled: Boolean = true,
     tonal: Boolean = true,
     selected: Boolean = false,
+    iconRotationDegrees: Float = 0f,
 ) {
+    val rotation by animateFloatAsState(iconRotationDegrees, EviloMotion.iconSpec(), label = "tool-rotation")
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
@@ -167,7 +170,8 @@ internal fun EviloIconButton(
         shadowElevation = 0.dp,
     ) {
         Box(Modifier.size(EviloLayout.MinimumTouchTarget), contentAlignment = Alignment.Center) {
-            EviloAnimatedIcon(icon, null, modifier = Modifier.size(EviloLayout.IconSize))
+            EviloAnimatedIcon(icon, null, modifier = Modifier.size(EviloLayout.IconSize)
+                .graphicsLayer { rotationZ = rotation })
         }
     }
 }

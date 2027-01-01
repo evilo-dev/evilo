@@ -490,6 +490,7 @@ private fun HomeBrowserRoute(
         pluginName = installation?.plugin?.name ?: entry?.plugin?.name.orEmpty(),
         pluginVersion = installation?.release?.version ?: entry?.installation?.release?.version.orEmpty(),
         connecting = state.libraryIssue == null && connection?.busy == true,
+        loadingPlugin = connection?.takeIf { it.busy },
         connectionError = connection?.error,
         loadTimings = connection?.loadTimings.orEmpty(),
         installationKey = page.key,
@@ -880,7 +881,7 @@ internal fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, dis
                     PluginRow(row.entry, images, enabled = enabled && !state.changing && !state.selectingKind, nsfw = row.nsfw,
                         modifier = Modifier.animateItem(fadeInSpec = EviloMotion.listItemFadeInSpec(),
                             placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()),
-                        sourceCaption = row.sourceId?.let { sourceName(state, it) },
+                        sourceCaption = row.sourceId?.takeIf { row.installedKeys.size > 1 }?.let { sourceName(state, it) },
                         status = if (row.needsSourceChoice) stringResource(Res.string.plugin_choose_source) else null,
                         onOpen = onUse, onSettings = {
                             dispatch(PluginHomeIntent.ManagePlugin(row.entry.key, rememberSourceOnOpen = !row.needsSourceChoice && sourceId == null))
@@ -1138,7 +1139,12 @@ internal fun PluginRow(entry: PluginEntry, images: EviloImages, enabled: Boolean
                 verticalAlignment = Alignment.CenterVertically) {
                 PluginAvatar(plugin.name, plugin.iconUrl, entry.allowHttp, images)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                    Text(plugin.name, style = MaterialTheme.typography.titleMedium, maxLines = nameLines, overflow = TextOverflow.Ellipsis)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                        verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
+                        itemVerticalAlignment = Alignment.CenterVertically) {
+                        Text(plugin.name, style = MaterialTheme.typography.titleMedium, maxLines = nameLines, overflow = TextOverflow.Ellipsis)
+                        if (compact) entry.installation?.let { PluginBadge(stringResource(Res.string.source_plugin_version, it.release.version)) }
+                    }
                     if (status != null || sourceCaption != null) {
                         Text(status ?: sourceCaption.orEmpty(), style = MaterialTheme.typography.bodySmall,
                             color = if (status != null) colors.primary else colors.onSurfaceVariant,
@@ -1155,13 +1161,17 @@ internal fun PluginRow(entry: PluginEntry, images: EviloImages, enabled: Boolean
             }
             if (!compact && plugin.description.isNotBlank()) Text(plugin.description, style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            // Keep the entire width for badges, including on narrow source cards.
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+            // Compact rows already identify the installed version. Only reserve another line for useful labels.
+            val showRegion = showOverseasBadge(plugin.overseas, androidx.compose.ui.text.intl.Locale.current.language)
+            if (!compact || nsfw || update || showRegion || languages.size == 1) FlowRow(
+                Modifier.fillMaxWidth().then(if (compact) Modifier.padding(start = EviloLayout.AvatarSize + EviloSpacing.Medium) else Modifier),
+                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small), itemVerticalAlignment = Alignment.CenterVertically) {
                 entry.installation?.let { installed ->
-                    if (!versionUnderName) Text(stringResource(Res.string.source_plugin_version, installed.release.version),
-                        style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                    PluginBadge(stringResource(Res.string.home_filter_installed), success = true)
+                    if (!compact) {
+                        if (!versionUnderName) PluginBadge(stringResource(Res.string.source_plugin_version, installed.release.version))
+                        PluginBadge(stringResource(Res.string.home_filter_installed), success = true)
+                    }
                 } ?: PluginBadge(stringResource(Res.string.plugin_not_installed))
                 PluginRegionBadge(plugin.overseas)
                 if (nsfw) PluginBadge(stringResource(Res.string.plugin_nsfw), warning = true)

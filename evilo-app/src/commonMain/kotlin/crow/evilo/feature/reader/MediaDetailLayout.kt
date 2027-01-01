@@ -8,6 +8,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -243,9 +247,16 @@ private fun FloatingDetailActions(
             else -> 144.dp
         }
         // Give the text the remaining line before wrapping the group on very small windows.
-        val readWidth = (width - secondaryWidth).coerceAtLeast(128.dp)
-        FlowRow(eviloPanelLayer(style).widthIn(max = width).padding(top = EviloSpacing.Medium, bottom = pagePadding)
-            .onSizeChanged { onHeight(it.height) },
+        val readWidth = (width - secondaryWidth - EviloSpacing.Small).coerceAtLeast(128.dp)
+        val inset = EviloSpacing.ExtraSmall
+        val shape = RoundedCornerShape(EviloLayout.FloatingActionHeight / 2 + inset)
+        val colors = MaterialTheme.colorScheme
+        // A single quiet, rounded rim instead of three shadows clipped by expanding slots.
+        FlowRow(eviloPanelLayer(style).widthIn(max = width)
+            .padding(top = EviloSpacing.Medium - inset, bottom = (pagePadding - inset).coerceAtLeast(0.dp))
+            .background(colors.surfaceContainerLow.copy(alpha = .94f), shape)
+            .border(EviloLayout.BorderWidth, colors.outlineVariant.copy(alpha = .65f), shape)
+            .padding(inset).onSizeChanged { onHeight(it.height) },
             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small), itemVerticalAlignment = Alignment.CenterVertically) {
             if (favorite != null) FloatingFavorite(favorite, compact, interactive)
@@ -270,7 +281,7 @@ private fun FloatingFavorite(favorite: DetailFavoriteAction, compact: Boolean, i
             contentDescription = stringResource(if (favorite.selected) Res.string.library_favorite_remove else Res.string.library_favorite_add),
             modifier = Modifier.semantics { selected = favorite.selected },
             icon = if (favorite.selected) EviloIcons.FavoriteFilled else EviloIcons.Favorite, iconOnly = compact,
-            enabled = enabled, tone = if (favorite.selected) EviloButtonTone.ACCENT else EviloButtonTone.OUTLINED,
+            enabled = enabled, tone = if (favorite.selected) EviloButtonTone.ACCENT else EviloButtonTone.TEXT,
             size = EviloButtonSize.FLOATING, maxLines = 2, onClick = favorite.onToggle,
         )
         AnimatedVisibility(favorite.selected, modifier = Modifier.eviloTransitionInput(favorite.selected),
@@ -278,7 +289,7 @@ private fun FloatingFavorite(favorite: DetailFavoriteAction, compact: Boolean, i
             exit = fadeOut(EviloMotion.exitSpec()) + shrinkHorizontally(EviloMotion.exitSpec())) {
             EviloButton(stringResource(Res.string.category_assign_action), favorite.onCategories,
                 modifier = Modifier.padding(start = EviloSpacing.Small), icon = EviloIcons.Folder, iconOnly = true,
-                enabled = enabled && favorite.selected, size = EviloButtonSize.FLOATING)
+                enabled = enabled && favorite.selected, tone = EviloButtonTone.TEXT, size = EviloButtonSize.FLOATING)
         }
     }
 }

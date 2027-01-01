@@ -38,7 +38,12 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.progressSemantics
+import crow.evilo.ui.EviloPlaceholder
+import crow.evilo.ui.rememberEviloShimmer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,8 +60,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -114,6 +117,7 @@ private fun RowScope.DetailChapterPrimaryContent(
     enabled: Boolean,
     showChevron: Boolean,
     isRead: Boolean,
+    video: Boolean,
 ) {
     Surface(
         shape = MaterialTheme.shapes.small,
@@ -137,7 +141,7 @@ private fun RowScope.DetailChapterPrimaryContent(
         )
         if (isRead) {
             Text(
-                stringResource(Res.string.chapter_read_state_read),
+                stringResource(if (video) Res.string.episode_watched_state_watched else Res.string.chapter_read_state_read),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -200,7 +204,8 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     downloadSession: MediaSourceSession? = null,
     retainDownloadSession: (() -> MediaSourceSession)? = null,
     downloadManager: crow.evilo.feature.downloads.OfflineDownloadManager? = null,
-    scrollMode: DetailScrollMode = DetailScrollMode.PAGE, bodyPadding: Dp = pagePadding) {
+    scrollMode: DetailScrollMode = DetailScrollMode.PAGE, bodyPadding: Dp = pagePadding,
+    sourceLanguage: String? = null) {
     val item = state.selectedItem ?: return
     val active = LocalEviloPageActive.current
     val colors = MaterialTheme.colorScheme
@@ -268,6 +273,18 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     var groupNamespace by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
     var groupValue by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
     var chaptersReversed by rememberSaveable(item.id) { mutableStateOf(false) }
+    // A full reversal can move a row thousands of positions. Fade only the visible rows,
+    // switch order at zero opacity and leave the header, search and scroll owner mounted.
+    var shownReversed by remember(item.id) { mutableStateOf(chaptersReversed) }
+    val orderFade = remember(item.id) { androidx.compose.animation.core.Animatable(1f) }
+    val swappingOrder = shownReversed != chaptersReversed
+    LaunchedEffect(item.id, chaptersReversed) {
+        if (shownReversed != chaptersReversed) {
+            orderFade.animateTo(0f, EviloMotion.exitSpec())
+            shownReversed = chaptersReversed
+        }
+        if (orderFade.value < 1f) orderFade.animateTo(1f, EviloMotion.componentSpec())
+    }
     var chapterQuery by rememberSaveable(item.id) { mutableStateOf("") }
     var readFilterName by rememberSaveable(item.id) { mutableStateOf(ChapterReadFilter.ALL.name) }
     val readFilter = ChapterReadFilter.entries.firstOrNull { it.name == readFilterName } ?: ChapterReadFilter.ALL
@@ -278,13 +295,14 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     val showReadFilter = readFilterAvailable && chapters.isNotEmpty()
     val showChapterFilter = chapters.size > DETAIL_CHAPTER_FILTER_THRESHOLD || chapterQuery.isNotEmpty()
     val chapterFiltersActive = chapterQuery.isNotBlank() || effectiveReadFilter != ChapterReadFilter.ALL
+    val animatingOrder = swappingOrder || orderFade.isRunning
     val displayedChapters = remember(
-        chapters, chapterQuery, chaptersReversed, effectiveGroup, effectiveReadFilter, readChapterIds,
+        chapters, chapterQuery, shownReversed, effectiveGroup, effectiveReadFilter, readChapterIds,
     ) {
         filterAndOrderDetailChapters(
             entries = chapters,
             rawQuery = chapterQuery,
-            reversed = chaptersReversed,
+            reversed = shownReversed,
             useDisplayTitle = effectiveGroup != null,
             readFilter = effectiveReadFilter,
             readChapterIds = readChapterIds,
@@ -358,6 +376,16 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     val showLabels = separateLabels && (authors.isNotBlank() || sourceName.isNotBlank())
     val pendingChapters = state.chapters.isEmpty() && !needsAccess &&
         !state.savedChapterMissing && !state.savedChapterListIncomplete
+    // Counts are for the whole work, never just the current search result or group.
+    val progress = remember(state.chapters, state.chapterListComplete, readFilterAvailable, readChapterIds) {
+        if (state.chapterListComplete && readFilterAvailable && state.chapters.isNotEmpty()) {
+            val read = state.chapters.count { it.id in readChapterIds }
+            "$read / ${state.chapters.size}"
+        } else null
+    }
+    val lastChapter = remember(state.chapters, resume?.chapterId, showResume) {
+        if (showResume) state.chapters.firstOrNull { it.id == resume.chapterId }?.title else null
+    }
     Box(Modifier.fillMaxSize()) {
         MediaDetailLayout(
             mode = scrollMode, list = listState, pagePadding = pagePadding,
@@ -366,8 +394,8 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             video = video, enabled = toolsEnabled,
             favorite = favorite, suppressActions = selectingDownloads,
             onRead = {
-                if (showResume && work != null) onResume(work.key)
-                else if (showStart) firstChapter?.let(onChapter)
+                if (showResume) onResume(work.key)
+                else if (showStart) onChapter(firstChapter)
             },
             header = { limit ->
                 headerTransition.AnimatedContent(transitionSpec = {
@@ -384,21 +412,20 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                             Column(contentWidth.fillMaxWidth()) {
                                 MediaDetailHeader(item, images, coverTransitions, shareCovers, onPluginDetails,
-                                    mode, headerKey, sourceName, pagePadding, bodyPadding, limit - EviloSpacing.ExtraSmall,
+                                    mode, headerKey, sourceName, pagePadding, bodyPadding, limit,
                                     separateLabels = separateLabels, onCover = { if (showHeader) onCover(it) })
-                                DetailHeaderProgress(pendingChapters && state.busy && mode == headerTransition.targetState, bodyPadding)
                             }
                         }
                     }
                 }
             },
-            metadata = if (facts.isEmpty() && tags.isEmpty() && !showLabels) null else ({
+            metadata = {
                 Column(Modifier.fillMaxWidth().padding(horizontal = bodyPadding).animateContentSize(EviloMotion.spatialSpec()),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                     if (showLabels) {
                         DetailAuthorSourceLabels(item, authors, sourceName)
                     }
-                    if (facts.isNotEmpty()) MediaDetailFacts(facts)
+                    MediaDetailFacts(facts, state.kind, sourceLanguage, progress, lastChapter)
                     if (tags.isNotEmpty()) FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                         verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
@@ -412,7 +439,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                         }
                     }
                 }
-            }),
+            },
             description = if (description == null) null else ({
                 Box(Modifier.padding(horizontal = bodyPadding)) {
                     ExpandableMediaDescription(description, item.id.toString(), descriptionExpanded)
@@ -483,9 +510,9 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
                 ) {
-                    Row(Modifier.heightIn(min = EviloLayout.CompactActionHeight).padding(end = EviloSpacing.Small),
+                    Row(Modifier.heightIn(min = EviloLayout.CompactActionHeight).padding(end = EviloSpacing.ExtraSmall),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
                         Icon(if (video) EviloIcons.Episodes else EviloIcons.kind(state.kind), null,
                             Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
                         EviloSectionLabel(chapterHeaderTitle, displayedChapters.size.toString(), maxLines = 1)
@@ -529,7 +556,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                             selected = effectiveReadFilter,
                             onSelect = { readFilterName = it.name },
                             enabled = toolsEnabled, horizontalPadding = 0.dp,
-                            underline = true, episode = video,
+                            episode = video,
                         )
                     }
                     if (showChapterFilter) {
@@ -543,7 +570,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 enabled = toolsEnabled, showHistory = false,
                             )
                             EviloIconButton(
-                                icon = if (chaptersReversed) EviloIcons.Up else EviloIcons.Down,
+                                icon = EviloIcons.Down, iconRotationDegrees = if (chaptersReversed) 180f else 0f,
                                 contentDescription = stringResource(if (chaptersReversed) Res.string.reader_chapter_order_desc
                                     else Res.string.reader_chapter_order_asc),
                                 onClick = { chaptersReversed = !chaptersReversed }, enabled = toolsEnabled,
@@ -619,6 +646,10 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     )
                 }
             }
+            if (pendingChapters && state.busy) item(key = "chapter-placeholders") {
+                ChapterPlaceholders(Modifier.fillMaxWidth().padding(horizontal = bodyPadding)
+                    .animateItem(fadeInSpec = EviloMotion.componentSpec(), placementSpec = null, fadeOutSpec = EviloMotion.exitSpec()))
+            }
             if (pendingChapters && !state.busy) item(key = "chapter-status") {
                 EviloContentTransition(state, contentKey = { mediaLoadPhase(it.busy, it.error, false) },
                     label = "chapter-load-state", inlineContent = true,
@@ -661,19 +692,26 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                 val activeDownload = chapter.id in activeDownloads
                 val isSelectedForDownload = chapter.id in selectedDownloadIds
                 val canDownloadChapter = !video && work != null && downloadSession != null && downloadManager != null && !needsAccess
-                Box(Modifier.padding(horizontal = bodyPadding).animateItem(fadeInSpec = EviloMotion.componentSpec(),
-                    placementSpec = EviloMotion.spatialSpec(), fadeOutSpec = EviloMotion.exitSpec()).drawBehind {
-                    drawLine(colors.outlineVariant.copy(alpha = .6f), Offset(0f, size.height),
-                        Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
-                }) {
-                    Row(Modifier.fillMaxWidth().background(
-                        if (selectingDownloads && isSelectedForDownload) colors.primaryContainer else Color.Transparent,
-                        MaterialTheme.shapes.small), verticalAlignment = Alignment.CenterVertically) {
+                val rowColor by animateColorAsState(when {
+                    selectingDownloads && isSelectedForDownload -> colors.primaryContainer
+                    !selectingDownloads && chapter.id == resume?.chapterId -> colors.primaryContainer.copy(alpha = .48f)
+                    else -> Color.Transparent
+                }, EviloMotion.componentSpec(), label = "chapter-highlight")
+                Box(Modifier.padding(horizontal = bodyPadding)
+                    .animateItem(fadeInSpec = if (animatingOrder) null else EviloMotion.componentSpec(),
+                        placementSpec = if (animatingOrder) null else EviloMotion.spatialSpec(),
+                        fadeOutSpec = if (animatingOrder) null else EviloMotion.exitSpec())
+                    .graphicsLayer { alpha = orderFade.value }
+                    .eviloTransitionInput(!animatingOrder)
+                    .clip(MaterialTheme.shapes.small).background(rowColor)) {
+                    Row(Modifier.fillMaxWidth().padding(end = EviloSpacing.ExtraSmall),
+                        verticalAlignment = Alignment.CenterVertically) {
                         val showChevron = bookmark == null && !canDownloadChapter
                         if (selectingDownloads && canDownloadChapter) {
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .clip(MaterialTheme.shapes.small)
                                     .semantics { contentDescription = rowTitle }
                                     .toggleable(
                                         value = isSelectedForDownload,
@@ -702,13 +740,14 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                     horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    DetailChapterPrimaryContent(ordered, rowTitle, item.id to chapter.id, rowEnabled, showChevron, isRead)
+                                    DetailChapterPrimaryContent(ordered, rowTitle, item.id to chapter.id, rowEnabled, showChevron, isRead, video)
                                 }
                             }
                         } else {
                             Row(
                                 Modifier
                                     .weight(1f)
+                                    .clip(MaterialTheme.shapes.small)
                                     .semantics { contentDescription = rowTitle }
                                     .clickable(
                                         enabled = rowEnabled,
@@ -720,7 +759,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                DetailChapterPrimaryContent(ordered, rowTitle, item.id to chapter.id, rowEnabled, showChevron, isRead)
+                                DetailChapterPrimaryContent(ordered, rowTitle, item.id to chapter.id, rowEnabled, showChevron, isRead, video)
                             }
                         }
                         if (canDownloadChapter && !selectingDownloads) {
@@ -769,7 +808,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 read = isRead,
                                 pending = readState.isPending(chapter.id),
                                 enabled = rowEnabled,
-                                chapterTitle = rowTitle,
+                                chapterTitle = rowTitle, episode = video,
                                 onToggle = { readState.toggle(chapter.id) },
                             )
                         }
@@ -847,18 +886,26 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     }
 }
 
-/** Facts and the synopsis can arrive before chapters. Keep progress above them in a stable slot. */
+/** Only the missing section is busy. Keep the title, artwork and any existing facts readable. */
 @Composable
-private fun DetailHeaderProgress(visible: Boolean, padding: Dp) {
-    Box(Modifier.fillMaxWidth().height(EviloSpacing.ExtraSmall).padding(horizontal = padding)) {
-        AnimatedVisibility(visible, enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec())) {
-            val loading = stringResource(Res.string.source_loading_content)
-            // Label the measured slot and preserve the child's indeterminate progress semantics.
-            Box(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-                contentDescription = loading
-                liveRegion = LiveRegionMode.Polite
-            }) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+private fun ChapterPlaceholders(modifier: Modifier) {
+    val loading = stringResource(Res.string.source_loading_content)
+    val phase = rememberEviloShimmer()
+    Column(modifier.progressSemantics().semantics {
+        contentDescription = loading
+        liveRegion = LiveRegionMode.Polite
+    }, verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+        Row(Modifier.fillMaxWidth().height(EviloLayout.CompactActionHeight),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            EviloPlaceholder(phase, Modifier.fillMaxWidth(.25f).height(EviloSpacing.Large))
+            EviloPlaceholder(phase, Modifier.fillMaxWidth(.4f).height(EviloSpacing.ExtraLarge))
+        }
+        for (width in listOf(.52f, .72f, .4f)) {
+            Row(Modifier.fillMaxWidth().height(EviloLayout.MinimumTouchTarget).padding(horizontal = EviloSpacing.Small),
+                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium), verticalAlignment = Alignment.CenterVertically) {
+                EviloPlaceholder(phase, Modifier.size(EviloSpacing.ExtraLarge))
+                Box(Modifier.weight(1f)) { EviloPlaceholder(phase, Modifier.fillMaxWidth(width).height(EviloSpacing.Medium)) }
+                EviloPlaceholder(phase, Modifier.size(EviloLayout.InlineIconSize))
             }
         }
     }
@@ -896,7 +943,7 @@ private fun MediaDetailHeader(item: MediaItem, images: SessionImages, coverTrans
                 val top = WindowInsets.safeDrawing.getTop(density)
                 val toolbar = with(density) { top.toDp() } + EviloLayout.MinimumTouchTarget + EviloSpacing.Small
                 MediaCover(item, images, coverTransitions, shareCovers, Modifier.fillMaxSize(), onPluginDetails,
-                    shape = RectangleShape, onPreview = onCover, toolbarHeight = toolbar) { height ->
+                    shape = RectangleShape, onPreview = onCover, toolbarHeight = toolbar, titleWithCover = false) { height ->
                     // The scrim travels inside the cover, not on an independent overlay over the destination list.
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                         0f to Color.Transparent, 0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.88f))))

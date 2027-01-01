@@ -20,6 +20,9 @@ enum class DetailScrollMode { PAGE, PIN_COVER, PIN_TAGS, PIN_DESCRIPTION }
 enum class CatalogCardTitleLayout { OVERLAY, BELOW }
 
 @Serializable
+enum class CatalogCoverPlaceholder { SHIMMER, PEAKS, ORBIT, PLAIN }
+
+@Serializable
 data class CatalogDisplaySettings(
     @ProtoNumber(1) val layout: CatalogLayout = CatalogLayout.GRID,
     @ProtoNumber(2) val columns: Int = 2,
@@ -28,6 +31,8 @@ data class CatalogDisplaySettings(
     @ProtoNumber(5) val cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
     @ProtoNumber(6) val coverRadiusDp: Int = DefaultCoverRadiusDp,
     @ProtoNumber(7) val detailScrollMode: DetailScrollMode = DetailScrollMode.PAGE,
+    @ProtoNumber(8) val titleWithCover: Boolean = false,
+    @ProtoNumber(9) val coverPlaceholder: CatalogCoverPlaceholder = CatalogCoverPlaceholder.SHIMMER,
 ) {
     companion object {
         const val DefaultCoverRadiusDp = 16

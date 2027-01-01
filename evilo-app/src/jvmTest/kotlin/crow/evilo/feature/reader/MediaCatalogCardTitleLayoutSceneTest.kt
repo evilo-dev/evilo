@@ -2,6 +2,7 @@ package crow.evilo.feature.reader
 
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -96,8 +97,8 @@ class MediaCatalogCardTitleLayoutSceneTest {
             }
             try {
                 settle(overlayScene)
-                assertFalse(overlayScene.hasText(item.title), "A pending cover must not paint the caption.")
-                assertFalse(hasTitleScrim(overlayScene), "The placeholder must not have a bottom scrim.")
+                assertTrue(overlayScene.hasText(item.title), "The default title must not wait for the image.")
+                assertTrue(hasTitleScrim(overlayScene), "The title must stay legible while its cover is pending.")
                 release.complete(Unit)
                 awaitCover(overlayScene, sessionImages)
                 capture(overlayScene, "catalog-card-title-overlay-360")
@@ -159,6 +160,125 @@ class MediaCatalogCardTitleLayoutSceneTest {
             sessionImages.close()
             images.close()
             transport.close()
+        }
+    }
+
+    @Test
+    fun measuredCoverDownloadLeavesTheImmediateTitleReadableInThreeColumns() = runTest {
+        val item = MediaItem(MediaId("demo.plugin", MediaKind.MANGA, "small"), "Journey to a distant world",
+            "https://example.invalid/work", coverUrl = COVER_URL)
+        val transport = offlineTransport()
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        val release = CompletableDeferred<Unit>()
+        val session = images.sessionImages(object : MediaSourceSession by FakeSession("demo") {
+            override suspend fun imageBytes(url: String, headers: Map<String, String>,
+                onProgress: (crow.evilo.network.ktor.HttpTransferProgress) -> Unit): ByteArray {
+                onProgress(crow.evilo.network.ktor.HttpTransferProgress(512, 1024))
+                release.await()
+                return coverPng
+            }
+        })
+        val width = mutableStateOf(100.dp)
+        val scene = ImageComposeScene(360, 480, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1.6f)) {
+                EviloTheme(darkTheme = false) {
+                    SharedTransitionLayout {
+                        MediaCatalogCard(item, session, this, shareCovers = false, listLayout = false,
+                            onItem = {}, onTitle = {}, onAuthors = {}, onPluginDetails = null, modifier = Modifier.width(width.value))
+                    }
+                }
+            }
+        }
+        fun progress() = scene.semantics().filter { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) != null }
+        try {
+            settle(scene)
+            val request = checkNotNull(session.request(COVER_URL, emptyMap()))
+            checkNotNull(session.loadState(request)).first { it.progress.receivedBytes == 512L }
+            settle(scene)
+            assertTrue(scene.hasText(item.title))
+            assertTrue(progress().isEmpty(), "The transfer ring would overlap the two-line title on a narrow cover.")
+            width.value = 240.dp
+            settle(scene)
+            assertTrue(scene.hasText(item.title))
+            assertEquals(.5f, progress().single().config[SemanticsProperties.ProgressBarRangeInfo].current, .01f)
+        } finally {
+            release.complete(Unit); scene.close(); session.close(); images.close(); transport.close()
+        }
+    }
+
+    @Test
+    fun synchronizedTitlesWaitForSuccessAndAnimeUsesPortraitCards() = runTest {
+        val item = MediaItem(MediaId("demo.plugin", MediaKind.ANIME, "anime"), "Summer stars",
+            "https://example.invalid/work", coverUrl = COVER_URL)
+        val transport = offlineTransport()
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        val release = CompletableDeferred<Unit>()
+        val session = images.sessionImages(FakeSession("demo") { release.await(); coverPng })
+        val layout = mutableStateOf(CatalogCardTitleLayout.OVERLAY)
+        val scene = ImageComposeScene(240, 480, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = true) {
+                SharedTransitionLayout {
+                    MediaCatalogCard(item, session, this, shareCovers = false, listLayout = false,
+                        onItem = {}, onTitle = {}, onAuthors = {}, onPluginDetails = null,
+                        cardTitleLayout = layout.value, titleWithCover = true, coverPlaceholder = CatalogCoverPlaceholder.ORBIT)
+                }
+            }
+        }
+        try {
+            settle(scene)
+            assertFalse(scene.hasText(item.title))
+            val card = scene.semantics().first { it.config.getOrNull(SemanticsActions.OnClick) != null }
+            assertEquals(300f, card.boundsInRoot.height, 1f, "Anime and manga covers must both be 4:5.")
+            layout.value = CatalogCardTitleLayout.BELOW
+            settle(scene)
+            assertFalse(scene.hasText(item.title))
+            release.complete(Unit)
+            awaitCover(scene, session)
+            assertTrue(scene.hasText(item.title))
+        } finally {
+            release.complete(Unit); scene.close(); session.close(); images.close(); transport.close()
+        }
+    }
+
+    @Test
+    fun synchronizedBelowCaptionDoesNotFadeAgainOnAMemoryHit() = runTest {
+        val item = MediaItem(MediaId("demo.plugin", MediaKind.MANGA, "cached"), "Northern Lights",
+            "https://example.invalid/work", coverUrl = COVER_URL)
+        val transport = offlineTransport()
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        var downloads = 0
+        val session = images.sessionImages(FakeSession("demo") { downloads++; coverPng })
+        val mount = mutableStateOf(0)
+        val scene = ImageComposeScene(240, 400, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = true) {
+                SharedTransitionLayout {
+                    androidx.compose.runtime.key(mount.value) {
+                        MediaCatalogCard(item, session, this, shareCovers = false, listLayout = false,
+                            onItem = {}, onTitle = {}, onAuthors = {}, onPluginDetails = null,
+                            cardTitleLayout = CatalogCardTitleLayout.BELOW, titleWithCover = true)
+                    }
+                }
+            }
+        }
+        // The title is the only painted content below the 240 x 300 cover.
+        fun titleInk(): Float {
+            val frame = pixels(scene)
+            return (304 until 344).maxOf { y -> (0 until 240).maxOf { x -> frame[x, y].alpha } }
+        }
+        try {
+            awaitCover(scene, session)
+            val opaque = titleInk()
+            assertTrue(opaque > .9f)
+            mount.value++
+            for (frame in 0 until 20) {
+                settle(scene, 1)
+                if (scene.hasText(item.title)) break
+            }
+            assertTrue(scene.hasText(item.title))
+            assertEquals(1, downloads, "The second mount should use the memory cache")
+            assertEquals(opaque, titleInk(), .02f, "A cached cover must not leave its title fading behind it")
+        } finally {
+            scene.close(); session.close(); images.close(); transport.close()
         }
     }
 
@@ -247,6 +367,76 @@ class MediaCatalogCardTitleLayoutSceneTest {
             sessionImages.close()
             images.close()
             transport.close()
+        }
+    }
+
+    @Test
+    fun detailFactsLineUpAndReorderingPreservesTheOriginalChapterTarget() = runTest {
+        val item = MediaItem(MediaId("demo.plugin", MediaKind.MANGA, "night"), "星海漂流：月影之后",
+            "https://example.invalid/work", coverUrl = COVER_URL, authors = listOf("林野", "秋白"),
+            description = "月影掠过冰川，少年再次收到那封寄自群星的信。", tags = listOf("科幻", "冒险"),
+            status = "连载中", region = "日本", popularity = 3241588, latestChapterTitle = "第 08 话",
+            updatedAt = kotlin.time.Instant.parse("2026-12-31T02:00:00Z"))
+        val chapters = (1..10).map { index ->
+            MediaChapter(item.id, "ch-$index", "第 ${index.toString().padStart(2, '0')} 话", item.url,
+                group = if (index <= 8) crow.evilo.model.MediaChapterGroup("main", "正篇")
+                    else crow.evilo.model.MediaChapterGroup("extra", "番外"))
+        }
+        val transport = offlineTransport()
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        val session = FakeSession("a".repeat(64))
+        val sessionImages = images.sessionImages(session)
+        val library = MemoryMediaLibraryStore()
+        val work = crow.evilo.feature.library.MediaLibraryWorkSnapshot(
+            crow.evilo.feature.library.MediaLibraryWorkKey("src", item.id, "a".repeat(64)), item.title, item.authors)
+        library.setChapterRead(work.key, "ch-1", true)
+        val manager = crow.evilo.feature.downloads.OfflineDownloadManager(
+            crow.evilo.storage.MemoryOfflineDownloadStore(), backgroundScope)
+        val state = MediaBrowserState(kind = item.id.kind, page = MediaBrowserPage.DETAILS, selectedItem = item,
+            detailsLoaded = true, chapterListComplete = true, chapters = chapters)
+        val toasts = EviloToastState()
+        val opened = mutableListOf<Int>()
+        val scene = ImageComposeScene(360, 960, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloToastState provides toasts) {
+                EviloTheme(darkTheme = true) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        SharedTransitionLayout {
+                            MediaDetails(state, sessionImages, { opened += it }, 16.dp, null, {}, this, false,
+                                configuration = PluginConfiguration(), onAccess = {}, onAccessInteraction = { _, _ -> },
+                                onInteraction = {}, onResume = {}, library = library, work = work,
+                                sourceName = "Demo", sourceLanguage = "zh", downloadManager = manager, downloadSession = session)
+                        }
+                    }
+                }
+            }
+        }
+        fun textNode(text: String) = scene.semantics().first { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true }
+        fun chapter() = scene.semantics().filter { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open chapter" }
+            .minBy { it.boundsInRoot.top }
+        fun reverse(label: String) = scene.semantics().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true }
+            .config[SemanticsActions.OnClick].action!!.invoke()
+        try {
+            awaitCover(scene, sessionImages)
+            settle(scene)
+            val strip = listOf("2026-12-31", "3,241,588", "1 / 10").map { textNode(it).boundsInRoot }
+            assertTrue(strip.zipWithNext().all { (a, b) -> a.right < b.left && kotlin.math.abs(a.top - b.top) < 1f }, strip.toString())
+            assertTrue(scene.hasText("Source language: Chinese"))
+            assertTrue(scene.hasText("连载中"))
+            val editor = scene.semantics().single { it.config.getOrNull(SemanticsActions.SetText) != null }.boundsInRoot
+            capture(scene, "details-facts-360")
+            reverse("Oldest first")
+            settle(scene, 3)
+            reverse("Newest first")
+            settle(scene, 24)
+            assertEquals("第 01 话", chapter().config[SemanticsProperties.ContentDescription].single())
+            reverse("Oldest first")
+            settle(scene, 24)
+            assertEquals(editor, scene.semantics().single { it.config.getOrNull(SemanticsActions.SetText) != null }.boundsInRoot)
+            assertEquals("第 08 话", chapter().config[SemanticsProperties.ContentDescription].single())
+            chapter().config[SemanticsActions.OnClick].action!!.invoke()
+            assertEquals(listOf(7), opened)
+        } finally {
+            scene.close(); manager.close(); sessionImages.close(); images.close(); transport.close()
         }
     }
 

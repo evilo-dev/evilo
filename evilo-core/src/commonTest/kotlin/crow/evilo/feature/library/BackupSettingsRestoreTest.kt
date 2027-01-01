@@ -64,7 +64,8 @@ class BackupSettingsRestoreTest {
     private val sourceCatalogOverrideA = CatalogDisplaySettings(
         layout = CatalogLayout.GRID, columns = 3, preloadCovers = 2,
         detailHeaderMode = DetailHeaderMode.COMPACT, cardTitleLayout = CatalogCardTitleLayout.BELOW, coverRadiusDp = 24,
-        detailScrollMode = DetailScrollMode.PIN_DESCRIPTION,
+        detailScrollMode = DetailScrollMode.PIN_DESCRIPTION, titleWithCover = true,
+        coverPlaceholder = crow.evilo.feature.reader.CatalogCoverPlaceholder.ORBIT,
     )
     private val sourceCatalogOverrideB = CatalogDisplaySettings(
         layout = CatalogLayout.LIST, columns = 2, preloadCovers = 4,
@@ -143,6 +144,30 @@ class BackupSettingsRestoreTest {
             source.close()
             target.close()
         }
+    }
+
+    @Test
+    fun schemaEightKeepsLayoutAndUsesImmediateTitlesAndShimmerForMissingCoverOptions() = runTest {
+        val source = Runtime(this)
+        try {
+            source.preferences.updateCatalogDisplayPreferences { sourceCatalog }
+            val document = Json.parseToJsonElement(source.service.exportJson()).jsonObject
+            val catalog = document.getValue("catalogDisplayPreferences").jsonObject
+            fun legacy(settings: JsonObject) = JsonObject(settings - setOf("titleWithCover", "coverPlaceholder"))
+            val overrides = catalog.getValue("overrides").jsonArray.map {
+                val entry = it.jsonObject
+                JsonObject(entry + ("settings" to legacy(entry.getValue("settings").jsonObject)))
+            }
+            val old = JsonObject(document + mapOf("schemaVersion" to JsonPrimitive(8),
+                "catalogDisplayPreferences" to JsonObject(catalog + mapOf(
+                    "global" to legacy(catalog.getValue("global").jsonObject), "overrides" to JsonArray(overrides)))))
+            source.service.importJson(old.toString(), BackupRestoreMode.REPLACE)
+            val restored = source.preferences.catalogDisplayPreferences.first()
+            assertEquals(sourceCatalog.global, restored.global)
+            assertEquals(sourceCatalogOverrideA.copy(titleWithCover = false,
+                coverPlaceholder = crow.evilo.feature.reader.CatalogCoverPlaceholder.SHIMMER), restored.effective("src:plug.a"))
+            assertEquals(sourceCatalogOverrideB, restored.effective("src:plug.b"))
+        } finally { source.close() }
     }
 
     @Test

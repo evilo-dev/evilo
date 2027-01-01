@@ -526,6 +526,8 @@ private fun AggregatedPluginGroupCard(
                                                     onPluginDetails = if (enabled) onManagePlugin else null,
                                                     cardTitleLayout = display.cardTitleLayout,
                                                     coverRadiusDp = display.coverRadiusDp,
+                                                    titleWithCover = display.titleWithCover,
+                                                    coverPlaceholder = display.coverPlaceholder,
                                                 )
                                             }
                                         }

@@ -49,12 +49,12 @@ class PluginSessionFactory(
     private val debugDiagnostics: Boolean = false,
 ) : PluginSessionConnector {
     override suspend fun connect(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
-        onPhase: (PluginLoadPhase) -> Unit): MediaSourceSession {
+        onPhase: PluginLoadObserver): MediaSourceSession {
         return connectVerified(plugin, release, allowHttp, release.manifestSha256, useCachedManifest = false, onPhase = onPhase)
     }
 
     override suspend fun connectInstalled(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
-        approvedManifestSha256: String?, onPhase: (PluginLoadPhase) -> Unit): MediaSourceSession {
+        approvedManifestSha256: String?, onPhase: PluginLoadObserver): MediaSourceSession {
         require(approvedManifestSha256 != null) { "Review and reinstall this legacy installation to pin its signed manifest." }
         return connectVerified(plugin, release, allowHttp, approvedManifestSha256, useCachedManifest = true, onPhase = onPhase)
     }
@@ -73,7 +73,7 @@ class PluginSessionFactory(
     }
 
     private suspend fun connectVerified(plugin: CatalogPlugin, release: PluginRelease, allowHttp: Boolean,
-        expectedManifestSha256: String?, useCachedManifest: Boolean, onPhase: (PluginLoadPhase) -> Unit,
+        expectedManifestSha256: String?, useCachedManifest: Boolean, onPhase: PluginLoadObserver,
         isolated: Boolean = false, chapterCheck: Boolean = false, searchOnly: Boolean = false): MediaSourceSession {
         val callerContext = currentCoroutineContext()
         suspend fun report(phase: PluginLoadPhase) = withContext(callerContext) { onPhase(phase) }
@@ -97,8 +97,14 @@ class PluginSessionFactory(
         else preferences.pluginSession(plugin.id, storageKey)
         val credentials = crow.evilo.plugin.runtime.PluginSessionCredentials(storageKey, plugin.id)
         val verificationKeys = releaseVerificationKeys(release, trustedKeys)
+        val sampler = PluginTransferSampler()
+        val network = PolicyPackageNetworkClient(transport, packagePolicy) { bytes ->
+            sampler.sample(bytes)?.let { progress ->
+                withContext(callerContext) { onPhase.onTransfer(progress) }
+            }
+        }
         val packages = CachedPackageClient(packagePolicy.manifestUrl,
-            PolicyPackageNetworkClient(transport, packagePolicy), manifests,
+            network, manifests,
             expectedManifestSha256.takeIf { useCachedManifest }, ::report)
         var manifestDigest: String? = null
         var publisherId: String? = null
