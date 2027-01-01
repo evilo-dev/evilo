@@ -191,7 +191,7 @@ class MediaLibraryRoomMigrationTest {
             BundledSQLiteDriver().open(path).use { db ->
                 db.execSQL("""
                     WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<5000)
-                    INSERT INTO media_library_works
+                    INSERT INTO media_library_works(workKey, kind, title, authorsJson, reopenUrl, snapshotAtEpochMillis)
                     SELECT 'source:plugin:MANGA:${"a".repeat(64)}:' || n, 'MANGA', 'Work ' || n, '[]', NULL, n FROM seq
                 """)
                 db.execSQL("INSERT INTO media_library_favorites SELECT workKey, snapshotAtEpochMillis, snapshotAtEpochMillis, 1 FROM media_library_works")
@@ -508,6 +508,9 @@ class MediaLibraryRoomMigrationTest {
 
                 val savedWork = assertNotNull(downloads.work(mangaKey))
                 assertEquals(1, savedWork.chapterCount)
+                assertTrue(byteArrayOf(9, 8).contentEquals(downloads.cover(mangaKey)))
+                assertTrue(byteArrayOf(9, 8).contentEquals(library.workCover(mangaKey)))
+                assertNull(downloads.works().first().single().coverBytes, "Do not bring BLOBs into the list query")
                 val savedContent = assertNotNull(downloads.chapterContent(mangaKey, "ch:1"))
                 assertEquals(listOf(0, 1), savedContent.pageIndices)
                 assertTrue(byteArrayOf(5).contentEquals(downloads.pageBytes(mangaKey, "ch:1", 1)))
@@ -709,6 +712,44 @@ class MediaLibraryRoomMigrationTest {
         }
     }
 
+    @Test
+    fun versionEightKeepsOldWorksAndStoresCoversOnlyForTheirVerifiedOwner() = runTest {
+        val directory = Files.createTempDirectory("evilo-covers-v8-").toString().toPath()
+        val path = (directory / "catalogs.db").toString()
+        val publisher = "b".repeat(64)
+        val key = MediaLibraryWorkKey("source", MediaId("plugin", MediaKind.MANGA, "m:1"), publisher)
+        val id = "source:plugin:MANGA:$publisher:m:1"
+        try {
+            createLegacyFile(path, 8)
+            BundledSQLiteDriver().open(path).use { connection ->
+                connection.execSQL("""INSERT INTO media_library_works VALUES ('$id','MANGA','Pass','["Min"]',NULL,123)""")
+                connection.execSQL("INSERT INTO media_library_favorites VALUES ('$id',123,1,0)")
+            }
+            val db = open(path)
+            val bytes = byteArrayOf(7, 1, 2)
+            try {
+                val library = db.library()
+                val work = library.favorites().first().single().work
+                assertEquals(listOf("Min"), work.authors)
+                assertNull(work.pluginName)
+                library.setFavorite(work.copy(pluginName = "Novel source"), true)
+                library.saveWorkCover(key, bytes)
+            } finally { db.close() }
+            val reopened = open(path)
+            try {
+                val library = reopened.library()
+                assertEquals("Novel source", library.favorites().first().single().work.pluginName)
+                assertTrue(bytes.contentEquals(library.workCover(key)))
+                assertNull(library.workCover(key.copy(publisherId = "c".repeat(64))))
+                assertNull(library.workCover(key.copy(sourceId = "other")))
+                library.removeFavorite(key)
+                library.saveWorkCover(key, bytes)
+                assertNull(library.workCover(key))
+            } finally { reopened.close() }
+            assertLegacyRows(path, 8)
+        } finally { FileSystem.SYSTEM.deleteRecursively(directory) }
+    }
+
     private suspend fun checkLibrary(startVersion: Int) {
         val directory = Files.createTempDirectory("evilo-library-").toString().toPath()
         val path = (directory / "catalogs.db").toString()
@@ -784,6 +825,7 @@ class MediaLibraryRoomMigrationTest {
             EviloDatabase.MIGRATION_5_6,
             EviloDatabase.MIGRATION_6_7,
             EviloDatabase.MIGRATION_7_8,
+            EviloDatabase.MIGRATION_8_9,
         )
         .setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.Default).build()
 
@@ -812,6 +854,7 @@ class MediaLibraryRoomMigrationTest {
         if (version >= 5) EviloDatabase.MIGRATION_4_5.migrate(connection)
         if (version >= 6) EviloDatabase.MIGRATION_5_6.migrate(connection)
         if (version >= 7) EviloDatabase.MIGRATION_6_7.migrate(connection)
+        if (version >= 8) EviloDatabase.MIGRATION_7_8.migrate(connection)
         val hash = when (version) {
             1 -> "5453681f4426a4c5a98e7a196794fff7"
             2 -> "dc0bd90e86698c0a40b0a864951c7551"
@@ -820,6 +863,7 @@ class MediaLibraryRoomMigrationTest {
             5 -> "aeb4eb0d8129f9a82d6f407a3475b8af"
             6 -> "140f98ebb8519e13392ee3280c854876"
             7 -> "6b03d7f33102ac7a85b244234e758f31"
+            8 -> "f881e1ba1aa22bc1ef93c3176a09129a"
             else -> error("No legacy fixture for version $version")
         }
         connection.execSQL("INSERT INTO room_master_table VALUES (42, '$hash')")
@@ -828,7 +872,7 @@ class MediaLibraryRoomMigrationTest {
     private fun assertLegacyRows(path: String, startVersion: Int) = BundledSQLiteDriver().open(path).use { connection ->
         connection.prepare("PRAGMA user_version").use {
             assertTrue(it.step())
-            assertEquals(8L, it.getLong(0))
+            assertEquals(9L, it.getLong(0))
         }
         for ((table, expression, expected) in listOf(
             Triple("catalog_sources", "url", "https://provider.example/plugins.json"),

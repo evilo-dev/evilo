@@ -1,72 +1,72 @@
-// One owner for a cover and its caption. Never schedule a copy for an ordinary click.
-export function bindHold(target, { caption, actions, feedback, copy, schedule = setTimeout, cancel = clearTimeout }) {
-  let pointer, timer, suppressClick = false;
-  function end(event) {
-    if (!pointer) return;
-    if (event?.type !== 'pointerup') suppressClick = true;
+// The pointer owns recognition, not the lifetime of the copy action.
+export function bindHold(target, { caption, actions, feedback, copy, popup, schedule = setTimeout, cancel = clearTimeout }) {
+  let pointer, timer, shown, suppressClick = false;
+  function end() {
+    if (pointer) suppressClick = true;
     cancel(timer);
-    if (pointer.copy) feedback(null);
     pointer = null;
+    if (shown) feedback(null);
+    shown = null;
   }
   function valid(press) {
-    if (pointer !== press) return false;
-    if (!target.isConnected || document.hidden || document.hasFocus?.() === false || caption.textContent !== press.title ||
-        target.closest('[inert]') || target.getClientRects().length === 0 || target.checkVisibility?.({ visibilityProperty: true }) === false) {
-      end();
-      return false;
-    }
-    return true;
+    return target.isConnected && !document.hidden && document.hasFocus?.() !== false &&
+      caption.textContent === press.title && !target.closest('[inert]') && target.getClientRects().length !== 0 &&
+      target.checkVisibility?.({ visibilityProperty: true }) !== false;
   }
-  async function tick(press, remaining) {
-    if (!valid(press)) return;
-    feedback(press.title, remaining, caption);
-    if (remaining) {
-      timer = schedule(() => tick(press, remaining - 1), 1000);
-    } else {
-      const success = await copy(press.title);
-      if (valid(press)) feedback(press.title, success, caption);
-    }
+  function reveal(press) {
+    shown = press;
+    feedback(press.title, async () => {
+      if (shown !== press || press.busy) return;
+      if (!valid(press)) { end(); return; }
+      press.busy = true;
+      try {
+        const result = await copy(press.title);
+        if (result && shown === press) end();
+        return result;
+      } finally { press.busy = false; }
+    }, caption);
   }
   target.addEventListener('pointerdown', e => {
     if (pointer || e.button !== 0 || !e.isPrimary) return;
+    end();
     suppressClick = false;
     const press = { id: e.pointerId, x: e.clientX, y: e.clientY,
-      title: caption.textContent, copy: !actions || caption.contains(e.target) };
+      title: caption.textContent, text: !actions || caption.contains(e.target) };
     target.setPointerCapture(press.id);
     pointer = press;
     timer = schedule(() => {
-      if (!valid(press)) return;
+      if (pointer !== press || !valid(press)) return;
       suppressClick = true;
-      if (press.copy) tick(press, 3);
+      if (press.text) reveal(press);
       else { end(); actions(target); }
     }, 500);
   });
   target.addEventListener('pointermove', e => {
-    if (pointer?.id === e.pointerId && Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y) > 10) {
-      suppressClick = true;
-      end();
-    }
+    if (pointer?.id === e.pointerId && Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y) > 10) end();
   });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    target.addEventListener(type, e => { if (pointer?.id === e.pointerId) end(e); });
+  target.addEventListener('pointerup', e => {
+    if (pointer?.id === e.pointerId) { cancel(timer); pointer = null; }
+  });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    target.addEventListener(type, e => { if (pointer?.id === e.pointerId) end(); });
   }
   target.addEventListener('click', e => {
     if (e.detail && suppressClick) { e.preventDefault(); suppressClick = false; return; }
-    if (actions) actions(target); else copy(caption.textContent);
+    if (actions) actions(target); else reveal({ title: caption.textContent });
   });
-  target.addEventListener('contextmenu', e => {
-    if (pointer || suppressClick) e.preventDefault();
-  });
+  target.addEventListener('contextmenu', e => { if (pointer || suppressClick) e.preventDefault(); });
   target.addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      if (!e.repeat) target.click();
+      if (!e.repeat) {
+        if (e.shiftKey || !actions) reveal({ title: caption.textContent }); else target.click();
+      }
     }
   });
-  document.addEventListener('pointerdown', e => { if (pointer && pointer.id !== e.pointerId) end(); }, true);
+  document.addEventListener('pointerdown', e => { if (!popup?.contains(e.target)) end(); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') end(); });
   document.addEventListener('visibilitychange', end);
-  document.addEventListener('scroll', end, true);
+  document.addEventListener('scroll', e => { if (!popup?.contains(e.target)) end(); }, true);
   window.addEventListener('blur', end);
   window.addEventListener('resize', end);
   return end;
@@ -80,14 +80,22 @@ export function setupCoverHolds(copy) {
   const close = document.getElementById('demo-cover-close');
   const zh = () => document.documentElement.lang.startsWith('zh');
   const hint = () => zh() ? '组件演示，不会保存、分享或更改壁纸。' : 'Component demo. No files are sent or saved, and wallpaper stays unchanged.';
-  function feedback(text, state, caption) {
+  const button = tip.lastElementChild;
+  let owner;
+  function feedback(text, action, caption) {
     tip.classList.toggle('is-visible', text !== null);
-    tip.setAttribute('aria-hidden', String(text === null));
-    if (text === null) return;
+    tip.inert = text === null;
+    if (text === null) {
+      if (tip.contains(document.activeElement)) owner?.focus({ preventScroll: true });
+      owner?.setAttribute('aria-expanded', 'false');
+      button.onclick = null;
+      return;
+    }
+    owner = caption.closest('[role="button"]');
+    owner?.setAttribute('aria-expanded', 'true');
     tip.firstElementChild.textContent = text;
-    tip.lastElementChild.textContent = typeof state === 'boolean'
-      ? (state ? (zh() ? '已复制' : 'Copied') : (zh() ? '复制失败' : 'Copy failed'))
-      : state ? (zh() ? `${state} 秒后复制` : `Copy in ${state}s`) : (zh() ? '正在复制…' : 'Copying…');
+    button.onclick = action;
+    button.focus({ preventScroll: true });
     const rect = caption.getBoundingClientRect();
     tip.style.left = `${Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, rect.left + (rect.width - tip.offsetWidth) / 2))}px`;
     const above = rect.top - tip.offsetHeight - 8;
@@ -103,7 +111,7 @@ export function setupCoverHolds(copy) {
     sheet.showModal();
   }
   close.onclick = () => sheet.close();
-  sheet.addEventListener('click', event => {
+  if (!('closedBy' in sheet)) sheet.addEventListener('click', event => {
     if (event.target !== sheet) return;
     const box = sheet.getBoundingClientRect();
     if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) sheet.close();
@@ -115,8 +123,13 @@ export function setupCoverHolds(copy) {
     };
   });
   const holds = [...document.querySelectorAll('.ev-cover-card')].map(card =>
-    bindHold(card, { caption: card.querySelector('.ev-cover-caption'), feedback, copy, actions }));
+    bindHold(card, { caption: card.querySelector('.ev-cover-caption'), feedback, copy, popup: tip, actions }));
   const title = document.querySelector('#pane-coverless .ev-row-title');
-  holds.push(bindHold(title, { caption: title, feedback, copy }));
+  holds.push(bindHold(title, { caption: title, feedback, copy, popup: tip }));
+  for (const field of document.querySelectorAll('.ev-credit [data-zh], .ev-value-strip dd, .ev-byline')) {
+    field.tabIndex = 0;
+    field.setAttribute('role', 'button');
+    holds.push(bindHold(field, { caption: field, feedback, copy, popup: tip }));
+  }
   return () => holds.forEach(cancel => cancel());
 }

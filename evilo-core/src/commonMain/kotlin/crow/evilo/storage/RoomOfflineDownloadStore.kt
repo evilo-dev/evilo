@@ -171,7 +171,8 @@ data class OfflineWorkSummaryRow(
 @Dao
 abstract class RoomOfflineDownloadStore : OfflineDownloadStore {
     @Query("""
-        SELECT w.*, COUNT(c.chapterId) AS chapterCount, COALESCE(SUM(c.totalBytes), 0) AS totalBytes
+        SELECT w.workKey, w.kind, w.pluginId, w.pluginName, w.title, w.authorsJson, NULL AS coverBytes,
+            w.itemJson, w.updatedAtEpochMillis, COUNT(c.chapterId) AS chapterCount, COALESCE(SUM(c.totalBytes), 0) AS totalBytes
         FROM offline_works w
         JOIN offline_chapters c ON c.workKey = w.workKey
         GROUP BY w.workKey
@@ -212,6 +213,12 @@ abstract class RoomOfflineDownloadStore : OfflineDownloadStore {
     @Query("SELECT coverBytes FROM offline_works WHERE workKey = :workKey")
     protected abstract suspend fun existingCoverBytes(workKey: String): ByteArray?
 
+    @Query("SELECT EXISTS(SELECT 1 FROM offline_works WHERE workKey = :id AND length(coverBytes) > 0)")
+    protected abstract suspend fun hasCoverBytes(id: String): Boolean
+
+    override suspend fun cover(workKey: MediaLibraryWorkKey) = existingCoverBytes(workKey.storageKey())
+    override suspend fun hasCover(workKey: MediaLibraryWorkKey) = hasCoverBytes(workKey.storageKey())
+
     @Query("SELECT * FROM offline_paused_downloads ORDER BY workKey ASC, chapterIndex ASC, chapterId ASC")
     protected abstract suspend fun pausedDownloadRows(): List<OfflinePausedDownloadEntity>
 
@@ -227,8 +234,17 @@ abstract class RoomOfflineDownloadStore : OfflineDownloadStore {
     @Query("DELETE FROM offline_paused_downloads")
     protected abstract suspend fun deleteAllPausedDownloads()
 
-    @Upsert
-    protected abstract suspend fun upsertWork(work: OfflineWorkEntity)
+    // The same artwork can accompany thousands of chapters. Keep the BLOB in SQLite
+    // rather than materializing it in Kotlin for every subsequent write.
+    @Query("""
+        INSERT INTO offline_works(workKey, kind, pluginId, pluginName, title, authorsJson, coverBytes, itemJson, updatedAtEpochMillis)
+        VALUES (:id, :kind, :pluginId, :pluginName, :title, :authors, :cover, :item, :updated)
+        ON CONFLICT(workKey) DO UPDATE SET pluginName = excluded.pluginName, title = excluded.title,
+            authorsJson = excluded.authorsJson, coverBytes = COALESCE(excluded.coverBytes, offline_works.coverBytes),
+            itemJson = excluded.itemJson, updatedAtEpochMillis = excluded.updatedAtEpochMillis
+    """)
+    protected abstract suspend fun upsertWork(id: String, kind: String, pluginId: String, pluginName: String,
+        title: String, authors: String, cover: ByteArray?, item: String, updated: Long)
 
     @Upsert
     protected abstract suspend fun upsertChapter(chapter: OfflineChapterEntity)
@@ -308,22 +324,11 @@ abstract class RoomOfflineDownloadStore : OfflineDownloadStore {
         require(chapterIndex >= 0) { "Invalid chapter index." }
         val key = workKey.storageKey()
         val now = libraryNow(Clock.System)
-        val preservedCover = coverBytes ?: existingCoverBytes(key)
         val totalBytes = (textContent?.encodeToByteArray()?.size?.toLong() ?: 0L) +
             pages.sumOf { it.bytes.size.toLong() }
-        upsertWork(
-            OfflineWorkEntity(
-                workKey = key,
-                kind = workKey.mediaId.kind.name,
-                pluginId = workKey.mediaId.pluginId,
-                pluginName = pluginName.ifBlank { workKey.mediaId.pluginId },
-                title = item.title,
-                authorsJson = Json.encodeToString(item.authors),
-                coverBytes = preservedCover,
-                itemJson = PluginJson.encodeToString(item),
-                updatedAtEpochMillis = now,
-            ),
-        )
+        upsertWork(key, workKey.mediaId.kind.name, workKey.mediaId.pluginId,
+            pluginName.ifBlank { workKey.mediaId.pluginId }, item.title, Json.encodeToString(item.authors),
+            coverBytes, PluginJson.encodeToString(item), now)
         deletePausedDownloadRow(key, chapter.id)
         deletePagesForChapter(key, chapter.id)
         upsertChapter(

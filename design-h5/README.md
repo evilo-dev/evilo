@@ -66,14 +66,15 @@ auto-increments if `8081` is occupied).
   animated local artwork, independent preset/custom colors, wrapping credits,
   borderless value and search surfaces, inset read-status selection, scroll ranges
   and live scrub feedback. Hold the artwork for the action-sheet example or the
-  title for the three-second copy countdown. Only the local sample title can be
-  copied; save, share and wallpaper controls demonstrate presentation only.
+  title for the full text and an explicit Copy action. Scroll, blur or an outside
+  press dismisses the text. Save, share and wallpaper demonstrate presentation only.
   `#actions-inputs` includes a soft capsule heading with a type icon, equal-width
   filter tiles and high-contrast single choices. The media examples cover a
-  wrapping credit card, a bounded alias summary and adaptive group tabs; the
+  wrapping or centered credits, edge jumps with a return slot, a bounded alias
+  summary, adaptive group tabs and a saved-work thumbnail; the
   sheet example keeps its heading and actions outside the edge-faded scroller.
   These are reusable primitives, not catalog or plugin logic.
-- `scripts/hold.js`: Pointer ownership, cancellation, title countdown and a local
+- `scripts/hold.js`: Pointer ownership, cancellation, manual clipboard action and a local
   preview sheet with keyboard access.
 - `scripts/components.js`: Structured metadata for reference views, surface
   tiers, radius scale, cross-platform breakpoints, and history chip palettes.

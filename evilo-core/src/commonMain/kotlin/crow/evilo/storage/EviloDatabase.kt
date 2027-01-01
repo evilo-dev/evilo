@@ -125,14 +125,14 @@ abstract class RoomPluginCatalogStore : PluginCatalogStore {
 @Database(
     entities = [CatalogSourceEntity::class, CatalogCacheEntity::class, PluginInstallationEntity::class,
         PluginUpdateFloorEntity::class, PluginDataDeletionEntity::class, PluginManifestCacheEntity::class,
-        MediaLibraryWorkEntity::class, MediaLibraryFavoriteEntity::class, MediaLibraryPositionEntity::class,
+        MediaLibraryWorkEntity::class, MediaLibraryCoverEntity::class, MediaLibraryFavoriteEntity::class, MediaLibraryPositionEntity::class,
         MediaLibraryHistoryEntity::class, MediaLibraryChapterEntity::class, MediaLibraryStateEntity::class,
         MediaLibraryBookmarkEntity::class, MediaLibraryCategoryEntity::class,
         MediaLibraryFavoriteCategoryEntity::class, MediaLibraryReadingStatEntity::class,
         MediaLibraryChapterReadEntity::class,
         OfflineWorkEntity::class, OfflineChapterEntity::class, OfflineChapterPageEntity::class,
         OfflinePausedDownloadEntity::class],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 @ConstructedBy(EviloDatabaseConstructor::class)
@@ -321,6 +321,25 @@ abstract class EviloDatabase : RoomDatabase() {
                 """)
             }
         }
+
+        val MIGRATION_8_9: Migration = object : Migration(8, 9) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                connection.executeSQL("ALTER TABLE `media_library_works` ADD COLUMN `pluginName` TEXT")
+                connection.executeSQL("""
+                    CREATE TABLE IF NOT EXISTS `media_library_covers` (
+                        `workKey` TEXT NOT NULL PRIMARY KEY,
+                        `bytes` BLOB NOT NULL,
+                        `savedAt` INTEGER NOT NULL)
+                """)
+                // Existing offline covers stay in their original table. Do not duplicate BLOBs on upgrade.
+                connection.executeSQL("""
+                    UPDATE media_library_works SET pluginName = (
+                        SELECT pluginName FROM offline_works WHERE offline_works.workKey = media_library_works.workKey
+                    ) WHERE workKey IN (SELECT workKey FROM offline_works)
+                """)
+            }
+        }
+
     }
 }
 

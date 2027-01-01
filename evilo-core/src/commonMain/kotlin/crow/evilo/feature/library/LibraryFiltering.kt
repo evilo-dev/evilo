@@ -5,6 +5,7 @@ fun libraryWorkMatchesFilter(work: MediaLibraryWorkSnapshot, rawQuery: String): 
     val needle = rawQuery.trim()
     if (needle.isEmpty()) return true
     return work.title.contains(needle, ignoreCase = true) ||
+        work.pluginName?.contains(needle, ignoreCase = true) == true ||
         work.authors.any { it.contains(needle, ignoreCase = true) }
 }
 

@@ -196,7 +196,8 @@ internal fun mediaDetailFieldLabel(field: MediaDetailField): String = stringReso
 
 @Composable
 internal fun MediaCatalogSearch(query: String, onQuery: (String) -> Unit, onSearch: (String) -> Unit,
-    onClose: () -> Unit, focusRequester: FocusRequester, historyScope: SearchHistoryScope?, focusOnOpen: Boolean = true) {
+    onClose: () -> Unit, focusRequester: FocusRequester, historyScope: SearchHistoryScope?, focusOnOpen: Boolean = true,
+    historyVisible: Boolean? = null) {
     val active = LocalEviloPageActive.current
     val keyboard = LocalSoftwareKeyboardController.current
     // Returning to submitted results must not resize the list and cover the page exit with the IME.
@@ -208,7 +209,7 @@ internal fun MediaCatalogSearch(query: String, onQuery: (String) -> Unit, onSear
     }
     EviloSearchField(query, onQuery, stringResource(Res.string.source_search_hint),
         modifier = Modifier.fillMaxWidth().padding(top = EviloSpacing.Medium),
-        onSearch = onSearch, historyScope = historyScope, searchIconActionable = true,
+        onSearch = onSearch, historyScope = historyScope, historyVisible = historyVisible, searchIconActionable = true,
         onClose = onClose, closeContentDescription = stringResource(Res.string.media_catalog_close_search),
         focusRequester = if (active) focusRequester else null, transparentContainer = true)
 }
@@ -217,13 +218,16 @@ internal fun MediaCatalogSearch(query: String, onQuery: (String) -> Unit, onSear
 @Composable
 internal fun MediaCatalogFloatingControls(position: Int, itemCount: Int, filtered: Boolean, hasSavedPosition: Boolean,
     onJump: () -> Unit, onFilter: () -> Unit, onSearch: () -> Unit, modifier: Modifier = Modifier,
-    showSearch: Boolean = true, showProviderFilters: Boolean = false) {
+    showSearch: Boolean = true, showProviderFilters: Boolean = false,
+    onPosition: (() -> Unit)? = null, jumpTools: (@Composable () -> Unit)? = null) {
     val active = LocalEviloPageActive.current
     var hintVisible by remember { mutableStateOf(false) }
     var hintHeld by remember { mutableStateOf(false) }
     var positionBounds by remember { mutableStateOf<Rect?>(null) }
     val latestActive by rememberUpdatedState(active)
     val latestJump by rememberUpdatedState(onJump)
+    val latestPosition by rememberUpdatedState(onPosition)
+    val positionAction = stringResource(Res.string.jump_item)
     val hint = stringResource(Res.string.media_catalog_page_hint)
     val jumpLabel = stringResource(if (hasSavedPosition) Res.string.media_catalog_restore_position else Res.string.media_catalog_top)
     val filterLabel = stringResource(Res.string.media_detail_provider_filters)
@@ -243,13 +247,18 @@ internal fun MediaCatalogFloatingControls(position: Int, itemCount: Int, filtere
                                 try { tryAwaitRelease() }
                                 finally { hintVisible = false; hintHeld = false }
                             },
-                            onTap = {},
+                            onTap = { if (latestActive) latestPosition?.invoke() },
                             onDoubleTap = { if (latestActive) { hintVisible = false; latestJump() } },
                             onLongPress = { if (latestActive) { hintHeld = true; hintVisible = true } },
                         )
                     }.semantics {
                         role = Role.Button
-                        this.onClick(label = hint) { hintHeld = false; hintVisible = active; active }
+                        this.onClick(label = if (onPosition == null) hint else positionAction) {
+                            if (active) {
+                                if (onPosition != null) onPosition() else { hintHeld = false; hintVisible = true }
+                            }
+                            active
+                        }
                         customActions = listOf(CustomAccessibilityAction(jumpLabel) { if (active) onJump(); active })
                     }, contentAlignment = AbsoluteAlignment.CenterLeft) {
                     val colors = MaterialTheme.colorScheme
@@ -271,6 +280,7 @@ internal fun MediaCatalogFloatingControls(position: Int, itemCount: Int, filtere
                         held = hintHeld, timeoutMillis = if (hintHeld) null else 10_000L)
                 }
             }
+            jumpTools?.invoke()
             if (showProviderFilters) IconButton(
                 onClick = onFilter,
                 enabled = active,
@@ -300,7 +310,7 @@ internal fun MediaCatalogMetadata(text: String, style: TextStyle, lines: Int, on
         style = style.copy(lineHeightStyle = LineHeightStyle(alignment = LineHeightStyle.Alignment.Center,
             trim = LineHeightStyle.Trim.None, mode = LineHeightStyle.Mode.Minimum)),
         color = if (author) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-        maxLines = lines, textAlign = TextAlign.Center, enabled = active, onClick = onClick)
+        maxLines = lines, textAlign = TextAlign.Center, enabled = active, copyText = text, onClick = onClick)
 }
 
 @Composable

@@ -73,12 +73,14 @@ data class BackupWorkSnapshot(
     val title: String,
     val authors: List<String> = emptyList(),
     val reopenUrl: String? = null,
+    val pluginName: String? = null,
 ) {
     fun toDomain(): MediaLibraryWorkSnapshot = MediaLibraryWorkSnapshot(
         key = key.toDomain(),
         title = title,
         authors = authors,
         reopenReference = reopenUrl?.let { MediaLibraryReopenReference.parse(it) },
+        pluginName = pluginName,
     )
 
     companion object {
@@ -87,6 +89,7 @@ data class BackupWorkSnapshot(
             title = snapshot.title,
             authors = snapshot.authors,
             reopenUrl = snapshot.reopenReference?.value,
+            pluginName = snapshot.pluginName,
         )
     }
 }

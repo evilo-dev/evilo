@@ -34,6 +34,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import okio.Buffer
+import okio.ByteString.Companion.toByteString
+import crow.evilo.feature.library.MediaLibraryWorkKey
 
 internal class EviloImages(
     private val context: PlatformContext,
@@ -96,7 +98,8 @@ internal class EviloImages(
                     if (bytes.size > data.limits.maxBytes) throw PluginImageLimitException(maxBytes = data.limits.maxBytes.toLong())
                     // The shared transfer parsed this header already. Each consumer still enforces its own limits.
                     requirePluginDimensions(original.metadata.width, original.metadata.height, data.limits.maxDimension, data.limits.maxPixels)
-                    SourceFetchResult(ImageSource(Buffer().write(bytes), options.fileSystem), mimeType = null, dataSource = DataSource.NETWORK)
+                    SourceFetchResult(ImageSource(Buffer().write(bytes), options.fileSystem), mimeType = null,
+                        dataSource = if (data is SavedImageData) DataSource.DISK else DataSource.NETWORK)
                 }
             })
             add(PluginImageDecoderFactory())
@@ -105,6 +108,15 @@ internal class EviloImages(
 
     fun iconRequest(url: String, allowHttp: Boolean, attempt: Int = 0): ImageRequest? =
         url.takeIf { it.isNotBlank() }?.let { request(CatalogImageData(this, it, allowHttp, attempt)) }
+
+    /** No remote URL or plugin handle can be reached from this request. */
+    fun savedCoverRequest(work: MediaLibraryWorkKey, bytes: ByteArray): ImageRequest {
+        require(bytes.size in 1..4 * 1024 * 1024)
+        validatePluginImage(bytes)
+        val content = bytes.toByteString()
+        val key = "saved:${work.sourceId}:${work.publisherId}:${work.mediaId.pluginId}:${work.mediaId.kind}:"
+        return request(SavedImageData(key, content)).newBuilder().size(288, 360).build()
+    }
 
     fun sessionImages(session: MediaSourceSession): SessionImages = lock.withLock {
         if (closed) throw PluginSessionClosedException()
@@ -285,6 +297,15 @@ internal sealed class EviloImageData {
     fun approvedKey(approved: SourceRequest) =
         if (approved.url == url && approved.headers == identityHeaders) rawKey
         else cachePrefix + imageCacheDigest(approved)
+}
+
+private class SavedImageData(override val cachePrefix: String, private val content: okio.ByteString) : EviloImageData() {
+    override val url = "evilo-offline://artwork/${content.sha256().hex()}"
+    override val limits get() = MEDIA_LIMITS
+    override val attempt = 0
+    override fun approve() = SourceRequest(url)
+    override suspend fun bytes(transport: BoundedHttpTransport, progress: (crow.evilo.network.ktor.HttpTransferProgress) -> Unit) =
+        content.toByteArray()
 }
 
 private data class CatalogImageData(val owner: EviloImages, override val url: String, val allowHttp: Boolean, override val attempt: Int) : EviloImageData() {

@@ -100,7 +100,10 @@ data class OfflinePausedDownload(
 
 /** Persistent storage for offline manga and novel chapters. */
 interface OfflineDownloadStore {
+    /** Summaries never materialize a whole library of BLOBs. Use work() for a reader session. */
     fun works(): Flow<List<OfflineDownloadedWork>>
+    suspend fun cover(workKey: MediaLibraryWorkKey): ByteArray? = work(workKey)?.coverBytes
+    suspend fun hasCover(workKey: MediaLibraryWorkKey): Boolean = cover(workKey) != null
     fun chapters(workKey: MediaLibraryWorkKey): Flow<List<OfflineDownloadedChapter>>
     fun downloadedChapterIds(workKey: MediaLibraryWorkKey): Flow<Set<String>>
 

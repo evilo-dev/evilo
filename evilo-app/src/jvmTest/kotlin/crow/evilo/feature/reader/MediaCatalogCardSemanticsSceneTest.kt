@@ -89,7 +89,7 @@ class MediaCatalogCardSemanticsSceneTest {
 
     @Suppress("DEPRECATION")
     @Test
-    fun holdingAnEllipsizedTitleCopiesOnlyTheCompleteCurrentTitleOnce() = runTest {
+    fun longPressShowsTheFullTitleButOnlyCopyWritesIt() = runTest {
         val original = MediaItem(MediaId("demo.plugin", MediaKind.MANGA, "text"), "A title ".repeat(20) + "beyond the ellipsis",
             "https://example.invalid/work")
         var item by mutableStateOf(original)
@@ -114,23 +114,29 @@ class MediaCatalogCardSemanticsSceneTest {
             settle(scene)
             assertTrue(nodes(scene).none { it.config.getOrNull(SemanticsActions.OnLongClick) != null })
             press(); advanceTimeBy(700); settle(scene)
-            assertTrue(hasText(scene, "Copy in 3s"))
+            assertTrue(hasText(scene, "Copy"))
             capture(scene, "catalog-title-hold-320")
-            advanceTimeBy(1_000); settle(scene)
-            assertTrue(hasText(scene, "Copy in 2s"))
-            release(); advanceTimeBy(4_000); settle(scene)
+            advanceTimeBy(4_000); settle(scene); release()
+            assertTrue(hasText(scene, "Copy"), "Lifting the finger must leave the action available")
+            assertEquals(emptyList(), writes)
+            tap(scene, Offset(4f, 385f)); settle(scene)
+            assertTrue(!hasText(scene, "Copy"), "An outside press dismisses the popup")
             press(); advanceTimeBy(700); settle(scene)
             scene.sendPointerEvent(PointerEventType.Move, Offset(18f, 120f))
-            advanceTimeBy(4_000); settle(scene); release()
+            settle(scene); release()
+            assertTrue(!hasText(scene, "Copy"))
             press(); advanceTimeBy(700); settle(scene); active = false; settle(scene)
-            advanceTimeBy(4_000); release(); active = true; settle(scene)
+            release(); active = true; settle(scene)
+            assertTrue(!hasText(scene, "Copy"))
             press(); advanceTimeBy(700); settle(scene); item = item.copy(title = original.title + " updated"); settle(scene)
-            advanceTimeBy(4_000); release()
-            assertEquals(emptyList(), writes, "Release, drag, inactive page and reused cells must cancel the countdown")
-            press(); advanceTimeBy(700); settle(scene); advanceTimeBy(3_000); settle(scene)
-            assertTrue(hasText(scene, "Copied"))
-            advanceTimeBy(4_000); settle(scene); release()
+            release()
+            assertTrue(!hasText(scene, "Copy"))
+            assertEquals(emptyList(), writes)
+            press(); advanceTimeBy(700); settle(scene); release()
+            copyButton(scene).invoke()
+            settle(scene)
             assertEquals(listOf(item.title), writes)
+            assertTrue(!hasText(scene, "Copy"))
             assertEquals(0, opens, "Finishing or cancelling a long press must not open the work")
         } finally { scene.close() }
     }
@@ -161,9 +167,11 @@ class MediaCatalogCardSemanticsSceneTest {
             appForeground.value = true
             settle(scene)
             scene.sendPointerEvent(PointerEventType.Press, point)
-            advanceTimeBy(800); settle(scene); advanceTimeBy(3_000); settle(scene)
+            advanceTimeBy(800); settle(scene)
+            scene.sendPointerEvent(PointerEventType.Release, point); settle(scene)
+            copyButton(scene).invoke(); settle(scene)
             assertEquals(1, writes); assertTrue(hasText(scene, "Copy failed")); assertTrue(!hasText(scene, "Copied"))
-            scene.sendPointerEvent(PointerEventType.Release, point)
+            assertTrue(hasText(scene, "Copy"), "A failed write can be retried")
         } finally { scene.close() }
     }
 
@@ -206,6 +214,11 @@ class MediaCatalogCardSemanticsSceneTest {
             scene.close()
         }
     }
+
+    private fun copyButton(scene: ImageComposeScene) = nodes(scene).single { node ->
+        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Copy" } == true &&
+            node.config.getOrNull(SemanticsActions.OnClick) != null
+    }.config[SemanticsActions.OnClick].action!!
 
     private fun hasText(scene: ImageComposeScene, text: String): Boolean = nodes(scene).any { node ->
         node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true

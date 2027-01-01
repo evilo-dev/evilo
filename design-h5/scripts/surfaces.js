@@ -42,6 +42,20 @@ export function setupSearchSample(showToast) {
   const heading = $('demo-history-heading'), host = $('demo-history-chips'), count = $('demo-count');
   let history = ['星海漂流', '群山以北', '科幻', '已完结'];
   let sort = 'recent', locale, palette;
+  const sample = $('demo-search-results'), panel = $('demo-history-panel');
+  let last = 0, distance = 0;
+  sample.addEventListener('scroll', () => {
+    const delta = sample.scrollTop - last;
+    last = sample.scrollTop;
+    if (!delta) return;
+    distance = distance * delta < 0 ? delta : distance + delta;
+    if (last > 0 && Math.abs(distance) < 8) return;
+    const hide = distance > 0 && last > 0;
+    panel.inert = hide;
+    panel.classList.toggle('is-collapsed', hide);
+    if (!hide && history.length) heading.hidden = host.hidden = false;
+    distance = 0;
+  }, { passive: true });
 
   function sync() {
     clear.disabled = !input.value;
@@ -112,7 +126,11 @@ export function setupSearchSample(showToast) {
     render();
     input.focus();
   };
-  input.addEventListener('input', sync);
+  input.addEventListener('input', () => {
+    panel.inert = false;
+    panel.classList.remove('is-collapsed');
+    sync();
+  });
   input.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.repeat || e.isComposing || e.keyCode === 229) return;
     const term = input.value.trim();
@@ -244,6 +262,28 @@ export function setupSheetEdges(viewport) {
 
 export function setupScrollSample() {
   const list = $('demo-scroll'), floating = $('demo-float'), pinned = $('demo-pinned'), prefix = $('demo-prefix');
+  const topButton = $('demo-jump-top'), bottomButton = $('demo-jump-bottom'), backButton = $('demo-jump-back');
+  let saved = null;
+  function jump(to) {
+    if (to === 'back') {
+      if (saved === null) return;
+      list.scrollTop = saved;
+      saved = null;
+    } else {
+      saved ??= list.scrollTop;
+      list.scrollTop = to === 'top' ? 0 : Math.max(0, list.scrollHeight - list.clientHeight);
+    }
+    update();
+  }
+  topButton.onclick = () => jump('top');
+  backButton.onclick = () => jump('back');
+  bottomButton.onclick = () => jump('bottom');
+  const compact = $('demo-compact');
+  compact.onclick = () => {
+    const enabled = compact.getAttribute('aria-pressed') !== 'true';
+    compact.setAttribute('aria-pressed', String(enabled));
+    document.querySelector('.ev-pin-stage').classList.toggle('is-compact', enabled);
+  };
   let last = 0, distance = 0, mode = '0';
   const pieces = [...prefix.children];
   function edges(region) {
@@ -255,6 +295,9 @@ export function setupScrollSample() {
   }
   function update() {
     const { top, bottom } = edges(list);
+    topButton.disabled = top;
+    bottomButton.disabled = bottom;
+    backButton.disabled = saved === null;
     edges(pinned);
     const delta = list.scrollTop - last;
     last = list.scrollTop;
@@ -267,6 +310,7 @@ export function setupScrollSample() {
     distance = 0;
   }
   function layout(value) {
+    saved = null;
     mode = value;
     pinned.replaceChildren(...pieces.slice(0, Number(value)));
     pinned.scrollTop = 0;
@@ -277,6 +321,7 @@ export function setupScrollSample() {
   const filters = [...list.querySelectorAll('input[type="radio"]')];
   const query = $('demo-line-search'), order = $('demo-line-order');
   function filter() {
+    saved = null;
     const value = filters.find(input => input.checked).value;
     let count = 0;
     for (const [index, item] of [...$('demo-lines').children].entries()) {
@@ -290,6 +335,7 @@ export function setupScrollSample() {
   filters.forEach(input => { input.onchange = () => { list.scrollTop = 0; filter(); }; });
   query.oninput = filter;
   order.onclick = () => {
+    saved = null; update();
     const reversed = order.getAttribute('aria-pressed') !== 'true';
     order.setAttribute('aria-pressed', String(reversed));
     $('demo-lines').classList.toggle('is-reversed', reversed);
@@ -337,6 +383,9 @@ export function setupScrollSample() {
     }
   };
   return zh => {
+    topButton.setAttribute('aria-label', zh ? '回到顶部' : 'Go to top');
+    bottomButton.setAttribute('aria-label', zh ? '跳到底部' : 'Go to bottom');
+    backButton.setAttribute('aria-label', zh ? '回到原位' : 'Return to saved position');
     list.setAttribute('aria-label', zh ? '滚动示例' : 'Scroll sample');
     query.placeholder = zh ? '搜索章节编号' : 'Find chapter number';
     query.setAttribute('aria-label', query.placeholder);

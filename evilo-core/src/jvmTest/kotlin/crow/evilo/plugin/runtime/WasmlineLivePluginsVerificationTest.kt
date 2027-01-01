@@ -34,7 +34,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * End-to-end Wasmline runtime verification for compiled AO3 and CopyManga plugins.
+ * End-to-end Wasmline runtime verification for compiled AO3, HotManga and CopyManga plugins.
  * Opt in per provider with a signed manifest and its own publisher verification key.
  * Unconfigured fixtures are skipped; a partial or invalid configuration fails the test.
  */
@@ -127,6 +127,68 @@ class WasmlineLivePluginsVerificationTest {
             )
             assertTrue(content.content!!.text!!.contains("The lantern flickered in the autumn mist."))
         } finally {
+            wasmline.close()
+        }
+    }
+
+    @Test
+    fun compiledHotMangaPluginResolvesPagesWithItsOwnPublisher() = runBlocking {
+        val wasmline = loadFixture("HOTMANGA")
+        val id = "crow.evilo.source.hotmanga"
+        try {
+            wasmline.bind(EviloHostService::class, PluginHostStorageService(id, hostDescriptor, MemoryKeyValueStore()))
+            val service = wasmline.link<EviloPluginService>()
+            val descriptor = PluginJson.decodeFromString<PluginDescriptor>(service.describe())
+            assertEquals(id, descriptor.id)
+            assertEquals(setOf(MediaKind.MANGA), descriptor.kinds)
+            val fixture = object : SourceHttpClient {
+                override suspend fun execute(source: SourceMetadata, request: SourceRequest): SourceResponse {
+                    val result = when {
+                        "/comics?" in request.url -> """{"list":[{"path_word":"pass","name":"The Pass"}],"total":1,"offset":0}"""
+                        "/comic2/pass?" in request.url -> """{"comic":{"name":"The Pass","path_word":"pass"},"groups":{"default":{"count":1}}}"""
+                        "/group/default/chapters?" in request.url -> """{"total":1,"list":[{"uuid":"a","name":"Arrival"}]}"""
+                        "/chapter/a?" in request.url -> """{"chapter":{"uuid":"a","size":1,"contents":[{"url":"https://sm.mangafunb.fun/m/one.webp"}]}}"""
+                        else -> error("Unexpected provider operation")
+                    }
+                    return SourceResponse(request.url, 200, emptyMap(), """{"code":200,"results":$result}""")
+                }
+            }
+            val source = WasmlineMediaSource(descriptor, service, fixture, wasmline, hostDescriptor)
+            val item = source.execute(PluginOperation(PluginOperationKind.SEARCH, MediaKind.MANGA)).items.single()
+            assertEquals(id, item.id.pluginId)
+            assertTrue("media.library.v1" in descriptor.protocol.optionalCapabilities)
+            val reference = crow.evilo.feature.library.MediaLibraryReopenReference.parse(item.url)
+            val saved = crow.evilo.model.MediaItem(item.id, item.title, checkNotNull(reference).value)
+            val details = source.execute(PluginOperation(PluginOperationKind.DETAILS, MediaKind.MANGA, item = saved)).details!!
+            val chapter = source.execute(PluginOperation(PluginOperationKind.CHAPTERS, MediaKind.MANGA, item = details)).chapters.single()
+            val result = source.execute(PluginOperation(PluginOperationKind.CONTENT, MediaKind.MANGA, item = details, chapter = chapter))
+            assertEquals("https://sm.mangafunb.fun/m/one.webp", result.content!!.images.single().imageUrl)
+        } finally {
+            wasmline.close()
+        }
+    }
+
+    @Test
+    fun liveHotMangaCatalogAndChapterImages() = runBlocking {
+        assumeTrue("Live provider test is opt-in", System.getenv("EVILO_TEST_HOTMANGA_LIVE") == "true")
+        val wasmline = loadFixture("HOTMANGA")
+        val client = createEviloHttpClient()
+        try {
+            val id = "crow.evilo.source.hotmanga"
+            wasmline.bind(EviloHostService::class, PluginHostStorageService(id, hostDescriptor, MemoryKeyValueStore()))
+            val service = wasmline.link<EviloPluginService>()
+            val descriptor = PluginJson.decodeFromString<PluginDescriptor>(service.describe())
+            val transport = BoundedHttpTransport(client, requestTimeoutMillis = 25_000L)
+            val http = PluginHttpClient(transport, PluginNetworkPolicy(descriptor.id, allowHttp = false))
+            val source = WasmlineMediaSource(descriptor, service, http, wasmline, hostDescriptor)
+            val item = source.execute(PluginOperation(PluginOperationKind.SEARCH, MediaKind.MANGA)).items.first()
+            val details = source.execute(PluginOperation(PluginOperationKind.DETAILS, MediaKind.MANGA, item = item)).details!!
+            val chapters = source.execute(PluginOperation(PluginOperationKind.CHAPTERS, MediaKind.MANGA, item = details))
+            val content = source.execute(PluginOperation(PluginOperationKind.CONTENT, MediaKind.MANGA,
+                item = details, chapter = chapters.chapters.first())).content!!
+            assertTrue(content.images.isNotEmpty() && content.images.all { it.imageUrl.startsWith("https://") })
+        } finally {
+            client.close()
             wasmline.close()
         }
     }

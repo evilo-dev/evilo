@@ -143,18 +143,37 @@ class MediaLibraryUpdates(
                             ?: FetchedChapters.Failed(LibraryFailure.REQUEST_FAILED)
                         currentCoroutineContext().ensureActive()
                         if (changed()) break
-                        val chapters = when (fetched) {
-                            is FetchedChapters.Failed -> { report(LibraryIssue(fetched.reason)); continue }
-                            is FetchedChapters.Complete -> fetched.chapters
-                        }
+                        if (fetched is FetchedChapters.Failed) { report(LibraryIssue(fetched.reason)); continue }
+                        check(fetched is FetchedChapters.Complete)
+                        val chapters = fetched.chapters
                         val work = favorite.work
+                        val artwork = fetched.cover?.let { url ->
+                            // Missing legacy covers can be populated during an explicit update check.
+                            // Keep this optional request outside the catalog/storage transaction.
+                            try {
+                                if (library.workCover(work.key) != null) null else withTimeoutOrNull(5_000L) {
+                                    val request = opened.approveImageRequest(url, emptyMap())
+                                    val bytes = opened.imageBytes(request.url, request.headers)
+                                    opened.approveImageRequest(url, emptyMap())
+                                    bytes.takeIf { it.size in 1..MAX_LIBRARY_COVER_BYTES }
+                                }
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { null }
+                        }
                         val committed = catalog.commitIfCurrent(installation, subscription, work.key.mediaId.kind) {
                             currentCoroutineContext().ensureActive()
                             // Only network work is timed. Once the local transaction starts, publish
                             // its outcome before cancellation can classify this work as unfinished.
                             withContext(NonCancellable) {
-                                try { report(null, library.applyChapterList(work.key, favorite.generation, chapters) ?: 0) }
-                                catch (cancelled: CancellationException) { throw cancelled }
+                                try {
+                                    val added = library.applyChapterList(work.key, favorite.generation, chapters)
+                                    if (added != null && artwork != null) {
+                                        try { library.saveWorkCover(work.key, artwork) }
+                                        catch (cancelled: CancellationException) { throw cancelled }
+                                        catch (_: Exception) { /* A cover is not a chapter update. */ }
+                                    }
+                                    report(null, added ?: 0)
+                                } catch (cancelled: CancellationException) { throw cancelled }
                                 catch (_: Exception) { report(LibraryIssue(LibraryFailure.STORAGE_FAILED)) }
                             }
                         }
@@ -178,7 +197,7 @@ class MediaLibraryUpdates(
     }
 
     private sealed interface FetchedChapters {
-        data class Complete(val chapters: List<MediaLibraryChapter>) : FetchedChapters
+        data class Complete(val chapters: List<MediaLibraryChapter>, val cover: String?) : FetchedChapters
         data class Failed(val reason: LibraryFailure) : FetchedChapters
     }
 
@@ -202,7 +221,7 @@ class MediaLibraryUpdates(
                 return FetchedChapters.Failed(LibraryFailure.INCOMPLETE_CHAPTERS)
             FetchedChapters.Complete(chapters.chapters.map { chapter ->
                 MediaLibraryChapter(chapter.id, chapter.title.takeIf { isMediaMetadataText(it) }.orEmpty())
-            })
+            }, details.coverUrl?.takeIf { it.isNotBlank() })
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { FetchedChapters.Failed(LibraryFailure.REQUEST_FAILED) }
     }

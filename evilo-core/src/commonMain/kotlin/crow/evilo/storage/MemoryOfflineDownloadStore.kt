@@ -58,8 +58,11 @@ class MemoryOfflineDownloadStore(private val clock: Clock = Clock.System) : Offl
         )
     }
 
+    override suspend fun cover(workKey: MediaLibraryWorkKey) = state.value.works[workKey]?.coverBytes?.copyOf()
+    override suspend fun hasCover(workKey: MediaLibraryWorkKey) = state.value.works[workKey]?.coverBytes != null
+
     override fun works(): Flow<List<OfflineDownloadedWork>> = observe { current ->
-        current.works.keys.mapNotNull { current.summary(it) }
+        current.works.keys.mapNotNull { current.summary(it)?.copy(coverBytes = null) }
             .sortedWith(compareByDescending<OfflineDownloadedWork> { it.updatedAtEpochMillis }
                 .thenBy { it.workKey.storageKey() })
     }

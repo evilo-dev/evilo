@@ -7,6 +7,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.draw.clip
+import crow.evilo.ui.EviloButton
+import crow.evilo.ui.EviloButtonTone
+import crow.evilo.ui.EviloEllipsisText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,13 +23,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -54,6 +58,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun CategoryManagementDialog(
     library: MediaLibraryStore,
     onDismiss: () -> Unit,
+    onCreated: ((MediaLibraryCategory) -> Unit)? = null,
 ) {
     val categories by remember(library) { library.categories() }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
@@ -66,7 +71,7 @@ internal fun CategoryManagementDialog(
     val invalidError = stringResource(Res.string.category_duplicate_or_invalid)
     val saveError = stringResource(Res.string.category_save_failed)
 
-    EviloDialog(
+    if (renaming == null && deleting == null) EviloDialog(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.category_manage_title),
         icon = EviloIcons.Folder,
@@ -86,8 +91,9 @@ internal fun CategoryManagementDialog(
                     errorMessage = null
                     scope.launch {
                         try {
-                            library.createCategory(trimmed)
+                            val created = library.createCategory(trimmed)
                             newName = ""
+                            onCreated?.invoke(created)
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (_: IllegalArgumentException) {
@@ -108,7 +114,7 @@ internal fun CategoryManagementDialog(
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it.take(64); errorMessage = null },
-                    label = { Text(stringResource(Res.string.category_name_hint)) },
+                    placeholder = { Text(stringResource(Res.string.category_name_hint)) },
                     singleLine = true,
                     enabled = !busy,
                     trailingIcon = if (newName.isNotEmpty() && !busy) {
@@ -125,13 +131,8 @@ internal fun CategoryManagementDialog(
                     keyboardActions = KeyboardActions(onDone = { submitCreate() }),
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(
-                    enabled = !busy && newName.trim().isNotEmpty(),
-                    onClick = submitCreate,
-                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-                ) {
-                    Icon(EviloIcons.Add, stringResource(Res.string.category_create))
-                }
+                EviloButton(stringResource(Res.string.category_create), submitCreate, icon = EviloIcons.Add,
+                    iconOnly = true, enabled = !busy && newName.isNotBlank(), tone = EviloButtonTone.PRIMARY)
             }
             AnimatedVisibility(
                 visible = errorMessage != null,
@@ -147,40 +148,41 @@ internal fun CategoryManagementDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                categories.forEachIndexed { index, category ->
-                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = EviloSpacing.ExtraSmall),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                    ) {
-                        Icon(EviloIcons.Folder, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = category.name,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            TextButton(
-                                enabled = !busy,
-                                onClick = {
-                                    renaming = category
-                                    renameText = category.name
-                                    errorMessage = null
-                                },
-                                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                            ) {
-                                Text(stringResource(Res.string.category_rename))
+                categories.forEach { category ->
+                    val rename = {
+                        renaming = category
+                        renameText = category.name
+                        errorMessage = null
+                    }
+                    val colors = MaterialTheme.colorScheme
+                    BoxWithConstraints(Modifier.fillMaxWidth().background(colors.surfaceContainerLow, MaterialTheme.shapes.medium)
+                        .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small)) {
+                        val stack = maxWidth < 330.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f
+                        val actions: @Composable () -> Unit = {
+                            Row(verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                                EviloButton(stringResource(Res.string.category_rename), rename,
+                                    enabled = !busy, tone = EviloButtonTone.TONAL, maxLines = 2)
+                                EviloButton(stringResource(Res.string.category_delete), { deleting = category },
+                                    icon = EviloIcons.Delete, iconOnly = true, enabled = !busy, tone = EviloButtonTone.DANGER)
                             }
                         }
-                        IconButton(
-                            enabled = !busy,
-                            onClick = { deleting = category },
-                            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-                        ) {
-                            Icon(EviloIcons.Delete, stringResource(Res.string.category_delete))
+                        val name: @Composable (Modifier) -> Unit = { modifier ->
+                            Row(modifier, verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                                Icon(EviloIcons.Folder, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
+                                EviloEllipsisText(category.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+                                    color = colors.onSurface, maxLines = 2, identity = category.id, copyText = category.name)
+                            }
+                        }
+                        if (stack) Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                            name(Modifier.fillMaxWidth())
+                            actions()
+                        } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                            name(Modifier.weight(1f))
+                            actions()
                         }
                     }
                 }
@@ -284,13 +286,14 @@ internal fun CategoryManagementDialog(
 internal fun WorkCategoriesDialog(
     library: MediaLibraryStore,
     work: MediaLibraryWorkSnapshot,
-    onManageCategories: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val categories by remember(library) { library.categories() }.collectAsState(emptyList())
     val assigned by remember(library, work.key) { library.favoriteCategoryIds(work.key) }.collectAsState(initial = null)
     var selected by remember(work.key) { mutableStateOf<Set<Long>>(emptySet()) }
     var synced by remember(work.key) { mutableStateOf(false) }
+    var managing by remember(work.key) { mutableStateOf(false) }
+    var justCreated by remember(work.key) { mutableStateOf<MediaLibraryCategory?>(null) }
     LaunchedEffect(assigned) {
         val loaded = assigned
         if (loaded != null && !synced) {
@@ -302,6 +305,22 @@ internal fun WorkCategoriesDialog(
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    // Keep the assignment draft alive while management is shown. CRUD commits immediately;
+    // assignments are applied only by Save, including a newly created, preselected category.
+    if (managing) {
+        CategoryManagementDialog(library, onDismiss = { managing = false }, onCreated = { category ->
+            selected = selected + category.id
+            justCreated = category
+            managing = false
+        })
+        return
+    }
+    val created = justCreated
+    val visibleCategories = if (created != null && categories.none { it.id == created.id }) listOf(created) + categories else categories
+    LaunchedEffect(categories, created) {
+        if (created != null && categories.any { it.id == created.id }) justCreated = null
+    }
+    val validSelection = selected.intersect(visibleCategories.mapTo(mutableSetOf()) { it.id })
     EviloDialog(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.category_assign_title),
@@ -310,7 +329,7 @@ internal fun WorkCategoriesDialog(
         actions = {
             EviloDialogButton(stringResource(Res.string.my_cancel), onClick = onDismiss,
                 enabled = !busy, primary = false)
-            if (categories.isNotEmpty()) EviloDialogButton(
+            if (visibleCategories.isNotEmpty()) EviloDialogButton(
                 text = stringResource(Res.string.category_save),
                 enabled = !busy && synced,
                 onClick = {
@@ -318,7 +337,7 @@ internal fun WorkCategoriesDialog(
                     failed = false
                     scope.launch {
                         try {
-                            library.setFavoriteCategories(work.key, selected)
+                            library.setFavoriteCategories(work.key, validSelection)
                             onDismiss()
                         } catch (cancelled: CancellationException) {
                             throw cancelled
@@ -336,51 +355,31 @@ internal fun WorkCategoriesDialog(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
         ) {
-            if (categories.isEmpty()) {
-                Text(
-                    stringResource(Res.string.category_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                categories.forEach { category ->
-                    val checked = category.id in selected
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = checked,
-                                enabled = !busy && synced,
-                                role = Role.Checkbox,
-                            ) { isChecked ->
-                                selected = if (isChecked) selected + category.id else selected - category.id
-                            }
-                            .padding(vertical = EviloSpacing.ExtraSmall),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                    ) {
-                        Checkbox(
-                            checked = checked,
-                            enabled = !busy && synced,
-                            onCheckedChange = null,
-                        )
-                        Text(
-                            text = category.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+            EviloEllipsisText(work.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface, maxLines = 2, identity = work.key, copyText = work.title)
+            EviloButton(stringResource(Res.string.category_manage), { managing = true },
+                modifier = Modifier.fillMaxWidth(), icon = EviloIcons.Settings, enabled = !busy && synced,
+                tone = EviloButtonTone.TONAL)
+            if (visibleCategories.isEmpty()) {
+                Text(stringResource(Res.string.category_empty), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(
-                enabled = !busy,
-                onClick = onManageCategories,
-                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-            ) {
-                Icon(EviloIcons.Settings, null, Modifier.size(16.dp))
-                Text(stringResource(Res.string.category_manage), Modifier.padding(start = EviloSpacing.Small))
+            visibleCategories.forEach { category ->
+                val checked = category.id in validSelection
+                val colors = MaterialTheme.colorScheme
+                Row(Modifier.fillMaxWidth().heightIn(min = EviloLayout.MinimumTouchTarget)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(if (checked) colors.primaryContainer else colors.surfaceContainerLow)
+                    .toggleable(value = checked, enabled = !busy && synced, role = Role.Checkbox) { add ->
+                        selected = if (add) selected + category.id else selected - category.id
+                    }.padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                    Checkbox(checked = checked, enabled = !busy && synced, onCheckedChange = null)
+                    Text(category.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+                        color = if (checked) colors.onPrimaryContainer else colors.onSurface,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (failed) {
                 Text(

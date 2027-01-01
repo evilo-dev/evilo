@@ -10,6 +10,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -92,7 +94,10 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloInlineRetry
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloSearchField
-import crow.evilo.ui.EviloSectionLabel
+import crow.evilo.ui.EviloSoftHeading
+import crow.evilo.ui.EviloWorkCover
+import crow.evilo.ui.EviloIconButton
+import crow.evilo.ui.EviloIconButtonStyle
 import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloLoadingState
 import crow.evilo.ui.EviloMotion
@@ -217,25 +222,14 @@ private fun MyHistory(
             )
         }
         if (rows.isNotEmpty()) item("history-controls") {
-            val colors = MaterialTheme.colorScheme
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                // Keep the count with the heading. At large font scales wrap the action as a unit.
-                Box(Modifier.heightIn(min = EviloLayout.MinimumTouchTarget).padding(end = EviloSpacing.Small),
-                    contentAlignment = Alignment.CenterStart) {
-                    EviloSectionLabel(stringResource(Res.string.my_history_section_title), count)
-                }
-                TextButton(
-                    onClick = { removal.request = MyRemoval.ClearHistory(kind) },
-                    enabled = enabled,
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
-                    contentPadding = PaddingValues(horizontal = EviloSpacing.Small),
-                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                ) {
-                    Icon(EviloIcons.Delete, null, Modifier.size(EviloLayout.InlineIconSize))
-                    Text(stringResource(Res.string.my_history_clear), Modifier.padding(start = 6.dp),
-                        style = MaterialTheme.typography.labelMedium, maxLines = 2)
-                }
+                itemVerticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                EviloSoftHeading(EviloIcons.History, stringResource(Res.string.my_history_section_title),
+                    Modifier.padding(end = EviloSpacing.Small), count = count)
+                EviloButton(stringResource(Res.string.my_history_clear), { removal.request = MyRemoval.ClearHistory(kind) },
+                    Modifier.heightIn(min = EviloLayout.MinimumTouchTarget), icon = EviloIcons.Delete, enabled = enabled,
+                    tone = EviloButtonTone.DANGER, size = crow.evilo.ui.EviloButtonSize.COMPACT, maxLines = 2)
             }
         }
         if (rows.isEmpty() && !query.loading && !query.failed) item("history-empty") {
@@ -446,10 +440,6 @@ private fun MyFavoriteWorks(
         WorkCategoriesDialog(
             library = library,
             work = assigning,
-            onManageCategories = {
-                assignCategoriesWork = null
-                manageCategoriesOpen = true
-            },
             onDismiss = { assignCategoriesWork = null },
         )
     }
@@ -884,7 +874,10 @@ private fun MyLibraryList(
 
 private fun LazyListScope.myCount(id: String, page: WindowPage<*>?, total: Int? = null) {
     if (page != null && page.rows.isNotEmpty()) item("$id-count") {
-        EviloCountBadge((total ?: page.rows.size).toString())
+        val updates = id == "updates"
+        EviloSoftHeading(if (updates) EviloIcons.Updates else EviloIcons.Bookmark,
+            stringResource(if (updates) Res.string.my_updates else Res.string.my_chapter_bookmarks),
+            count = (total ?: page.rows.size).toString())
     }
 }
 
@@ -900,7 +893,8 @@ private fun LazyListScope.myQueryStatus(id: String, query: WindowQuery<*>, enabl
 
 @Composable
 private fun MyCaption(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    Text(text, modifier, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+        maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
@@ -910,13 +904,10 @@ private fun LibraryDayHeader(day: String, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
     ) {
-        Text(
-            libraryDayLabel(day),
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+        val colors = MaterialTheme.colorScheme
+        Box(Modifier.size(8.dp).background(colors.primary, CircleShape))
+        Text(libraryDayLabel(day), Modifier.weight(1f, fill = false).semantics { heading() },
+            style = MaterialTheme.typography.labelLarge, color = colors.primary)
     }
 }
 
@@ -995,63 +986,50 @@ private fun MyWorkCard(
     val kind = work.key.mediaId.kind
     val title = work.displayTitle()
     val colors = MaterialTheme.colorScheme
-    Surface(modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()), shape = MaterialTheme.shapes.medium, color = colors.surface,
-        border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant)) {
+    Surface(modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
+        shape = MaterialTheme.shapes.large, color = colors.surface) {
         Column {
             Row(Modifier.fillMaxWidth().clickable(enabled = enabled, onClickLabel = actionLabel, role = Role.Button, onClick = onClick)
                 .padding(EviloSpacing.Medium), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
-                Surface(Modifier.size(EviloLayout.AvatarSize), shape = MaterialTheme.shapes.small,
-                    color = colors.surfaceContainerHighest, contentColor = colors.primary) {
-                    Box(contentAlignment = Alignment.Center) { Icon(EviloIcons.kind(kind), null) }
-                }
+                EviloWorkCover(work.key)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (work.authors.isNotEmpty()) MyCaption(work.authors.joinToString())
+                    val source = work.pluginName ?: work.key.mediaId.pluginId.substringAfterLast('.')
+                    Text(source, color = colors.primary, style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val kindLabel = mediaKindLabel(kind)
                     MyCaption(if (timestamp == null) kindLabel else stringResource(Res.string.my_kind_and_time, kindLabel, timestamp))
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val detail = subtitle ?: work.authors.joinToString().takeIf { it.isNotBlank() }
-                    if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (caption != null) MyCaption(caption)
                 }
                 Icon(EviloIcons.ChevronRight, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.onSurfaceVariant)
             }
             if (onResume != null || onCategories != null || onRemove != null) {
-                FlowRow(Modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Small), horizontalArrangement = Arrangement.End) {
+                FlowRow(Modifier.fillMaxWidth().padding(start = EviloSpacing.Medium, end = EviloSpacing.Medium,
+                    bottom = EviloSpacing.Medium), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                     if (onResume != null) {
                         val description = stringResource(when {
                             kind in ReadingKinds -> Res.string.my_continue_work
                             completed -> Res.string.video_replay_title
                             else -> Res.string.video_resume_title
                         }, title)
-                        TextButton(
-                            onClick = onResume,
-                            enabled = enabled,
-                            modifier = Modifier
-                                .semantics { contentDescription = description }
-                                .heightIn(min = EviloLayout.MinimumTouchTarget),
-                        ) {
-                            Text(stringResource(when {
-                                kind in ReadingKinds -> Res.string.my_continue_reading
-                                completed -> Res.string.video_replay
-                                else -> Res.string.video_resume
-                            }))
-                        }
+                        EviloButton(stringResource(when {
+                            kind in ReadingKinds -> Res.string.my_continue_reading
+                            completed -> Res.string.video_replay
+                            else -> Res.string.video_resume
+                        }), onResume, enabled = enabled, contentDescription = description,
+                            tone = EviloButtonTone.TONAL, maxLines = 2)
                     }
-                    if (onCategories != null) {
-                        IconButton(
-                            onClick = onCategories,
-                            enabled = enabled,
-                            modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-                        ) {
-                            Icon(EviloIcons.Folder, stringResource(Res.string.category_assign_action))
-                        }
+                    Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                        if (onCategories != null) EviloIconButton(EviloIcons.Folder, stringResource(Res.string.category_assign_action),
+                            onCategories, enabled = enabled, style = EviloIconButtonStyle.INSET)
+                        if (onRemove != null) EviloIconButton(EviloIcons.Delete, checkNotNull(removeDescription),
+                            onRemove, enabled = enabled, style = EviloIconButtonStyle.INSET)
                     }
-                    if (onRemove != null) IconButton(
-                        onClick = onRemove,
-                        enabled = enabled,
-                        modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-                    ) { Icon(EviloIcons.Delete, removeDescription) }
                 }
             }
         }

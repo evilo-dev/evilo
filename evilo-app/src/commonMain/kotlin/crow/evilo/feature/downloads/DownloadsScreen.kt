@@ -76,7 +76,12 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSearchField
-import crow.evilo.ui.EviloSectionHeader
+import crow.evilo.ui.EviloButton
+import crow.evilo.ui.EviloButtonTone
+import crow.evilo.ui.EviloIconButton
+import crow.evilo.ui.EviloIconButtonStyle
+import crow.evilo.ui.EviloSoftHeading
+import crow.evilo.ui.EviloWorkCover
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.EviloSortMenu
 import crow.evilo.ui.LocalEviloToastState
@@ -103,6 +108,7 @@ internal fun DownloadsScreen(
     manager: OfflineDownloadManager = koinInject(),
 ) {
     val queue by manager.queueState.collectAsState()
+    val activeCover by manager.activeCover.collectAsState()
     val works by remember(manager) { manager.store.works() }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
     val toasts = LocalEviloToastState.current
@@ -122,6 +128,7 @@ internal fun DownloadsScreen(
     var workSort by rememberSaveable { mutableStateOf(DownloadedWorkSort.UPDATED) }
     var queueFilterName by rememberSaveable { mutableStateOf(DownloadQueueFilter.ALL.name) }
     val queueFilter = DownloadQueueFilter.entries.firstOrNull { it.name == queueFilterName } ?: DownloadQueueFilter.ALL
+    val downloadedKeys = remember(works) { works.mapTo(mutableSetOf()) { it.workKey } }
     val queueFilterCounts = remember(queue.tasks) { downloadQueueFilterCounts(queue.tasks) }
     val visibleQueueTasks = remember(queue.tasks, queueFilter) { filterDownloadQueueTasks(queue.tasks, queueFilter) }
     LaunchedEffect(queue.tasks.isEmpty()) {
@@ -322,6 +329,9 @@ internal fun DownloadsScreen(
                             items(visibleQueueTasks, key = { "task:${it.taskId}" }) { task ->
                                 DownloadTaskCard(
                                     task = task,
+                                    preview = activeCover?.takeIf { it.first == task.workKey }?.second,
+                                    hasDownload = task.workKey in downloadedKeys,
+                                    cover = { manager.store.cover(task.workKey) },
                                     enabled = enabled,
                                     modifier = Modifier.animateItem(),
                                     onCancel = { scope.launch { manager.cancel(task.workKey, task.chapterId) } },
@@ -364,7 +374,7 @@ internal fun DownloadsScreen(
                                         onSelect = { workSort = it },
                                     )
                                     FilledTonalButton(
-                                        onClick = { confirmClearAll = true },
+                                        onClick = { confirmClearAll = true }, shape = MaterialTheme.shapes.medium,
                                         enabled = enabled && !busy,
                                         colors = ButtonDefaults.filledTonalButtonColors(
                                             containerColor = colors.errorContainer,
@@ -415,6 +425,7 @@ internal fun DownloadsScreen(
                             items(filteredWorks, key = { downloadedWorkItemKey(it.workKey) }) { work ->
                                 DownloadedWorkCard(
                                     work = work,
+                                    cover = { manager.store.cover(work.workKey) },
                                     enabled = enabled && !busy,
                                     modifier = Modifier.animateItem(),
                                     onOpenOffline = {
@@ -744,32 +755,26 @@ private fun DownloadSectionHeader(
     modifier: Modifier = Modifier,
     actions: (@Composable () -> Unit)? = null,
 ) {
-    if (actions == null) {
-        EviloSectionHeader(title = title, subtitle = subtitle, count = count, modifier = modifier)
-        return
+    val heading: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+            EviloSoftHeading(EviloIcons.Download, title, count = count, headingOnLabel = true)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val stacked = maxWidth < 560.dp || LocalDensity.current.fontScale > 1.3f
-        if (stacked) {
+        if (stacked || actions == null) {
             Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                EviloSectionHeader(title = title, subtitle = subtitle, count = count)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
-                ) { actions() }
+                heading()
+                if (actions != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) { actions() }
             }
-        } else {
-            EviloSectionHeader(
-                title = title,
-                subtitle = subtitle,
-                count = count,
-                trailing = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                    ) { actions() }
-                },
-            )
+        } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+            Box(Modifier.weight(1f)) { heading() }
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) { actions() }
         }
     }
 }
@@ -783,6 +788,9 @@ internal fun DownloadTaskCard(
     onRetry: () -> Unit,
     onPause: () -> Unit = {},
     onResume: () -> Unit = {},
+    preview: ByteArray? = null,
+    hasDownload: Boolean = false,
+    cover: (suspend () -> ByteArray?)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val active = task.isActive
@@ -791,9 +799,8 @@ internal fun DownloadTaskCard(
         (task.status == OfflineDownloadStatus.FAILED || task.status == OfflineDownloadStatus.CANCELLED)
     Surface(
         modifier = modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = colors.surface,
-        border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(EviloSpacing.Medium),
@@ -804,8 +811,12 @@ internal fun DownloadTaskCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
             ) {
+                EviloWorkCover(task.workKey, revision = Triple(task.status, hasDownload, preview), small = true,
+                    local = { preview ?: cover?.invoke() })
                 Column(Modifier.weight(1f)) {
-                    Text(task.workTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(task.workTitle, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(listOf(task.pluginName, task.authors.joinToString()).filter { it.isNotBlank() }.joinToString(" · "),
+                        style = MaterialTheme.typography.labelMedium, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(task.chapterTitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 AnimatedVisibility(
@@ -925,6 +936,7 @@ internal fun DownloadTaskCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DownloadedWorkCard(
     work: OfflineDownloadedWork,
@@ -933,133 +945,47 @@ private fun DownloadedWorkCard(
     onOpenOffline: () -> Unit,
     onManageChapters: () -> Unit,
     onDelete: () -> Unit,
+    cover: suspend () -> ByteArray?,
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = colors.surface,
-        border = BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant),
-    ) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val stacked = maxWidth < 480.dp || LocalDensity.current.fontScale > 1.3f
-            val openLabel: @Composable () -> Unit = {
-                OutlinedButton(
-                    enabled = enabled,
-                    onClick = onOpenOffline,
-                    modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                ) {
-                    Text(stringResource(Res.string.downloads_open_offline))
-                }
-            }
-            val manageButton: @Composable () -> Unit = {
-                IconButton(
-                    enabled = enabled,
-                    onClick = onManageChapters,
-                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-                ) {
-                    Icon(EviloIcons.Book, stringResource(Res.string.downloads_manage_chapters))
-                }
-            }
-            val deleteButton: @Composable () -> Unit = {
-                IconButton(
-                    enabled = enabled,
-                    onClick = onDelete,
-                    modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
-                ) {
-                    Icon(EviloIcons.Delete, stringResource(Res.string.downloads_delete_work))
-                }
-            }
-            if (stacked) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(EviloSpacing.Medium),
-                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(
-                                enabled = enabled,
-                                onClick = onOpenOffline,
-                                onClickLabel = stringResource(Res.string.downloads_open_offline),
-                                role = Role.Button,
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
-                    ) {
-                        Icon(EviloIcons.kind(work.kind), null, tint = colors.primary)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                            Text(
-                                text = "${mediaKindLabel(work.kind)} · ${work.pluginName}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.onSurfaceVariant,
-                            )
-                            Text(
-                                text = work.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = stringResource(Res.string.downloads_chapter_count, work.chapterCount, formatDownloadBytes(work.totalBytes)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small, Alignment.End),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        openLabel()
-                        manageButton()
-                        deleteButton()
+    val label = stringResource(Res.string.downloads_open_offline)
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surface) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(EviloSpacing.Medium)) {
+            val stacked = maxWidth < 456.dp || LocalDensity.current.fontScale > 1.3f
+            val summary: @Composable (Modifier) -> Unit = { placement ->
+                Row(placement.clip(MaterialTheme.shapes.medium).clickable(enabled, onClickLabel = label,
+                    role = Role.Button, onClick = onOpenOffline), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                    EviloWorkCover(work.workKey, work.updatedAtEpochMillis, local = cover)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                        Text(work.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (work.authors.isNotEmpty()) Text(work.authors.joinToString(), style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("${mediaKindLabel(work.kind)} · ${work.pluginName}", style = MaterialTheme.typography.labelMedium,
+                            color = colors.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(Res.string.downloads_chapter_count, work.chapterCount, formatDownloadBytes(work.totalBytes)),
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                 }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(EviloSpacing.Medium),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(MaterialTheme.shapes.medium)
-                            .clickable(
-                                enabled = enabled,
-                                onClick = onOpenOffline,
-                                onClickLabel = stringResource(Res.string.downloads_open_offline),
-                                role = Role.Button,
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
-                    ) {
-                        Icon(EviloIcons.kind(work.kind), null, tint = colors.primary)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                            Text(
-                                text = "${mediaKindLabel(work.kind)} · ${work.pluginName}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.onSurfaceVariant,
-                            )
-                            Text(
-                                text = work.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = stringResource(Res.string.downloads_chapter_count, work.chapterCount, formatDownloadBytes(work.totalBytes)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    openLabel()
-                    manageButton()
-                    deleteButton()
+            }
+            val actions: @Composable () -> Unit = {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                    EviloButton(label, onOpenOffline, enabled = enabled, tone = EviloButtonTone.TONAL, maxLines = 2)
+                    EviloIconButton(EviloIcons.Book, stringResource(Res.string.downloads_manage_chapters),
+                        onManageChapters, enabled = enabled, style = EviloIconButtonStyle.INSET)
+                    EviloIconButton(EviloIcons.Delete, stringResource(Res.string.downloads_delete_work),
+                        onDelete, enabled = enabled, style = EviloIconButtonStyle.INSET)
                 }
+            }
+            if (stacked) Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                summary(Modifier.fillMaxWidth())
+                actions()
+            } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
+                summary(Modifier.weight(1f))
+                actions()
             }
         }
     }

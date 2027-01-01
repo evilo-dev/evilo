@@ -40,9 +40,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.model.MediaKind
-import crow.evilo.ui.EviloAnimatedText
 import crow.evilo.ui.EviloCountBadge
 import crow.evilo.ui.EviloDialog
+import crow.evilo.ui.EviloAnimatedText
+import crow.evilo.ui.EviloTextAnchor
 import crow.evilo.ui.EviloEllipsisText
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
@@ -62,7 +63,7 @@ internal fun sourceLanguageLabel(code: String): String = when (code.lowercase())
     else -> code
 }
 
-private data class DetailValue(val icon: ImageVector, val label: String, val value: String)
+private data class DetailValue(val icon: ImageVector, val label: String, val value: String, val fullValue: String = value)
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -75,17 +76,17 @@ internal fun MediaDetailFacts(metadata: List<MediaDetailMetadata>, kind: MediaKi
         verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall), itemVerticalAlignment = Alignment.CenterVertically) {
         if (status != null) EviloEllipsisText(status,
             Modifier.background(colors.primaryContainer, CircleShape).padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
-            style = MaterialTheme.typography.labelMedium, color = colors.onPrimaryContainer, maxLines = 1, identity = status)
+            style = MaterialTheme.typography.labelMedium, color = colors.onPrimaryContainer, maxLines = 1, identity = status, copyText = status)
         if (region != null) EviloEllipsisText(region, style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant, maxLines = 1, identity = region)
+            color = colors.onSurfaceVariant, maxLines = 1, identity = region, copyText = region)
     }
     val stats = mutableListOf<DetailValue>()
     val date = metadata.firstOrNull { it.field == MediaDetailField.UPDATED }?.value
     val popularity = metadata.firstOrNull { it.field == MediaDetailField.POPULARITY }?.value
     if (date != null) stats += DetailValue(EviloIcons.History, stringResource(Res.string.media_detail_updated),
-        date.substringBefore('T').substringBefore(' '))
+        date.substringBefore('T').substringBefore(' '), date)
     if (popularity != null) stats += DetailValue(EviloIcons.BarChart, stringResource(Res.string.media_detail_popularity),
-        popularity.reversed().chunked(3).joinToString(",").reversed())
+        popularity.reversed().chunked(3).joinToString(",").reversed(), popularity)
     if (progress != null) {
         val video = kind == MediaKind.ANIME || kind == MediaKind.FILM
         stats += DetailValue(EviloIcons.CheckCircle, stringResource(if (video) Res.string.detail_progress_watched
@@ -100,7 +101,7 @@ internal fun MediaDetailFacts(metadata: List<MediaDetailMetadata>, kind: MediaKi
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
             Icon(EviloIcons.Bookmark, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
             EviloEllipsisText(stringResource(Res.string.detail_last_position, lastChapter),
-                style = MaterialTheme.typography.bodyMedium, color = colors.onSurface, maxLines = 1, identity = lastChapter)
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurface, maxLines = 1, identity = lastChapter, copyText = lastChapter)
         }
     }
     metadata.firstOrNull { it.field == MediaDetailField.LATEST_CHAPTER }?.let { latest ->
@@ -119,7 +120,7 @@ internal fun MediaDetailFacts(metadata: List<MediaDetailMetadata>, kind: MediaKi
                 Text(mediaDetailFieldLabel(MediaDetailField.LATEST_CHAPTER), style = MaterialTheme.typography.labelMedium,
                     color = colors.onPrimaryContainer)
                 EviloEllipsisText(latest.value, style = MaterialTheme.typography.titleSmall, color = colors.onPrimaryContainer,
-                    maxLines = 2, identity = latest)
+                    maxLines = 2, identity = latest, copyText = latest.value)
             }
             if (onLatest != null) Icon(EviloIcons.ChevronRight, null, Modifier.size(EviloLayout.InlineIconSize),
                 tint = colors.onPrimaryContainer)
@@ -138,7 +139,7 @@ internal fun MediaDetailFacts(metadata: List<MediaDetailMetadata>, kind: MediaKi
             LaunchedEffect(Unit) { alpha.animateTo(1f, EviloMotion.componentSpec()) }
             val label = entry.customLabel ?: mediaDetailFieldLabel(checkNotNull(entry.field))
             EviloEllipsisText("$label: ${entry.value}", Modifier.graphicsLayer { this.alpha = alpha.value },
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, identity = entry)
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, identity = entry, copyText = entry.value)
         }
     }
 }
@@ -211,19 +212,20 @@ private fun DetailValues(values: List<DetailValue>) {
                 // Only actual values participate in each row. A missing field never leaves a blank slot.
                 Row(Modifier.fillMaxWidth()) {
                     for ((index, entry) in line.withIndex()) key(index, entry.label) {
-                        Column(Modifier.weight(1f).padding(horizontal = EviloSpacing.ExtraSmall)
-                            .semantics(mergeDescendants = true) {},
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                            Row(Modifier.heightIn(min = labelHeight), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall, Alignment.CenterHorizontally)) {
-                                Icon(entry.icon, null, Modifier.size(14.dp), tint = colors.primary)
-                                Text(entry.label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
-                                    color = colors.onSurfaceVariant)
+                        EviloTextAnchor(entry.fullValue, Modifier.weight(1f).padding(horizontal = EviloSpacing.ExtraSmall),
+                            identity = entry.label) {
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                                Row(Modifier.heightIn(min = labelHeight), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall, Alignment.CenterHorizontally)) {
+                                    Icon(entry.icon, null, Modifier.size(14.dp), tint = colors.primary)
+                                    Text(entry.label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                                        color = colors.onSurfaceVariant)
+                                }
+                                EviloAnimatedText(entry.value, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = colors.onSurface, textAlign = TextAlign.Center, label = "detail-value",
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
-                            EviloAnimatedText(entry.value, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                                color = colors.onSurface, textAlign = TextAlign.Center, label = "detail-value",
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

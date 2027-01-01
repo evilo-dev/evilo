@@ -114,6 +114,13 @@ class MediaCatalogScrollbarTest {
             scene.sendPointerEvent(PointerEventType.Release, Offset(468f, 360f))
             val releasedSignature = renderSignature(scene)
             assertNotEquals(draggingSignature, releasedSignature, "Releasing scrollbar should dismiss the drag bubble.")
+
+            // The final movement and finger-up can both arrive before the next draw.
+            scene.sendPointerEvent(PointerEventType.Press, Offset(468f, 330f))
+            scene.sendPointerEvent(PointerEventType.Move, Offset(468f, 10f))
+            scene.sendPointerEvent(PointerEventType.Release, Offset(468f, 0f))
+            renderSignature(scene)
+            assertEquals(0, gridState.firstVisibleItemIndex)
         } finally {
             scene.close()
         }

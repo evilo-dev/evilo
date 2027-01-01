@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,21 +20,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -66,7 +60,7 @@ private val DialogLargeWidth = 780.dp
 /**
  * Shared dialog matching the Wasmline reference: blurred-style scrim, 28dp panel,
  * tinted icon tile, 16sp title with a close action, scrollable secondary body text,
- * and a divided footer with pill actions.
+ * and a divided footer with rounded rectangular actions.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -137,7 +131,7 @@ internal fun EviloDialog(
                         ) {
                             val iconContainer = if (tone == EviloDialogTone.DANGER) colors.errorContainer else colors.primaryContainer
                             val iconContent = if (tone == EviloDialogTone.DANGER) colors.onErrorContainer else colors.onPrimaryContainer
-                            Surface(modifier = Modifier.size(34.dp), shape = MaterialTheme.shapes.small,
+                            Surface(modifier = Modifier.size(40.dp), shape = MaterialTheme.shapes.small,
                                 color = iconContainer, contentColor = iconContent) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(icon, null, Modifier.size(18.dp))
@@ -156,7 +150,10 @@ internal fun EviloDialog(
                                 enabled = dismissEnabled,
                                 modifier = Modifier.size(EviloLayout.MinimumTouchTarget),
                             ) {
-                                Icon(EviloIcons.Close, closeLabel, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                                Box(Modifier.size(40.dp).background(colors.surfaceContainer, MaterialTheme.shapes.small),
+                                    contentAlignment = Alignment.Center) {
+                                    Icon(EviloIcons.Close, closeLabel, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                                }
                             }
                         }
                         Column(
@@ -215,35 +212,10 @@ internal fun EviloDialogButton(
     primary: Boolean = true,
     danger: Boolean = false,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val padding = PaddingValues(horizontal = EviloSpacing.Large)
-    val buttonModifier = modifier.heightIn(min = EviloLayout.MinimumTouchTarget)
-    if (primary) {
-        Button(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = buttonModifier,
-            shape = CircleShape,
-            contentPadding = padding,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (danger) colors.errorContainer else colors.primary,
-                contentColor = if (danger) colors.onErrorContainer else colors.onPrimary,
-            ),
-        ) { DialogActionText(text) }
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = buttonModifier,
-            shape = CircleShape,
-            contentPadding = padding,
-            border = BorderStroke(1.dp, colors.outlineVariant),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
-        ) { DialogActionText(text) }
-    }
-}
-
-@Composable
-private fun DialogActionText(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    EviloButton(text, onClick, modifier = modifier, enabled = enabled, maxLines = 2,
+        tone = when {
+            danger -> EviloButtonTone.DANGER
+            primary -> EviloButtonTone.PRIMARY
+            else -> EviloButtonTone.TONAL
+        })
 }

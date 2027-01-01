@@ -29,14 +29,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -52,7 +50,8 @@ import crow.evilo.ui.EviloElevation
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlin.math.roundToInt
 
 /** The first intersecting work, not the loaded source page or the full-width footer. */
@@ -117,6 +116,9 @@ internal fun MediaCatalogScrollbar(
     val estimate = remember(grid, columns, contentIdentity) { MediaCatalogScrollEstimate() }
     var dragging by remember(grid, contentIdentity) { mutableStateOf(false) }
     var dragFraction by remember(grid, contentIdentity) { mutableStateOf<Float?>(null) }
+    // A move and release may share a frame. Keep the last requested fraction until consumed.
+    val requests = remember(grid, contentIdentity) { Channel<Float>(Channel.CONFLATED) }
+    val currentCount by androidx.compose.runtime.rememberUpdatedState(itemCount)
     var lastThumbTop by remember(grid, contentIdentity) { mutableFloatStateOf(0f) }
     var lastThumbHeight by remember(grid, contentIdentity) { mutableFloatStateOf(0f) }
     val currentPosition by remember(grid, itemCount) { derivedStateOf { mediaCatalogItemPosition(grid, itemCount) } }
@@ -146,21 +148,20 @@ internal fun MediaCatalogScrollbar(
         label = "catalog-scrollbar-track",
     )
 
-    LaunchedEffect(grid, itemCount, columns, contentIdentity) {
-        snapshotFlow { dragFraction }
-            .filterNotNull()
+    LaunchedEffect(requests, columns) {
+        requests.receiveAsFlow()
             .collectLatest { fraction ->
-                val target = estimate.scrollTargetFor(grid, itemCount, columns, fallbackFooterPx, fraction)
+                val target = estimate.scrollTargetFor(grid, currentCount, columns, fallbackFooterPx, fraction)
                 if (target != null) {
                     grid.scrollToItem(target.index, target.offset)
                 }
             }
     }
 
-    val dragModifier = Modifier.pointerInput(grid, itemCount, columns, contentIdentity) {
+    val dragModifier = Modifier.pointerInput(grid, columns, requests) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            if (itemCount <= 0 || (!grid.canScrollBackward && !grid.canScrollForward)) return@awaitEachGesture
+            if (currentCount <= 0 || (!grid.canScrollBackward && !grid.canScrollForward)) return@awaitEachGesture
             val trackHeight = size.height.toFloat()
             if (trackHeight <= 0f) return@awaitEachGesture
 
@@ -174,19 +175,21 @@ internal fun MediaCatalogScrollbar(
             down.consume()
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             dragging = true
-            dragFraction = fractionFor(down.position.y)
+            var fraction = fractionFor(down.position.y)
+            dragFraction = fraction
+            requests.trySend(fraction)
             try {
                 while (true) {
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) {
-                        change.consume()
-                        break
+                    val next = fractionFor(change.position.y)
+                    if (fraction != next) {
+                        fraction = next
+                        dragFraction = next
+                        requests.trySend(next)
                     }
-                    if (change.positionChange() != Offset.Zero) {
-                        change.consume()
-                        dragFraction = fractionFor(change.position.y)
-                    }
+                    change.consume()
+                    if (!change.pressed) break
                 }
             } finally {
                 dragging = false

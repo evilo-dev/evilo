@@ -16,6 +16,13 @@
     <string name="media_catalog_no_local_matches">No loaded works match these local filters</string>
     <string name="media_catalog_no_local_matches_description">Change the author or keyword, or reset filters; unloaded works are not searched</string>
     <string name="media_catalog_page_pending">Source page —</string>
+    <string name="jump_bottom">Go to bottom</string>
+    <string name="jump_loaded_end">Go to end of loaded results</string>
+    <string name="jump_item">Jump to position</string>
+    <string name="jump_item_current">Position %1$d of %2$d</string>
+    <string name="jump_item_label">List position</string>
+    <string name="jump_item_empty">Enter a position.</string>
+    <string name="jump_item_range">Enter a position from 1 to %1$d.</string>
     <string name="media_catalog_position_label">Position</string>
     <string name="media_catalog_page_hint">Double-tap the current position to go to the top, then double-tap again to return to your saved catalog position</string>
     <string name="media_catalog_top">Go to top</string>
@@ -25,7 +32,6 @@
     <string name="media_catalog_full_authors">Full author list</string>
     <string name="media_catalog_copy">Copy</string>
     <string name="media_catalog_copied">Copied</string>
-    <string name="media_catalog_copy_in">Copy in %1$ds</string>
     <string name="media_catalog_copying">Copying…</string>
     <string name="media_catalog_copy_failed">Copy failed</string>
     <string name="catalog_cover_actions">Cover actions</string>

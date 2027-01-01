@@ -227,13 +227,8 @@ private fun CatalogTagPill(
         color = containerColor,
         contentColor = contentColor,
     ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        EviloEllipsisText(text, Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium, copyText = text)
     }
 }
 
@@ -379,7 +374,7 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
                 coverPlaceholder = coverPlaceholder, titleWithCover = titleWithCover,
                 fallbackCaption = { style ->
                     EviloEllipsisText(item.title, style = style, maxLines = 2, color = colors.onSurface,
-                        identity = captionId, enabled = active, parentTap = onItem, copyOnHold = true)
+                        identity = captionId, enabled = active, parentTap = onItem, copyText = item.title)
                 }) {
                 Box(
                     Modifier.fillMaxWidth().align(Alignment.BottomStart)
@@ -393,7 +388,7 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
                 ) {
                     EviloEllipsisText(item.title, Modifier.fillMaxWidth(), color = Color.White,
                         style = MaterialTheme.typography.titleSmall, maxLines = 2, identity = captionId,
-                        enabled = active, parentTap = onItem, copyOnHold = true)
+                        enabled = active, parentTap = onItem, copyText = item.title)
                 }
             }
         }
@@ -436,6 +431,6 @@ internal fun CatalogText(
             mode = LineHeightStyle.Mode.Minimum)),
             color = if (author) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             maxLines = lines, textAlign = textAlign, identity = identity, enabled = enabled,
-            parentTap = onItem, copyOnHold = !author && onItem != null)
+            parentTap = onItem, copyText = text.takeIf { onItem != null })
     }
 }

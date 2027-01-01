@@ -1,5 +1,7 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.ui.text.style.TextAlign
+
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -22,6 +24,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import crow.evilo.app.*
@@ -90,40 +93,45 @@ internal fun DetailCoverToolbar(onBack: () -> Unit, onSettings: () -> Unit, enab
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DetailAuthorSourceLabels(item: MediaItem, authors: String, source: String, sourceLanguage: String?,
-    modifier: Modifier = Modifier, authorModifier: Modifier = Modifier, sourceModifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().background(eviloControlFill(), MaterialTheme.shapes.medium)
-        .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small),
-        verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-        val spacing = Arrangement.spacedBy(EviloSpacing.Medium)
+    modifier: Modifier = Modifier, authorModifier: Modifier = Modifier, sourceModifier: Modifier = Modifier,
+    compact: Boolean = false) {
+    val card = if (compact) Modifier else Modifier.background(eviloControlFill(), MaterialTheme.shapes.medium)
+        .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small)
+    Column(modifier.fillMaxWidth().then(card), horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else EviloSpacing.ExtraSmall)) {
+        val spacing = if (compact) Arrangement.spacedBy(EviloSpacing.Medium, Alignment.CenterHorizontally)
+            else Arrangement.spacedBy(EviloSpacing.Medium)
         val lines = Arrangement.spacedBy(EviloSpacing.ExtraSmall)
         if (source.isNotBlank()) DetailCredit(EviloIcons.Link, stringResource(Res.string.detail_settings_source, source),
-            sourceModifier.fillMaxWidth(), lines = 2)
+            sourceModifier.fillMaxWidth(), lines = if (compact) 1 else 2, compact = compact, value = source)
         if (authors.isNotBlank()) DetailCredit(EviloIcons.Author, stringResource(Res.string.detail_cover_authors, authors),
-            authorModifier.fillMaxWidth(), lines = 3)
+            authorModifier.fillMaxWidth(), lines = if (compact) 2 else 3, compact = compact, value = authors)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = spacing, verticalArrangement = lines,
             itemVerticalAlignment = Alignment.CenterVertically) {
             if (!sourceLanguage.isNullOrBlank()) {
                 val language = sourceLanguageLabel(sourceLanguage)
                 val label = stringResource(Res.string.detail_source_language, language)
-                DetailCredit(EviloIcons.Language, language, Modifier.semantics { contentDescription = label }, secondary = true, lines = 2)
+                DetailCredit(EviloIcons.Language, language, Modifier.semantics { contentDescription = label }, secondary = true, lines = 2, compact = compact)
             }
-            DetailCredit(EviloIcons.kind(item.id.kind), mediaKindLabel(item.id.kind), secondary = true, lines = 2)
+            DetailCredit(EviloIcons.kind(item.id.kind), mediaKindLabel(item.id.kind), secondary = true, lines = 2, compact = compact)
         }
     }
 }
 
 /** All four credits share an 18dp icon column, an 8dp gap and the same first line. */
 @Composable
-private fun DetailCredit(icon: ImageVector, text: String, modifier: Modifier = Modifier, secondary: Boolean = false, lines: Int = 1) {
+private fun DetailCredit(icon: ImageVector, text: String, modifier: Modifier = Modifier, secondary: Boolean = false, lines: Int = 1,
+    compact: Boolean = false, value: String = text) {
     val colors = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 20.sp)
     val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (compact) EviloSpacing.ExtraSmall else EviloSpacing.Small,
+        if (compact) Alignment.CenterHorizontally else Alignment.Start)) {
         Box(Modifier.width(EviloLayout.InlineIconSize).heightIn(min = lineHeight), contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
         }
         EviloEllipsisText(text, style = style, color = if (secondary) colors.onSurfaceVariant else colors.onSurface,
-            maxLines = lines, identity = text)
+            maxLines = lines, identity = text, copyText = value, textAlign = if (compact) TextAlign.Center else TextAlign.Start)
     }
 }
 

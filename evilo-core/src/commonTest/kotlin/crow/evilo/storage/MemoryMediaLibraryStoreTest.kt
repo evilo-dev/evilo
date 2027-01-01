@@ -411,6 +411,26 @@ class MemoryMediaLibraryStoreTest {
         assertEquals(finalPos, library.history(MediaKind.ANIME).first().single().position)
     }
 
+    @Test
+    fun onlyRetainedWorkCoversSurviveRemovalAndCallersCannotMutateThem() = runTest {
+        val store = MemoryMediaLibraryStore()
+        val work = work("first").copy(pluginName = "Library")
+        val bytes = byteArrayOf(1, 2, 3)
+        store.saveWorkCover(work.key, bytes)
+        assertNull(store.workCover(work.key))
+        store.setFavorite(work, true)
+        store.writeReading(work, progress(101))
+        store.saveWorkCover(work.key, bytes)
+        bytes[0] = 8
+        assertEquals(1, store.workCover(work.key)!!.first().toInt())
+        assertFailsWith<IllegalArgumentException> { store.saveWorkCover(work.key, ByteArray(2 * 1024 * 1024 + 1)) }
+        store.clearHistory()
+        assertNotNull(store.workCover(work.key))
+        store.removeFavorite(work.key)
+        assertNull(store.workCover(work.key))
+        assertNotNull(store.position(work.key).first())
+    }
+
     private fun work(value: String, kind: MediaKind = MediaKind.MANGA) =
         MediaLibraryWorkSnapshot(MediaLibraryWorkKey("source", MediaId("plugin", kind, value), "a".repeat(64)), value)
 

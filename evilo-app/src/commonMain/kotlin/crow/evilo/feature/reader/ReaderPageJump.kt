@@ -26,15 +26,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardType
-import crow.evilo.app.resources.Res
-import crow.evilo.app.resources.my_cancel
-import crow.evilo.app.resources.reader_jump_page
-import crow.evilo.app.resources.reader_jump_page_confirm
-import crow.evilo.app.resources.reader_jump_page_current
-import crow.evilo.app.resources.reader_jump_page_error_empty
-import crow.evilo.app.resources.reader_jump_page_error_integer
-import crow.evilo.app.resources.reader_jump_page_error_range
-import crow.evilo.app.resources.reader_jump_page_input_label
+import crow.evilo.app.resources.*
 import crow.evilo.ui.EviloDialog
 import crow.evilo.ui.EviloDialogButton
 import crow.evilo.ui.EviloIcons
@@ -67,6 +59,7 @@ internal fun ReaderPageJumpDialog(
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    listPosition: Boolean = false,
 ) {
     val safeCount = pageCount.coerceAtLeast(1)
     val initialPage = currentPage.coerceIn(1, safeCount)
@@ -78,9 +71,9 @@ internal fun ReaderPageJumpDialog(
     }
     val validation = validateReaderPageJump(input.text, pageCount)
     val errorText = when (validation) {
-        ReaderPageJumpValidation.Empty -> stringResource(Res.string.reader_jump_page_error_empty)
+        ReaderPageJumpValidation.Empty -> stringResource(if (listPosition) Res.string.jump_item_empty else Res.string.reader_jump_page_error_empty)
         ReaderPageJumpValidation.NotInteger -> stringResource(Res.string.reader_jump_page_error_integer)
-        is ReaderPageJumpValidation.OutOfRange -> stringResource(Res.string.reader_jump_page_error_range, validation.pageCount)
+        is ReaderPageJumpValidation.OutOfRange -> stringResource(if (listPosition) Res.string.jump_item_range else Res.string.reader_jump_page_error_range, validation.pageCount)
         is ReaderPageJumpValidation.Valid -> null
     }
     val submit: () -> Unit = {
@@ -88,7 +81,7 @@ internal fun ReaderPageJumpDialog(
     }
     EviloDialog(
         onDismissRequest = onDismiss,
-        title = stringResource(Res.string.reader_jump_page),
+        title = stringResource(if (listPosition) Res.string.jump_item else Res.string.reader_jump_page),
         icon = EviloIcons.PageJump,
         modifier = modifier,
         actions = {
@@ -110,7 +103,7 @@ internal fun ReaderPageJumpDialog(
             verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium),
         ) {
             Text(
-                stringResource(Res.string.reader_jump_page_current, initialPage, safeCount),
+                stringResource(if (listPosition) Res.string.jump_item_current else Res.string.reader_jump_page_current, initialPage, safeCount),
                 style = MaterialTheme.typography.bodyMedium,
             )
             OutlinedTextField(
@@ -121,7 +114,7 @@ internal fun ReaderPageJumpDialog(
                         next.copy(text = text, selection = TextRange(text.length), composition = null)
                     }
                 },
-                label = { Text(stringResource(Res.string.reader_jump_page_input_label)) },
+                label = { Text(stringResource(if (listPosition) Res.string.jump_item_label else Res.string.reader_jump_page_input_label)) },
                 singleLine = true,
                 isError = errorText != null,
                 supportingText = errorText?.let { message -> { Text(message) } },

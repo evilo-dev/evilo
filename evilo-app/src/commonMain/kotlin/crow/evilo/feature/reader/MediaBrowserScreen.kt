@@ -102,6 +102,9 @@ import crow.evilo.ui.rememberEviloBackAction
 import crow.evilo.ui.rememberEviloBackTransition
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
+import crow.evilo.feature.library.MAX_LIBRARY_COVER_BYTES
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
@@ -169,6 +172,26 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     val experienceStore = koinInject<ReaderExperienceStore>()
     val library = koinInject<MediaLibraryStore>()
     val guideSession = remember(experienceStore) { ReaderGuideSession() }
+    // Own capture above the details/reader transition: opening the first chapter must not
+    // cancel it. A list of saved works never opens a plugin or reads a stored remote URL.
+    val coverItem = observed.selectedItem?.takeIf { !unmanagedSession && observed.detailsLoaded &&
+        it.accessRequirements.isEmpty() && observed.access.all { access -> access.status == crow.evilo.plugin.api.PluginAccessStatus.READY } }
+    LaunchedEffect(images, installationKey, coverItem?.id, coverItem?.coverUrl) {
+        if (images == null || coverItem == null || browserSession == null) return@LaunchedEffect
+        val work = browserSession.libraryWorkSnapshot(installationKey, coverItem) ?: return@LaunchedEffect
+        val request = images.request(coverItem.coverUrl, emptyMap()) ?: return@LaunchedEffect
+        try {
+            library.snapshot(work.key).first { it != null }
+            if (library.workCover(work.key) == null) {
+                val original = images.original(request)
+                if (original.bytes.size <= MAX_LIBRARY_COVER_BYTES) {
+                    images.approveOriginal(request)
+                    library.saveWorkCover(work.key, original.bytes)
+                }
+            }
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { /* Network or storage failure here must not interrupt reading. */ }
+    }
     var accessOpen by remember(session) { mutableStateOf(false) }
     val connectedFlow = remember(images) { images?.connected ?: MutableStateFlow(false) }
     // A replacement scope must start from its own current value, not the previous

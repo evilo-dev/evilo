@@ -22,7 +22,7 @@ internal actual fun rememberAppStorageFactory(): AppStorageFactory {
     return remember(context) {
         AppStorageFactory { scope ->
             val database = Room.databaseBuilder<EviloDatabase>(context, "evilo.catalogs.db", EviloDatabaseConstructor::initialize)
-                .addMigrations(EviloDatabase.MIGRATION_1_2, EviloDatabase.MIGRATION_2_3, EviloDatabase.MIGRATION_3_4, EviloDatabase.MIGRATION_4_5, EviloDatabase.MIGRATION_5_6, EviloDatabase.MIGRATION_6_7, EviloDatabase.MIGRATION_7_8)
+                .addMigrations(EviloDatabase.MIGRATION_1_2, EviloDatabase.MIGRATION_2_3, EviloDatabase.MIGRATION_3_4, EviloDatabase.MIGRATION_4_5, EviloDatabase.MIGRATION_5_6, EviloDatabase.MIGRATION_6_7, EviloDatabase.MIGRATION_7_8, EviloDatabase.MIGRATION_8_9)
                 .setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.Default).build()
             createAppStorage(OkioStorage(FileSystem.SYSTEM, EviloPreferencesSerializer,
                 producePath = { context.filesDir.resolve("evilo.preferences.pb").absolutePath.toPath() }), database, scope,

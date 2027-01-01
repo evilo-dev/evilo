@@ -312,7 +312,7 @@ class MediaCatalogCardTitleLayoutSceneTest {
             val title = scene.semantics().first { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == item.value.title } == true }
             scene.sendPointerEvent(PointerEventType.Press, title.boundsInRoot.center)
             advanceTimeBy(710); settle(scene)
-            assertTrue(scene.hasText("Copy in 3s"))
+            assertTrue(scene.hasText("Copy"))
             scene.sendPointerEvent(PointerEventType.Release, title.boundsInRoot.center); settle(scene)
             item.value = item.value.copy(coverUrl = COVER_URL)
             awaitCover(scene, sessionImages, ImageLoadPhase.FAILED)
@@ -444,9 +444,16 @@ class MediaCatalogCardTitleLayoutSceneTest {
             scene.sendPointerEvent(PointerEventType.Press, point)
             advanceTimeBy(if (hold) 710 else 20)
             if (hold) settle(scene)
-            if (title && hold) assertTrue(scene.hasText("Copy in 3s"), "Only a title hold should start the countdown")
+            if (title && hold) assertTrue(scene.hasText("Copy"), "A title hold should reveal the Copy action")
             scene.sendPointerEvent(PointerEventType.Release, point)
             settle(scene, 32)
+            if (title && hold) {
+                assertTrue(scene.hasText("Copy"))
+                scene.sendPointerEvent(PointerEventType.Press, Offset(350f, 630f))
+                scene.sendPointerEvent(PointerEventType.Release, Offset(350f, 630f))
+                settle(scene, 32)
+                assertFalse(scene.hasText("Copy"))
+            }
         }
         try {
             awaitCover(scene, sessionImages)
@@ -464,9 +471,11 @@ class MediaCatalogCardTitleLayoutSceneTest {
                     val authorPoint = author.boundsInRoot.center
                     scene.sendPointerEvent(PointerEventType.Press, authorPoint)
                     advanceTimeBy(700); settle(scene)
-                    assertFalse(scene.hasText("Copy in 3s"))
+                    assertTrue(scene.hasText("Copy"))
                     assertFalse(scene.hasText("Preview cover"))
                     scene.sendPointerEvent(PointerEventType.Release, authorPoint); settle(scene)
+                    scene.sendPointerEvent(PointerEventType.Press, Offset(350f, 630f))
+                    scene.sendPointerEvent(PointerEventType.Release, Offset(350f, 630f)); settle(scene)
                 }
                 assertFalse(scene.hasText("Preview cover"))
                 assertEquals(index + 1, opens)

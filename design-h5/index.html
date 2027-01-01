@@ -338,6 +338,7 @@
                   </div>
                   <button class="ev-sort-menu" id="demo-sort" type="button"></button>
                 </div>
+                <div id="demo-history-panel" class="ev-history-panel"><div>
                 <h2 id="demo-history-heading" class="ev-section-title ev-count-heading">
                   <span data-ev-icon="History" data-ev-size="16"></span>
                   <span data-zh="搜索历史" data-en="Search history">搜索历史</span>
@@ -345,6 +346,10 @@
                   <button id="demo-history-clear" class="ev-btn ev-btn-icon" type="button" aria-label="Clear search history"><span class="ev-surface-glass" data-ev-icon="Delete" data-ev-size="16"></span></button>
                 </h2>
                 <div id="demo-history-chips" class="ev-history-chips"></div>
+                </div></div>
+                <div id="demo-search-results" class="ev-text-sample" role="region" tabindex="0" aria-label="Scroll sample">
+                  <p data-zh="向下浏览时收起历史，向上滚动时恢复。" data-en="Scroll down to hide history, then up to bring it back.">向下浏览时收起历史，向上滚动时恢复。</p>
+                </div>
               </div>
 
               <div class="ev-scope-heading">
@@ -358,6 +363,13 @@
                   <span class="ev-tag-flow"><span class="ev-badge ev-badge-tertiary" data-zh="海外" data-en="Overseas">海外</span><span class="ev-badge ev-badge-primary" data-zh="有更新" data-en="Update available">有更新</span></span>
                 </button>
                 <button id="demo-summary-info" class="ev-btn ev-btn-icon ev-inset-tool" type="button" data-toast-demo="Details" aria-label="View details"><span data-ev-icon="Info" data-ev-size="24"></span></button>
+              </div>
+              <div class="ev-work-summary">
+                <div class="ev-summary-art ev-peaks" aria-hidden="true"></div>
+                <div><h3 class="ev-row-title" data-zh="群山以北" data-en="North of the peaks">群山以北</h3>
+                  <div class="ev-row-sub" data-zh="林野、秋白" data-en="Lin Ye, Qiu Bai">林野、秋白</div>
+                  <div class="ev-tag-flow"><span class="ev-badge ev-badge-primary" data-zh="示例书库" data-en="Sample library">示例书库</span><span class="ev-row-sub" data-zh="第 7 话 · 山路" data-en="7 · The pass">第 7 话 · 山路</span></div>
+                </div>
               </div>
               <div class="ev-identity">
                 <span class="ev-identity-mark" data-ev-icon="Book" data-ev-size="32"></span>
@@ -515,6 +527,7 @@
           <div class="ev-grid-2">
             <div class="ev-card ev-scroll-demo">
               <h2 class="ev-section-title" data-zh="固定范围与悬浮操作" data-en="Pinned content and floating actions">固定范围与悬浮操作</h2>
+              <button type="button" class="ev-btn ev-btn-tonal ev-btn-compact" id="demo-compact" aria-pressed="false" data-zh="紧凑信息" data-en="Compact credits">紧凑信息</button>
               <button id="demo-pin" type="button"></button>
               <div class="ev-pin-stage">
                 <div id="demo-pinned"></div>
@@ -577,6 +590,11 @@
                     </div>
                     <div id="demo-lines"></div>
                   </div>
+                  <div class="ev-jump-tools ev-surface-glass" role="group" aria-label="Scroll">
+                    <button type="button" id="demo-jump-top" class="ev-btn ev-btn-icon" aria-label="Go to top"><span data-ev-icon="JumpTop"></span></button>
+                    <button type="button" id="demo-jump-back" class="ev-btn ev-btn-icon" aria-label="Return to saved position"><span data-ev-icon="ReturnPosition"></span></button>
+                    <button type="button" id="demo-jump-bottom" class="ev-btn ev-btn-icon" aria-label="Go to bottom"><span data-ev-icon="JumpBottom"></span></button>
+                  </div>
                   <div id="demo-float">
                     <button class="ev-btn ev-btn-outlined" id="demo-favorite" type="button" aria-pressed="false" aria-label="Favorite"><span data-ev-icon="Favorite" data-ev-size="24"></span><span class="ev-btn-label" data-zh="收藏" data-en="Favorite">收藏</span></button>
                     <button hidden class="ev-btn ev-btn-outlined" id="demo-categories" type="button" aria-label="Assign categories" data-toast-demo="Categories"><span data-ev-icon="Folder" data-ev-size="24"></span></button>
@@ -594,7 +612,7 @@
                   <button class="ev-seg-btn" type="button" data-work-mode="coverless" data-zh="无封面" data-en="No cover">无封面</button>
                 </div>
               </div>
-              <p class="ev-section-sub" id="demo-hold-hint" data-zh="长按封面查看操作。按住标题，提示出现 3 秒后复制全文，松开即取消。" data-en="Hold a cover for actions. Keep holding the title for 3 seconds after the tip appears to copy it. Release to cancel.">长按封面查看操作。按住标题，提示出现 3 秒后复制全文，松开即取消。</p>
+              <p class="ev-section-sub" id="demo-hold-hint" data-zh="长按封面查看操作。长按标题查看全文，点「复制」才会复制。" data-en="Hold a cover for actions. Hold the title or press Shift+Enter to see the full text, then choose Copy.">长按封面查看操作。长按标题查看全文，点「复制」才会复制。</p>
               <div class="ev-swap-stage is-inline">
                 <div id="pane-coverless" class="ev-swap-pane" inert>
                   <div class="ev-coverless-row">
@@ -821,7 +839,7 @@
         <p data-zh="会移除订阅和该源的插件安装记录，保留插件独立存储数据。关闭时平滑退回并淡出。" data-en="Removes the subscription and its installation records while keeping private plugin data. Closing eases out and fades.">会移除订阅和该源的插件安装记录，保留插件独立存储数据。关闭时平滑退回并淡出。</p>
       </div>
       <div class="ev-dialog-footer">
-        <button id="dialog-cancel-btn" class="ev-btn ev-btn-outlined" type="button" data-zh="取消" data-en="Cancel">取消</button>
+        <button id="dialog-cancel-btn" class="ev-btn ev-btn-tonal" type="button" data-zh="取消" data-en="Cancel">取消</button>
         <button id="dialog-confirm-btn" class="ev-btn ev-btn-danger" type="button" data-zh="移除" data-en="Remove">移除</button>
       </div>
     </div>
@@ -835,10 +853,11 @@
     </form>
     <p>星潮</p><p>Moonlit Tides</p><p>星の海</p>
   </dialog>
-  <div id="demo-title-hold" class="ev-surface-glass ev-hold-tip" role="tooltip" aria-hidden="true">
-    <span></span><strong></strong>
+  <div id="demo-title-hold" class="ev-surface-glass ev-hold-tip" role="group" aria-labelledby="demo-title-full" inert>
+    <span id="demo-title-full"></span>
+    <button type="button" class="ev-btn ev-btn-tonal"><span data-ev-icon="Copy" data-ev-size="18"></span><span data-zh="复制" data-en="Copy">复制</span></button>
   </div>
-  <dialog id="demo-cover-actions" class="ev-hold-sheet" aria-labelledby="demo-cover-name">
+  <dialog closedby="any" id="demo-cover-actions" class="ev-hold-sheet" aria-labelledby="demo-cover-name">
     <div class="ev-sheet-heading">
       <span class="ev-sheet-mark" data-ev-icon="Image" data-ev-size="22"></span>
       <h3 id="demo-cover-name"></h3>

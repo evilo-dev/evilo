@@ -10,6 +10,11 @@ import androidx.room3.OnConflictStrategy
 import androidx.room3.PrimaryKey
 import androidx.room3.Query
 import androidx.room3.Transaction
+import androidx.room3.Upsert
+import crow.evilo.feature.library.MAX_LIBRARY_COVER_BYTES
+import crow.evilo.feature.library.LIBRARY_COVER_BUDGET
+import crow.evilo.feature.library.LIBRARY_COVER_COUNT
+import crow.evilo.model.isMediaMetadataText
 import crow.evilo.feature.library.BackupRestoreMode
 import crow.evilo.feature.library.DailyReadingStat
 import crow.evilo.feature.library.LibraryMatchWindow
@@ -50,6 +55,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 
+@Entity(tableName = "media_library_covers")
+class MediaLibraryCoverEntity(@PrimaryKey val workKey: String, val bytes: ByteArray, val savedAt: Long)
+
 @Entity(tableName = "media_library_works")
 data class MediaLibraryWorkEntity(
     @PrimaryKey val workKey: String,
@@ -58,10 +66,11 @@ data class MediaLibraryWorkEntity(
     val authorsJson: String,
     val reopenUrl: String?,
     val snapshotAtEpochMillis: Long,
+    val pluginName: String? = null,
 ) {
     fun snapshot() = MediaLibraryWorkSnapshot(
         libraryWorkKey(workKey), title, Json.decodeFromString<List<String>>(authorsJson),
-        reopenUrl?.let { MediaLibraryReopenReference.parse(it) },
+        reopenUrl?.let { MediaLibraryReopenReference.parse(it) }, pluginName?.takeIf { isMediaMetadataText(it) },
     )
 }
 
@@ -244,6 +253,50 @@ private fun libraryKindHistoryCutoff(kind: MediaKind) = "$GLOBAL_HISTORY:${kind.
 
 @Dao
 abstract class RoomMediaLibraryStore : MediaLibraryStore {
+    @Query("""
+        SELECT COALESCE(
+            (SELECT coverBytes FROM offline_works WHERE workKey = :id AND length(coverBytes) > 0),
+            (SELECT bytes FROM media_library_covers WHERE workKey = :id))
+    """)
+    protected abstract suspend fun coverBytes(id: String): ByteArray?
+
+    @Query("""
+        SELECT EXISTS (SELECT workKey FROM media_library_history WHERE workKey = :id
+            UNION ALL SELECT workKey FROM media_library_favorites WHERE workKey = :id
+            UNION ALL SELECT workKey FROM media_library_bookmarks WHERE workKey = :id)
+    """)
+    protected abstract suspend fun retainsCover(id: String): Boolean
+
+    @Upsert
+    protected abstract suspend fun putCover(cover: MediaLibraryCoverEntity)
+
+    @Query("SELECT COUNT(*) FROM media_library_covers")
+    protected abstract suspend fun coverCount(): Int
+
+    @Query("SELECT COALESCE(SUM(length(bytes)), 0) FROM media_library_covers")
+    protected abstract suspend fun coverSize(): Long
+
+    @Query("DELETE FROM media_library_covers WHERE workKey = (SELECT workKey FROM media_library_covers ORDER BY savedAt, workKey LIMIT 1)")
+    protected abstract suspend fun evictCover()
+
+    @Query("""
+        DELETE FROM media_library_covers WHERE workKey NOT IN (
+            SELECT workKey FROM media_library_history UNION SELECT workKey FROM media_library_favorites
+            UNION SELECT workKey FROM media_library_bookmarks)
+    """)
+    protected abstract suspend fun pruneCovers()
+
+    override suspend fun workCover(key: MediaLibraryWorkKey): ByteArray? = coverBytes(key.storageKey())
+
+    @Transaction
+    override suspend fun saveWorkCover(key: MediaLibraryWorkKey, bytes: ByteArray) {
+        require(bytes.size in 1..MAX_LIBRARY_COVER_BYTES)
+        val id = key.storageKey()
+        if (!retainsCover(id)) return
+        putCover(MediaLibraryCoverEntity(id, bytes.copyOf(), libraryNow(Clock.System)))
+        while (coverCount() > LIBRARY_COVER_COUNT || coverSize() > LIBRARY_COVER_BUDGET) evictCover()
+    }
+
     @Query("SELECT * FROM media_library_works WHERE workKey = :workKey")
     protected abstract fun workFlow(workKey: String): Flow<MediaLibraryWorkEntity?>
 
@@ -450,16 +503,17 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
     protected abstract suspend fun deleteAllChapterReads()
 
     @Query("""
-        INSERT INTO media_library_works(workKey, kind, title, authorsJson, reopenUrl, snapshotAtEpochMillis)
-        VALUES (:workKey, :kind, :title, :authorsJson, :reopenUrl, :snapshotAt)
+        INSERT INTO media_library_works(workKey, kind, title, authorsJson, reopenUrl, snapshotAtEpochMillis, pluginName)
+        VALUES (:workKey, :kind, :title, :authorsJson, :reopenUrl, :snapshotAt, :pluginName)
         ON CONFLICT(workKey) DO UPDATE SET title = excluded.title, authorsJson = excluded.authorsJson,
+            pluginName = COALESCE(excluded.pluginName, media_library_works.pluginName),
             reopenUrl = CASE WHEN excluded.snapshotAtEpochMillis = media_library_works.snapshotAtEpochMillis
                 AND media_library_works.reopenUrl IS NULL THEN NULL ELSE excluded.reopenUrl END,
             snapshotAtEpochMillis = excluded.snapshotAtEpochMillis
         WHERE excluded.snapshotAtEpochMillis >= media_library_works.snapshotAtEpochMillis
             AND excluded.snapshotAtEpochMillis != $BOOKMARK_ONLY_SNAPSHOT_AT
     """)
-    protected abstract suspend fun upsertWork(workKey: String, kind: String, title: String, authorsJson: String, reopenUrl: String?, snapshotAt: Long)
+    protected abstract suspend fun upsertWork(workKey: String, kind: String, title: String, authorsJson: String, reopenUrl: String?, snapshotAt: Long, pluginName: String?)
 
     @Query("""
         INSERT INTO media_library_positions(workKey, chapterId, textCharacter, imageIndex, scrollOffset,
@@ -733,6 +787,7 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
         deleteFavorite(key)
         deleteChapters(key)
         deleteUnneededSnapshot(key)
+        pruneCovers()
     }
 
     @Transaction
@@ -757,6 +812,7 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
     private suspend fun eraseBookmark(key: String, chapterId: String) {
         deleteBookmark(key, chapterId)
         deleteUnneededSnapshot(key)
+        pruneCovers()
     }
 
     @Transaction
@@ -774,6 +830,7 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
         val workKey = key.storageKey()
         saveCutoff(libraryHistoryCutoff(workKey))
         deleteHistory(workKey)
+        pruneCovers()
     }
 
     @Transaction
@@ -786,6 +843,7 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
             saveCutoff(libraryKindHistoryCutoff(kind))
             deleteHistoryForKind(kind.name)
         }
+        pruneCovers()
     }
 
     @Transaction
@@ -951,6 +1009,7 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
             deleteAllPositions()
             deleteAllReadingStats()
             deleteAllWorks()
+            pruneCovers()
             clearHistoryCutoffs()
         }
 
@@ -1063,7 +1122,7 @@ abstract class RoomMediaLibraryStore : MediaLibraryStore {
     }
 
     private suspend fun saveWork(key: String, work: MediaLibraryWorkSnapshot, timestamp: Long) =
-        upsertWork(key, work.key.mediaId.kind.name, work.title, Json.encodeToString(work.authors), work.reopenReference?.value, timestamp)
+        upsertWork(key, work.key.mediaId.kind.name, work.title, Json.encodeToString(work.authors), work.reopenReference?.value, timestamp, work.pluginName)
 
     private suspend fun savePosition(key: String, position: MediaLibraryPosition) = upsertPosition(
         key, position.chapterId, position.textCharacter, position.imageIndex, position.offset,

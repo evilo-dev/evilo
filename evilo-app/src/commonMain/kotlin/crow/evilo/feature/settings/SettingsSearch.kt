@@ -41,7 +41,6 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSearchField
-import crow.evilo.ui.EviloSearchHistoryChips
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloSearchHistory
@@ -51,9 +50,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SettingsSearchScreen(state: PluginHomeState, host: HostDescriptor, dispatch: (PluginHomeIntent) -> Unit) {
     val histories = LocalEviloSearchHistory.current
-    val entries = histories?.entries?.collectAsState()?.value.orEmpty()
     val error = histories?.error?.collectAsState()?.value
-    val history = entries[SearchHistoryScope.Settings].orEmpty()
     val active = LocalEviloPageActive.current
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -63,6 +60,9 @@ internal fun SettingsSearchScreen(state: PluginHomeState, host: HostDescriptor, 
     val normalizedQuery = query.trim()
     val results = index.filter { it.matches(normalizedQuery) }
     val list = rememberSettingsListState(emptyList())
+    val showHistory = crow.evilo.ui.rememberHistoryVisibility(list, normalizedQuery) {
+        list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+    }
     var positionedQuery by remember { mutableStateOf(normalizedQuery) }
     LaunchedEffect(active, normalizedQuery) {
         if (active && positionedQuery != normalizedQuery) {
@@ -90,14 +90,11 @@ internal fun SettingsSearchScreen(state: PluginHomeState, host: HostDescriptor, 
             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Column(
-                Modifier.widthIn(max = EviloLayout.ReaderMaxWidth).fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-            ) {
+            crow.evilo.ui.EviloSearchResults(Modifier.widthIn(max = EviloLayout.ReaderMaxWidth).fillMaxSize(), header = {
                 EviloSearchField(query, { if (active) dispatch(PluginHomeIntent.SearchSettings(it)) },
                     stringResource(Res.string.settings_search_hint),
                     Modifier.padding(horizontal = EviloLayout.PagePadding).padding(top = EviloSpacing.Medium),
-                    enabled = active, onSearch = ::submit, historyScope = SearchHistoryScope.Settings, showHistory = false,
+                    enabled = active, onSearch = ::submit, historyScope = SearchHistoryScope.Settings, historyVisible = showHistory,
                     onClose = {
                         if (active) {
                             focusManager.clearFocus(force = true)
@@ -109,18 +106,11 @@ internal fun SettingsSearchScreen(state: PluginHomeState, host: HostDescriptor, 
                     closeContentDescription = stringResource(Res.string.settings_plan_search_close), focusRequester = focus)
                 if (error != null) Text(error, Modifier.padding(horizontal = EviloLayout.PagePadding),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }) {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list,
                     contentPadding = PaddingValues(start = EviloLayout.PagePadding, end = EviloLayout.PagePadding,
                         top = EviloSpacing.ExtraSmall, bottom = EviloLayout.PagePadding),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    if (normalizedQuery.isEmpty() && history.isNotEmpty()) item(key = "search.history") {
-                        EviloSearchHistoryChips(history,
-                            onPick = { term ->
-                                if (active) { histories?.record(SearchHistoryScope.Settings, term); submit(term) }
-                            },
-                            onRemove = { term -> if (active) histories?.remove(SearchHistoryScope.Settings, term) },
-                            onClear = { if (active) histories?.clear(SearchHistoryScope.Settings) }, enabled = active)
-                    }
                     if (normalizedQuery.isNotEmpty() && results.isNotEmpty()) item(key = "search.count") {
                         Text(
                             stringResource(Res.string.settings_plan_search_result_count, results.size),

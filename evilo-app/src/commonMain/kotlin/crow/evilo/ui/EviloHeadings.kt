@@ -29,10 +29,11 @@ import androidx.compose.ui.unit.dp
 /** Feather just the perimeter, without blurring the glyphs or depending on platform blur support. */
 @Composable
 internal fun EviloSoftHeading(icon: ImageVector, title: String, modifier: Modifier = Modifier,
-    count: String? = null, maxLines: Int = Int.MAX_VALUE) {
+    count: String? = null, maxLines: Int = Int.MAX_VALUE, headingOnLabel: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val gap = if (count == null) EviloSpacing.Small else EviloSpacing.ExtraSmall
-    Row(modifier.semantics { heading() }.drawWithCache {
+    val heading = Modifier.semantics { heading() }
+    Row(modifier.then(if (headingOnLabel) Modifier else heading).drawWithCache {
         val tints = listOf(colors.primary.copy(alpha = .18f), colors.primary.copy(alpha = .08f))
         val wash = Brush.horizontalGradient(if (layoutDirection == LayoutDirection.Rtl) tints.reversed() else tints)
         val feather = minOf(EviloSpacing.ExtraSmall.toPx(), size.minDimension / 2)
@@ -49,7 +50,8 @@ internal fun EviloSoftHeading(icon: ImageVector, title: String, modifier: Modifi
             top = EviloSpacing.Small, bottom = EviloSpacing.Small),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
         Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
-        Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, color = colors.onSurface,
+        Text(title, Modifier.weight(1f, fill = false).then(if (headingOnLabel) heading else Modifier),
+            style = MaterialTheme.typography.titleMedium, color = colors.onSurface,
             maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         if (count != null) EviloCountBadge(count, emphasized = true)
     }

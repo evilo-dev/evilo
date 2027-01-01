@@ -84,6 +84,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -428,6 +429,77 @@ class MediaBrowserNavigationSceneTest {
         } finally { fixture.close() }
     }
 
+    @Test
+    fun favoriteKeepsItsApprovedCoverAfterThePluginCloses() = runTest {
+        val session = CatalogSession(Artwork.PNG)
+        val fixture = Fixture(this, catalogSession = session)
+        try {
+            fixture.initialize()
+            fixture.openCatalog(DetailHeaderMode.COMPACT)
+            val scene = fixture.scene()
+            try {
+                settle(scene, 46)
+                works(scene).first().config[SemanticsActions.OnClick].action!!.invoke()
+                settle(scene, 46)
+                val title = checkNotNull(fixture.controller.state.value.selectedItem).title
+                awaitDetailCover(scene, Artwork.PNG, title)
+                capture(scene, "compact-credits")
+                click(scene, "Add to favorites")
+                settle(scene, 48)
+                val saved = fixture.library.favorites().first().single().work
+                assertEquals("Summits", saved.pluginName)
+                assertTrue(fixture.library.workCover(saved.key)?.isNotEmpty() == true)
+                fixture.disconnect()
+                assertTrue(session.closed)
+                val bytes = checkNotNull(fixture.library.workCover(saved.key))
+                val result = fixture.images.loader.execute(fixture.images.savedCoverRequest(saved.key, bytes))
+                assertTrue(result is coil3.request.SuccessResult, "A stored cover must decode without a live session: $result")
+                fixture.home = fixture.home.copy(pages = emptyList(), destination = crow.evilo.feature.browse.HomeDestination.FAVORITES)
+                settle(scene, 50)
+                assertTrue(nodes(scene).any { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == title } == true })
+                capture(scene, "favorite-stored-cover")
+            } finally { scene.close() }
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun searchRevealsHistoryBeforeTheTopAndReturnsToTheSavedGridOffset() = runTest {
+        val fixture = Fixture(this, catalogSession = CatalogSession(Artwork.ABSENT))
+        try {
+            fixture.initialize()
+            fixture.openCatalog(DetailHeaderMode.COMPACT)
+            val scene = fixture.scene()
+            try {
+                settle(scene, 46)
+                val key = (fixture.home.page as HomePage.PluginBrowser).key
+                fixture.history.record(SearchHistoryScope.MediaSource(key), "Valley")
+                click(scene, "Search"); settle(scene, 46)
+                val query = nodes(scene).single { it.config.getOrNull(SemanticsActions.SetText) != null }
+                query.config[SemanticsActions.SetText].action!!.invoke(androidx.compose.ui.text.AnnotatedString("Summit"))
+                settle(scene); click(scene, "Search"); settle(scene, 46)
+                fun scroll(by: Float) {
+                    val grid = generateSequence(works(scene).first().parent) { it.parent }
+                        .first { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+                    assertTrue(grid.config[SemanticsActions.ScrollBy].action!!.invoke(0f, by))
+                    settle(scene, 55)
+                }
+                scroll(1250f)
+                assertFalse(hasHistory(scene, "Valley"))
+                scroll(-170f)
+                assertTrue(hasHistory(scene, "Valley"))
+                assertFalse("Summit 0" in workPositions(scene))
+                scroll(120f)
+                assertFalse(hasHistory(scene, "Valley"))
+                val positions = workPositions(scene)
+                capture(scene, "search-jumps")
+                click(scene, "Go to top"); settle(scene, 85)
+                assertTrue("Summit 0" in workPositions(scene))
+                click(scene, "Return to saved position"); settle(scene, 85)
+                assertEquals(positions, workPositions(scene))
+            } finally { scene.close() }
+        } finally { fixture.close() }
+    }
+
     private enum class Artwork { ABSENT, FORBIDDEN, DAMAGED, PNG }
 
     /** Only the connector and provider are fixtures. The browser owns its usual lease and opens via SEARCH. */
@@ -533,7 +605,8 @@ class MediaBrowserNavigationSceneTest {
         var home by mutableStateOf(PluginHomeState(pages = listOf(HomePage.Downloads,
             if (pending) HomePage.PluginBrowser("local:demo.plugin") else HomePage.OfflineBrowser(key))))
         var homeReturns = 0
-        private val images = container.koin.get<EviloImages>()
+        val images = container.koin.get<EviloImages>()
+        val library = container.koin.get<crow.evilo.feature.library.MediaLibraryStore>()
         private val connections = container.koin.get<AppPluginController>()
         val history = container.koin.get<SearchHistoryStore>()
         suspend fun initialize() {
@@ -572,7 +645,8 @@ class MediaBrowserNavigationSceneTest {
             viewport.width, viewport.height, coroutineContext = scope.backgroundScope.coroutineContext) {
             KoinIsolatedContext(container) {
                 EviloTheme(darkTheme = viewport.dark, appearance = appearance) {
-                    CompositionLocalProvider(LocalEviloToastState provides toasts, LocalEviloThemeReveal provides reveal,
+                    CompositionLocalProvider(crow.evilo.ui.LocalSavedArtwork provides crow.evilo.ui.SavedArtwork(images, library),
+                        LocalEviloToastState provides toasts, LocalEviloThemeReveal provides reveal,
                         LocalEviloSearchHistory provides history, LocalSoftwareKeyboardController provides keyboard) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                             PluginHomeScreen(home, images, host) { intent ->
@@ -586,6 +660,7 @@ class MediaBrowserNavigationSceneTest {
                 }
             }
         }
+        suspend fun disconnect() = connections.close()
         suspend fun close() {
             connections.close()
             history.close()

@@ -380,11 +380,14 @@ semantics.
 
 Shared dialogs use `EviloDialog`: centered 460dp panel (640dp wide,
 780dp large) with 28dp corners, `surface` fill, 1dp `outlineVariant` border and dialog
-elevation, over a blurred 42%/58% scrim. The header has a 34dp tinted icon tile
+elevation, over a blurred 42%/58% scrim. The header has a 40dp tinted icon tile
 (`primaryContainer` or `errorContainer` for danger), 16sp title with heading semantics,
-and a 40dp close action. Body copy uses `onSurfaceVariant` inside a scrollable
+and a matching inset close tile inside a 48dp target. Body copy uses `onSurfaceVariant` inside a scrollable
 12dp-gap column; options/detail text stay readable. A divided footer right-aligns
-pill actions: outlined Cancel and primary (or error-container danger) confirm buttons.
+rounded rectangular actions: tonal Cancel and primary (or error-container danger) confirm buttons.
+Category management keeps creation and its plus button centered on the same line.
+Returning to assignment retains unsaved choices; creating a category selects it.
+Only Save commits the assignment. Confirm removal separately from the list.
 Dismiss/back, outside tap, close, and actions share the busy/disabled gating.
 `design-h5/` demonstrates the same layout and scrim.
 
@@ -503,11 +506,12 @@ Dismiss/back, outside tap, close, and actions share the busy/disabled gating.
   visible as the artwork fades in behind them.
   On failure, place the plain title and retry/diagnostic controls below the
   toolbar, or between its hit targets in very short landscape headers.
-  A single borderless credit card gives the source and authors independent full-width
-  rows (up to two and three lines respectively). Use the full card width even for a
-  compact cover. Group language and media kind on a separate wrapping row. Keep
+  A full-width cover uses a single borderless credit card with separate source and
+  author rows (up to two and three lines). Compact mode centers the title and
+  credits in one column alongside the cover without a card. Keep the language
+  and kind in a wrapping row. A missing cover leaves the full width to the text. Keep
   the explicit source language label in accessibility descriptions; never infer it
-  from a work's region. All four use an 18dp icon column, 8dp gap and 13sp/20sp
+  from a work's region. All four use an 18dp icon column, 8dp gap (4dp compact) and 13sp/20sp
   first line. Omit missing credits without empty slots. Keep status and region
   only when present. Divide each date/popularity/progress strip row equally
   between the available values, centering each icon/label and number together.
@@ -555,11 +559,15 @@ installation management are not restricted to that type. Browse preserves each
 kind's query, source filter, and scroll position. Opening an installed plugin
 leaves the root capsule behind for catalog, search, work details, and reading.
 
-History, Updates, and Favorites show only the current type. History uses the shared
-section head with an adjacent accent count and a trailing 48dp Clear history text
-action (Delete icon, `labelMedium`, `onSurfaceVariant`). If space is tight, wrap
+History, Updates, and Favorites show only the current type. Show artwork, title,
+authors, plugin and reading or chapter context together. Group independent actions
+beneath the summary. Reuse the 4:5 thumbnail (16:9 for films) for downloads and a
+smaller slot for queue items. A missing cover retains the same footprint and a
+media-kind emblem. Never hide the title when artwork is absent. History uses the shared
+soft heading with an adjacent accent count and a trailing 48dp Clear history
+action (Delete icon and error-container fill). If space is tight, wrap
 the action as a unit and keep the count with the heading.
-Date groups use localized Today/Yesterday or month-day labels with a hairline
+Date groups use localized Today/Yesterday or month-day labels with a primary dot
 instead of raw ISO date headings. Clearing History removes that type's history and retains reading and playback positions. Reading Statistics uses a compact, left-aligned error-tonal pill action (delete icon, `labelMedium`, 40dp minimum height) for Clear statistics and a 48dp outlined Copy summary pill with a Copy icon, keeping its confirmation dialog and clearing/error flow unchanged; disabled and busy states dim the action. Anime and
 legacy film/TV history shows readable position/duration or Watched captions reported by the inline player, never raw source chapter IDs. Opening a link
 in an external player leaves the saved progress unchanged. Manga and novel Favorites switch between Bookshelf (favorite works)
@@ -927,8 +935,7 @@ that fit without overflow stay non-clickable.
   existing rows to settle before fading in), while the hidden-NSFW notice and result
   section head expand and collapse through `EviloBarTransition` instead of crossfading
   the whole screen. Search history sits below the search/scope controls and appears
-  only while the query is blank, animating its height as it hides for a query or
-  returns after clearing. The result section head uses the shared count pill
+  on an empty draft or on reverse scroll. Scrolling forward folds it away. The result section head uses the shared count pill
   ("Search results" or "Filtered results") with a compact Clear filters action; clearing
   search keeps the scope filter and hidden-NSFW notice stable and animates the rows
   back into place. Media catalog, search, and compact details
@@ -946,7 +953,7 @@ that fit without overflow stay non-clickable.
   Holding an arrow key moves through options. Enter and Space act once per
   press; confirming an IME candidate must not open the menu or select an option.
 - Connected works omit the loaded-work count. A new Search opens its own route
-  with editor focus. Show source-scoped history only under a blank draft; choosing
+  with editor focus. Use source-scoped history and local matches while typing; choosing
   a term submits it, records it and dismisses the keyboard just like the Search
   action. The input has a border but no fill or shadow, and the search area uses
   the same page background as the catalogue.
@@ -989,8 +996,13 @@ that fit without overflow stay non-clickable.
   edits only the draft; Show results applies it. Closing without applying discards it.
   A draggable rounded edge scrollbar (without tick marks) tracks
   and scrubs the scroll position across manga, novel, anime, and film/TV catalogs. No unconditional local-filter action is shown. Scrolling toward later
-  works hides the card; reverse scrolling or reaching the top restores it. Double-tapping the position
-  alternates between the top and a retained item/offset; long press explains this.
+  works hides the card; reversing or stopping restores it. Tap the position for a
+  numeric jump. Double-tap to alternate between the top and a retained item/offset.
+  Show explicit jump-to-start, jump-to-loaded-end and return actions when useful;
+  an edge jump does not request the entire remote catalog. On refresh only an
+  explicit return reloads the previously viewed range to find the saved work ID.
+  Long chapter lists keep a contextual jump in the reading strip and independent
+  jumps at the end. A jump over more than 40 items skips intermediate layouts.
   Local author/keyword filters and title ordering apply only to loaded results.
   Approaching the last two visible rows automatically requests the next source page.
   Loading, errors, inactive/unsubmitted search, mismatched retained result identities
@@ -1006,10 +1018,10 @@ that fit without overflow stay non-clickable.
   ellipsize and expose full text on long press and through accessibility actions. One merged
   work activation includes the cover, title, and author; image retry/details remain
   independent actions. Hold a visible work title, including a fallback title, for its
-  unabridged text. A trailing 3, 2, 1 second countdown copies the source string once
-  and reports the actual result. Release, moving beyond touch slop, scroll, focus
-  loss, a changed title or an inactive route cancel it. Authors and other ellipsized
-  text do not auto-copy. Keep the full-title accessibility action and Ctrl/Cmd+C
+  unabridged text. Release leaves Copy available. Only activating it writes the
+  original value; denied writes show a retryable failure. Scroll, outside press,
+  backgrounding, replacement or leaving the route dismiss the popup. Apply this
+  to detail fields, category tags and authors too. The synopsis is selectable. Keep the full-title accessibility action and Ctrl/Cmd+C
   path for manual copying. A separate hold on a covered card or Shift+F10 opens
   its cover sheet (Preview, Save, Share, Set as wallpaper, as supported); text-only
   results never expose image actions. This also applies in global search.
@@ -1057,7 +1069,7 @@ that fit without overflow stay non-clickable.
   width or above 1.25× text, keep a 48dp icon target and announce the current
   selection. In the transfer host, lay out one column: the complete controls row,
   then the history heading with Clear, then history terms. Only the flying text
-  copy overlays the field. Hide history while the query is not blank.
+  copy overlays the field. Hide recent terms during forward scroll or typing.
   The corner search action in the app bar opens global plugin search. Global
   search result cards follow the same catalog title layout preference (on-cover
   title with authors hidden by default, or below-cover with authors shown).
@@ -1123,8 +1135,11 @@ and the Installed Plugins updates banner entry is also 48dp.
   Center the 32dp painted capsule on the hit row and size the Close glyph to the
   text. Ellipsize long terms before reducing the Close target.
   Settings, Browse, installation management, source catalogues, global search
-  and connected works retain separate persistent history scopes. Show recent
-  terms only when the draft is blank. In fields with built-in history the IME,
+  and connected works retain separate persistent history scopes. Keep the search
+  field above results. Reveal recent terms on reverse scroll without waiting for
+  the first row. Limit the header to 55% of the window and scroll its overflow.
+  While typing, local suggestions ignore spaces, case and Chinese script, rank
+  prefixes first and omit the exact draft. In fields with built-in history the IME,
   search icon and history selection follow one submit path: record once, notify
   the caller, then dismiss the keyboard. A drawing-only overlay moves a copy
   of measured label text into the field's editable slot
@@ -1189,8 +1204,8 @@ and the Installed Plugins updates banner entry is also 48dp.
   restarting animations under continuous input. `EviloEllipsisText` exposes
   long-press/full-text accessibility actions through a selectable translucent popup
   tooltip without a dialog scrim or Close button. Held popups keep the source pointer and
-  dismiss on release with retained enter/exit animation. Center ordinary text. A
-  catalog title instead reserves room for the trailing copy countdown. Accessibility-opened
+  dismiss on release with retained enter/exit animation unless they offer Copy.
+  Copyable popups stay interactive with a reachable action below the scrollable text. Accessibility-opened
   popups retain recommended reading time and keyboard/Back dismissal. Outside/page/geometry
   changes also dismiss them.
 - Empty states and recoverable page failures use centered content on the open page

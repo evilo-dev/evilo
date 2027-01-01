@@ -16,6 +16,13 @@
     <string name="media_catalog_no_local_matches">没有已载入作品符合本地筛选</string>
     <string name="media_catalog_no_local_matches_description">修改作者或关键词，或重置筛选；不搜索尚未载入的作品</string>
     <string name="media_catalog_page_pending">来源页 —</string>
+    <string name="jump_bottom">跳到底部</string>
+    <string name="jump_loaded_end">跳到已加载的末尾</string>
+    <string name="jump_item">跳转到指定位置</string>
+    <string name="jump_item_current">当前位置 %1$d，共 %2$d 项</string>
+    <string name="jump_item_label">列表序号</string>
+    <string name="jump_item_empty">请输入序号。</string>
+    <string name="jump_item_range">请输入 1 到 %1$d 之间的序号。</string>
     <string name="media_catalog_position_label">位置</string>
     <string name="media_catalog_page_hint">双击当前位置回到顶部，再次双击返回此目录中保存的位置</string>
     <string name="media_catalog_top">回到顶部</string>
@@ -25,7 +32,6 @@
     <string name="media_catalog_full_authors">完整作者</string>
     <string name="media_catalog_copy">复制</string>
     <string name="media_catalog_copied">已复制</string>
-    <string name="media_catalog_copy_in">%1$d 秒后复制</string>
     <string name="media_catalog_copying">正在复制…</string>
     <string name="media_catalog_copy_failed">复制失败</string>
     <string name="catalog_cover_actions">封面操作</string>

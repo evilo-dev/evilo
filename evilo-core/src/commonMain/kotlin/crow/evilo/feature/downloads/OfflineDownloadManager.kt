@@ -39,6 +39,8 @@ data class OfflineDownloadTask(
     val totalPages: Int = 0,
     val error: String? = null,
     val canRetry: Boolean = false,
+    val pluginName: String = workKey.mediaId.pluginId,
+    val authors: List<String> = emptyList(),
 ) {
     val isActive: Boolean get() = status == OfflineDownloadStatus.QUEUED || status == OfflineDownloadStatus.DOWNLOADING
     val isPaused: Boolean get() = status == OfflineDownloadStatus.PAUSED
@@ -110,6 +112,9 @@ class OfflineDownloadManager(
     private var workerRunning = false
     private val mutableState = MutableStateFlow(OfflineDownloadQueueState())
     val queueState = mutableState.asStateFlow()
+    // Only the single active job can own provisional artwork. Never attach bytes to each task.
+    private val preview = MutableStateFlow<Pair<MediaLibraryWorkKey, ByteArray>?>(null)
+    val activeCover = preview.asStateFlow()
     private var closed = false
 
     init {
@@ -131,6 +136,7 @@ class OfflineDownloadManager(
                     OfflineDownloadTask(
                         workKey = paused.workKey,
                         workTitle = paused.item.title,
+                        pluginName = paused.pluginName, authors = paused.item.authors,
                         chapterId = paused.chapter.id,
                         chapterTitle = paused.chapter.title,
                         chapterIndex = paused.chapterIndex,
@@ -183,6 +189,7 @@ class OfflineDownloadManager(
                 val task = OfflineDownloadTask(
                     workKey = workKey,
                     workTitle = item.title,
+                    pluginName = pluginName, authors = item.authors,
                     chapterId = chapter.id,
                     chapterTitle = chapter.title,
                     chapterIndex = index,
@@ -674,6 +681,31 @@ class OfflineDownloadManager(
             } else {
                 updateActive(taskId) { it.copy(totalPages = imagePages.size, completedPages = pages.size) }
             }
+            val coverBytes = entry.item.coverUrl?.takeIf { it.isNotBlank() }?.let { coverUrl ->
+                val hasStoredCover = try {
+                    store.hasCover(entry.task.workKey)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                }
+                if (hasStoredCover) {
+                    null
+                } else {
+                    try {
+                        val approved = session.approveImageRequest(coverUrl, emptyMap())
+                        kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+                            session.imageBytes(approved.url, approved.headers)
+                                .takeIf { it.isNotEmpty() && it.size <= MAX_OFFLINE_COVER_BYTES }
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }
+            if (coverBytes != null) preview.value = entry.task.workKey to coverBytes
             for (page in imagePages.drop(pages.size)) {
                 currentCoroutineContext().ensureActive()
                 val url = page.imageUrl.takeIf { it.isNotBlank() }
@@ -685,28 +717,6 @@ class OfflineDownloadManager(
                 }
                 pages += OfflineChapterPage(page.index, approved.url, bytes)
                 updateActive(taskId) { it.copy(completedPages = pages.size) }
-            }
-            val coverBytes = entry.item.coverUrl?.takeIf { it.isNotBlank() }?.let { coverUrl ->
-                val hasStoredCover = try {
-                    store.work(entry.task.workKey)?.coverBytes != null
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    false
-                }
-                if (hasStoredCover) {
-                    null
-                } else {
-                    try {
-                        val approved = session.approveImageRequest(coverUrl, emptyMap())
-                        session.imageBytes(approved.url, approved.headers)
-                            .takeIf { it.isNotEmpty() && it.size <= MAX_OFFLINE_COVER_BYTES }
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        null
-                    }
-                }
             }
             currentCoroutineContext().ensureActive()
             store.saveChapter(
@@ -768,6 +778,8 @@ class OfflineDownloadManager(
                     canRetry = taskId in retryable,
                 )
             }
+        } finally {
+            preview.value = null
         }
     }
 

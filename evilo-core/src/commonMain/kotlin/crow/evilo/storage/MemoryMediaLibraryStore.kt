@@ -1,6 +1,9 @@
 package crow.evilo.storage
 
 import crow.evilo.feature.library.BackupRestoreMode
+import crow.evilo.feature.library.MAX_LIBRARY_COVER_BYTES
+import crow.evilo.feature.library.LIBRARY_COVER_BUDGET
+import crow.evilo.feature.library.LIBRARY_COVER_COUNT
 import crow.evilo.feature.library.DailyReadingStat
 import crow.evilo.feature.library.LibraryMatchWindow
 import crow.evilo.feature.library.ReadingStatsReset
@@ -43,6 +46,7 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
     private data class Bookmark(val chapter: MediaLibraryChapter, val addedAt: Long)
     private data class State(
         val works: Map<MediaLibraryWorkKey, StoredWork> = emptyMap(),
+        val covers: Map<MediaLibraryWorkKey, ByteArray> = emptyMap(),
         val favorites: Map<MediaLibraryWorkKey, Favorite> = emptyMap(),
         val bookmarks: Map<MediaLibraryWorkKey, Map<String, Bookmark>> = emptyMap(),
         val chapterReads: Map<MediaLibraryWorkKey, Set<String>> = emptyMap(),
@@ -63,11 +67,15 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
             val previous = works[snapshot.key]
             if (previous != null && timestamp < previous.at) return this
             val next = if (previous != null && timestamp == previous.at) snapshot.latestReference(previous.snapshot) else snapshot
-            return copy(works = works + (snapshot.key to StoredWork(next, timestamp)))
+            val preserved = next.copy(pluginName = next.pluginName ?: previous?.snapshot?.pluginName)
+            return copy(works = works + (snapshot.key to StoredWork(preserved, timestamp)))
         }
 
+        fun retainsCover(key: MediaLibraryWorkKey) = key in history || key in favorites || key in bookmarks
+        fun pruneCovers(): State = copy(covers = covers.filterKeys(::retainsCover))
         fun withoutUnusedWork(key: MediaLibraryWorkKey): State =
-            if (key in favorites || key in bookmarks || key in positions) this else copy(works = works - key)
+            if (key in favorites || key in bookmarks || key in positions) pruneCovers()
+            else copy(works = works - key, covers = covers - key)
 
         fun favorite(key: MediaLibraryWorkKey): MediaLibraryFavorite? = favorites[key]?.let {
             MediaLibraryFavorite(works.getValue(key).snapshot, it.addedAt, it.generation)
@@ -86,6 +94,23 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
     override val readingStatsReset: ReadingStatsReset get() = statsReset.value
 
     private fun <T> observe(read: (State) -> T): Flow<T> = state.map(read).distinctUntilChanged()
+
+    override suspend fun workCover(key: MediaLibraryWorkKey) = state.value.covers[key]?.copyOf()
+
+    override suspend fun saveWorkCover(key: MediaLibraryWorkKey, bytes: ByteArray) {
+        require(bytes.size in 1..MAX_LIBRARY_COVER_BYTES)
+        operations.withLock {
+            val current = state.value
+            if (current.retainsCover(key)) {
+                val next = (current.covers - key).toMutableMap()
+                next[key] = bytes.copyOf()
+                while (next.size > LIBRARY_COVER_COUNT || next.values.sumOf { it.size } > LIBRARY_COVER_BUDGET) {
+                    next.remove(next.keys.first())
+                }
+                state.value = current.copy(covers = next)
+            }
+        }
+    }
 
     override fun snapshot(key: MediaLibraryWorkKey) = observe { it.works[key]?.snapshot }
     override fun position(key: MediaLibraryWorkKey) = observe { it.positions[key] }
@@ -367,13 +392,13 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
     override suspend fun removeHistory(key: MediaLibraryWorkKey) = operations.withLock {
         val current = state.value
         val cutoff = maxOf(current.historyCutoffs[key] ?: -1L, libraryNow(clock))
-        state.value = current.copy(history = current.history - key, historyCutoffs = current.historyCutoffs + (key to cutoff))
+        state.value = current.copy(history = current.history - key, historyCutoffs = current.historyCutoffs + (key to cutoff)).pruneCovers()
     }
 
     override suspend fun clearHistory(kind: MediaKind?) = operations.withLock {
         val current = state.value
         val now = libraryNow(clock)
-        state.value = if (kind == null) {
+        state.value = (if (kind == null) {
             val cutoff = maxOf(current.globalCutoff, now)
             current.copy(history = emptyMap(), globalCutoff = cutoff,
                 kindCutoffs = current.kindCutoffs.filterValues { it > cutoff },
@@ -382,7 +407,7 @@ class MemoryMediaLibraryStore(private val clock: Clock = Clock.System) : MediaLi
             val cutoff = maxOf(current.kindCutoffs[kind] ?: -1L, now)
             current.copy(history = current.history.filterKeys { it.mediaId.kind != kind },
                 kindCutoffs = current.kindCutoffs + (kind to cutoff))
-        }
+        }).pruneCovers()
     }
 
     override suspend fun applyChapterList(key: MediaLibraryWorkKey, generation: Long, chapters: List<MediaLibraryChapter>): Int? = operations.withLock {

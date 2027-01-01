@@ -52,7 +52,8 @@ fun MediaSourceSession.libraryWorkSnapshot(installationKey: String, item: MediaI
         else -> null
     }
     return MediaLibraryWorkSnapshot(MediaLibraryWorkKey(sourceId, item.id, publisherId), item.title,
-        item.authors.asSequence().filter { isMediaMetadataText(it) }.distinct().take(16).toList(), publicReference)
+        item.authors.asSequence().filter { isMediaMetadataText(it) }.distinct().take(16).toList(), publicReference,
+        pluginName = descriptor.name.takeIf { isMediaMetadataText(it) })
 }
 
 internal fun MediaLibraryWorkSnapshot.reopenItem(session: MediaSourceSession): MediaItem? {

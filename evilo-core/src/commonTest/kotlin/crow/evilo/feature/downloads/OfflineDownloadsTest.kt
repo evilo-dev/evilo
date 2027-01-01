@@ -236,6 +236,8 @@ class OfflineDownloadsTest {
             assertEquals(1, retainedLeaseCloseCount, "Retained batch lease must close exactly once after finishing")
             assertEquals(1, coverFetchCount, "Cover must be downloaded only once for a multi-chapter work")
             assertTrue(coverBytes.contentEquals(assertNotNull(store.work(workKey)).coverBytes))
+            assertTrue(coverBytes.contentEquals(store.cover(workKey)))
+            assertTrue(store.works().first().single().coverBytes == null)
 
             // 2. Enqueueing when retainSession throws leaves queue untouched and returns 0.
             assertEquals(

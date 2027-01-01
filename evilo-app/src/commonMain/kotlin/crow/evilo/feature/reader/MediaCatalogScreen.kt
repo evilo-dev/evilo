@@ -7,8 +7,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import crow.evilo.ui.EviloJumpActions
+import crow.evilo.ui.ListJump
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -114,7 +118,8 @@ private class CatalogContent(
 
 /** These controls transform loaded models only; no plugin/filter contract is invented. */
 internal suspend fun LazyGridState.catalogScrollTo(index: Int, offset: Int = 0) {
-    if (EviloMotion.durationScale <= 0f) scrollToItem(index, offset) else animateScrollToItem(index, offset)
+    if (EviloMotion.durationScale <= 0f || kotlin.math.abs(firstVisibleItemIndex - index) > 40) scrollToItem(index, offset)
+    else animateScrollToItem(index, offset)
 }
 
 internal fun mediaCatalogProjection(items: List<MediaItem>, sort: MediaCatalogSort, author: String, keyword: String): List<MediaItem> {
@@ -184,26 +189,37 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
     val projecting = !direct && projected?.source != state.items
     val visibleItems = if (direct) state.items else projected?.visible.orEmpty()
     val gridState = rememberLazyGridState()
+    val showHistory = if (searchOpen) crow.evilo.ui.rememberHistoryVisibility(gridState, state.searchDraft) {
+        gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+    } else false
     val coverless = remember(descriptorExtensions, state.items) { isCoverlessCatalog(descriptorExtensions, state.items) }
     val listLayout = displaySettings.layout == CatalogLayout.LIST
     val columns = if (coverless || listLayout) 1 else displaySettings.columns
     MediaCatalogCoverPreload(images, visibleItems, gridState, if (coverless) 0 else displaySettings.preloadCovers, active)
+    var returning by remember { mutableStateOf(false) }
     MediaCatalogAppend(state, gridState, visibleItems.size, columns,
-        enabled = active && !projecting && (!searchOpen || state.searchSubmitted) && author.isBlank() && keyword.isBlank() && localValues.isEmpty(), onMore = onMore)
+        enabled = active && !returning && !projecting && (!searchOpen || state.searchSubmitted) && author.isBlank() && keyword.isBlank() && localValues.isEmpty(), onMore = onMore)
     val scope = rememberCoroutineScope()
     var fullText by remember(images, active, state.accountGeneration, state.page, state.itemsIdentity) { mutableStateOf<String?>(null) }
     var fullTextAuthor by remember { mutableStateOf(false) }
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var savedIndex by rememberSaveable { mutableStateOf(-1) }
     var savedOffset by rememberSaveable { mutableStateOf(0) }
+    var savedWork by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedPage by rememberSaveable { mutableStateOf(0) }
+    var positionOpen by remember { mutableStateOf(false) }
+    fun clearPosition() {
+        savedIndex = -1; savedOffset = 0; savedWork = null; savedPage = 0; returning = false
+    }
     val jumpState = remember { CatalogJumpState() }
-    val jumping = jumpState.jumping
     var jumpJob by remember { mutableStateOf<Job?>(null) }
     val density = LocalDensity.current
     var controlsHeight by remember { mutableStateOf(EviloLayout.MinimumTouchTarget + EviloSpacing.Small) }
     val controlsBottomInset = EviloSpacing.Medium
     val controlsBottomSpace = controlsHeight + controlsBottomInset
-    LaunchedEffect(active) { if (!active) jumpJob?.cancel() }
+    LaunchedEffect(active) {
+        if (!active) { jumpJob?.cancel(); returning = false; positionOpen = false }
+    }
     val colors = MaterialTheme.colorScheme
     val resetFilters: () -> Unit = { if (active) {
         sortName = MediaCatalogSort.SOURCE.name; author = ""; keyword = ""
@@ -237,7 +253,7 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
         var accumulated = 0
         snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
             .distinctUntilChanged().collect { (index, offset) ->
-                if (index == 0 && offset == 0 || jumping) {
+                if (index == 0 && offset == 0 || jumpState.jumping) {
                     controlsVisible = true; accumulated = 0
                 } else if (index != previousIndex) {
                     controlsVisible = index < previousIndex; accumulated = 0
@@ -253,34 +269,60 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                 previousIndex = index; previousOffset = offset
             }
     }
-    var previousProjection by remember { mutableStateOf(Triple(sortName, author, keyword)) }
+    val projectionKey = listOf(sortName, author, keyword, localValues, state.accountGeneration, state.page)
+    var previousProjection by remember { mutableStateOf(projectionKey) }
     var previousIdentity by remember { mutableStateOf(state.itemsIdentity) }
-    LaunchedEffect(active, sortName, author, keyword, state.itemsIdentity, state.searchPage) {
+    LaunchedEffect(active, projectionKey, state.itemsIdentity, state.searchPage) {
         if (!active) return@LaunchedEffect
-        val projection = Triple(sortName, author, keyword)
+        val projection = projectionKey
         if (projection != previousProjection || state.itemsIdentity != previousIdentity || state.searchPage == 0) {
             previousProjection = projection; previousIdentity = state.itemsIdentity
-            savedIndex = -1; savedOffset = 0; controlsVisible = true
+            jumpJob?.cancel(); clearPosition(); positionOpen = false; controlsVisible = true
             gridState.scrollToItem(0)
         }
     }
-    val jump: () -> Unit = {
-        if (jumpState.begin(active, visibleItems.isNotEmpty())) jumpJob = scope.launch {
+    fun moveTo(index: Int, offset: Int = 0, restore: Boolean = false) {
+        if (!jumpState.begin(active, visibleItems.isNotEmpty())) return
+        if (!restore && savedIndex < 0) {
+            savedIndex = gridState.firstVisibleItemIndex.coerceAtMost(visibleItems.lastIndex)
+            savedOffset = gridState.firstVisibleItemScrollOffset
+            savedWork = visibleItems[savedIndex].id.value
+            savedPage = state.searchPage
+        }
+        jumpJob = scope.launch {
             controlsVisible = true
             try {
-                if (savedIndex >= 0) {
-                    val index = savedIndex.coerceAtMost(visibleItems.lastIndex)
-                    val offset = savedOffset
-                    savedIndex = -1; savedOffset = 0
-                    gridState.catalogScrollTo(index, offset)
-                } else {
-                    savedIndex = gridState.firstVisibleItemIndex
-                    savedOffset = gridState.firstVisibleItemScrollOffset
-                    gridState.catalogScrollTo(0)
-                }
+                gridState.catalogScrollTo(index, offset)
+                if (restore) clearPosition()
             } finally { jumpState.finish() }
         }
     }
+    // A refresh replaces page one. Only a requested return may reload pages, never beyond the
+    // previously viewed range. Match by work ID before falling back to the former ordinal.
+    LaunchedEffect(returning, active, state.busy, state.searchPage, state.error, projecting, visibleItems) {
+        if (!returning || !active || state.busy || projecting) return@LaunchedEffect
+        if (state.error != null || visibleItems.isEmpty() || savedIndex < 0) {
+            returning = false
+            return@LaunchedEffect
+        }
+        val match = visibleItems.indexOfFirst { it.id.value == savedWork }
+        if (match < 0 && state.searchPage < savedPage && mediaCatalogCanLoadMore(state, active)) {
+            onMore()
+        } else {
+            returning = false
+            moveTo(if (match < 0) savedIndex.coerceAtMost(visibleItems.lastIndex) else match, savedOffset, restore = true)
+        }
+    }
+    val jump: (ListJump) -> Unit = { action ->
+        if (active && !jumpState.jumping && !returning && visibleItems.isNotEmpty()) when (action) {
+            ListJump.TOP -> moveTo(0)
+            ListJump.BOTTOM -> moveTo(gridState.layoutInfo.totalItemsCount.minus(1).coerceAtLeast(0))
+            ListJump.RETURN -> returning = true
+        }
+    }
+    if (positionOpen && active && visibleItems.isNotEmpty()) ReaderPageJumpDialog(currentPosition, visibleItems.size,
+        onDismiss = { positionOpen = false }, listPosition = true,
+        onConfirm = { number -> positionOpen = false; moveTo(number - 1) })
     LaunchedEffect(canFilter) { if (!canFilter) filterOpen = false }
     if (filterOpen && active && canFilter) PluginFilterSheet(configuration, state.filters, sort, author, keyword,
         onApply = { newSort, newAuthor, newKeyword, values ->
@@ -301,7 +343,8 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                 PullToRefreshDefaults.LoadingIndicator(pullState, loading == CatalogLoadingPlacement.PULL, Modifier.align(Alignment.TopCenter))
             }
         }) {
-        Box(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        val searchLimit = maxHeight * .55f
         Column(Modifier.fillMaxSize()) {
             PluginAccessNotice(state, configuration, onAccess = onAccess,
                 modifier = Modifier.padding(horizontal = pagePadding, vertical = EviloSpacing.Small),
@@ -314,10 +357,10 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
             }
             AnimatedVisibility(searchOpen, enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec()),
                 modifier = Modifier.eviloTransitionInput(searchOpen && active)) {
-                Box(Modifier.padding(horizontal = pagePadding)) {
+                Box(Modifier.heightIn(max = searchLimit).verticalScroll(rememberScrollState()).padding(horizontal = pagePadding)) {
                     CompositionLocalProvider(LocalEviloPageActive provides (active && searchOpen)) {
                         MediaCatalogSearch(state.searchDraft, onQuery, { term -> if (active) onSearch(term) },
-                            onSearchClose, searchFocus, historyScope, focusOnOpen = !state.searchSubmitted)
+                            onSearchClose, searchFocus, historyScope, focusOnOpen = !state.searchSubmitted, historyVisible = showHistory)
                     }
                 }
             }
@@ -451,15 +494,25 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
                 }
             }
         }
-        val showControls = visibleItems.isNotEmpty() && controlsVisible
+        // Keep the strip discoverable as soon as the user stops, including at the last row.
+        val showControls = visibleItems.isNotEmpty() && (controlsVisible || !gridState.isScrollInProgress)
         AnimatedVisibility(showControls, Modifier.align(Alignment.BottomCenter)
             .padding(start = pagePadding, end = pagePadding, bottom = controlsBottomInset)
             .eviloTransitionInput(active && showControls),
             enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec())) {
-            MediaCatalogFloatingControls(currentPosition, visibleItems.size, providerFiltered, savedIndex >= 0, jump,
-                onFilter = { if (active) filterOpen = true }, onSearch = onSearchOpen, showSearch = !searchOpen,
-                showProviderFilters = canFilter,
-                modifier = Modifier.onSizeChanged { controlsHeight = with(density) { it.height.toDp() } })
+            BoxWithConstraints {
+                val compact = maxWidth < 248.dp || maxWidth < 300.dp && canFilter && !searchOpen
+                MediaCatalogFloatingControls(currentPosition, visibleItems.size, providerFiltered, savedIndex >= 0,
+                    onJump = { jump(if (savedIndex >= 0) ListJump.RETURN else ListJump.TOP) },
+                    onFilter = { if (active) filterOpen = true }, onSearch = onSearchOpen, showSearch = !searchOpen,
+                    showProviderFilters = canFilter,
+                    onPosition = { if (active && !returning) positionOpen = true },
+                    modifier = Modifier.onSizeChanged { controlsHeight = with(density) { it.height.toDp() } },
+                    jumpTools = {
+                        EviloJumpActions(gridState, savedIndex >= 0, jump, limited = state.hasNextPage,
+                            single = compact, enabled = active && !returning && !projecting)
+                    })
+            }
         }
         }
     }

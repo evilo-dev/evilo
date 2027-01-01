@@ -29,7 +29,7 @@ class LibraryTypographySceneTest {
     fun historyUsesSectionHeaderCountBadgeAndFriendlyDateLabels() = runTest {
         val library = MemoryMediaLibraryStore()
         val key = MediaLibraryWorkKey("src", MediaId("p1", MediaKind.MANGA, "w1"), "a".repeat(64))
-        val work = MediaLibraryWorkSnapshot(key, "Starlight Odyssey", listOf("Hana Sato"))
+        val work = MediaLibraryWorkSnapshot(key, "Starlight Odyssey", listOf("Hana Sato"), pluginName = "Local reader")
         val readAt = kotlin.time.Instant.parse("2000-01-02T12:00:00Z").toEpochMilliseconds()
         library.writeReading(work, MediaLibraryPosition("ch-1", updatedAtEpochMillis = readAt), readAtEpochMillis = readAt)
         val day = readAt.libraryDay()
@@ -51,6 +51,8 @@ class LibraryTypographySceneTest {
             assertFalse(scene.hasText(day), "Raw ISO dates must not be used as section headings.")
             assertFalse(scene.hasText("Total: 1"))
             assertTrue(scene.hasText("Starlight Odyssey"))
+            assertTrue(scene.hasText("Hana Sato"))
+            assertTrue(scene.hasText("Local reader"))
         } finally {
             scene.close()
         }

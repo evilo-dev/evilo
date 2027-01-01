@@ -31,7 +31,7 @@ import kotlinx.coroutines.test.runTest
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class MediaDetailLayoutSceneTest {
-    private class Fixture(scope: TestScope, landscape: Boolean = false) {
+    private class Fixture(scope: TestScope, landscape: Boolean = false, count: Int = 30) {
         val mode = mutableStateOf(DetailScrollMode.PIN_DESCRIPTION)
         val readLabel = mutableStateOf<String?>(null)
         val favorite = mutableStateOf<DetailFavoriteAction?>(null)
@@ -45,7 +45,7 @@ class MediaDetailLayoutSceneTest {
                     list = rememberLazyListState()
                     MediaDetailLayout(mode.value, list, pagePadding = 16.dp, readLabel = readLabel.value,
                         reserveReadAction = true, headerMinimum = 100.dp, video = false, enabled = true,
-                        onRead = { reads++ }, favorite = favorite.value, suppressActions = suppress.value,
+                        onRead = { reads++ }, longList = count > 30, favorite = favorite.value, suppressActions = suppress.value,
                         header = { limit -> Text("Cover", Modifier.fillMaxWidth().height(minOf(limit, 100.dp))) },
                         metadata = { Text("Tags", Modifier.height(32.dp)) },
                         description = {
@@ -57,7 +57,7 @@ class MediaDetailLayoutSceneTest {
                                 }
                             }
                         }) {
-                        items(30, key = { "chapter-$it" }) { Text("Chapter $it", Modifier.fillMaxWidth().height(56.dp)) }
+                        items(count, key = { "chapter-$it" }) { Text("Chapter $it", Modifier.fillMaxWidth().height(56.dp)) }
                     }
                 }
             }
@@ -77,6 +77,30 @@ class MediaDetailLayoutSceneTest {
 
         fun scrollingParent(label: String) = generateSequence(checkNotNull(visible(label)).parent) { it.parent }
             .first { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+    }
+
+    @Test
+    fun fifteenHundredChaptersJumpToBothEdgesAndBackToTheSameOffset() = runTest {
+        val fixture = Fixture(this, count = 1581)
+        fun click(label: String) {
+            val node = checkNotNull(fixture.visible(label)) { "Missing $label" }
+            assertTrue(node.boundsInRoot.height >= 47.5f)
+            node.config[SemanticsActions.OnClick].action!!.invoke()
+        }
+        try {
+            settle(fixture.scene)
+            fixture.list.scrollToItem(745, 17)
+            settle(fixture.scene)
+            click("Go to bottom"); settle(fixture.scene)
+            assertFalse(fixture.list.canScrollForward)
+            assertTrue(fixture.visible("Chapter 1580") != null)
+            click("Go to top"); settle(fixture.scene)
+            assertFalse(fixture.list.canScrollBackward)
+            click("Return to saved position"); settle(fixture.scene)
+            assertEquals(745, fixture.list.firstVisibleItemIndex)
+            assertEquals(17, fixture.list.firstVisibleItemScrollOffset)
+            assertEquals(null, fixture.visible("Return to saved position"))
+        } finally { fixture.scene.close() }
     }
 
     @Test

@@ -8,12 +8,13 @@ function sample(t, { artwork = false, copyResult = true, coverless = false } = {
   });
   const caption = { textContent: 'Entire title, including the invisible ending', contains: () => !artwork };
   const tasks = new Set(), events = [], writes = [];
+  let confirm;
   for (const key of ['window', 'document']) {
     globalThis[key] = new EventTarget();
     t.after(() => { delete globalThis[key]; });
   }
   bindHold(target, { caption, actions: coverless ? null : () => events.push('actions'),
-    copy: async text => { writes.push(text); return copyResult; }, feedback: (text, state) => events.push(text ? state : 'dismiss'),
+    copy: async text => { writes.push(text); return copyResult; }, feedback: (text, action) => { confirm = action; events.push(text ?? 'dismiss'); },
     schedule: (fn, ms) => { const task = { fn, ms }; tasks.add(task); return task; }, cancel: task => tasks.delete(task) });
   function send(type, overrides = {}) {
     target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), {
@@ -26,25 +27,26 @@ function sample(t, { artwork = false, copyResult = true, coverless = false } = {
     tasks.delete(task);
     await task.fn();
   }
-  return { send, step, tasks, caption, events, writes };
+  return { send, step, tasks, caption, events, writes, copy: () => confirm?.() };
 }
 
-test('only a continued title hold copies the full text once and suppresses the subsequent click', async t => {
-  const { send, step, events, writes, caption, tasks } = sample(t);
-  send('pointerdown'); await step(500); await step(1000); await step(1000);
-  assert.deepEqual(events, [3, 2, 1]); assert.deepEqual(writes, []);
-  await step(1000); send('pointerup'); send('click');
-  assert.deepEqual(writes, [caption.textContent]); assert.equal(tasks.size, 0);
-  assert.deepEqual(events, [3, 2, 1, 0, true, 'dismiss']);
+test('a hold survives release without copying and the action copies the complete title once', async t => {
+  const { send, step, events, writes, caption, tasks, copy } = sample(t);
+  send('pointerdown'); await step(500); send('pointerup'); send('click');
+  assert.deepEqual(events, [caption.textContent]); assert.equal(tasks.size, 0);
+  assert.deepEqual(writes, []);
+  await Promise.all([copy(), copy()]);
+  assert.deepEqual(writes, [caption.textContent]);
+  assert.deepEqual(events, [caption.textContent, 'dismiss']);
 });
 
-test('release, scrolling, movement, lost capture, blur and replaced titles cancel before writing', async t => {
-  const { send, step, tasks, caption, writes } = sample(t);
-  for (const cancel of [() => send('pointerup'), () => send('pointermove', { clientX: 100 }), () => send('lostpointercapture'),
+test('scrolling, movement, lost capture, blur and replaced titles invalidate copy', async t => {
+  const { send, step, tasks, caption, writes, copy } = sample(t);
+  for (const cancel of [() => send('pointermove', { clientX: 100 }), () => send('lostpointercapture'),
     () => document.dispatchEvent(new Event('scroll')), () => window.dispatchEvent(new Event('blur')), () => send('pointercancel')]) {
-    send('pointerdown'); await step(500); cancel(); assert.equal(tasks.size, 0);
+    send('pointerdown'); await step(500); cancel(); await copy(); assert.equal(tasks.size, 0);
   }
-  send('pointerdown'); await step(500); caption.textContent = 'Changed'; await step(1000);
+  send('pointerdown'); await step(500); send('pointerup'); caption.textContent = 'Changed'; await copy();
   assert.equal(tasks.size, 0); assert.deepEqual(writes, []);
 });
 
@@ -62,9 +64,10 @@ test('a short tap is forwarded once while cancelling a press suppresses its synt
   assert.deepEqual(events, ['actions']); assert.equal(tasks.size, 0);
 });
 
-test('a rejected clipboard write does not report success on a text-only item', async t => {
-  const { send, step, events } = sample(t, { coverless: true, copyResult: false });
-  send('pointerdown'); await step(500);
-  for (let i = 0; i < 3; i++) await step(1000);
-  assert.deepEqual(events, [3, 2, 1, 0, false]);
+test('a rejected clipboard write is reported and leaves the copy action available', async t => {
+  const { send, step, events, caption, copy, writes } = sample(t, { coverless: true, copyResult: false });
+  send('pointerdown'); await step(500); send('pointerup');
+  assert.equal(await copy(), false);
+  assert.deepEqual(events, [caption.textContent]);
+  assert.deepEqual(writes, [caption.textContent]);
 });

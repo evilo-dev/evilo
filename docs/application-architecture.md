@@ -274,6 +274,21 @@ its work, count a read, or affect update checks. `clearHistory(kind)` removes on
 that kind's history and rejects delayed reads at or before its cutoff. It does not
 remove reading positions or bookmarks.
 
+Room version 9 adds an optional plugin display name to work snapshots and a
+separate artwork table. Only works in history, favorites or bookmarks may receive
+a cover; a delayed fetch cannot recreate a removed row. The key includes the
+source, publisher, kind, plugin and work ID. The disposable cache is capped at
+512 images, 2 MiB each and 64 MiB total. Removing the last visible association or
+replacing the library prunes it. Backups include the name but never cover bytes.
+The app captures a validated original from the active details/reader session or
+fills an absent cover during a manual chapter check. Lists do not start network
+requests. They read artwork only for visible rows, preferring downloaded bytes;
+Coil uses an offline-only model and the same pre-decode checks as live images.
+An offline chapter batch retains its own session until the last job exits. Its
+single active job may preview the cover before the first chapter commits. The
+queue does not attach copies of the image to each task. Apple, Android, desktop
+and both browser targets register the same non-destructive migration.
+
 Saved opens validate the installation and publisher for the requested work kind.
 They do not change Browse's media kind or its preferred installation. The browser
 uses the stored public reference to obtain `DETAILS` and `CHAPTERS`, without

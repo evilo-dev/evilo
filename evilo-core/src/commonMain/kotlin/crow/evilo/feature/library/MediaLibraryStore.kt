@@ -56,15 +56,17 @@ value class MediaLibraryReopenReference private constructor(val value: String) {
     }
 }
 
-/** Only display text and the optional public work reference; no cover, headers, or session metadata. */
+/** Portable display metadata only. Artwork is stored separately and excluded from backups. */
 data class MediaLibraryWorkSnapshot(
     val key: MediaLibraryWorkKey,
     val title: String,
     val authors: List<String> = emptyList(),
     val reopenReference: MediaLibraryReopenReference? = null,
+    val pluginName: String? = null,
 ) {
     init {
-        require(isMediaMetadataText(title) && authors.size <= 16 && authors.all { isMediaMetadataText(it) }) {
+        require(isMediaMetadataText(title) && (pluginName == null || isMediaMetadataText(pluginName)) &&
+            authors.size <= 16 && authors.all { isMediaMetadataText(it) }) {
             "Invalid library display snapshot."
         }
     }
@@ -176,9 +178,19 @@ data class LibraryMatchWindow<T>(val rows: List<T>, val total: Int? = null) {
     }
 }
 
+const val MAX_LIBRARY_COVER_BYTES = 2 * 1024 * 1024
+internal const val LIBRARY_COVER_BUDGET = 64 * 1024 * 1024
+internal const val LIBRARY_COVER_COUNT = 512
+
 /** Writes return after commit. Flows observe committed state only; they do not start provider requests. */
 interface MediaLibraryStore {
     fun snapshot(key: MediaLibraryWorkKey): Flow<MediaLibraryWorkSnapshot?>
+
+    /** Local lookup only. Neither the library index nor its backup loads binary artwork. */
+    suspend fun workCover(key: MediaLibraryWorkKey): ByteArray? = null
+
+    /** Ignore a late cover if its history, favorite and bookmarks were all removed. */
+    suspend fun saveWorkCover(key: MediaLibraryWorkKey, bytes: ByteArray) = Unit
     fun position(key: MediaLibraryWorkKey): Flow<MediaLibraryPosition?>
     fun favorite(key: MediaLibraryWorkKey): Flow<MediaLibraryFavorite?>
 

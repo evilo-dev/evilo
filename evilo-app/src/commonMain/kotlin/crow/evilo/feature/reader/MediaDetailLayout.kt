@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.*
 import crow.evilo.appearance.PanelTransitionStyle
 import crow.evilo.ui.EviloButton
+import crow.evilo.ui.EviloGlassSurface
+import crow.evilo.ui.EviloJumpActions
+import crow.evilo.ui.rememberListJumps
 import crow.evilo.ui.EviloButtonSize
 import crow.evilo.ui.EviloButtonTone
 import crow.evilo.ui.EviloIcons
@@ -91,6 +94,8 @@ internal fun MediaDetailLayout(
     description: (@Composable () -> Unit)?,
     favorite: DetailFavoriteAction? = null,
     suppressActions: Boolean = false,
+    jumpIdentity: Any? = null,
+    longList: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     val pinCover = mode != DetailScrollMode.PAGE
@@ -105,6 +110,8 @@ internal fun MediaDetailLayout(
     }
     val density = LocalDensity.current
     val movingUp = rememberDetailScrollDirection(list)
+    val (saved, jump) = rememberListJumps(list, jumpIdentity)
+    val offerJumps = longList && (list.canScrollForward || list.canScrollBackward)
     val suppressed = suppressActions || eviloImeVisible()
     val hasActions = readLabel != null || favorite != null
     val visibility = remember { MutableTransitionState(false) }
@@ -117,7 +124,7 @@ internal fun MediaDetailLayout(
         var rowHeight by remember(rowWidth, density) { mutableIntStateOf(0) }
         // The visible row is a measured sibling, never an overlay on the chapter hit targets.
         // Transfer its footprint to end padding when hidden so reaching the end cannot re-show it.
-        val inset = if (mounted || !suppressed && (reserveReadAction || hasActions)) {
+        val inset = if (mounted || !suppressed && (reserveReadAction || hasActions || offerJumps)) {
             maxOf(EviloLayout.FloatingActionHeight, with(density) { rowHeight.toDp() }) + pagePadding + EviloSpacing.Medium
         } else pagePadding
         val listFloor = maxOf(inset + EviloLayout.MinimumTouchTarget + EviloSpacing.Large, viewport * .34f)
@@ -163,7 +170,17 @@ internal fun MediaDetailLayout(
                 content()
             }
             FloatingDetailActions(visibility, favorite, readLabel, video, enabled, onRead, rowWidth, pagePadding,
-                onHeight = { rowHeight = it })
+                onHeight = { rowHeight = it },
+                jumpTool = if (!offerJumps) null else ({ EviloJumpActions(list, saved, jump, single = true, enabled = enabled) }))
+        }
+        // The list already reserves the toolbar footprint when it slides away. Reuse it for
+        // navigation, rather than forcing a reverse scroll before the user can go back up.
+        val showJumps = offerJumps && !suppressed && !mounted && !list.isScrollInProgress
+        AnimatedVisibility(showJumps, Modifier.align(Alignment.BottomEnd).padding(pagePadding).eviloTransitionInput(showJumps),
+            enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec())) {
+            EviloGlassSurface {
+                EviloJumpActions(list, saved, jump, Modifier.padding(EviloSpacing.ExtraSmall), enabled = showJumps)
+            }
         }
     }
 }
@@ -220,6 +237,7 @@ private fun rememberDetailScrollDirection(list: LazyListState): Boolean {
 private fun FloatingDetailActions(
     visibility: MutableTransitionState<Boolean>, favorite: DetailFavoriteAction?, label: String?, video: Boolean,
     enabled: Boolean, onRead: () -> Unit, width: Dp, pagePadding: Dp, onHeight: (Int) -> Unit,
+    jumpTool: (@Composable () -> Unit)?,
 ) {
     val active = visibility.targetState && LocalEviloPageActive.current
     val interactive = active && enabled
@@ -235,7 +253,7 @@ private fun FloatingDetailActions(
             else motion.initialContentExit) {
         val largeText = LocalDensity.current.fontScale > 1.25f
         // The folder needs its own full target even when a chapter is not yet available.
-        val compact = width < 318.dp || largeText || favorite?.selected == true
+        val compact = width < 318.dp || largeText || favorite?.selected == true || jumpTool != null
         val readIcon = when {
             favorite != null && (width < 253.dp || largeText) -> null
             video -> EviloIcons.Play
@@ -247,7 +265,8 @@ private fun FloatingDetailActions(
             else -> 144.dp
         }
         // Give the text the remaining line before wrapping the group on very small windows.
-        val readWidth = (width - secondaryWidth - EviloSpacing.Small).coerceAtLeast(128.dp)
+        val jumpWidth = if (jumpTool == null) 0.dp else EviloLayout.MinimumTouchTarget + EviloSpacing.Small
+        val readWidth = (width - secondaryWidth - EviloSpacing.Small - jumpWidth).coerceAtLeast(128.dp)
         val inset = EviloSpacing.ExtraSmall
         val shape = RoundedCornerShape(EviloLayout.FloatingActionHeight / 2 + inset)
         val colors = MaterialTheme.colorScheme
@@ -260,6 +279,7 @@ private fun FloatingDetailActions(
             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small), itemVerticalAlignment = Alignment.CenterVertically) {
             if (favorite != null) FloatingFavorite(favorite, compact, interactive)
+            jumpTool?.invoke()
             // A late reading action must stay inside its animated width, clear of the folder.
             AnimatedVisibility(label != null, modifier = Modifier.eviloTransitionInput(active && label != null),
                 enter = fadeIn(EviloMotion.componentSpec()) + expandHorizontally(EviloMotion.componentSpec()),

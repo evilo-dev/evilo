@@ -59,7 +59,6 @@ class LibraryCategoryDialogsSceneTest {
                 WorkCategoriesDialog(
                     library = delayedStore,
                     work = work,
-                    onManageCategories = {},
                     onDismiss = {},
                 )
             }
@@ -205,25 +204,25 @@ class LibraryCategoryDialogsSceneTest {
     }
 
     @Test
-    fun workCategoriesManageButtonMeets48dpAndFiresOnce() = runTest {
+    fun manageAndCreateReturnToTheAssignmentDraftWithoutOpeningTheFolderAgain() = runTest {
         val store = MemoryMediaLibraryStore()
         val key = MediaLibraryWorkKey("src", MediaId("demo", MediaKind.MANGA, "w-categories"), "d".repeat(64))
         val work = MediaLibraryWorkSnapshot(key, "Category Work", listOf("Author"))
         store.createCategory("Sci-Fi")
         store.setFavorite(work, true)
-        var manageClicks = 0
+        var dismissed = false
         val scene = ImageComposeScene(360, 640, coroutineContext = backgroundScope.coroutineContext) {
             EviloTheme(darkTheme = false) {
                 WorkCategoriesDialog(
                     library = store,
                     work = work,
-                    onManageCategories = { manageClicks++ },
-                    onDismiss = {},
+                    onDismiss = { dismissed = true },
                 )
             }
         }
         try {
             settle(scene)
+            tap(scene, categoryRow(scene, "Sci-Fi").boundsInRoot.center); settle(scene)
             val manage = button(scene, "Categories")
             val bounds = manage.boundsInRoot
             assertTrue(bounds.height >= 47.5f, "Categories needs a 48dp touch target: $bounds")
@@ -231,7 +230,27 @@ class LibraryCategoryDialogsSceneTest {
             capture(scene, "library-categories-manage-360")
             tap(scene, bounds.center)
             settle(scene)
-            assertEquals(1, manageClicks, "Manage categories must fire once.")
+            val field = nodes(scene).single { it.config.getOrNull(SemanticsActions.SetText) != null }
+            assertTrue(field.config[SemanticsActions.SetText].action!!.invoke(androidx.compose.ui.text.AnnotatedString("Mystery")))
+            settle(scene)
+            val create = nodes(scene).single {
+                it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("New category") == true &&
+                    it.config.getOrNull(SemanticsActions.OnClick) != null
+            }
+            tap(scene, create.boundsInRoot.center); settle(scene)
+            assertEquals(2, store.categories().first().size)
+            for (name in listOf("Sci-Fi", "Mystery")) {
+                assertEquals(ToggleableState.On, categoryRow(scene, name).config[SemanticsProperties.ToggleableState])
+            }
+            assertTrue(store.favoriteCategoryIds(key).first().isEmpty())
+            tap(scene, button(scene, "Categories").boundsInRoot.center); settle(scene)
+            val close = nodes(scene).first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Close dialog") == true }
+            tap(scene, close.boundsInRoot.center); settle(scene)
+            assertTrue(!dismissed)
+            capture(scene, "category-return-draft-360")
+            tap(scene, button(scene, "Save").boundsInRoot.center); settle(scene)
+            assertTrue(dismissed)
+            assertEquals(store.categories().first().map { it.id }.toSet(), store.favoriteCategoryIds(key).first())
         } finally {
             scene.close()
         }
@@ -247,7 +266,6 @@ class LibraryCategoryDialogsSceneTest {
             WorkCategoriesDialog(
                 library = library,
                 work = work,
-                onManageCategories = {},
                 onDismiss = onDismiss,
             )
         }

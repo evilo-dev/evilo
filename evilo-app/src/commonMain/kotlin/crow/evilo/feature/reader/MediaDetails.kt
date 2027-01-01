@@ -1,5 +1,7 @@
 package crow.evilo.feature.reader
 
+import androidx.compose.ui.text.style.TextAlign
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -249,7 +251,6 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     var favoriteRetry by remember(work?.key) { mutableStateOf(0) }
     var favoriteReadFailed by remember(work?.key) { mutableStateOf(false) }
     var categoriesDialogOpen by remember(work?.key) { mutableStateOf(false) }
-    var manageCategoriesOpen by remember(work?.key) { mutableStateOf(false) }
     var selectingDownloads by remember(work?.key) { mutableStateOf(false) }
     var selectedDownloadIds by remember(work?.key) { mutableStateOf(emptySet<String>()) }
     var pendingDeleteChapter by remember(work?.key) { mutableStateOf<crow.evilo.model.MediaChapter?>(null) }
@@ -409,6 +410,8 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             readLabel = readLabel, reserveReadAction = !needsAccess && (state.busy || chapters.isNotEmpty() || showResume),
             video = video, enabled = toolsEnabled,
             favorite = favorite, suppressActions = selectingDownloads,
+            jumpIdentity = listOf(item.id, effectiveGroup, shownReversed, chapterQuery, effectiveReadFilter, scrollMode),
+            longList = displayedChapters.size >= 10,
             onRead = {
                 if (showResume) onResume(work.key)
                 else if (showStart) onChapter(firstChapter)
@@ -438,7 +441,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             metadata = {
                 Column(Modifier.fillMaxWidth().padding(horizontal = bodyPadding).animateContentSize(EviloMotion.spatialSpec()),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    if (separateLabels) {
+                    if (separateLabels && effectiveHeaderMode == DetailHeaderMode.FULL_WIDTH) {
                         DetailAuthorSourceLabels(item, authors, sourceName, sourceLanguage)
                     }
                     MediaDetailFacts(facts, state.kind, progress, lastChapter,
@@ -451,7 +454,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                             Surface(shape = MaterialTheme.shapes.extraSmall, color = colors.primaryContainer,
                                 border = BorderStroke(EviloLayout.BorderWidth, colors.primary.copy(alpha = .32f)),
                                 contentColor = colors.onPrimaryContainer) {
-                                EviloEllipsisText(text = tag,
+                                EviloEllipsisText(text = tag, copyText = tag,
                                     modifier = Modifier.padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
                                     style = MaterialTheme.typography.labelMedium, color = colors.onPrimaryContainer,
                                     maxLines = 1, identity = item.id to tag, enabled = active)
@@ -867,17 +870,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
         crow.evilo.feature.library.WorkCategoriesDialog(
             library = library,
             work = work,
-            onManageCategories = {
-                categoriesDialogOpen = false
-                manageCategoriesOpen = true
-            },
             onDismiss = { categoriesDialogOpen = false },
-        )
-    }
-    if (manageCategoriesOpen && active) {
-        crow.evilo.feature.library.CategoryManagementDialog(
-            library = library,
-            onDismiss = { manageCategoriesOpen = false },
         )
     }
 }
@@ -920,9 +913,10 @@ private fun MediaDetailHeader(item: MediaItem, images: SessionImages, coverTrans
     if (item.coverUrl.isNullOrBlank()) {
         Column(Modifier.fillMaxWidth().padding(start = pagePadding, end = pagePadding, top = pagePadding),
             verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-            EviloEllipsisText(text = item.title, modifier = title, style = MaterialTheme.typography.headlineSmall,
-                maxLines = 3, identity = item.id, enabled = active)
-            if (!separateLabels) DetailAuthorSourceLabels(item, authors, sourceName, sourceLanguage, authorModifier = authorLabel, sourceModifier = sourceLabel)
+            EviloEllipsisText(text = item.title, copyText = item.title, modifier = title.fillMaxWidth(), style = MaterialTheme.typography.headlineSmall,
+                maxLines = 3, identity = item.id, enabled = active, textAlign = TextAlign.Center)
+            DetailAuthorSourceLabels(item, authors, sourceName, sourceLanguage, authorModifier = authorLabel,
+                sourceModifier = sourceLabel, compact = true)
         }
     } else if (mode == DetailHeaderMode.FULL_WIDTH) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
@@ -967,7 +961,7 @@ private fun MediaDetailHeader(item: MediaItem, images: SessionImages, coverTrans
                         val placeable = text.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth - side * 2))
                         layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(side, 0) }
                     }) {
-                        EviloEllipsisText(text = item.title, modifier = title,
+                        EviloEllipsisText(text = item.title, copyText = item.title, modifier = title,
                             color = Color.White, style = if (tight) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                             maxLines = lines, identity = item.id, enabled = active)
                     }
@@ -980,17 +974,18 @@ private fun MediaDetailHeader(item: MediaItem, images: SessionImages, coverTrans
         val available = heightLimit - topPadding
         val coverWidth = (available * (2f / 3f)).coerceIn(EviloLayout.MinimumTouchTarget, EviloLayout.DetailCoverWidth)
         val titleHeight = with(LocalDensity.current) { MaterialTheme.typography.titleLarge.lineHeight.toDp() }
-        Column(Modifier.fillMaxWidth().padding(start = pagePadding, end = pagePadding, top = topPadding),
-            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
-                verticalAlignment = Alignment.CenterVertically) {
-                MediaCover(item, images, coverTransitions, shareCovers,
-                    Modifier.width(coverWidth).aspectRatio(2f / 3f), onPluginDetails, onPreview = onCover)
-                EviloEllipsisText(text = item.title, modifier = title.weight(1f), style = MaterialTheme.typography.titleLarge,
-                    maxLines = if (available >= titleHeight * 2) 2 else 1, identity = item.id, enabled = active)
+        Row(Modifier.fillMaxWidth().padding(start = pagePadding, end = pagePadding, top = topPadding),
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium), verticalAlignment = Alignment.CenterVertically) {
+            MediaCover(item, images, coverTransitions, shareCovers,
+                Modifier.width(coverWidth).aspectRatio(2f / 3f), onPluginDetails, onPreview = onCover)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                EviloEllipsisText(text = item.title, modifier = title.fillMaxWidth(), style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center, maxLines = if (available >= titleHeight * 2) 2 else 1,
+                    identity = item.id, enabled = active, copyText = item.title)
+                DetailAuthorSourceLabels(item, authors, sourceName, sourceLanguage, authorModifier = authorLabel,
+                    sourceModifier = sourceLabel, compact = true)
             }
-            if (!separateLabels) DetailAuthorSourceLabels(item, authors, sourceName, sourceLanguage,
-                authorModifier = authorLabel, sourceModifier = sourceLabel)
         }
     }
 }

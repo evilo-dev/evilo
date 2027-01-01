@@ -506,3 +506,25 @@ test('rapid favorite toggles reveal categories only when saved and reserve the m
   assert.equal(document.activeElement, list);
   assert.equal(list.scrollTop, list.scrollHeight);
 });
+
+test('jump controls keep the previous viewport across edge jumps and forget it on filter change', t => {
+  const { $, list } = scrollSample(t);
+  list.scroll(319);
+  $('jump-top').onclick(); assert.equal(list.scrollTop, 0);
+  $('jump-bottom').onclick(); assert.equal(list.scrollTop, 700);
+  $('jump-back').onclick(); assert.equal(list.scrollTop, 319);
+  assert.ok($('jump-back').disabled);
+  $('jump-top').onclick(); $('line-search').value = '1'; $('line-search').oninput();
+  assert.ok($('jump-back').disabled);
+});
+
+test('history is inert while browsing forward and returns on reversal before the top', t => {
+  const { $, type, host } = search(t);
+  type('drift');
+  const list = $('search-results'), panel = $('history-panel');
+  list.scroll(110); assert.equal(panel.inert, true);
+  list.scroll(109); assert.equal(panel.inert, true);
+  list.scroll(98); assert.equal(panel.inert, false); assert.equal(host.hidden, false);
+  list.scroll(130); assert.equal(panel.inert, true);
+  type(''); assert.equal(panel.inert, false);
+});
