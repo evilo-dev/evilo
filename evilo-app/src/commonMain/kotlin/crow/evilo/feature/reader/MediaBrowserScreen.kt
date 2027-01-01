@@ -59,7 +59,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.EviloImages
 import crow.evilo.app.LocalAppDiagnostics
+import crow.evilo.app.PluginConnectionState
 import crow.evilo.app.PluginLoadTiming
+import crow.evilo.feature.browse.PluginInstallProgress
+import crow.evilo.plugin.api.PluginFilterOptionQuery
+import crow.evilo.plugin.api.PluginFilterValue
 import crow.evilo.app.resources.*
 import crow.evilo.architecture.closeResources
 import crow.evilo.feature.browse.libraryIssueLabel
@@ -111,7 +115,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     installationKey: String = "", chromeKey: String? = null, saved: MediaLibraryLaunch? = null,
     libraryIssue: LibraryIssue? = null, onLibraryRecovery: (LibraryIssue) -> Unit = {},
     initialItem: crow.evilo.model.MediaItem? = null, initialChapterId: String? = null,
-    unmanagedSession: Boolean = false) {
+    unmanagedSession: Boolean = false, loadingPlugin: PluginConnectionState? = null) {
     val imageLoader = koinInject<EviloImages>()
     val sessionOwner = koinInject<crow.evilo.app.AppPluginController>()
     val offlineDownloadManager = koinInject<crow.evilo.feature.downloads.OfflineDownloadManager>()
@@ -513,7 +517,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                 SavedWorkUnavailable(saved.work, issue, onReopen, onLibraryRecovery, Modifier.weight(1f), pagePadding)
             } else if (session == null) {
                 PendingPluginCatalog(connecting, connectionError, kind,
-                    pagePadding, onReopen, onPluginDetails, Modifier.weight(1f))
+                    pagePadding, onReopen, onPluginDetails, Modifier.weight(1f), loadingPlugin)
             } else if (!connected) {
                 Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
                     EviloRetryState(stringResource(Res.string.plugin_session_closed), stringResource(Res.string.image_error_session_hint),
@@ -536,7 +540,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                             }
                             val optionLoader = remember(controller, surface, configuration) {
                                 if (surface == null || !mediaSupportsDynamicFilterOptions(configuration, surface)) null
-                                else PluginFilterOptionLoader { query, draft -> controller.queryFilterOptions(surface, query, draft) }
+                                else BrowserFilterOptionLoader(controller, surface)
                             }
                             val work = remember(browserSession, installationKey, displayed.selectedItem) {
                                 displayed.selectedItem?.let { browserSession?.libraryWorkSnapshot(installationKey, it) }
@@ -578,6 +582,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                                         library = library, work = work.takeIf { displayed.detailsLoaded },
                                         headerMode = headerMode, scrollMode = displaySettings.detailScrollMode, bodyPadding = detailPadding,
                                         sourceName = pluginName.ifBlank { session.source.descriptor.name },
+                                        sourceLanguage = session.source.descriptor.languages.singleOrNull(),
                                         onBack = back, onSettings = { if (displayedActive) catalogSettingsOpen = true },
                                         onCover = { target -> if (displayedActive && !backTransition.ordinaryTransitionRunning && !coverTransitions.isTransitionActive) {
                                             previewTarget = target; previewOpen = true
@@ -633,6 +638,14 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     }
     }
     }
+}
+
+private class BrowserFilterOptionLoader(private val controller: MediaBrowserController,
+    private val surface: PluginFilterSurface) : PluginFilterOptionLoader {
+    override suspend fun load(query: PluginFilterOptionQuery,
+        draft: Map<String, PluginFilterValue>) = controller.queryFilterOptions(surface, query, draft)
+    override fun cached(query: PluginFilterOptionQuery,
+        draft: Map<String, PluginFilterValue>) = controller.cachedFilterOptions(surface, query, draft)
 }
 
 internal fun mediaSupportsDynamicFilterOptions(configuration: PluginConfiguration, surface: PluginFilterSurface?): Boolean =
@@ -782,10 +795,13 @@ internal fun SavedWorkUnavailable(work: MediaLibraryWorkSnapshot, issue: Library
 
 @Composable
 internal fun PendingPluginCatalog(loading: Boolean, error: String?, kind: MediaKind, pagePadding: Dp,
-    onRetry: () -> Unit, onPluginDetails: (() -> Unit)?, modifier: Modifier = Modifier) {
+    onRetry: () -> Unit, onPluginDetails: (() -> Unit)?, modifier: Modifier = Modifier,
+    loadingPlugin: PluginConnectionState? = null) {
     Column(modifier.fillMaxWidth().padding(horizontal = pagePadding)) {
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
-            if (loading && error == null) EviloLoadingState(stringResource(Res.string.source_loading_content))
+            if (loading && error == null && loadingPlugin != null) PluginInstallProgress(
+                loadingPlugin, Modifier.widthIn(max = EviloLayout.PageStateMaxWidth))
+            else if (loading && error == null) EviloLoadingState(stringResource(Res.string.source_loading_content))
             else MediaLoadFailure(MediaBrowserState(kind,
                 error = error ?: stringResource(Res.string.plugin_session_closed)), onRetry) {
                 onPluginDetails?.let { details ->

@@ -172,8 +172,13 @@ class BrowseTypographyAndSourcesSceneTest {
             val info = control(scene, "About CopyManga")
             assertTouch(info, "About CopyManga")
             val row = scene.nodes().first { it.hasText("CopyManga") && it.config.getOrNull(SemanticsActions.OnClick) != null }
-            assertTrue(row.hasText("CopyManga plugins"), "The source name belongs to the plugin, not its Info action.")
+            assertFalse(row.hasText("CopyManga plugins"), "A unique installation does not need a second name.")
+            val version = fixture.browseState.entries.getValue("copymanga:p1").installation!!.release.version
+            assertTrue(row.hasText("v$version"), "Browse identifies the installed version next to the name.")
             assertTrue(row.boundsInRoot.height > info.boundsInRoot.height && info.boundsInRoot.right <= 344.5f)
+            assertEquals(row.boundsInRoot.center.y, info.boundsInRoot.center.y, 1f,
+                "Info and the avatar must center on the complete summary, not its first line")
+            capture(scene, "browse-centered-summary-360")
             fixture.tap(scene, info)
             fixture.settle(scene)
             fixture.tap(scene, row)

@@ -159,6 +159,12 @@
     <string name="plugin_accept_update_browse">Approve, update and browse</string>
     <string name="plugin_installed_notice">Installed. Available in Browse.</string>
     <string name="plugin_installing">Installing plugin</string>
+    <string name="plugin_transfer_preparing">Preparing plugin</string>
+    <string name="plugin_transfer_downloading">Downloading plugin</string>
+    <string name="plugin_transfer_verifying">Checking plugin</string>
+    <string name="plugin_transfer_starting">Starting plugin</string>
+    <string name="plugin_transfer_speed">%1$s/s</string>
+    <string name="plugin_transfer_received">%1$s received</string>
     <string name="plugin_loading_name">Opening %1$s</string>
     <string name="plugin_load_failed">Could not open this plugin</string>
     <string name="plugin_phase_precheck">Checking the selected installation</string>

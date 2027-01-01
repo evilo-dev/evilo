@@ -20,6 +20,16 @@ enum class DetailScrollMode { PAGE, PIN_COVER, PIN_TAGS, PIN_DESCRIPTION }
 enum class CatalogCardTitleLayout { OVERLAY, BELOW }
 
 @Serializable
+enum class CatalogCoverPlaceholder { SHIMMER, PEAKS, ORBIT, PLAIN }
+
+/** Display-only snapshot; the serialized settings keep their original field numbers. */
+data class CatalogCoverArt(
+    val style: CatalogCoverPlaceholder = CatalogCoverPlaceholder.SHIMMER,
+    val colorRgb: Int = CatalogDisplaySettings.FollowTheme,
+    val animated: Boolean = true,
+)
+
+@Serializable
 data class CatalogDisplaySettings(
     @ProtoNumber(1) val layout: CatalogLayout = CatalogLayout.GRID,
     @ProtoNumber(2) val columns: Int = 2,
@@ -28,16 +38,25 @@ data class CatalogDisplaySettings(
     @ProtoNumber(5) val cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
     @ProtoNumber(6) val coverRadiusDp: Int = DefaultCoverRadiusDp,
     @ProtoNumber(7) val detailScrollMode: DetailScrollMode = DetailScrollMode.PAGE,
+    @ProtoNumber(8) val titleWithCover: Boolean = false,
+    @ProtoNumber(9) val coverPlaceholder: CatalogCoverPlaceholder = CatalogCoverPlaceholder.SHIMMER,
+    @ProtoNumber(10) val coverColorRgb: Int = FollowTheme,
+    @ProtoNumber(11) val animateCover: Boolean = true,
 ) {
     companion object {
+        /** All 24-bit RGB values, including black, are usable custom colors. */
+        const val FollowTheme = -1
         const val DefaultCoverRadiusDp = 16
         const val MaxCoverRadiusDp = 28
     }
+
+    val coverArt: CatalogCoverArt get() = CatalogCoverArt(coverPlaceholder, coverColorRgb, animateCover)
 
     fun validationError(): String? = when {
         columns !in 2..3 -> "Catalog display columns must be 2 or 3."
         preloadCovers !in setOf(0, 2, 4) -> "Catalog cover lookahead must be 0, 2, or 4."
         coverRadiusDp !in 0..MaxCoverRadiusDp -> "Cover radius must be between 0 and $MaxCoverRadiusDp dp."
+        coverColorRgb !in FollowTheme..0xFFFFFF -> "Cover color must follow the theme or be a 24-bit RGB value."
         else -> null
     }
 

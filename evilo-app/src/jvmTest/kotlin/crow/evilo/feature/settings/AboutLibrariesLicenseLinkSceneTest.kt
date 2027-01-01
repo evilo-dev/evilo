@@ -30,6 +30,40 @@ import org.jetbrains.skia.EncodedImageFormat
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class AboutLibrariesLicenseLinkSceneTest {
     @Test
+    fun aboutOpensFromSettingsAndUsesTheRunningVersion() = runTest {
+        val host = crow.evilo.plugin.api.HostDescriptor("2.4.9", 25, capabilities = emptySet())
+        val page = androidx.compose.runtime.mutableStateOf(false)
+        val actions = mutableListOf<crow.evilo.feature.browse.PluginHomeIntent>()
+        val toasts = crow.evilo.ui.EviloToastState()
+        val scene = ImageComposeScene(360, 960, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                androidx.compose.runtime.CompositionLocalProvider(crow.evilo.ui.LocalEviloToastState provides toasts) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        if (page.value) AppAboutScreen(host) { actions += it }
+                        else SettingsHome { actions += it; page.value = true }
+                    }
+                }
+            }
+        }
+        fun text(value: String) = nodes(scene).first { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == value } == true
+        }
+        try {
+            settle(scene)
+            val entry = text("About")
+            assertTrue(entry.boundsInRoot.height >= 48f)
+            tap(scene, entry.boundsInRoot.center); settle(scene)
+            assertEquals(crow.evilo.feature.browse.PluginHomeIntent.ShowSettings(crow.evilo.feature.browse.SettingsSection.ABOUT), actions.single())
+            assertEquals(180f, text("Version 2.4.9").boundsInRoot.center.x, 1f)
+            assertTrue(text("evilo").boundsInRoot.top < text("Version 2.4.9").boundsInRoot.top)
+            capture(scene, "about-360")
+            tap(scene, text("Open-source libraries").boundsInRoot.center); settle(scene)
+            assertEquals(2, actions.size)
+            assertEquals(crow.evilo.feature.browse.PluginHomeIntent.ShowLibraries, actions.last())
+        } finally { scene.close() }
+    }
+
+    @Test
     fun licenseLinkMeets48dpAndOpensOnce() = runTest {
         val json = """
             {

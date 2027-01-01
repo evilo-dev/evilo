@@ -49,8 +49,8 @@ auto-increments if `8081` is occupied).
   active option; Enter or Space selects, Escape cancels and Tab moves on.
 - `scripts/surfaces.js`, `styles/surfaces.css`: ten material swatches, plain
   AppBar titles, stacked search history, summary rows, paired count and accent
-  colors, a retry action group and a scroll sample with four pinning ranges,
-  overflow masks and independent floating primary and favorite actions.
+  colors, a retry action group, a determinate progress sample and four pinning
+  ranges with overflow masks and a rounded floating action strip.
   The independently saved material is not affected by resetting motion.
 - `scripts/motion.js`: `EviloMotion` timing/curves, sliding indicator sync,
   reduced-motion handling and theme reveals (circle with disc fallback,
@@ -62,8 +62,11 @@ auto-increments if `8081` is occupied).
   icons. Classic short and offset slides are also selectable. The 0.50–2.00×
   speed and effects persist only in browser storage. Reduced motion and each
   channel's None option show the final state immediately. `#media-reader`
-  demonstrates the 0–28dp cover radius, synchronized overlay title reveal,
-  scroll ranges and live scrub feedback.
+  demonstrates the 0–28dp cover radius, immediate and synchronized titles,
+  animated local artwork, independent preset/custom colors, centered metadata,
+  inset read-status selection, scroll ranges and live scrub feedback. `#actions-inputs`
+  also includes the edge-faded heading, equal-width filter tiles, two-line summary
+  and app identity primitives. These components have no catalog or plugin logic.
 - `scripts/components.js`: Structured metadata for reference views, surface
   tiers, radius scale, cross-platform breakpoints, and history chip palettes.
 - `scripts/app.js`: Shell & interactive component controller.

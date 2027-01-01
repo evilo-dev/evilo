@@ -66,7 +66,7 @@ class BoundedHttpTransport(
         return fetch(SourceRequest(url = url, headers = headers), maxBytes)
     }
 
-    suspend fun fetch(request: SourceRequest, maxBytes: Int, onProgress: (HttpTransferProgress) -> Unit = {},
+    suspend fun fetch(request: SourceRequest, maxBytes: Int, onProgress: suspend (HttpTransferProgress) -> Unit = {},
         returnRedirectStatus: Boolean = false): HttpByteResponse {
         val buffer = Buffer()
         val status = stream(request, maxBytes.toLong(), returnRedirectStatus = returnRedirectStatus,
@@ -78,9 +78,10 @@ class BoundedHttpTransport(
         url: String,
         headers: Map<String, String>,
         maxBytes: Long,
+        onProgress: suspend (HttpTransferProgress) -> Unit = {},
         sink: (ByteArray, Int, Int) -> Unit,
     ): HttpStreamResponse {
-        return stream(SourceRequest(url = url, headers = headers), maxBytes, sink = sink)
+        return stream(SourceRequest(url = url, headers = headers), maxBytes, onProgress = onProgress, sink = sink)
     }
 
     /** Host-owned assets may opt into a small, explicitly approved redirect chain.
@@ -149,7 +150,7 @@ class BoundedHttpTransport(
         allowRedirect: Boolean = false,
         returnRedirectStatus: Boolean = false,
         assetTimeoutMillis: Long? = null,
-        onProgress: (HttpTransferProgress) -> Unit = {},
+        onProgress: suspend (HttpTransferProgress) -> Unit = {},
         sink: (ByteArray, Int, Int) -> Unit,
     ): HttpStreamResponse {
         require(maxBytes > 0) { "The HTTP response byte limit must be positive." }

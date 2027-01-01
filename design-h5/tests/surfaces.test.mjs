@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { setupScrollSample, setupSearchSample } from '../scripts/surfaces.js';
+import { setupCoverStyles, setupProgressSample, setupScrollSample, setupSearchSample } from '../scripts/surfaces.js';
 
 // Supply events and measurements, not a layout engine. Use the real choice, search and scroll handlers.
 class Control extends EventTarget {
@@ -277,6 +277,33 @@ test('with no transitions the last chip and heading disappear synchronously', t 
   assert.equal(input.value, '');
 });
 
+test('the progress sample shares one count, ignores repeat starts and resets after completion', t => {
+  controls(t);
+  const get = id => document.getElementById(`sim-${id}`);
+  const start = get('refresh-btn'), banner = get('status-reveal'), dismiss = get('banner-dismiss');
+  const progress = get('progress-fill'), label = get('progress-label');
+  const steps = [];
+  progress.max = 6;
+  setupProgressSample(callback => steps.push(callback));
+  assert.ok(banner.inert);
+  start.onclick(); start.onclick();
+  assert.ok(!banner.inert && dismiss.disabled && start.classes.has('is-spinning'));
+  assert.equal(steps.length, 4);
+  for (const value of [0, 1, 3, 5, 6]) {
+    if (value) steps.shift()();
+    assert.equal(progress.value, value);
+    assert.equal(label.textContent, `${value} / 6`);
+    assert.equal(progress.classes.has('is-complete'), value === 6);
+  }
+  assert.ok(!dismiss.disabled && !start.classes.has('is-spinning'));
+  dismiss.focus(); dismiss.onclick();
+  assert.ok(banner.inert && !banner.classes.has('is-open'));
+  assert.equal(document.activeElement, start);
+  start.onclick();
+  assert.equal(progress.value, 0);
+  assert.ok(!progress.classes.has('is-complete'));
+});
+
 function scrollSample(t) {
   const $ = controls(t), list = $('scroll'), floating = $('float');
   const filters = ['all', 'read', 'unread'].map(value => ({ value, checked: value === 'all' }));
@@ -324,7 +351,9 @@ test('the last edge hides actions, the top wins for a short list, and filtering 
     filter.onchange();
     assert.equal(list.scrollTop, 0);
     assert.equal(floating.inert, false);
-    assert.equal($('lines').children.filter(item => !item.hidden).length, filter.value === 'all' ? 18 : 9);
+    const visible = $('lines').children.filter(item => !item.hidden).length;
+    assert.equal(visible, filter.value === 'all' ? 18 : 9);
+    assert.equal($('chapters-count').textContent, String(visible));
   }
   list.scrollHeight = list.clientHeight;
   list.resize();
@@ -350,6 +379,74 @@ test('keyboard choices move the same three sections and never reset the list on 
   render(false);
   assert.equal(list.scrollTop, 90);
   assert.equal(pin.getAttribute('aria-label'), 'Scroll range: Scroll entire page');
+});
+
+test('cover styles keep custom color and motion local and disable artwork tools for text rows', t => {
+  const $ = controls(t), grid = document.getElementById('pane-cover');
+  const cards = [new Control(), new Control()];
+  for (const [i, card] of cards.entries()) {
+    const drawing = new Control(['peaks', 'orbit'][i]);
+    drawing.cloneNode = function () { return Object.assign(new Control(this.id), { cloneNode: this.cloneNode }); };
+    card.append(drawing);
+  }
+  grid.querySelectorAll = () => cards;
+  grid.toggleAttribute = (key, visible) => grid.classList.toggle(key, visible);
+  $('art-style').value = 'pair';
+  $('art-motion').checked = true;
+  const update = setupCoverStyles();
+  assert.deepEqual(cards.map(el => el.firstElementChild.id), ['peaks', 'orbit']);
+  assert.equal($('art-palette').children.length, 15);
+  $('art-style').value = 'orbit'; $('art-style').onchange();
+  assert.ok(cards.every(card => card.firstElementChild.id === 'orbit'));
+  $('art-palette').value = 'custom'; $('art-palette').onchange();
+  $('art-color').value = '#123456'; $('art-color').oninput();
+  assert.equal(grid.style['--art-color'], '#123456');
+  assert.equal($('art-custom').hidden, false);
+  $('art-motion').checked = false; $('art-motion').onchange();
+  assert.ok(grid.classes.has('data-still'));
+  $('art-style').value = 'solid'; $('art-style').onchange();
+  assert.ok(cards.every(card => !card.childElementCount && card.classes.has('ev-solid')));
+  assert.equal($('art-motion').disabled, true);
+  grid.dataset.placement = 'coverless'; update();
+  assert.ok(['style', 'palette', 'color', 'motion'].every(id => $(`art-${id}`).disabled));
+});
+
+test('cover replay leaves titles visible by default and can synchronize both layouts', t => {
+  const { $ } = scrollSample(t);
+  const grid = document.getElementById('pane-cover');
+  const targets = [];
+  grid.querySelectorAll = selector => { targets.push(selector); return [new Control()]; };
+  for (const placement of ['overlay', 'below']) {
+    grid.dataset.placement = placement;
+    $('cover-sync').checked = false;
+    $('cover-replay').onclick();
+    $('cover-sync').checked = true;
+    $('cover-replay').onclick();
+  }
+  assert.deepEqual(targets, ['.ev-cover-art', '.ev-cover-card', '.ev-cover-art', '.ev-cover-card']);
+});
+
+test('switching cover timing during a replay never keeps both the card and its artwork fading', async t => {
+  const { $ } = scrollSample(t);
+  const grid = document.getElementById('pane-cover');
+  const card = new Control(), art = new Control(), finishes = [];
+  grid.querySelectorAll = selector => [selector === '.ev-cover-card' ? card : art];
+  card.getAnimations = art.getAnimations = () => [{ finished: new Promise(resolve => finishes.push(resolve)) }];
+  for (const sync of [true, false, true]) {
+    $('cover-sync').checked = sync;
+    $('cover-replay').onclick();
+    assert.equal(card.classes.has('ev-replay-cover'), sync);
+    assert.equal(art.classes.has('ev-replay-cover'), !sync);
+  }
+  finishes[0](); finishes[1]();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(card.classes.has('ev-replay-cover'), 'An earlier completion must not stop a new replay.');
+  finishes[2]();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(!card.classes.size && !art.classes.size);
+  document.documentElement.dataset.reducedMotion = 'true';
+  $('cover-replay').onclick();
+  assert.equal(finishes.length, 3, 'Reduced motion must skip replay.');
 });
 
 test('rapid favorite toggles reveal categories only when saved and reserve the measured row height', t => {

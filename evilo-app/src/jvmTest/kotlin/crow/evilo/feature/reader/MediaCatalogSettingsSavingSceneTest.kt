@@ -240,11 +240,14 @@ class MediaCatalogSettingsSavingSceneTest {
                 fixture.store.initialize()
                 settle(fixture.scene)
                 val radios = fixture.controls().filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
-                assertEquals(11, radios.size, "Short catalog option groups use the shared single-choice control.")
+                assertEquals(17, radios.size, "Catalog options include four cover samples and two title timings.")
+                for (default in listOf("Immediately", "Shimmer")) {
+                    assertTrue(fixture.control(default).config.getOrNull(SemanticsProperties.Selected) == true)
+                }
                 val scrolling = fixture.control("Scroll entire page")
                 assertEquals(Role.Button, scrolling.config.getOrNull(SemanticsProperties.Role))
                 assertEquals("Scroll entire page", scrolling.config.getOrNull(SemanticsProperties.StateDescription))
-                assertEquals(13, fixture.controls().size)
+                assertEquals(20, fixture.controls().size)
                 assertTrue(fixture.grid().config.getOrNull(SemanticsProperties.Selected) == true)
                 assertTrue(fixture.list().config.getOrNull(SemanticsProperties.Selected) != true)
                 assertTrue(fixture.control("2 columns").config.getOrNull(SemanticsProperties.Selected) == true)
@@ -273,6 +276,94 @@ class MediaCatalogSettingsSavingSceneTest {
                 capture(fixture.scene, "catalog-selectors-$width-$dark")
             } finally { fixture.close() }
         }
+    }
+
+    @Test
+    fun titleTimingAndCoverPlaceholderPersistIndependently() = runTest {
+        val fixture = Fixture(this)
+        try {
+            fixture.store.initialize()
+            settle(fixture.scene)
+            for (label in listOf("With cover", "Peaks")) {
+                fixture.data.gate = WriteGate()
+                tap(fixture.scene, bringIntoView(fixture) { fixture.control(label) })
+                settle(fixture.scene)
+                fixture.assertControlsEnabled(false)
+                fixture.data.gate.release.complete(Unit)
+                settle(fixture.scene)
+                assertTrue(fixture.control(label).config.getOrNull(SemanticsProperties.Selected) == true)
+            }
+            val prefs = fixture.store.state.value.preferences
+            assertEquals(CatalogDisplaySettings(titleWithCover = true, coverPlaceholder = CatalogCoverPlaceholder.PEAKS), prefs.global)
+            assertFalse(prefs.effective(OTHER_KEY).titleWithCover)
+            assertEquals(2, fixture.intents.size)
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun palettePreviewOnlyCommitsOnceAndCancelKeepsTheOriginal() = runTest {
+        val fixture = Fixture(this)
+        try {
+            fixture.store.initialize()
+            settle(fixture.scene)
+            fun dialogAction(label: String) = allNodes(fixture.scene).last { node ->
+                node.hasText(label) && node.config.getOrNull(SemanticsActions.OnClick) != null
+            }.config[SemanticsActions.OnClick].action!!.invoke()
+            tap(fixture.scene, bringIntoView(fixture) { fixture.control("Style and color") })
+            settle(fixture.scene)
+            dialogAction("Orbit"); settle(fixture.scene)
+            dialogAction("Animate placeholder"); settle(fixture.scene)
+            dialogAction("Rose"); settle(fixture.scene)
+            capture(fixture.scene, "cover-style-preview")
+            assertTrue(fixture.intents.isEmpty())
+            dialogAction("Cancel"); settle(fixture.scene)
+            assertTrue(fixture.intents.isEmpty())
+            tap(fixture.scene, bringIntoView(fixture) { fixture.control("Style and color") })
+            settle(fixture.scene)
+            dialogAction("Peaks"); settle(fixture.scene)
+            dialogAction("Animate placeholder"); settle(fixture.scene)
+            dialogAction("Ocean"); settle(fixture.scene)
+            dialogAction("Apply"); settle(fixture.scene)
+            assertEquals(1, fixture.intents.size)
+            fixture.data.gate.release.complete(Unit); settle(fixture.scene)
+            val saved = fixture.store.state.value.preferences.global
+            assertEquals(CatalogCoverPlaceholder.PEAKS, saved.coverPlaceholder)
+            assertFalse(saved.animateCover)
+            assertEquals(crow.evilo.ui.presetThemeColors(crow.evilo.appearance.ThemePreset.OCEAN).primary, saved.coverColorRgb)
+        } finally { fixture.close() }
+    }
+
+    @Test
+    fun customSolidUsesTheEditedRgbAndDisablesMotionWithoutOverwritingItsPreference() = runTest {
+        val fixture = Fixture(this, width = 320, fontScale = 1.6f)
+        try {
+            fixture.store.initialize(); settle(fixture.scene)
+            fun option(label: String) = allNodes(fixture.scene).last { node ->
+                node.hasText(label) && node.config.getOrNull(SemanticsActions.OnClick) != null
+            }
+            fun pick(label: String) {
+                option(label).config[SemanticsActions.OnClick].action!!.invoke()
+                settle(fixture.scene)
+            }
+            tap(fixture.scene, bringIntoView(fixture) { fixture.control("Style and color") }); settle(fixture.scene)
+            pick("Solid")
+            assertTrue(option("Animate placeholder").config.contains(SemanticsProperties.Disabled))
+            pick("Custom color")
+            val brightness = allNodes(fixture.scene).last { node ->
+                node.config.getOrNull(SemanticsActions.SetProgress) != null &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Brightness") == true
+            }
+            assertTrue(brightness.config[SemanticsActions.SetProgress].action!!.invoke(0f))
+            settle(fixture.scene)
+            assertTrue(fixture.intents.isEmpty())
+            pick("Apply")
+            fixture.data.gate.release.complete(Unit); settle(fixture.scene)
+            val saved = fixture.store.state.value.preferences.global
+            assertEquals(CatalogCoverPlaceholder.PLAIN, saved.coverPlaceholder)
+            assertEquals(0, saved.coverColorRgb)
+            assertTrue(saved.animateCover)
+            assertEquals(1, fixture.intents.size)
+        } finally { fixture.close() }
     }
 
     @Test
@@ -360,17 +451,20 @@ class MediaCatalogSettingsSavingSceneTest {
         try {
             fixture.store.initialize()
             settle(fixture.scene)
-            assertEquals(13, fixture.controls().size)
+            assertEquals(20, fixture.controls().size)
             val labels = setOf("Grid", "List", "2 columns", "3 columns", "Off", "2 covers", "4 covers",
-                "Full-width cover", "Compact cover", "On cover", "Below cover")
+                "Full-width cover", "Compact cover", "On cover", "Below cover", "Immediately", "With cover",
+                "Shimmer", "Peaks", "Orbit", "Solid")
             val layouts = fixture.textLayouts().filter { it.layoutInput.text.text in labels }
             assertEquals(labels.size, layouts.size)
-            assertTrue(layouts.none { layout ->
-                layout.multiParagraph.didExceedMaxLines || layout.isLineEllipsized(0) ||
-                    (0 until layout.lineCount).any { line ->
-                        layout.getLineLeft(line) < -1f || layout.getLineRight(line) > layout.size.width + 1f
-                    }
-            }, "Shared selectors must keep every label readable at large text.")
+            for (layout in layouts) {
+                val label = layout.layoutInput.text.text
+                assertFalse(layout.multiParagraph.didExceedMaxLines || layout.isLineEllipsized(0), "Truncated: $label")
+                for (line in 0 until layout.lineCount) {
+                    assertTrue(layout.getLineLeft(line) >= -1f && layout.getLineRight(line) <= layout.size.width + 1f,
+                        "Clipped $label: ${layout.getLineLeft(line)}..${layout.getLineRight(line)} in ${layout.size}")
+                }
+            }
             val identities = fixture.controls().map { it.textIdentity() }
             assertEquals(identities.size, identities.distinct().size)
             for (identity in identities) {
@@ -470,8 +564,8 @@ class MediaCatalogSettingsSavingSceneTest {
             val expected = when {
                 coverless -> 2 // Scope and scroll range; no image-only controls.
                 detailsOnly -> 4
-                store.state.value.preferences.effective(KEY).layout == CatalogLayout.GRID -> 13
-                else -> 11
+                store.state.value.preferences.effective(KEY).layout == CatalogLayout.GRID -> 20
+                else -> 18
             }
             assertEquals(expected, controls.size)
             val incorrect = controls.filter { (it.config.getOrNull(SemanticsProperties.Disabled) == null) != enabled }

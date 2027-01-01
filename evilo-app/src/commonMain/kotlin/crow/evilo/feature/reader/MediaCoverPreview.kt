@@ -3,6 +3,7 @@ package crow.evilo.feature.reader
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,19 +62,21 @@ internal fun DetailCoverToolbar(onBack: () -> Unit, onSettings: () -> Unit, enab
         Box(Modifier.matchParentSize().then(scrimModifier).background(Brush.verticalGradient(
             listOf(Color.Black.copy(alpha = 0.78f), Color.Black.copy(alpha = 0.36f), Color.Transparent))))
         Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(
-            WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(bottom = EviloSpacing.Small),
+            WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             IconButton(
                 onClick = onBack,
                 enabled = enabled,
-                modifier = backModifier.then(Modifier.size(EviloLayout.MinimumTouchTarget)),
+                modifier = backModifier.then(Modifier.size(EviloLayout.MinimumTouchTarget))
+                    .background(Color.Black.copy(alpha = .28f), CircleShape),
             ) {
                 Icon(EviloIcons.Back, stringResource(Res.string.source_back), tint = Color.White)
             }
             IconButton(
                 onClick = onSettings,
                 enabled = enabled,
-                modifier = settingsModifier.then(Modifier.size(EviloLayout.MinimumTouchTarget)),
+                modifier = settingsModifier.then(Modifier.size(EviloLayout.MinimumTouchTarget))
+                    .background(Color.Black.copy(alpha = .28f), CircleShape),
             ) {
                 Icon(EviloIcons.Settings, stringResource(Res.string.detail_settings_title), tint = Color.White)
             }
@@ -83,16 +86,37 @@ internal fun DetailCoverToolbar(onBack: () -> Unit, onSettings: () -> Unit, enab
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DetailAuthorSourceLabels(item: MediaItem, authors: String, source: String, modifier: Modifier = Modifier,
-    authorModifier: Modifier = Modifier, sourceModifier: Modifier = Modifier) {
-    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
-        verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-        if (authors.isNotBlank()) EviloEllipsisText(stringResource(Res.string.detail_cover_authors, authors),
-            authorModifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2, identity = item.id to DetailHeaderPart.AUTHORS)
-        if (source.isNotBlank()) EviloEllipsisText(stringResource(Res.string.detail_settings_source, source),
-            sourceModifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1, identity = item.id to DetailHeaderPart.SOURCE)
+internal fun DetailAuthorSourceLabels(item: MediaItem, authors: String, source: String, sourceLanguage: String?,
+    modifier: Modifier = Modifier, authorModifier: Modifier = Modifier, sourceModifier: Modifier = Modifier) {
+    if (authors.isBlank() && source.isBlank() && sourceLanguage.isNullOrBlank()) return
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+        if (source.isNotBlank() || !sourceLanguage.isNullOrBlank()) FlowRow(sourceModifier.fillMaxWidth(),
+            itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+            if (source.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                Icon(EviloIcons.Link, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
+                EviloEllipsisText(stringResource(Res.string.detail_settings_source, source),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                    maxLines = 1, identity = item.id to DetailHeaderPart.SOURCE)
+            }
+            if (!sourceLanguage.isNullOrBlank()) Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                Icon(EviloIcons.Language, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
+                EviloEllipsisText(stringResource(Res.string.detail_source_language, sourceLanguageLabel(sourceLanguage)),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
+            }
+        }
+        if (authors.isNotBlank()) Row(authorModifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            val firstLine = with(androidx.compose.ui.platform.LocalDensity.current) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() }
+            Icon(EviloIcons.Author, null, Modifier.padding(top = (firstLine - EviloLayout.InlineIconSize).coerceAtLeast(EviloSpacing.ExtraSmall) / 2)
+                .size(EviloLayout.InlineIconSize), tint = colors.primary)
+            EviloEllipsisText(stringResource(Res.string.detail_cover_authors, authors), Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurface,
+                maxLines = 3, identity = item.id to DetailHeaderPart.AUTHORS)
+        }
     }
 }
 

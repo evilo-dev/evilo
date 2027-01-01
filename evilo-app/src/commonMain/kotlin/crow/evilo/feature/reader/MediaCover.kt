@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +52,8 @@ internal fun mediaCoverKey(item: MediaItem, scope: Any, sourceKey: String, origi
 internal fun MediaCover(item: MediaItem, images: SessionImages, transitions: SharedTransitionScope,
     enabled: Boolean, modifier: Modifier, onPluginDetails: (() -> Unit)?,
     shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium, onPreview: ((MediaCoverPreviewTarget) -> Unit)? = null,
-    toolbarHeight: Dp = 0.dp, caption: (@Composable BoxScope.(height: Dp) -> Unit)? = null) {
+    toolbarHeight: Dp = 0.dp, coverPlaceholder: CatalogCoverArt? = null, titleWithCover: Boolean = true,
+    onTitleReady: ((State<Float>) -> Unit)? = null, caption: (@Composable BoxScope.(height: Dp) -> Unit)? = null) {
     val context = LocalMediaCoverTransitionContext.current
     val header = LocalMediaCoverHeader.current
     val coverKey = context?.let { mediaCoverKey(item, images, it.sourceKey, it.origin) }
@@ -72,7 +74,8 @@ internal fun MediaCover(item: MediaItem, images: SessionImages, transitions: Sha
     MediaImage(item.coverUrl, emptyMap(), images, item.title,
         modifier.then(shared).clip(shape).then(previewModifier),
         onPluginDetails = onPluginDetails, onDecodedImage = if (previewEligible) ({ decoded = it }) else null,
-        toolbarHeight = toolbarHeight, caption = caption)
+        toolbarHeight = toolbarHeight, coverPlaceholder = coverPlaceholder, titleWithCover = titleWithCover,
+        onTitleReady = onTitleReady, caption = caption)
 }
 
 internal fun mediaCoverPreviewModifier(
@@ -133,10 +136,12 @@ internal fun mediaCoverSharedModifier(coverKey: MediaCoverKey?, transitions: Sha
 internal fun MediaImage(url: String?, headers: Map<String, String>, loader: SessionImages, description: String,
     modifier: Modifier = Modifier, naturalSize: Boolean = false, pageNumber: Int? = null, onPluginDetails: (() -> Unit)? = null,
     onDecodedImage: ((coil3.Image?) -> Unit)? = null, toolbarHeight: Dp = 0.dp,
+    coverPlaceholder: CatalogCoverArt? = null, titleWithCover: Boolean = true, onTitleReady: ((State<Float>) -> Unit)? = null,
     caption: (@Composable BoxScope.(height: Dp) -> Unit)? = null) {
     var attempt by remember(url, headers, loader) { mutableStateOf(0) }
     val request = remember(url, headers, loader, attempt, naturalSize) { loader.request(url, headers, attempt, naturalSize) }
     EviloAsyncImage(request, loader.loader, description, modifier, naturalSize, onRetry = { attempt++ },
         address = url, pageNumber = pageNumber, onPluginDetails = onPluginDetails, onDecodedImage = onDecodedImage,
-        coverToolbarHeight = toolbarHeight, coverCaption = caption)
+        coverToolbarHeight = toolbarHeight, coverPlaceholder = coverPlaceholder, titleWithCover = titleWithCover,
+        onTitleReady = onTitleReady, coverCaption = caption)
 }

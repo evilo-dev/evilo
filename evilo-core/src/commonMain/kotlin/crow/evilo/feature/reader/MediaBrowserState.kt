@@ -120,6 +120,8 @@ data class MediaBrowserState(
     val authorizedRequirements: Set<String> = emptySet(),
     /** Changes when old-account rows and session image entries must be discarded. */
     val accountGeneration: Long = 0L,
+    /** Unfiltered choices confirmed empty for the current surface and applied filters only. */
+    val emptyFilterFields: Set<String> = emptySet(),
     val listNeedsReload: Boolean = false,
     /** Pending/failed chapter target; chapterIndex continues to identify the displayed content. */
     val requestedChapterIndex: Int? = null,
@@ -139,6 +141,7 @@ data class MediaBrowserState(
 
     fun showList(destination: MediaBrowserPage, snapshot: MediaListSnapshot): MediaBrowserState = copy(
         page = destination, query = snapshot.query, searchPage = snapshot.searchPage, items = snapshot.items,
+        emptyFilterFields = emptySet(),
         hasNextPage = snapshot.hasNextPage, error = snapshot.error, busy = false, filters = snapshot.filters,
         listRequest = snapshot.listRequest, itemsIdentity = snapshot.itemsIdentity, access = snapshot.access,
         listNeedsReload = snapshot.needsReload,

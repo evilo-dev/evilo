@@ -332,7 +332,7 @@ class ChapterReadUiSceneTest {
         val scene = ImageComposeScene(320, 320, coroutineContext = backgroundScope.coroutineContext) {
             CompositionLocalProvider(LocalDensity provides Density(1f, 1.8f)) {
                 EviloTheme(darkTheme = true) {
-                    ChapterReadFilterSelector(ChapterReadFilter.ALL, { selected = it }, underline = true)
+                    ChapterReadFilterSelector(ChapterReadFilter.ALL, { selected = it })
                 }
             }
         }
@@ -379,6 +379,7 @@ class ChapterReadUiSceneTest {
                 "Read statuses must share the row equally: $segments")
             assertTrue(segments.first().left <= 16.5f && segments.last().right >= 343.5f,
                 "Read statuses must fill the chapter column: $segments")
+            assertTrue(hasText(fixture.scene, "3 / 11"), "Reading progress counts all groups, not just the first tab.")
             assertEquals("Vol 1 · 9", tab(fixture.scene, "Vol 1 · 9").textLabel())
             assertEquals("Vol 2 · 2", tab(fixture.scene, "Vol 2 · 2").textLabel())
             capture(fixture.scene, "media-details-read-filter-360")
@@ -419,6 +420,7 @@ class ChapterReadUiSceneTest {
             assertTrue(detailRowTitles(fixture.scene).isEmpty(),
                 "Marking the only visible read match unread must empty the filtered list immediately.")
             assertEquals(setOf("ch-4", "ch-10"), library.chapterReads(fixture.workKey).first())
+            assertTrue(hasText(fixture.scene, "2 / 11"), "The count follows marks, not filtered row count.")
             assertTrue(hasText(fixture.scene, "No matching chapters"))
             assertTrue(hasText(fixture.scene, "No chapters match the search and read status."))
             capture(fixture.scene, "media-details-read-filter-empty-360")
@@ -660,6 +662,7 @@ class ChapterReadUiSceneTest {
                                     page = MediaBrowserPage.DETAILS,
                                     selectedItem = item,
                                     chapters = chapters,
+                                    chapterListComplete = true,
                                     chapterIndex = 0,
                                     detailsLoaded = true,
                                 ),

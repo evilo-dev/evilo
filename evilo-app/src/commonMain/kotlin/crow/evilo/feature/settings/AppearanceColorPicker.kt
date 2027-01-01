@@ -198,7 +198,7 @@ internal fun AppearanceCustomColorsEditor(
 }
 
 @Composable
-private fun AppearanceHsvPicker(rgb: Int, enabled: Boolean, onChange: (Int) -> Unit) {
+internal fun AppearanceHsvPicker(rgb: Int, enabled: Boolean, onChange: (Int) -> Unit) {
     // Retain hue while saturation or brightness is zero; RGB alone loses that information.
     var hsv by remember { mutableStateOf(appearanceRgbToHsv(rgb)) }
     var emittedRgb by remember { mutableStateOf(rgb) }

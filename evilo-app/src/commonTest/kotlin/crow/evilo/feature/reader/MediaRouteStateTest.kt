@@ -162,6 +162,30 @@ class MediaRouteStateTest {
     }
 
     @Test
+    fun aFullProviderPageKeepsSelectedAndLocallyMatchedLabelsWithoutRevivingInvalidIds() {
+        fun option(id: String) = crow.evilo.plugin.api.PluginFilterOption(id, crow.evilo.plugin.api.PluginLabel(id))
+        val remote = List(64) { option("tag-$it") }
+        val response = crow.evilo.plugin.api.PluginFilterOptions("topic", remote, setOf("old"))
+        val local = listOf(option("old"), option("tag-0"), option("love"))
+        val result = mergeOptionMatches(response, local, false, listOf("tag-63", "old")).map { it.id }
+        assertEquals(64, result.distinct().size)
+        assertTrue("love" in result && "tag-63" in result && "old" !in result)
+        assertEquals(listOf("tag-0", "tag-63"), mergeOptionMatches(response, local, true, listOf("tag-63")).map { it.id })
+    }
+
+    @Test
+    fun latestChapterNeedsComparableNumbersAndNeverDependsOnVisibleOrder() {
+        val id = MediaId("provider", MediaKind.MANGA, "book")
+        fun chapter(index: Int) = MediaChapter(id, "c$index", "Chapter $index", "https://example.invalid/$index", number = index.toDouble())
+        val ordered = listOf(chapter(4), chapter(7), chapter(12))
+        assertEquals("Chapter 12", chapterGroups(ordered).latestNumberedTitle())
+        assertEquals("Chapter 12", chapterGroups(ordered.reversed()).latestNumberedTitle())
+        assertEquals(null, chapterGroups(ordered + chapter(15).copy(number = null)).latestNumberedTitle())
+        assertEquals(null, chapterGroups(ordered + chapter(15).copy(number = 12.0)).latestNumberedTitle())
+        assertEquals(null, chapterGroups(ordered + chapter(15).copy(group = crow.evilo.model.MediaChapterGroup("extra", "Extra"))).latestNumberedTitle())
+    }
+
+    @Test
     fun workDetailsDisplayNamedProviderMetadataInsteadOfOperationExtensions() {
         val work = MediaItem(MediaId("provider", MediaKind.MANGA, "work"), "Title", "https://provider.invalid/work",
             extensions = mapOf(

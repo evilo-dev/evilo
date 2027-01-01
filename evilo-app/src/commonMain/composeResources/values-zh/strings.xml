@@ -159,6 +159,12 @@
     <string name="plugin_accept_update_browse">同意更新并浏览</string>
     <string name="plugin_installed_notice">已安装，可在浏览页使用。</string>
     <string name="plugin_installing">正在安装插件</string>
+    <string name="plugin_transfer_preparing">正在准备插件</string>
+    <string name="plugin_transfer_downloading">正在下载插件</string>
+    <string name="plugin_transfer_verifying">正在校验插件</string>
+    <string name="plugin_transfer_starting">正在启动插件</string>
+    <string name="plugin_transfer_speed">%1$s/秒</string>
+    <string name="plugin_transfer_received">已下载 %1$s</string>
     <string name="plugin_loading_name">正在打开 %1$s</string>
     <string name="plugin_load_failed">无法打开此插件</string>
     <string name="plugin_phase_precheck">正在检查所选安装</string>

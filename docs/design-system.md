@@ -15,7 +15,7 @@ background; overlaid titles share the cover's four-corner clip with the image,
 gradient and rim. One tinted Surface owns the background and rounded clip;
 its highlight is painted inside that Surface, never
 behind a transparent shadow-bearing Surface. Ordinary cards are flat; the
-floating detail actions and anchored menus have elevation. Cards never blur
+floating detail actions share one rounded rim without per-button shadows. Anchored menus have elevation. Cards never blur
 text or capture another page. Only the floating navigation backdrop samples
 the underlying content, with a tinted fallback when blur is unavailable.
 
@@ -73,8 +73,8 @@ text contrast and the system font when translating this hierarchy to Compose.
 | `#actions-inputs` | One flexible filled action and independent tools. Press feedback stays inside the hit area; selection, focus, busy and disabled states preserve size. | `EviloButton`, `MediaDetails` |
 | `#foundations` · Glass | Ten live material swatches update the same cards and floating surfaces. | `EviloGlassSurface`, `EviloNavigationGlass` |
 | `#actions-inputs` · Sort order | A 48dp Tune trigger beside search announces the order. The app-drawn menu marks the selected choice and keeps keyboard focus visible. | `EviloSortMenu`, `EviloChoiceMenu` |
-| `#media-reader` | Cover radius, synchronized overlay captions, four scrolling ranges, overflow fades, independent floating Favorite, Categories and Read buttons, and live scrubber feedback. | `MediaCatalogCard`, `MediaDetailLayout`, `ReaderProgressScrubber` |
-| `#navigation-surfaces` | Both end buttons share one panel. Repeat taps during opening, switching or closing are ignored, not queued. | `HomeNavigationCapsule`, `HomeCapsuleMenu` |
+| `#media-reader` | Cover radius, immediate or synchronized captions, adaptive facts, four scrolling ranges, overflow fades, floating action strip and live scrubber feedback. | `MediaCatalogCard`, `MediaDetailFacts`, `MediaDetailLayout`, `ReaderProgressScrubber` |
+| `#navigation-surfaces` | Both end buttons share one panel. Repeat taps during opening, switching or closing are ignored, not queued. The refresh sample drives a determinate wave and its count from the same value. | `HomeNavigationCapsule`, `HomeCapsuleMenu`, `PluginInstallProgress` |
 
 ## Colors
 
@@ -354,7 +354,7 @@ spacing scales.
 | Pill/circle | Navigation capsule, count badges, history capsules and non-tonal icon actions |
 | Control shape, 14 | Search fields, inputs, chapter rows, compact shared actions and tonal icon tools |
 | Outline | 1, using `outlineVariant`; selected choices use `primary` |
-| Elevation | Flat cards at 0; app bars at 3; floating controls at 6 |
+| Elevation | Flat cards and buttons within the detail action strip at 0; app bars at 3; other floating controls at 6 |
 | Icons | 24 viewport/action size, 18 inline size; 2.2-unit rounded outlines, 2.1 for Settings. Favorite fills the same heart path when selected. |
 | Plugin avatar | 48 with medium rounded shape |
 | Plugin row action | One independent 48dp circular Info target without a solid tile or trailing chevron |
@@ -490,23 +490,32 @@ Dismiss/back, outside tap, close, and actions share the busy/disabled gating.
   automatically to a single-column dynamic-tag row layout (title + dynamic author/stat/tag
   pills + optional 2-line summary) and use a clean typographic detail header without
   placeholder cover boxes. Settings home places Appearance first (`Appearance`, `Browse`,
-  `Plugins`, `Images`, `Security`). Settings groups keep a 340 minimum and use one or two
+  `Plugins`, `Images`, `Data`, `Network`, `About`). About spans the last row on wide windows.
+  Settings groups keep a 340 minimum and use one or two
   equal-width columns independently of the installed-plugin grid. Work details
   default to a full-width 224–360dp hero with a two-line title; their
   display-settings action can select a 104dp-wide compact cover with vertically
   centered text. The full-width hero has no rounded corners and extends under the
   transparent status bar; Back and Settings stay on its upper fade even while
-  loading. The bottom gradient and title are part of the decoded artwork reveal.
+  loading. Keep a small contrast circle under each toolbar glyph. The bottom gradient
+  and title stay visible as the artwork fades in behind them.
   On failure, place the plain title and retry/diagnostic controls below the
   toolbar, or between its hit targets in very short landscape headers.
-  Put author and quieter source text on a wrapping byline. Give short facts a
-  shared row, with status in the primary color. Give aliases and the latest
-  chapter their own lines (up to two each). Reserve tag shapes for categories
-  and tags, not every field. The synopsis clips at the measured bottom of its
-  third line and masks only the overflowing text, not the canvas. Remove the mask
-  when expanded. Pending details/chapters use a 4dp progress slot anchored to
-  the bottom of the header, above any late facts or synopsis, with an accessible
-  loading description instead of a separate page-sized loading surface.
+  Put the source first and authors below, each with a leading outline icon. Reserve
+  up to three lines for multiple authors. Show media type, status, region and a
+  single declared source language separately from the date/popularity/progress
+  strip. Never infer a work's language from region. Divide each strip row equally
+  between the available values, centering each icon/label and number together.
+  Allow labels to break at spaces and reserve the tallest label height per row.
+  Short custom facts can join the strip. Long labels or prose stay in wrapping
+  rows below it. Never insert blank columns. Count reads across the complete work, not the visible
+  subset, and show the saved title only when it resolves. Give latest chapter a
+  distinct secondary-tint row above the primary-tint genre tags. Prefer provider
+  metadata; infer a highest-numbered chapter only for a complete single sequence
+  with comparable numbers and a unique maximum. The synopsis clips at the measured bottom of
+  its third line and masks only overflowing text; remove the mask when expanded.
+  Only pending chapters use shimmering row placeholders, with one accessible
+  loading description and no secondary background or looping linear bar.
   The scroll range defaults to the entire page. The other options pin just the
   cover, the cover and labels, or those plus the description. For a coverless
   work, pin the title instead. In pinned modes the author and source belong to
@@ -560,14 +569,19 @@ rows hides the group; reversing direction restores it after 8dp or a row crossin
 The top takes priority on short lists; the bottom otherwise hides the group.
 An open IME or multi-select suppresses the entire group.
 
-The Chapters/Episodes heading counts filtered rows. Download all and the short
-Select action sit at its trailing edge, moving to the next line together as
-space narrows. They and Clear selection use compact outlined buttons (14dp
-corners, 40dp minimum height). Standard buttons have 18dp corners and a 48dp
-minimum height. Group tabs, underlined read-status choices, search and batch
-controls sit directly on the page. Search and its 48dp icon-only order control
-share one row. Chapter rows have a transparent resting fill,
-hairline separators, paired selection colors, ordinal badges, 48dp
+The Chapters/Episodes heading counts filtered rows. Its icon, text and count are
+vertically centered with Download all and Select. Drop the two decorative action
+icons before wrapping the pair onto a new line. The toolbar uses 8dp horizontal insets
+and a 4dp icon gap, preserving compact 14dp corners, 40dp minimum visual height
+and separate touch targets. Standard buttons have 18dp corners and a 48dp
+minimum height. Chapter groups are scrollable, underlined tabs with no check slot.
+Read and watched statuses share three equal-width targets within one outlined
+track. Inset the sliding selected fill and its stroke by 4dp on all sides.
+Use the same inset and 14dp corners for ripples without shrinking the touch targets.
+Search and its rotating 48dp order button stay mounted. A reversal fades out the
+visible rows, swaps their source order and fades them in; it never flies each row
+across the viewport. Chapter rows use a transparent resting fill, rounded clipped
+ripples, an inset highlight for the saved position, ordinal badges, 48dp
 download/bookmark/read actions and 8dp vertical padding. Work-details chapter multi-select is entered from the chapter action row and keeps the active group, read-status filter, and search context visible but disabled; its compact action row offers Download (selected count), Select all (visibly switching to All selected with CheckCircle when every visible chapter is selected), Clear selection, and Done. Select all only adds chapters in the current filtered group, Clear selection empties the set, and submission still uses original source order.
 
 Library backups include appearance settings (theme mode, preset/custom colors,
@@ -576,9 +590,11 @@ independent motion effects, custom speed and material), the selected font
 reading settings (prefetch page count, page fade, preview toggle, memory cache
 budget), and catalog display settings (global and source-scoped layout/card
 choices, cover radius and detail scroll range). Schema 6 added motion and
-radius, 7 added work-local reader appearance, and 8 adds glass and detail
-scrolling. Missing fields in an older settings section take their defaults
-(Satin and whole-page scrolling); an absent section leaves local settings intact. Merges apply incoming settings and keep unrelated local source overrides; replacement restores the backup's settings exactly. Imported font selections apply only when the target already has the same verified revision, activate that font, and persist the selection; missing or version-mismatched fonts keep the current font and show a readable notice without changing font files or preferences. Image settings validate the allowed prefetch and cache-budget values, apply in both merge and replace modes, and reload the image settings store so the cache budget updates; backups missing these fields leave current appearance, image, catalog display, and font selection unchanged, repeated imports are idempotent, and the Settings Data page descriptions and replacement confirmation name the included scope. The Downloads page keeps its 48dp Cancel all (Close) and Clear finished (Delete) queue actions with matching icon spacing. Task cards place Pause or Resume and Cancel actions on a right-aligned row below the title with 48dp touch targets; paused cards keep determinate page progress and show a Paused page-count caption without counting as finished or automatically restarting after the app reloads. The queue header adds Pause all while any task is active and Resume all while any task is paused, with accurate downloading/paused counts; Pause all atomically cancels the active transfer and parks queued work with persisted progress, while Resume all resumes paused tasks in queue order, leaves restored tasks without a live session paused, and reports that notice. The queue header also shows Retry all while any failed or cancelled task still has a live retry session; it requeues those tasks in queue order, leaves paused, active, completed, and sessionless tasks untouched, and reports when some retryable entries could not be restored. The queue header also provides a single-choice status filter (All, Active, Paused, Failed & cancelled, Completed) with per-status counts, 48dp chips and selected semantics; filtering changes only the visible task list, keeps queue actions and scheduling intact, follows the visible header count and shows the visible/total subset, and an empty filter state offers a Clear filter action that restores the full list.
+radius, 7 added work-local reader appearance, 8 added glass and detail
+scrolling, 9 added cover placeholders and title timing, and 10 adds an optional
+24-bit placeholder tint and local motion toggle. Missing fields in an older
+settings section take their defaults (Satin, whole-page scrolling, immediate
+titles and animated shimmer following the theme); an absent section leaves local settings intact. Merges apply incoming settings and keep unrelated local source overrides; replacement restores the backup's settings exactly. Imported font selections apply only when the target already has the same verified revision, activate that font, and persist the selection; missing or version-mismatched fonts keep the current font and show a readable notice without changing font files or preferences. Image settings validate the allowed prefetch and cache-budget values, apply in both merge and replace modes, and reload the image settings store so the cache budget updates; backups missing these fields leave current appearance, image, catalog display, and font selection unchanged, repeated imports are idempotent, and the Settings Data page descriptions and replacement confirmation name the included scope. The Downloads page keeps its 48dp Cancel all (Close) and Clear finished (Delete) queue actions with matching icon spacing. Task cards place Pause or Resume and Cancel actions on a right-aligned row below the title with 48dp touch targets; paused cards keep determinate page progress and show a Paused page-count caption without counting as finished or automatically restarting after the app reloads. The queue header adds Pause all while any task is active and Resume all while any task is paused, with accurate downloading/paused counts; Pause all atomically cancels the active transfer and parks queued work with persisted progress, while Resume all resumes paused tasks in queue order, leaves restored tasks without a live session paused, and reports that notice. The queue header also shows Retry all while any failed or cancelled task still has a live retry session; it requeues those tasks in queue order, leaves paused, active, completed, and sessionless tasks untouched, and reports when some retryable entries could not be restored. The queue header also provides a single-choice status filter (All, Active, Paused, Failed & cancelled, Completed) with per-status counts, 48dp chips and selected semantics; filtering changes only the visible task list, keeps queue actions and scheduling intact, follows the visible header count and shows the visible/total subset, and an empty filter state offers a Clear filter action that restores the full list.
 
 The Downloaded works header offers Recently updated, Title, Largest size and Most
 chapters. Apply the order after search. The badge counts matching works, while
@@ -729,11 +745,10 @@ that fit without overflow stay non-clickable.
   with the selected group, chapter search, and order. Detail ordinals stay tied to their
   original group positions before filtering; optimistic toggles and failed-write rollbacks
   update or restore filtered rows immediately. Both selectors expose radio
-  semantics and keep 48dp targets. Details distributes the three centered labels
-  across equal-width columns with a shared height and a single sliding 3dp
-  rounded underline. Labels wrap at large text sizes. The picker uses 14dp
-  corners and reserves an animated Check slot on every option. Selection never
-  shifts labels or relies on color alone.
+  semantics and keep 48dp targets. Details, picker and episode panels distribute
+  the three centered labels across equal-width columns with a shared height and
+  a single sliding inset surface. Labels wrap at large text sizes. Selection
+  never shifts labels or reserves an empty icon slot.
   When the selected group already contains downloaded chapters, the picker additionally
   shows a Downloaded only checkbox filter above the read-status chips; it combines with the
   selected group, chapter search, read status, and order, and Clear filters resets it along with
@@ -768,9 +783,9 @@ that fit without overflow stay non-clickable.
   section header with Chapters, count, one-line Now reading context and a 48dp
   Close icon with a Cancel description. Its search row pairs the flat field with
   a 48dp icon-only sort action (`Oldest first`/`Newest first` descriptions), as in
-  details. Group and read-status choices use 14dp corners, a reserved animated
-  Check slot and 48dp touch height; empty-filter clearing uses a compact 40dp action.
-  Keyed picker rows animate in place on flat divided surfaces with ordinal badges,
+  details. Underlined group tabs and equal-width read-status segments use 48dp
+  touch targets, with no reserved check slot. Empty-filter clearing uses a compact
+  40dp action. Keyed picker rows use inset, clipped ripples and ordinal badges,
   two-line titles, wrapping status/current captions and a trailing read toggle.
   The compact empty state keeps its clear action on one line. Detail chapter
   lists use a leading media glyph, Chapters/Episodes heading and count on the same
@@ -930,10 +945,15 @@ that fit without overflow stay non-clickable.
   Catalogue, search, inline loading and their footers fade over the same page canvas
   (`EviloContentTransition` with `inlineContent`, H5 `.ev-swap-stage.is-inline`).
   Filter works shows only usable provider fields declared for the current surface,
-  not transport page sizes, local controls or scope labels. Load dynamic choices on
-  opening, respecting dependencies. Hide unsupported fields with no initial options,
-  allow retry on failure and offer option search for longer lists. Optional choices
-  show Any, small single-select sets with defaults use equal-width segments. Reset
+  not transport page sizes, local controls or scope labels. Warm dynamic choices
+  after the first page, share pending lookups and paint cached results on the
+  opening frame. Fade between placeholders, results and inline retry; keep search
+  mounted for long lists. Compare simplified and traditional Chinese without
+  rewriting labels or submitted IDs. Successful empty fields disappear. Headings
+  use a rounded Outline icon on a radial wash transparent at every edge. Use
+  equal-width 14dp-rounded choices, including the last row, with 8dp gaps on both
+  axes. Prefer fewer columns over splitting words.
+  Optional choices show Any. Small single-select sets with defaults use equal-width segments. Reset
   edits only the draft; Show results applies it. Closing without applying discards it.
   A draggable rounded edge scrollbar (without tick marks) tracks
   and scrubs the scroll position across manga, novel, anime, and film/TV catalogs. No unconditional local-filter action is shown. Scrolling toward later
@@ -953,8 +973,9 @@ that fit without overflow stay non-clickable.
   glyph metrics can grow; metadata has independent 4dp bottom padding. Titles and authors
   ellipsize and expose full text on long press and through accessibility actions. One merged
   work activation includes the cover, title, and author; image retry/details remain
-  independent actions. Portrait covers use a shorter 4:5 catalogue frame; video covers use
-  16:9. Only the cover owns rounded clipping and shared bounds; the BELOW grid layout paints
+  independent actions. Manga, novel and anime cards use the same 4:5 frame and list
+  thumbnail width. Only legacy film cards keep 16:9. The player is unchanged.
+  Only the cover owns rounded clipping and shared bounds; the BELOW grid layout paints
   no enclosing Surface behind the title/author. Cover-to-title and title-to-author gaps are
   4dp, and both grid axes use 12dp gaps in two- and three-column modes. A quiet
   inside rim separates adjacent covers without adding a shadow to every work.
@@ -969,14 +990,22 @@ that fit without overflow stay non-clickable.
   with the other display preferences, including all four detail scroll ranges.
   Coverless sources retain scope and scroll controls without image-only settings.
   On-cover image, scrim, title and rim share one matching four-corner clip.
-  Only decoded artwork gets a dark bottom gradient with white text. A pending
-  request shows neither; missing and failed covers use a plain readable title
-  on the neutral surface. Below-cover captions remain outside the clip and do
-  not wait for an image.
+  Titles are immediate by default, with a legible scrim for overlaid captions.
+  With cover defers them until painter success or failure, without collapsing
+  the caption slot. Missing covers never block titles. Shimmer, Peaks, Orbit and
+  Solid are local vector or color previews. Style and color opens a scrollable
+  dialog, not fullscreen. Offer theme-following, the 13 portable palette seeds and
+  a custom HSV color. Solid uses the exact RGB. Other styles derive legible ink
+  and sky colors from the seed. Keep orbit paths and satellites inset. Animate
+  only the selected preview or active loading covers; honor the local toggle,
+  app pace, disabled panel motion and system reduced motion. Cancel discards the
+  draft. Apply saves once in the same global or per-installation scope used by
+  the catalog and global search.
+  Below-cover captions remain outside the clip.
   Vertical list cards keep their inline title row and follow the same setting by
   hiding author pills in on-cover mode and showing them in below-cover mode.
   Coverless catalog rows follow the same setting by hiding their AUTHOR pill in
-  on-cover mode and restoring it below cover, including coverless global search results. Global search result cards reuse each source's effective title-layout and cover-radius preferences. After a query is submitted, global search shows horizontally scrolling source-filter chips for All sources and each installed plugin group, with 48dp targets and selected Check semantics; duplicate plugin names append their source name or ID. Switching the source filter is local: it preserves the query, media type, Matches only, visible group load-more/retry actions, and search sessions without restarting providers. An unavailable selected source falls back to All, and a source plus Matches only empty result clears both filters through the Show all plugins recovery action. Its summary
+  on-cover mode and restoring it below cover, including coverless global search results. Global search result cards reuse each source's effective title layout, cover radius, placeholder and title timing preferences. After a query is submitted, global search shows horizontally scrolling source-filter chips for All sources and each installed plugin group, with 48dp targets and selected Check semantics; duplicate plugin names append their source name or ID. Switching the source filter is local: it preserves the query, media type, Matches only, visible group load-more/retry actions, and search sessions without restarting providers. An unavailable selected source falls back to All, and a source plus Matches only empty result clears both filters through the Show all plugins recovery action. Its summary
   and progress Clear actions use outlined 48dp pills with the Close icon. The Matches
   only empty-state Show all plugins action is an outlined 48dp pill with the Browse icon.
   Group and pagination error Retry actions use outlined 48dp pills with the Refresh icon,
@@ -1019,10 +1048,11 @@ that fit without overflow stay non-clickable.
   use a 48dp text action with an Image icon. Plugin update cards keep their Manage (Info icon) and Update (Download icon) actions at 48dp, the
 updates page keeps Update selected and empty-state Check updates at the same touch height,
 and the Installed Plugins updates banner entry is also 48dp.
-- `PluginRow` groups a 48dp avatar, name and quieter source caption on a light
-  glass surface. A source-choice prompt takes the caption's place when required.
-  Keep Info independent from the main action. Compact rows keep the version and
-  applicable status labels in a full-width wrapping row. Source catalog and
+- `PluginRow` groups a 48dp avatar, name and wrapping version badge on a light
+  glass surface. Compact Browse rows omit the introduction and redundant Installed
+  badge. Center the avatar and independent Info target against the full text
+  column, including its badge row. Show the source only for multiple installed
+  copies, or a source-choice prompt when required. Source catalog and
   installation cards use 16dp insets and 12dp between sections. In place of a
   source caption, show the installed (or available) version beneath the name,
   followed by a two-line description and a separate wrapping row of status badges.
@@ -1066,7 +1096,10 @@ and the Installed Plugins updates banner entry is also 48dp.
   a focused editor. Search actions request the TextField's own focus target.
 - In More, Settings and Plugin Management open as separate pages and return to
   the originating list. Settings uses rounded category cards with single-line
-  subtitles and contains About. Plugin Management links to Plugin Sources.
+  subtitles and contains a direct About entry. The identity panel uses the shared
+  book mark, app name, introduction and runtime version. Keep the project,
+  library licenses, dictionary attribution and font license reachable from both
+  About and indexed settings search. Plugin Management links to Plugin Sources.
   Privacy/security keeps short signature/network consent guidance, not hashes or
   offline-capability essays; installation consent and host checks remain mandatory.
   AboutLibraries exports actual dependency/license definitions during builds into
@@ -1146,6 +1179,10 @@ and the Installed Plugins updates banner entry is also 48dp.
   do not appear in ordinary details or installation approval. Approval still shows
   the exact version, publisher fingerprint/consent, and necessary request/HTTP
   warnings; signature and provenance verification remain mandatory.
+  Installation shows the active phase in the fixed action area, in pending browse
+  and in plugin updates. Only a known, comparable artifact length enables a wavy
+  determinate bar and percentage. Always show received bytes once known and speed
+  when sampled. A cache hit or verification phase never simulates a transfer.
   Browse and uninstall stay in the fixed bottom action area. Destructive confirmation
   names the exact source copy. Versions retain explicit review actions without
   repeating selected-version metadata. Source settings retain removal confirmation
@@ -1176,17 +1213,21 @@ and the Installed Plugins updates banner entry is also 48dp.
   recovery exposes a 48dp Plugin Details text action with an Info icon. Details opened from a
   catalog or search return to that list. Local queries, filters and saveable list
   positions belong to their respective pages.
-- Missing icons use initials; missing covers use a neutral image outline and label.
-  Loading covers retain their fixed catalogue geometry. Weak shimmer accompanies
-  a round-ended circular indicator with a 4dp stroke where space permits. Only a percentage
-  is centered in the ring; no received-byte text or transient 0% label is drawn. Unknown totals
-  remain indeterminate. The first measured fraction initializes directly, later measurements
-  animate without decreasing, and the indicator survives decoding until the painter is ready.
-  There are no invented elapsed-time percentages. Uncaptioned covers use Coil's
-  `CrossfadePainter` for a 220ms fade. On-cover catalog cards and full-width
-  headers instead reveal the decoded image, gradient and title together on a
-  single 220ms alpha layer. Wait for painter success, not a byte count or
-  transfer READY; never crossfade the painter a second time. Memory hits stay
+- Missing icons use initials. Missing covers keep a readable title over the configured
+  illustration or a neutral fallback. Initial lists use non-interactive placeholders
+  in the chosen grid or row geometry. Pending covers use the configured artwork
+  and share one animation clock for the grid. Each incoming state fills the viewport
+  independently so a fading grid cannot move the Retry action. Appending never
+  replaces existing cards. A known cover transfer may show a round-ended progress
+  ring when it clears the toolbar and two lines of title. On smaller covers, keep
+  the title and omit the ring. No transient 0% label is drawn. Unknown catalogue
+  totals use the selected placeholder without a second looping indicator. Reader
+  transfers keep their existing indicator.
+  The first measured fraction initializes directly and later measurements animate
+  without decreasing. There are no invented elapsed-time percentages.
+  Catalogue covers and full-width headers use a single 220ms image fade. Optionally
+  place the catalogue caption inside that same fade. Wait for painter success,
+  not a byte count or transfer READY; never crossfade the painter a second time. Memory hits stay
   opaque. Respect motion pace and the system duration scale; zero is immediate.
   Reader pages and icons do not inherit the cover fade.
   Catalog/detail covers share bounds over 460ms using the same image scope,

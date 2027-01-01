@@ -170,6 +170,7 @@ internal fun PluginUpdatesScreen(
                                 }
                             }
 
+                            PluginInstallNotice(homeState.connection, homeState.connection.busy)
                             AnimatedVisibility(
                                 visible = progress.total > 0,
                                 enter = expandVertically(EviloMotion.spatialSpec()) + fadeIn(EviloMotion.componentSpec()),

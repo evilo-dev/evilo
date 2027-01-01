@@ -39,16 +39,22 @@ class PolicyPackageNetworkClient(
     private val policy: PackageNetworkPolicy,
     private val maxManifestBytes: Int = 2 * 1024 * 1024,
     private val maxArtifactBytes: Long = 64L * 1024 * 1024,
+    private val onArtifactProgress: suspend (HttpTransferProgress) -> Unit = {},
 ) : WasmlineNetworkClient {
     override suspend fun fetch(url: String): WasmlineHttpResponse {
-        val response = transport.fetch(policy.approveUrl(url), emptyMap(), maxManifestBytes)
+        val approved = policy.approveUrl(url)
+        val response = transport.fetch(SourceRequest(url = approved), maxManifestBytes, onProgress = {
+            if (approved != policy.manifestUrl) onArtifactProgress(it)
+        })
         return WasmlineHttpResponse(response.statusCode, response.bytes)
     }
 
     override suspend fun fetchTo(url: String, sink: WasmlineNetworkSink): WasmlineHttpStatus {
         val approved = policy.approveUrl(url)
         val limit = if (approved == policy.manifestUrl) maxManifestBytes.toLong() else maxArtifactBytes
-        val response = transport.stream(approved, emptyMap(), limit, sink::write)
+        val response = transport.stream(approved, emptyMap(), limit, onProgress = {
+            if (approved != policy.manifestUrl) onArtifactProgress(it)
+        }, sink = sink::write)
         return WasmlineHttpStatus(response.statusCode)
     }
 }

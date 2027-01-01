@@ -39,6 +39,7 @@ data class PluginConnectionState(
     val phase: PluginLoadPhase? = null,
     val completedInstallation: InstallationCompletion? = null,
     val loadTimings: List<PluginLoadTiming> = emptyList(),
+    val transfer: PluginTransferProgress? = null,
 )
 
 class AppPluginController(
@@ -128,7 +129,7 @@ class AppPluginController(
             },
             onFinish = {
                 val elapsed = loadStarted?.elapsedNow()?.inWholeMilliseconds ?: 0L
-                mutableState.update { it.copy(busy = false, phase = null, loadTimings = finishTimings(it.loadTimings, elapsed)) }
+                mutableState.update { it.copy(busy = false, phase = null, transfer = null, loadTimings = finishTimings(it.loadTimings, elapsed)) }
                 if (!outcome.isCompleted) outcome.complete(Result.failure(CancellationException("Installation cancelled.")))
             },
         ) {
@@ -228,7 +229,7 @@ class AppPluginController(
     /** Shutdown overrides mounted references and attempts every acquired session close. */
     suspend fun close() = withContext(NonCancellable) {
         if (sessionLock.withLock { closed.also { closed = true } }) return@withContext
-        mutableState.update { it.copy(active = null, busy = false) }
+        mutableState.update { it.copy(active = null, busy = false, phase = null, transfer = null) }
         closeResources(
             { operations.close() },
             {
@@ -327,9 +328,18 @@ class AppPluginController(
         var retained = false
         var failure: Throwable? = null
         try {
+            val observer = object : PluginLoadObserver {
+                override fun invoke(phase: PluginLoadPhase) = phase(token, phase)
+                override fun onTransfer(progress: PluginTransferProgress) {
+                    if (closed || token != serial) return
+                    mutableState.update {
+                        if (it.busy && it.phase == PluginLoadPhase.DOWNLOADING_ARTIFACT) it.copy(transfer = progress) else it
+                    }
+                }
+            }
             val session = if (approvedManifestSha256 != null)
-                sessions.connectInstalled(plugin, release, allowHttp, approvedManifestSha256) { phase(token, it) }
-            else sessions.connect(plugin, release, allowHttp) { phase(token, it) }
+                sessions.connectInstalled(plugin, release, allowHttp, approvedManifestSha256, observer)
+            else sessions.connect(plugin, release, allowHttp, observer)
             acquired = session
             currentCoroutineContext().ensureActive()
             require(targetKind == null || targetKind in session.source.descriptor.kinds) {
@@ -381,7 +391,7 @@ class AppPluginController(
         mutableState.update { state ->
             val timings = if (!debugDiagnostics || state.phase == phase) state.loadTimings
             else (finishTimings(state.loadTimings, elapsed) + PluginLoadTiming(phase, elapsed)).takeLast(32)
-            state.copy(phase = phase, loadTimings = timings)
+            state.copy(phase = phase, loadTimings = timings, transfer = null)
         }
     }
 
@@ -401,7 +411,7 @@ class AppPluginController(
             onFailure = { failure -> mutableState.update { it.copy(error = (failure.message ?: failure.toString()).take(4000)) } },
             onFinish = {
                 val elapsed = loadStarted?.elapsedNow()?.inWholeMilliseconds ?: 0L
-                mutableState.update { it.copy(busy = false, phase = null, loadTimings = finishTimings(it.loadTimings, elapsed)) }
+                mutableState.update { it.copy(busy = false, phase = null, transfer = null, loadTimings = finishTimings(it.loadTimings, elapsed)) }
             },
         ) { closeSession(forceClose); block(token) }
     }

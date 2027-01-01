@@ -98,6 +98,8 @@ class PluginDetailTextActionsSceneTest {
             entries = mapOf(entry.key to entry),
             pages = listOf(HomePage.PluginDetail(entry.key)),
         )
+        val current = androidx.compose.runtime.mutableStateOf(state)
+        val intents = mutableListOf<PluginHomeIntent>()
         val scene = ImageComposeScene(360, 1200, coroutineContext = backgroundScope.coroutineContext) {
             CompositionLocalProvider(
                 LocalAppDiagnostics provides true,
@@ -106,13 +108,22 @@ class PluginDetailTextActionsSceneTest {
             ) {
                 EviloTheme(darkTheme = false) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        PluginDetailScreen(state = state, entry = entry, images = images, dispatch = {})
+                        PluginDetailScreen(state = current.value, entry = entry, images = images, dispatch = { intents += it })
                     }
                 }
             }
         }
         try {
+            current.value = state.copy(connection = state.connection.copy(busy = true,
+                phase = PluginLoadPhase.DOWNLOADING_ARTIFACT, transfer = crow.evilo.app.PluginTransferProgress(3072, 4096, 2048)))
             settle(scene)
+            assertTrue(scene.hasText("75%") && scene.hasText("3 KB / 4 KB") && scene.hasText("2 KB/s"))
+            assertTrue(!scene.hasText("Install"), "The progress area replaces unavailable installation actions.")
+            action(scene, "Cancel").config[SemanticsActions.OnClick].action!!.invoke()
+            assertEquals(listOf<PluginHomeIntent>(PluginHomeIntent.ClosePlugin), intents)
+            current.value = state
+            settle(scene)
+            assertTrue(!scene.hasText("75%"))
             val iconDetails = action(scene, "View icon error details")
             val copy = action(scene, "Copy ID")
             val diagnostics = action(scene, "Plugin startup timings (debug)")

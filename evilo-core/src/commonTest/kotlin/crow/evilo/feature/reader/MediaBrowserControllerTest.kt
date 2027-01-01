@@ -44,6 +44,7 @@ import crow.evilo.plugin.api.PluginInteractionResult
 import crow.evilo.plugin.api.PluginScopedFilterGroup
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -787,6 +788,140 @@ class MediaBrowserControllerTest {
     }
 
     @Test
+    fun enteringTheListWarmsScopedChoicesAndReopeningDoesNotReloadThem() = runTest {
+        val group = PluginFilterGroup("catalog", PluginLabel("Catalog"), listOf(
+            PluginFilterField("topic", PluginLabel("Topic"), control = PluginFilterControl.CHOICE, dynamicOptions = true),
+        ))
+        val configuration = PluginConfiguration(scopedGroups = listOf(PluginScopedFilterGroup(group, setOf(PluginFilterSurface.CATALOG))))
+        val options = PluginFilterOptions("topic", listOf(PluginFilterOption("history", PluginLabel("History"))))
+        val gate = CompletableDeferred<Unit>()
+        var requests = 0
+        val session = FakeSession(configuration) { op -> when (op.operation) {
+            PluginOperationKind.SEARCH -> PluginResult(items = listOf(item("listed")))
+            PluginOperationKind.FILTER_OPTIONS -> {
+                requests++
+                assertEquals(PluginFilterSurface.CATALOG, op.filterSurface)
+                gate.await()
+                PluginResult(filterOptions = options)
+            }
+            else -> error("Unexpected operation.")
+        } }
+        val controller = MediaBrowserController(session, MediaKind.MANGA, this)
+        try {
+            controller.dispatch(MediaBrowserIntent.Search("")); runCurrent()
+            assertEquals(1, requests, "Options should be warming before the first sheet opens")
+            assertTrue(!controller.state.value.busy, "Option warm-up must not hold the list busy")
+            val query = PluginFilterOptionQuery("topic")
+            val first = async { controller.queryFilterOptions(PluginFilterSurface.CATALOG, query, emptyMap()) }
+            runCurrent()
+            assertEquals(1, requests, "Opening while warming must share the request")
+            first.cancel(); runCurrent()
+            val reopened = async { controller.queryFilterOptions(PluginFilterSurface.CATALOG, query, emptyMap()) }
+            runCurrent()
+            assertEquals(1, requests, "Closing the sheet must not cancel an in-flight catalogue lookup")
+            gate.complete(Unit)
+            assertEquals(options, reopened.await())
+            repeat(2) { assertEquals(options, controller.queryFilterOptions(PluginFilterSurface.CATALOG, query, emptyMap())) }
+            assertEquals(1, requests)
+            controller.dispatch(MediaBrowserIntent.OpenSearch)
+            controller.dispatch(MediaBrowserIntent.SubmitSearch("find")); runCurrent()
+            controller.dispatch(MediaBrowserIntent.Back); runCurrent()
+            assertEquals(1, requests, "Unrelated search and return must not start another catalogue request")
+            controller.dispatch(MediaBrowserIntent.RefreshList); runCurrent()
+            assertEquals(2, requests, "Explicit refresh also refreshes initial choices")
+        } finally { gate.complete(Unit); controller.close() }
+    }
+
+    @Test
+    fun optionSearchRetriesTheOtherScriptOnlyWhenNoNewResultsAreReturned() = runTest {
+        val field = PluginFilterField("genre", PluginLabel("Genre"), control = PluginFilterControl.CHOICE, dynamicOptions = true)
+        val surface = PluginFilterSurface.CATALOG
+        val group = PluginScopedFilterGroup(PluginFilterGroup("browse", PluginLabel("Browse"), listOf(field)), setOf(surface))
+        val options = listOf(PluginFilterOption("romance", PluginLabel("愛情")),
+            PluginFilterOption("school", PluginLabel("School", mapOf("zh-Hant" to "校園"))),
+            PluginFilterOption("combat", PluginLabel("战斗")))
+        assertEquals("romance", matchingFilterOptions(options, "爱情").single().id)
+        assertEquals("school", matchingFilterOptions(options, "校园").single().id)
+        assertEquals("combat", matchingFilterOptions(options, "戰鬥").single().id)
+        assertEquals("school", matchingFilterOptions(options, "sChOoL").single().id)
+        val terms = mutableListOf<String>()
+        val session = FakeSession(PluginConfiguration(scopedGroups = listOf(group))) { op ->
+            val query = checkNotNull(op.filterOptionQuery)
+            terms += query.term
+            val selected = op.filters[field.id]?.choiceIds.orEmpty()
+            PluginResult(filterOptions = PluginFilterOptions(field.id, options.filter {
+                it.id in selected || it.label.fallback.contains(query.term)
+            }))
+        }
+        val controller = MediaBrowserController(session, MediaKind.MANGA, this)
+        try {
+            suspend fun search(term: String) = controller.queryFilterOptions(surface, PluginFilterOptionQuery(field.id, term),
+                mapOf(field.id to PluginFilterValue(choiceIds = listOf("school")))).options.map { it.id }
+            assertEquals(listOf("romance", "school"), search("爱情"))
+            assertEquals(listOf("school", "combat"), search("戰鬥"))
+            assertEquals(listOf("romance", "school"), search("愛情"))
+            assertEquals(listOf("school"), search("missing"))
+            assertEquals(listOf("爱情", "愛情", "戰鬥", "战斗", "愛情", "missing"), terms)
+        } finally { controller.close() }
+    }
+
+    @Test
+    fun leavingTheListDiscardsLateOptionsEvenAfterReturningToTheSameSurface() = runTest {
+        val field = PluginFilterField("genre", PluginLabel("Genre"), control = PluginFilterControl.CHOICE, dynamicOptions = true)
+        val surface = PluginFilterSurface.CATALOG
+        val group = PluginScopedFilterGroup(PluginFilterGroup("browse", PluginLabel("Browse"), listOf(field)), setOf(surface))
+        val configuration = PluginConfiguration(scopedGroups = listOf(group))
+        val old = CompletableDeferred<PluginResult>()
+        val current = PluginFilterOptions(field.id, listOf(PluginFilterOption("new", PluginLabel("New"))))
+        var requests = 0
+        val session = FakeSession(configuration) { op -> when (op.operation) {
+            PluginOperationKind.SEARCH -> PluginResult(items = listOf(item("listed")))
+            PluginOperationKind.FILTER_OPTIONS -> if (++requests == 1) withContext(NonCancellable) { old.await() }
+                else PluginResult(filterOptions = current)
+            else -> error("Unexpected operation.")
+        } }
+        val controller = MediaBrowserController(session, MediaKind.MANGA, this)
+        try {
+            controller.dispatch(MediaBrowserIntent.Search("")); runCurrent()
+            assertEquals(1, requests)
+            controller.dispatch(MediaBrowserIntent.OpenSearch); runCurrent()
+            controller.dispatch(MediaBrowserIntent.Back); runCurrent()
+            assertEquals(2, requests)
+            old.complete(PluginResult(filterOptions = PluginFilterOptions(field.id))); runCurrent()
+            assertEquals(current, controller.cachedFilterOptions(surface, PluginFilterOptionQuery(field.id), emptyMap()))
+            assertTrue(controller.state.value.emptyFilterFields.isEmpty())
+        } finally { old.complete(PluginResult()); controller.close() }
+    }
+
+    @Test
+    fun emptyWarmChoicesAreScopedToTheActiveListAndCanRecoverOnRefresh() = runTest {
+        val group = PluginFilterGroup("catalog", PluginLabel("Catalog"), listOf(
+            PluginFilterField("genre", PluginLabel("Genre"), control = PluginFilterControl.CHOICE, dynamicOptions = true),
+        ))
+        val config = PluginConfiguration(scopedGroups = listOf(PluginScopedFilterGroup(group, setOf(PluginFilterSurface.CATALOG))))
+        var supported = false
+        val session = FakeSession(config) { op ->
+            if (op.operation == PluginOperationKind.SEARCH) PluginResult(items = listOf(item("listed")))
+            else PluginResult(filterOptions = PluginFilterOptions("genre", if (supported)
+                listOf(PluginFilterOption("new", PluginLabel("New"))) else emptyList()))
+        }
+        val controller = MediaBrowserController(session, MediaKind.MANGA, this)
+        try {
+            controller.dispatch(MediaBrowserIntent.Search("")); runCurrent()
+            assertEquals(setOf("genre"), controller.state.value.emptyFilterFields)
+            controller.dispatch(MediaBrowserIntent.OpenSearch); runCurrent()
+            assertTrue(controller.state.value.emptyFilterFields.isEmpty())
+            controller.dispatch(MediaBrowserIntent.Back); runCurrent()
+            assertEquals(setOf("genre"), controller.state.value.emptyFilterFields)
+            supported = true
+            controller.dispatch(MediaBrowserIntent.RefreshList); runCurrent()
+            assertTrue(controller.state.value.emptyFilterFields.isEmpty())
+            assertEquals("new", controller.cachedFilterOptions(PluginFilterSurface.CATALOG,
+                PluginFilterOptionQuery("genre"), emptyMap())?.options?.single()?.id)
+        } finally { controller.close() }
+    }
+
+    @Test
     fun optionLookupUsesOnlyCatalogueDependenciesAndDoesNotCommitTheDraft() = runTest {
         val calls = mutableListOf<PluginOperation>()
         val line = PluginFilterValue(choiceIds = listOf("workshop"))
@@ -955,12 +1090,52 @@ class MediaBrowserControllerTest {
         } finally { delayed.complete(PluginResult()); controller.close() }
     }
 
-    private class CredentialSession(private val handler: suspend (PluginOperation) -> PluginResult = { PluginResult(items = listOf(item("a"))) }) :
+    @Test
+    fun optionWarmupFailuresAreRetryableSearchTermsAreTransientAndAccountChangesEvictChoices() = runTest {
+        val field = PluginFilterField("region", PluginLabel("Region"), control = PluginFilterControl.CHOICE, dynamicOptions = true)
+        val group = PluginScopedFilterGroup(PluginFilterGroup("browse", PluginLabel("Browse"), listOf(field)),
+            setOf(PluginFilterSurface.CATALOG))
+        val query = PluginFilterOptionQuery(field.id)
+        val options = PluginFilterOptions(field.id, listOf(PluginFilterOption("north", PluginLabel("North"))))
+        var lookups = 0
+        val session = CredentialSession(listOf(group)) { op ->
+            if (op.operation == PluginOperationKind.SEARCH) PluginResult(items = listOf(item("title")))
+            else {
+                if (++lookups == 1) error("Unavailable")
+                PluginResult(filterOptions = options)
+            }
+        }
+        val controller = MediaBrowserController(session, MediaKind.MANGA, this)
+        val surface = PluginFilterSurface.CATALOG
+        try {
+            controller.dispatch(MediaBrowserIntent.Search("")); runCurrent()
+            assertEquals(1, lookups)
+            assertNull(controller.state.value.error)
+            assertNull(controller.cachedFilterOptions(surface, query, emptyMap()))
+            assertEquals(options, controller.queryFilterOptions(surface, query, emptyMap()))
+            assertEquals(options, controller.cachedFilterOptions(surface, query, emptyMap()))
+            val typed = query.copy(term = "nor")
+            repeat(2) { controller.queryFilterOptions(surface, typed, emptyMap()) }
+            assertEquals(4, lookups)
+            assertNull(controller.cachedFilterOptions(surface, typed, emptyMap()))
+            controller.grantCredential("token-one", "account-a", "first")
+            assertNull(controller.cachedFilterOptions(surface, query, emptyMap()))
+            controller.dispatch(MediaBrowserIntent.Search("")); runCurrent()
+            assertEquals(options, controller.cachedFilterOptions(surface, query, emptyMap()))
+            controller.grantCredential("token-one", "account-b", "second")
+            assertNull(controller.cachedFilterOptions(surface, query, emptyMap()))
+            assertEquals(5, lookups)
+        } finally { controller.close() }
+    }
+
+    private class CredentialSession(scopedGroups: List<PluginScopedFilterGroup> = emptyList(),
+        private val handler: suspend (PluginOperation) -> PluginResult = { PluginResult(items = listOf(item("a"))) }) :
         ConfigurableMediaSourceSession {
         val requests = mutableListOf<PluginOperation>()
         val revoked = mutableListOf<PluginCredentialReference>()
         private var sequence = 0
         override val configuration = PluginConfiguration(
+            scopedGroups = scopedGroups,
             access = listOf("one", "two").map { PluginAccessRequirement(it, PluginLabel(it), PluginAccessKind.TOKEN, actionId = "token-$it") },
             actions = listOf("one", "two").map { PluginAccessAction("token-$it", PluginLabel(it), it,
                 PluginAccessActionKind.SESSION_TOKEN, grants = listOf(PluginCredentialGrant("https://api.example.invalid", pathPrefix = "/api/"))) },

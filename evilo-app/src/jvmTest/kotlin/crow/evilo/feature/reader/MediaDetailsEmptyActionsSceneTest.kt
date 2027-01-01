@@ -102,9 +102,10 @@ class MediaDetailsEmptyActionsSceneTest {
                 it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Loading content…") == true
             }
             val progressBounds = progress.boundsInRoot
-            assertEquals(4f, progressBounds.height, "The loading slot must not use a full page placeholder.")
+            assertTrue(progressBounds.height in 120f..300f, "Only the pending chapter rows should shimmer.")
+            assertEquals(16f, progressBounds.left, .5f)
             assertTrue(nodes(scene).any { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) != null },
-                "The line must expose progress to accessibility services.")
+                "The placeholders expose one progress announcement to accessibility services.")
             val titleTop = nodes(scene).first { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == item.title } == true
             }.boundsInRoot.top
@@ -112,9 +113,15 @@ class MediaDetailsEmptyActionsSceneTest {
                 description = "An unusually long description. ".repeat(20)))
             current.value = details.copy(busy = true)
             settle(scene)
-            assertEquals(progressBounds, nodes(scene).single {
+            val chapterArea = nodes(scene).single {
                 it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Loading content…") == true
-            }.boundsInRoot, "Late metadata must not move the loading line.")
+            }.boundsInRoot
+            assertEquals(progressBounds.width, chapterArea.width)
+            assertEquals(progressBounds.height, chapterArea.height)
+            assertTrue(chapterArea.top > progressBounds.top, "Late metadata belongs before the pending chapters.")
+            assertEquals(titleTop, nodes(scene).first { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == item.title } == true
+            }.boundsInRoot.top, "The title must not shift while chapters are pending.")
             current.value = details
             settle(scene)
             assertEquals(titleTop, nodes(scene).first { node ->

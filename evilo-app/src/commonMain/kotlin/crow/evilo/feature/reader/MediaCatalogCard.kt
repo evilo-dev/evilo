@@ -24,15 +24,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -49,7 +55,6 @@ import crow.evilo.model.MediaItem
 import crow.evilo.model.MediaKind
 import crow.evilo.ui.EviloEllipsisText
 import crow.evilo.ui.EviloLayout
-import crow.evilo.ui.EviloRadius
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import org.jetbrains.compose.resources.stringResource
@@ -251,6 +256,8 @@ internal fun listRowCatalogPills(item: MediaItem): List<CoverlessCatalogPill> = 
         .forEach { tag -> add(CoverlessCatalogPill(tag, CoverlessTagTone.TAG)) }
 }
 
+internal fun catalogCoverRatio(kind: MediaKind): Float = if (kind == MediaKind.FILM) 16f / 9f else 4f / 5f
+
 /** An overlaid caption shares its cover edge; below-cover metadata remains outside the clip. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -258,12 +265,25 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
     shareCovers: Boolean, listLayout: Boolean, onItem: () -> Unit, onTitle: () -> Unit, onAuthors: () -> Unit,
     onPluginDetails: (() -> Unit)?, modifier: Modifier = Modifier,
     cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
-    coverRadiusDp: Int = CatalogDisplaySettings.DefaultCoverRadiusDp) {
+    coverRadiusDp: Int = CatalogDisplaySettings.DefaultCoverRadiusDp,
+    titleWithCover: Boolean = false,
+    coverPlaceholder: CatalogCoverArt = CatalogCoverArt()) {
     val coverShape = RoundedCornerShape(coverRadiusDp.dp)
     val rim = MaterialTheme.colorScheme.outline.copy(alpha = 0.32f)
     val active = LocalEviloPageActive.current
     val colors = MaterialTheme.colorScheme
-    val video = item.id.kind == MediaKind.FILM || item.id.kind == MediaKind.ANIME
+    val landscape = item.id.kind == MediaKind.FILM
+    val ratio = catalogCoverRatio(item.id.kind)
+    // Use the painter's own fade, including its instant memory-hit path. A failed
+    // request releases the caption permanently for this mount, even during retry.
+    val syncTitle = titleWithCover && !item.coverUrl.isNullOrBlank() &&
+        (listLayout || cardTitleLayout == CatalogCardTitleLayout.BELOW)
+    var arrival by remember(images, item.id, item.coverUrl, listLayout, syncTitle) { mutableStateOf<State<Float>?>(null) }
+    val revealTitle: ((State<Float>) -> Unit)? = if (syncTitle && arrival == null) ({ arrival = it }) else null
+    val captionLayer = if (syncTitle) {
+        Modifier.graphicsLayer { alpha = arrival?.value ?: 0f }
+            .then(if (arrival == null) Modifier.clearAndSetSemantics {} else Modifier)
+    } else Modifier
     val authors = item.authors.joinToString(", ")
     val titleLabel = stringResource(Res.string.media_catalog_full_title)
     val authorLabel = stringResource(Res.string.media_catalog_full_authors)
@@ -307,9 +327,9 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
                     images,
                     transitions,
                     shareCovers,
-                    Modifier.width(if (video) EviloLayout.CatalogListVideoCoverWidth else EviloLayout.CatalogListCoverWidth)
-                        .aspectRatio(if (video) 16f / 9f else 0.8f),
-                    onPluginDetails, shape = coverShape,
+                    Modifier.width(if (landscape) EviloLayout.CatalogListVideoCoverWidth else EviloLayout.CatalogListCoverWidth)
+                        .aspectRatio(ratio),
+                    onPluginDetails, shape = coverShape, coverPlaceholder = coverPlaceholder, onTitleReady = revealTitle,
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -320,6 +340,7 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
                         text = item.title,
                         style = MaterialTheme.typography.titleMedium,
                         lines = 2,
+                        modifier = captionLayer,
                         author = false,
                         textAlign = TextAlign.Start,
                         contentAlignment = Alignment.CenterStart,
@@ -347,7 +368,8 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
     } else if (cardTitleLayout == CatalogCardTitleLayout.OVERLAY) {
         Box(activation.border(EviloLayout.BorderWidth, rim, coverShape).clip(coverShape)) {
             MediaCover(item, images, transitions, shareCovers,
-                Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 0.8f), onPluginDetails, shape = coverShape) {
+                Modifier.fillMaxWidth().aspectRatio(ratio), onPluginDetails, shape = coverShape,
+                coverPlaceholder = coverPlaceholder, titleWithCover = titleWithCover) {
                 Box(
                     Modifier.fillMaxWidth().align(Alignment.BottomStart)
                         .background(Brush.verticalGradient(
@@ -366,9 +388,10 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
     } else {
         Column(activation, verticalArrangement = Arrangement.spacedBy(EviloLayout.CatalogCoverTitleGap)) {
             MediaCover(item, images, transitions, shareCovers,
-                Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 0.8f)
-                    .border(EviloLayout.BorderWidth, rim, coverShape), onPluginDetails, shape = coverShape)
-            Column(Modifier.fillMaxWidth().padding(bottom = EviloSpacing.ExtraSmall),
+                Modifier.fillMaxWidth().aspectRatio(ratio)
+                    .border(EviloLayout.BorderWidth, rim, coverShape), onPluginDetails, shape = coverShape,
+                coverPlaceholder = coverPlaceholder, onTitleReady = revealTitle)
+            Column(captionLayer.fillMaxWidth().padding(bottom = EviloSpacing.ExtraSmall),
                 verticalArrangement = Arrangement.spacedBy(EviloLayout.CatalogTitleAuthorGap),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 CatalogText(item.title, MaterialTheme.typography.titleSmall, 2, author = false)

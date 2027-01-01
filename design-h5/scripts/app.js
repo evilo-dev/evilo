@@ -16,7 +16,7 @@ import { EVILO_ICONS, iconSvg } from './icons.js';
 import { createToastController } from './toast.js';
 import { bindRange, replaceGlyph, setupStudio, showPage, showPanel, showIcon, showText } from './studio.js';
 import { closeChoice } from './choice.js';
-import { renderGlass, setupScrollSample, setupSearchSample } from './surfaces.js';
+import { renderGlass, setupCoverStyles, setupProgressSample, setupScrollSample, setupSearchSample } from './surfaces.js';
 import {
   MOTION_SPECS,
   prefersReducedMotion,
@@ -693,6 +693,7 @@ function init() {
   });
 
   renderScrollSample = setupScrollSample();
+  const updateCoverStyles = setupCoverStyles();
   let simSubpage = false;
   renderSimBar = () => {
     for (const [id, visible] of [['sim-back-btn', simSubpage], ['sim-refresh-btn', !simSubpage]]) {
@@ -717,33 +718,7 @@ function init() {
   $('sim-subpage-btn').addEventListener('click', () => setSimSubpage(!simSubpage));
   $('sim-back-btn').addEventListener('click', () => setSimSubpage(false));
 
-  let simBannerRunning = false;
-  const runBannerDemo = () => {
-    if (simBannerRunning) return;
-    simBannerRunning = true;
-    $('sim-refresh-btn').classList.add('is-spinning');
-    $('sim-status-reveal').classList.add('is-open');
-    const steps = [
-      [20, '1 / 6'],
-      [45, '3 / 6'],
-      [75, '5 / 6'],
-      [100, '6 / 6 · Done'],
-    ];
-    steps.forEach(([pct, label], i) => {
-      setTimeout(() => {
-        $('sim-progress-fill').style.setProperty('--prog', `${pct}%`);
-        $('sim-progress-label').textContent = label;
-        if (i === steps.length - 1) {
-          $('sim-refresh-btn').classList.remove('is-spinning');
-          simBannerRunning = false;
-        }
-      }, (i + 1) * 280);
-    });
-  };
-  $('sim-refresh-btn').addEventListener('click', runBannerDemo);
-  $('sim-banner-dismiss').addEventListener('click', () => {
-    if (!simBannerRunning) $('sim-status-reveal').classList.remove('is-open');
-  });
+  setupProgressSample();
 
   // Floating Navigation Capsule + Liquid-Glass Drag, Magnetic Snap & Jelly Bounce
   const capPill = $('capsule-pill');
@@ -1123,6 +1098,8 @@ function init() {
       $('pane-cover').dataset.placement = btn.dataset.workMode;
       $('demo-radius').disabled = coverless;
       $('demo-cover-replay').disabled = coverless;
+      $('demo-cover-sync').disabled = coverless;
+      updateCoverStyles();
       if (!coverless) showPanel($('pane-cover'));
     });
   });

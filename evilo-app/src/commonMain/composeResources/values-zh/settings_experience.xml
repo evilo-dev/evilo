@@ -1,5 +1,8 @@
 <resources>
     <string name="settings_experience_about">关于</string>
+    <string name="settings_about_intro">通过插件浏览漫画、阅读小说、观看番剧。</string>
+    <string name="settings_about_dictionary">简繁搜索字表</string>
+    <string name="settings_about_dictionary_credit">基于 OpenCC 字典，按单字整理用于筛选项匹配。</string>
     <string name="settings_experience_browse_summary">显示方式、内容过滤与媒体类型</string>
     <string name="settings_experience_plugins_summary">插件来源、安装管理与更新</string>
     <string name="settings_experience_images_summary">图片适配、预览与缓存</string>

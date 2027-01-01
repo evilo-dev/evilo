@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import coil3.PlatformContext
 import crow.evilo.app.EviloImages
@@ -155,7 +156,15 @@ class ChapterOrderToggleSceneTest {
     }
 
     @Test
-    fun mediaDetailsToggleAlignsWithDownloadActionAndDisablesWhileBusy() = runTest {
+    fun mediaDetailsToggleAlignsWithDownloadActionAndDisablesWhileBusy() = checkDetailHeader(360)
+
+    @Test
+    fun chapterHeadingAndBothActionsShareTheSameVerticalCenter() = checkDetailHeader(420)
+
+    @Test
+    fun wideChapterLabelsKeepThePairBesideTheHeading() = checkDetailHeader(360, FontFamily.Monospace)
+
+    private fun checkDetailHeader(width: Int, fontFamily: FontFamily = FontFamily.Default) = runTest {
         val itemId = MediaId("demo.plugin", MediaKind.MANGA, "work-1")
         val item = MediaItem(itemId, "Starlight Manga", "https://example.invalid/work-1")
         val chapters = sampleChapters(itemId)
@@ -181,9 +190,9 @@ class ChapterOrderToggleSceneTest {
                 detailsLoaded = true,
             )
         )
-        val scene = ImageComposeScene(360, 1000, coroutineContext = backgroundScope.coroutineContext) {
+        val scene = ImageComposeScene(width, 1000, coroutineContext = backgroundScope.coroutineContext) {
             CompositionLocalProvider(LocalEviloToastState provides toasts) {
-                EviloTheme(darkTheme = false) {
+                EviloTheme(darkTheme = false, fontFamily = fontFamily) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         SharedTransitionLayout {
                             MediaDetails(
@@ -224,14 +233,21 @@ class ChapterOrderToggleSceneTest {
                 "Sort must align with its search field, not occupy another tool row.")
             assertTrue(kotlin.math.abs(selectChapters.boundsInRoot.top - downloadAll.boundsInRoot.top) <= 1.5f,
                 "The compact selection and download tools must share one row.")
+            val heading = nodes(scene).first { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Chapters" } == true
+            }.boundsInRoot
+            assertTrue(heading.right < downloadAll.boundsInRoot.left, "Header and buttons should fit at ${width}dp")
+            assertEquals(heading.center.y, selectChapters.boundsInRoot.center.y, 1f)
+            assertEquals(heading.center.y, downloadAll.boundsInRoot.center.y, 1f,
+                "The chapter heading must center vertically with the actions")
             assertTrue(textTop(scene, "First") < textTop(scene, "Third"))
-            capture(scene, "detail-order-asc-360")
+            if (width == 360) capture(scene, "detail-order-asc-360")
 
             tap(scene, toggle)
             settle(scene)
             assertNotNull(buttonOrNull(scene, "Newest first"))
             assertTrue(textTop(scene, "Third") < textTop(scene, "First"))
-            capture(scene, "detail-order-desc-360")
+            if (width == 360) capture(scene, "detail-order-desc-360")
 
             state = state.copy(busy = true)
             settle(scene)
@@ -243,7 +259,7 @@ class ChapterOrderToggleSceneTest {
             assertNotNull(buttonOrNull(scene, "Newest first"))
             assertTrue(textTop(scene, "Third") < textTop(scene, "First"),
                 "Disabled busy toggle must not reverse back.")
-            capture(scene, "detail-order-disabled-360")
+            if (width == 360) capture(scene, "detail-order-disabled-360")
         } finally {
             scene.close()
             downloadManager.close()

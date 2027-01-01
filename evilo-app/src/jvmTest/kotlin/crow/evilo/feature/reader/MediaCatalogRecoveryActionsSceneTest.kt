@@ -123,6 +123,20 @@ class MediaCatalogRecoveryActionsSceneTest {
             settle(scene)
             assertEquals(1, retries, "Retry must fire once.")
 
+            state = state.copy(busy = true, error = null)
+            settle(scene)
+            assertTrue(nodes(scene).any { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Loading content…") == true })
+            assertTrue(nodes(scene).none { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open work" })
+            assertNoSourceFilters(scene)
+
+            // The outgoing grid is much taller than the error message. The incoming retry
+            // target must already be in its final position before the placeholders disappear.
+            state = state.copy(busy = false, error = "Offline catalog fixture")
+            settle(scene, frames = 5)
+            val enteringRetry = action(scene, "Retry").boundsInRoot
+            settle(scene)
+            assertEquals(action(scene, "Retry").boundsInRoot.top, enteringRetry.top, 1f,
+                "Retry must not jump when the loading grid finishes fading out")
             state = MediaBrowserState(
                 kind = MediaKind.MANGA,
                 page = MediaBrowserPage.CATALOG,
@@ -240,8 +254,8 @@ class MediaCatalogRecoveryActionsSceneTest {
         return list
     }
 
-    private fun TestScope.settle(scene: ImageComposeScene) {
-        repeat(30) {
+    private fun TestScope.settle(scene: ImageComposeScene, frames: Int = 30) {
+        repeat(frames) {
             runCurrent()
             scene.render(testScheduler.currentTime * 1_000_000L).close()
             runCurrent()
