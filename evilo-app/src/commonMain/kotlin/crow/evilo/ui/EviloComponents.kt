@@ -48,6 +48,13 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import crow.evilo.app.resources.text_tooltip_show_full
+import crow.evilo.app.resources.media_catalog_copied
+import crow.evilo.app.resources.media_catalog_copy_in
+import crow.evilo.app.resources.media_catalog_copying
+import crow.evilo.app.resources.media_catalog_copy_failed
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -128,6 +135,7 @@ internal fun EviloSearchField(
     focusRequester: FocusRequester? = null,
     transparentContainer: Boolean = false,
     clearFocusOnClose: Boolean = false,
+    filled: Boolean = false,
 ) {
     val existingTransfer = LocalEviloSearchTransfer.current
     if (existingTransfer == null) {
@@ -137,7 +145,7 @@ internal fun EviloSearchField(
                 onClose = onClose, searchIconActionable = searchIconActionable,
                 searchContentDescription = searchContentDescription, closeContentDescription = closeContentDescription,
                 focusRequester = focusRequester, transparentContainer = transparentContainer,
-                clearFocusOnClose = clearFocusOnClose)
+                clearFocusOnClose = clearFocusOnClose, filled = filled)
         }
         return
     }
@@ -191,9 +199,9 @@ internal fun EviloSearchField(
     val textStyle = MaterialTheme.typography.bodyMedium
     val fieldShape = MaterialTheme.shapes.small
     val controlSurface = if (LocalEviloDarkTheme.current) colors.surfaceContainerLow else colors.surface
-    // A flat control surface and restrained outline match the shared input primitives.
     val container = when {
         transparentContainer -> Color.Transparent
+        filled && inputEnabled -> eviloControlFill()
         inputEnabled -> controlSurface
         else -> colors.surfaceContainerLow
     }
@@ -216,7 +224,7 @@ internal fun EviloSearchField(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
         Surface(Modifier.fillMaxWidth(), shape = fieldShape,
             color = animatedContainer,
-            border = BorderStroke(EviloLayout.BorderWidth, animatedOutline),
+            border = if (filled && !focused) null else BorderStroke(EviloLayout.BorderWidth, animatedOutline),
             shadowElevation = EviloElevation.Flat) {
             CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(
                 handleColor = colors.primary, backgroundColor = colors.primary.copy(alpha = 0.2f))) {
@@ -330,13 +338,34 @@ internal fun EviloEllipsisText(
     label: String = "ellipsis-text",
     identity: Any? = Unit,
     enabled: Boolean = true,
+    parentTap: (() -> Unit)? = null,
+    copyOnHold: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val active = enabled && LocalEviloPageActive.current
     val latestActive by rememberUpdatedState(active)
-    val latestClick by rememberUpdatedState(onClick)
+    val latestClick by rememberUpdatedState(parentTap ?: onClick)
     var showing by remember(identity, text) { mutableStateOf(false) }
     var held by remember(identity, text) { mutableStateOf(false) }
+    var copy by remember(identity, text) { mutableStateOf<EviloHeldCopy?>(null) }
+    val platform = LocalEviloPlatformBackDelegate.current
+    val window = LocalWindowInfo.current
+    val hold = copy
+    if (hold != null && active && showing && held) {
+        val focused = window.isWindowFocused && platform.foreground && platform.foregroundGeneration == hold.generation
+        val write = rememberEviloCopyText()
+        LaunchedEffect(hold, focused) {
+            if (!focused) { showing = false; return@LaunchedEffect }
+            while (hold.remaining > 0) {
+                kotlinx.coroutines.delay(1_000)
+                // A release or moving anchor can precede the recomposition cancelling this effect.
+                if (!showing || !held || !latestActive || copy !== hold || !window.isWindowFocused ||
+                    !platform.foreground || platform.foregroundGeneration != hold.generation) return@LaunchedEffect
+                hold.remaining--
+            }
+            hold.success = write(text)
+        }
+    }
     var bounds by remember(identity) { mutableStateOf<Rect?>(null) }
     val fullTextLabel = stringResource(Res.string.text_tooltip_show_full)
     LaunchedEffect(active) { if (!active) showing = false }
@@ -345,34 +374,51 @@ internal fun EviloEllipsisText(
         // Scrolling/resizing the anchor dismisses the old popup rather than detaching it from its text.
         if (showing && bounds != positioned) showing = false
         bounds = positioned
-    }.pointerInput(identity, text, active, onClick != null) {
+    }.pointerInput(identity, text, active, onClick != null, parentTap != null, copyOnHold) {
         if (active) awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
+            // The caption owns the down before its card's long-click recognizer starts. Forward a
+            // short tap to that same card, without registering a second semantics click target.
+            val ownsTap = parentTap != null && text.isNotBlank()
+            val down = awaitFirstDown(requireUnconsumed = ownsTap)
+            if (ownsTap) down.consume()
             val longPress = if (text.isNotBlank()) awaitLongPressOrCancellation(down.id)
                 else { waitForUpOrCancellation(); null }
             if (longPress != null && latestActive) {
+                if (ownsTap && (longPress.id != down.id || currentEvent.changes.size != 1 ||
+                    (longPress.position - down.position).getDistance() > viewConfiguration.touchSlop)) {
+                    return@awaitEachGesture
+                }
                 longPress.consume()
+                copy = if (copyOnHold) EviloHeldCopy(platform.foregroundGeneration) else null
                 held = true
                 showing = true
                 try {
-                    // Ignore consumed movement after a hold; always observe the original pointer's release.
                     do {
                         val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        val pointer = event.changes.singleOrNull { it.id == down.id }
+                        if (ownsTap && (event.changes.size != 1 || pointer == null || pointer.isConsumed ||
+                            (pointer.position - down.position).getDistance() > viewConfiguration.touchSlop)) {
+                            showing = false
+                            break
+                        }
                         event.changes.forEach { it.consume() }
-                    } while (event.changes.any { it.id == down.id && it.pressed })
+                    } while (pointer?.pressed == true)
                 } finally {
                     showing = false
                     held = false
                 }
             } else if (latestClick != null && latestActive) {
                 val up = currentEvent.changes.firstOrNull { it.id == down.id && !it.pressed && !it.isConsumed }
-                if (up != null) { up.consume(); latestClick?.invoke() }
+                if (up != null && (!ownsTap || (up.position - down.position).getDistance() <= viewConfiguration.touchSlop)) {
+                    up.consume()
+                    latestClick?.invoke()
+                }
             }
         }
     }.semantics(mergeDescendants = true) {
         if (active && onClick != null) this.onClick { latestClick?.invoke(); true }
         if (active && text.isNotBlank()) customActions = listOf(CustomAccessibilityAction(fullTextLabel) {
-            if (latestActive) { held = false; showing = true }
+            if (latestActive) { copy = null; held = false; showing = true }
             latestActive
         })
     }, propagateMinConstraints = true) {
@@ -380,7 +426,8 @@ internal fun EviloEllipsisText(
             maxLines = maxLines, minLines = minLines, overflow = TextOverflow.Ellipsis,
             onTextLayout = onTextLayout, label = label, identity = identity)
         EviloFullTextTooltip(text, onDismiss = { showing = false }, anchorBounds = bounds,
-            visible = showing && active, timeoutMillis = if (held) null else 10_000L, held = held)
+            visible = showing && active, timeoutMillis = if (held) null else 10_000L,
+            held = held, heldCopy = hold)
     }
 }
 
@@ -400,8 +447,9 @@ internal fun EviloFullTextTooltip(
     visible: Boolean = true,
     timeoutMillis: Long? = 10_000L,
     held: Boolean = false,
+    heldCopy: EviloHeldCopy? = null,
     copyLabel: String? = null,
-    onCopy: (() -> Unit)? = null,
+    onCopy: (suspend () -> Unit)? = null,
 ) {
     val active = LocalEviloPageActive.current
     val showCopy = !held && copyLabel != null && onCopy != null
@@ -462,15 +510,43 @@ internal fun EviloFullTextTooltip(
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                     if (title != null) Text(title, Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
-                    if (held) Text(text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
+                    if (heldCopy != null) {
+                        val feedback = when {
+                            heldCopy.remaining > 0 -> stringResource(Res.string.media_catalog_copy_in, heldCopy.remaining)
+                            heldCopy.success == true -> stringResource(Res.string.media_catalog_copied)
+                            heldCopy.success == false -> stringResource(Res.string.media_catalog_copy_failed)
+                            else -> stringResource(Res.string.media_catalog_copying)
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+                            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            val colors = MaterialTheme.colorScheme
+                            val error = heldCopy.success == false
+                            Surface(shape = MaterialTheme.shapes.small,
+                                color = if (error) colors.errorContainer else colors.primaryContainer,
+                                contentColor = if (error) colors.onErrorContainer else colors.onPrimaryContainer) {
+                                Text(feedback, Modifier.widthIn(max = minOf(EviloLayout.ToastMaxWidth, maxWidth) * .4f)
+                                    .padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
+                                    style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                            }
+                        }
+                    } else if (held) Text(text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center)
                     else SelectionContainer {
                         Text(text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center)
                     }
                     if (showCopy) {
+                        val scope = rememberCoroutineScope()
+                        var copying by remember(text) { mutableStateOf(false) }
                         TextButton(
-                            onClick = { latestCopy?.invoke(); latestDismiss() },
+                            enabled = !copying,
+                            onClick = {
+                                if (!copying) scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                    copying = true
+                                    try { latestCopy?.invoke(); latestDismiss() } finally { copying = false }
+                                }
+                            },
                             modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
                         ) {
                             Text(copyLabel)
@@ -513,9 +589,10 @@ internal fun EviloSectionHeading(title: String, description: String? = null, mod
 
 /** Pair the count's ink with its container, including dynamic and dark schemes. */
 @Composable
-internal fun EviloCountBadge(text: String, modifier: Modifier = Modifier) {
+internal fun EviloCountBadge(text: String, modifier: Modifier = Modifier, emphasized: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    Surface(modifier, shape = CircleShape, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
+    Surface(modifier, shape = CircleShape, color = if (emphasized) colors.primary else colors.primaryContainer,
+        contentColor = if (emphasized) colors.onPrimary else colors.onPrimaryContainer) {
         Box(Modifier.heightIn(min = 24.dp).padding(horizontal = EviloSpacing.Small, vertical = 2.dp),
             contentAlignment = Alignment.Center) {
             EviloAnimatedText(text, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)

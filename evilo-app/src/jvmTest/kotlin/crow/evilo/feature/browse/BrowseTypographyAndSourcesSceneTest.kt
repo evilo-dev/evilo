@@ -85,6 +85,10 @@ class BrowseTypographyAndSourcesSceneTest {
             assertTrue(scene.hasText("Installed plugins"))
             assertTrue(scene.hasText("2"), "The installed count is presented as a badge.")
             assertTrue(scene.hasText("Current type: Manga"))
+            val title = scene.nodes().first { it.hasText("Installed plugins") }.boundsInRoot
+            val heading = scene.nodes().first { it.config.getOrNull(SemanticsProperties.Heading) != null &&
+                it.boundsInRoot.contains(title.center) }.boundsInRoot
+            assertTrue(title.left - heading.left >= 24f, "The soft heading needs room for its leading icon")
             assertTrue(scene.hasText("All sources"), "The source filter is a labeled pill beside search.")
             assertTrue(scene.nodes().none { node ->
                 node.config.getOrNull(SemanticsActions.OnClick) != null &&

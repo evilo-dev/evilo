@@ -20,6 +20,10 @@ internal actual fun rememberImageExportService(): ImageExportService = remember 
     object : ImageExportService {
         override val capabilities get() = ImageExportCapabilities(true, runCatching { supportsImageFileShare() }.getOrDefault(false))
         override suspend fun export(image: OriginalImage, filename: String, action: ImageExportAction): ImageExportResult = suspendCancellableCoroutine { continuation ->
+            if (!capabilities.supports(action)) {
+                continuation.resume(ImageExportResult.UNSUPPORTED)
+                return@suspendCancellableCoroutine
+            }
             startBrowserImageExport(image.bytes.toByteString().base64(), filename, image.metadata.mimeType, action == ImageExportAction.SHARE) { result ->
                 if (continuation.isActive) continuation.resume(when (result) {
                     0 -> ImageExportResult.COMPLETED

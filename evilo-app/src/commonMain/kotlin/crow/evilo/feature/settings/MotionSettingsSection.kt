@@ -278,7 +278,7 @@ private fun <T> MotionEffectGroup(key: String, title: StringResource, current: T
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 EviloIconButton(EviloIcons.Play, stringResource(Res.string.motion_preview_named, name),
-                    onClick = { step++ }, enabled = enabled, tonal = false)
+                    onClick = { step++ }, enabled = enabled, style = crow.evilo.ui.EviloIconButtonStyle.PLAIN)
             }
             EviloChoiceMenu(name, current, choices, enabled, onSelect = onSelect)
             controls()

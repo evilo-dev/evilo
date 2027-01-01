@@ -132,7 +132,8 @@ import crow.evilo.ui.EviloButtonTone
 import crow.evilo.ui.EviloContentTransition
 import crow.evilo.ui.EviloGlassSurface
 import crow.evilo.ui.EviloIconButton
-import crow.evilo.ui.EviloSectionLabel
+import crow.evilo.ui.EviloIconButtonStyle
+import crow.evilo.ui.EviloSoftHeading
 import crow.evilo.ui.EviloDialog
 import crow.evilo.ui.EviloDialogButton
 import crow.evilo.ui.EviloElevation
@@ -866,9 +867,14 @@ internal fun PluginBrowseScreen(state: PluginHomeState, images: EviloImages, dis
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
                     itemVerticalAlignment = Alignment.CenterVertically) {
-                    EviloSectionLabel(stringResource(Res.string.browse_installed_heading), state.browse.count.toString())
-                    EviloAnimatedText(stringResource(Res.string.browse_installed_scope, mediaKindLabel(displayedKind)),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    EviloSoftHeading(EviloIcons.Episodes, stringResource(Res.string.browse_installed_heading),
+                        modifier = Modifier.padding(end = EviloSpacing.Small), count = state.browse.count.toString())
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                        Icon(EviloIcons.kind(displayedKind), null, Modifier.size(EviloLayout.InlineIconSize),
+                            tint = MaterialTheme.colorScheme.primary)
+                        EviloAnimatedText(stringResource(Res.string.browse_installed_scope, mediaKindLabel(displayedKind)),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             state.browse.groups.forEach { group ->
@@ -1180,7 +1186,7 @@ internal fun PluginRow(entry: PluginEntry, images: EviloImages, enabled: Boolean
                     }
                 }
                 EviloIconButton(EviloIcons.Info, stringResource(Res.string.plugin_about_for, plugin.name),
-                    onSettings, enabled = interactive, tonal = false)
+                    onSettings, enabled = interactive, style = if (compact) EviloIconButtonStyle.INSET else EviloIconButtonStyle.PLAIN)
             }
             if (!compact && plugin.description.isNotBlank()) Text(plugin.description, style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)

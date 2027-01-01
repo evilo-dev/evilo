@@ -13,13 +13,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -34,7 +29,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -50,7 +50,14 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
+import crow.evilo.ui.eviloVerticalEdgeFade
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,9 +96,10 @@ import crow.evilo.plugin.api.resolvePluginFilterOptionDraft
 import crow.evilo.plugin.api.resolvePluginFilters
 import crow.evilo.ui.EviloButton
 import crow.evilo.ui.EviloButtonTone
-import crow.evilo.ui.EviloIconButton
 import crow.evilo.ui.EviloIcons
+import crow.evilo.ui.EviloSheetHeading
 import crow.evilo.ui.EviloSingleChoice
+import crow.evilo.ui.EviloSoftHeading
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
@@ -204,13 +212,16 @@ private fun FilterChoices(field: PluginFilterField, options: List<PluginFilterOp
 private fun FilterPill(label: String, chosen: Boolean, enabled: Boolean, multiple: Boolean,
     modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val fill by animateColorAsState(if (chosen) colors.primaryContainer else colors.surface.copy(alpha = .66f),
-        EviloMotion.componentSpec(), label = "choice-fill")
+    val fill by animateColorAsState(when {
+        !chosen -> colors.surface
+        enabled -> colors.primary
+        else -> colors.primaryContainer
+    }, EviloMotion.componentSpec(), label = "choice-fill")
     val stroke by animateColorAsState(if (chosen) colors.primary else colors.outlineVariant.copy(alpha = .6f),
         EviloMotion.componentSpec(), label = "choice-outline")
     val ink by animateColorAsState(when {
         !enabled -> colors.onSurface.copy(alpha = .38f)
-        chosen -> colors.onPrimaryContainer
+        chosen -> colors.onPrimary
         else -> colors.onSurfaceVariant
     }, EviloMotion.componentSpec(), label = "choice-ink")
     val shape = MaterialTheme.shapes.small
@@ -226,8 +237,6 @@ private fun FilterPill(label: String, chosen: Boolean, enabled: Boolean, multipl
 
 @Composable
 private fun FilterHeading(field: PluginFilterField) {
-    val colors = MaterialTheme.colorScheme
-    val tint = colors.primary.copy(alpha = .17f)
     // Hints affect the glyph only. Controls, choices and labels always come from the provider.
     val icon = when (field.id.lowercase()) {
         "region", "country", "area" -> EviloIcons.Browse
@@ -240,20 +249,7 @@ private fun FilterHeading(field: PluginFilterField) {
             else -> EviloIcons.Tune
         }
     }
-    Row(Modifier.semantics { heading() }.drawWithCache {
-        // Stretch a soft, fully transparent perimeter around the heading, not a clipped pill.
-        val radius = (size.height / 2f).coerceAtLeast(1f)
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val wash = Brush.radialGradient(listOf(tint, tint.copy(alpha = 0f)), center, radius)
-        onDrawBehind {
-            scale(size.width / (radius * 2), 1f, center) { drawCircle(wash, radius, center) }
-        }
-    }.padding(start = EviloSpacing.Medium, end = EviloSpacing.ExtraLarge,
-            top = EviloSpacing.Small, bottom = EviloSpacing.Small),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-        Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
-        Text(field.label.text(), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
-    }
+    EviloSoftHeading(icon, field.label.text())
     field.help?.let { Text(it.text(), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
@@ -480,6 +476,35 @@ internal fun pluginLocalProjection(items: List<MediaItem>, configuration: Plugin
     } }
 }
 
+// Desktop verticalScroll handles the wheel, but not mouse drags. An unclaimed mouse
+// drag on the list would otherwise start dragging the sheet, even at its lower edge.
+private fun Modifier.filterMouseScroll(scroll: ScrollState): Modifier = pointerInput(scroll) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        if (down.type != PointerType.Mouse) return@awaitEachGesture
+        var dragging = false
+        while (true) {
+            val change = awaitPointerEvent().changes.singleOrNull { it.id == down.id } ?: break
+            if (!change.pressed || change.isConsumed) break
+            if (!dragging) {
+                val delta = change.position - down.position
+                // The sheet's mouse recognizer starts on the first move, well before touch slop.
+                if (delta.y == 0f) continue
+                if (kotlin.math.abs(delta.x) > kotlin.math.abs(delta.y)) break
+                dragging = true
+            }
+            scroll.dispatchRawDelta(change.previousPosition.y - change.position.y)
+            change.consume()
+        }
+    }
+}
+
+// Consume only the list's unspent vertical motion. Let the handle and header drag the sheet normally.
+private object FilterScrollBoundary : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) = Offset(0f, available.y)
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity) = Velocity(0f, available.y)
+}
+
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
     androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -497,7 +522,9 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
     var draftKeyword by remember { mutableStateOf(keyword) }
     var error by remember { mutableStateOf<String?>(null) }
     var closing by remember { mutableStateOf(false) }
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheet = rememberBottomSheetState(initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val pageActive = LocalEviloPageActive.current
     val latestPageActive by rememberUpdatedState(pageActive)
@@ -550,22 +577,23 @@ internal fun PluginFilterSheet(configuration: PluginConfiguration, committed: Ma
             dragHandle = { crow.evilo.ui.EviloSheetAppearance.DragHandle() },
             tonalElevation = crow.evilo.ui.EviloElevation.Flat) {
             Column(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Large),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(when {
-                        accessOnly -> Res.string.plan_filter_access
-                        providerOnly -> Res.string.media_detail_provider_filters
-                        else -> Res.string.media_catalog_filter
-                    }), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    if (providerOnly) EviloIconButton(EviloIcons.Close, stringResource(Res.string.plan_cancel),
-                        cancel, enabled = enabled, tonal = false)
+                val heading = Modifier.fillMaxWidth().padding(horizontal = EviloSpacing.Large)
+                if (providerOnly) {
+                    EviloSheetHeading(EviloIcons.Tune, stringResource(Res.string.media_detail_provider_filters),
+                        stringResource(Res.string.plan_cancel), cancel, modifier = heading, enabled = enabled)
+                } else {
+                    Text(stringResource(if (accessOnly) Res.string.plan_filter_access else Res.string.media_catalog_filter),
+                        heading, style = MaterialTheme.typography.titleLarge)
                 }
                 Column(
                     Modifier
                         .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState())
+                        .then(if (providerOnly) Modifier.nestedScroll(FilterScrollBoundary).filterMouseScroll(scroll)
+                            .eviloVerticalEdgeFade(scroll, length = EviloSpacing.Large)
+                            .verticalScroll(scroll, overscrollEffect = null)
+                        else Modifier.verticalScroll(scroll))
                         .padding(horizontal = EviloSpacing.Large, vertical = EviloSpacing.Medium)
-                        .animateContentSize(EviloMotion.componentSpec()),
+                        .then(if (providerOnly) Modifier else Modifier.animateContentSize(EviloMotion.componentSpec())),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
                 ) {
                     if (!accessOnly) {

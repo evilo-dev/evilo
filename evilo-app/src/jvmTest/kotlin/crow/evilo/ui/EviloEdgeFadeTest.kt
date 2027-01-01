@@ -1,6 +1,10 @@
 package crow.evilo.ui
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -17,6 +21,33 @@ import kotlinx.coroutines.test.runTest
 
 @OptIn(ExperimentalComposeUiApi::class)
 class EviloEdgeFadeTest {
+    @Test
+    fun verticalMaskFollowsTheClippedDistanceAndReleasesTheLastRow() = runTest {
+        val scroll = ScrollState(0)
+        val scene = ImageComposeScene(80, 100, coroutineContext = backgroundScope.coroutineContext) {
+            Box(Modifier.fillMaxSize().background(Color.White)) {
+                Box(Modifier.fillMaxSize().eviloVerticalEdgeFade(scroll, length = 16.dp).verticalScroll(scroll)) {
+                    Box(Modifier.fillMaxWidth().height(200.dp).background(Color.Black))
+                }
+            }
+        }
+        fun pixels() = scene.render(0L).use { it.toComposeImageBitmap().toPixelMap() }
+        try {
+            val start = pixels()
+            assertEquals(0f, start[40, 0].red)
+            assertTrue(start[40, 99].red > .90f)
+            scroll.scrollTo(4)
+            val near = pixels()
+            assertTrue(near[40, 0].red > .7f && near[40, 4].red < .05f)
+            scroll.scrollTo(50)
+            val middle = pixels()
+            assertTrue(middle[40, 0].red > .9f && middle[40, 99].red > .9f)
+            assertEquals(0f, middle[40, 50].red)
+            scroll.scrollTo(scroll.maxValue)
+            assertEquals(0f, pixels()[40, 99].red)
+        } finally { scene.close() }
+    }
+
     @Test
     fun horizontalFadeMasksOnlyRequestedEdgesAndTheirMeasuredWidths() = runTest {
         val scene = ImageComposeScene(100, 20, coroutineContext = backgroundScope.coroutineContext) {

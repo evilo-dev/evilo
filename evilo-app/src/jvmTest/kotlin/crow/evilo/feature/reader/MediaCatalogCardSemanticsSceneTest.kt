@@ -87,6 +87,86 @@ class MediaCatalogCardSemanticsSceneTest {
         }
     }
 
+    @Suppress("DEPRECATION")
+    @Test
+    fun holdingAnEllipsizedTitleCopiesOnlyTheCompleteCurrentTitleOnce() = runTest {
+        val original = MediaItem(MediaId("demo.plugin", MediaKind.MANGA, "text"), "A title ".repeat(20) + "beyond the ellipsis",
+            "https://example.invalid/work")
+        var item by mutableStateOf(original)
+        var active by mutableStateOf(true)
+        val writes = mutableListOf<String>()
+        val clipboard = object : androidx.compose.ui.platform.ClipboardManager {
+            override fun setText(annotatedString: androidx.compose.ui.text.AnnotatedString) { writes += annotatedString.text }
+            override fun getText(): androidx.compose.ui.text.AnnotatedString? = null
+        }
+        var opens = 0
+        val scene = ImageComposeScene(320, 400, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalEviloPageActive provides active, androidx.compose.ui.platform.LocalClipboardManager provides clipboard) {
+                EviloTheme(darkTheme = false) { CoverlessMediaCatalogRow(item, { opens++ }, {}, {}) }
+            }
+        }
+        fun press() {
+            val title = nodes(scene).first { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == item.title } == true }
+            scene.sendPointerEvent(PointerEventType.Press, title.boundsInRoot.center)
+        }
+        fun release() { scene.sendPointerEvent(PointerEventType.Release, Offset(160f, 36f)); settle(scene) }
+        try {
+            settle(scene)
+            assertTrue(nodes(scene).none { it.config.getOrNull(SemanticsActions.OnLongClick) != null })
+            press(); advanceTimeBy(700); settle(scene)
+            assertTrue(hasText(scene, "Copy in 3s"))
+            capture(scene, "catalog-title-hold-320")
+            advanceTimeBy(1_000); settle(scene)
+            assertTrue(hasText(scene, "Copy in 2s"))
+            release(); advanceTimeBy(4_000); settle(scene)
+            press(); advanceTimeBy(700); settle(scene)
+            scene.sendPointerEvent(PointerEventType.Move, Offset(18f, 120f))
+            advanceTimeBy(4_000); settle(scene); release()
+            press(); advanceTimeBy(700); settle(scene); active = false; settle(scene)
+            advanceTimeBy(4_000); release(); active = true; settle(scene)
+            press(); advanceTimeBy(700); settle(scene); item = item.copy(title = original.title + " updated"); settle(scene)
+            advanceTimeBy(4_000); release()
+            assertEquals(emptyList(), writes, "Release, drag, inactive page and reused cells must cancel the countdown")
+            press(); advanceTimeBy(700); settle(scene); advanceTimeBy(3_000); settle(scene)
+            assertTrue(hasText(scene, "Copied"))
+            advanceTimeBy(4_000); settle(scene); release()
+            assertEquals(listOf(item.title), writes)
+            assertEquals(0, opens, "Finishing or cancelling a long press must not open the work")
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun deniedClipboardShowsFailureAndAnInactiveOwnerCancelsPendingWrites() = runTest {
+        val item = MediaItem(MediaId("demo.plugin", MediaKind.MANGA, "denied"), "Full title", "https://example.invalid/work")
+        var writes = 0
+        val appForeground = mutableStateOf(true)
+        val platform = object : crow.evilo.ui.EviloPlatformBackDelegate {
+            override val foreground: Boolean get() = appForeground.value
+        }
+        val scene = ImageComposeScene(320, 300, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(crow.evilo.ui.LocalEviloPlatformBackDelegate provides platform,
+                crow.evilo.ui.LocalEviloClipboardWriter provides { writes++; error("Not allowed") }) {
+                EviloTheme { CoverlessMediaCatalogRow(item, {}, {}, {}) }
+            }
+        }
+        try {
+            settle(scene)
+            val point = nodes(scene).first { it.config.getOrNull(SemanticsProperties.Text)?.any { it.text == item.title } == true }.boundsInRoot.center
+            scene.sendPointerEvent(PointerEventType.Press, point)
+            advanceTimeBy(800); settle(scene)
+            appForeground.value = false
+            settle(scene); advanceTimeBy(4_000); settle(scene)
+            assertEquals(0, writes)
+            scene.sendPointerEvent(PointerEventType.Release, point)
+            appForeground.value = true
+            settle(scene)
+            scene.sendPointerEvent(PointerEventType.Press, point)
+            advanceTimeBy(800); settle(scene); advanceTimeBy(3_000); settle(scene)
+            assertEquals(1, writes); assertTrue(hasText(scene, "Copy failed")); assertTrue(!hasText(scene, "Copied"))
+            scene.sendPointerEvent(PointerEventType.Release, point)
+        } finally { scene.close() }
+    }
+
     @Test
     fun coverlessCatalogRowFollowsAuthorVisibilitySetting() = runTest {
         val item = MediaItem(

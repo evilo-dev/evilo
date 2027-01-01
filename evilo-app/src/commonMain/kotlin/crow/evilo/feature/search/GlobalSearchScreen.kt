@@ -60,7 +60,9 @@ import crow.evilo.feature.reader.CatalogDisplaySettings
 import crow.evilo.feature.reader.CatalogDisplaySettingsStore
 import crow.evilo.feature.reader.CoverlessMediaCatalogRow
 import crow.evilo.feature.reader.MediaCatalogCard
+import crow.evilo.feature.reader.MediaCatalogFullText
 import crow.evilo.feature.reader.isCoverlessCatalog
+import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.model.MediaKind
 import crow.evilo.search.SearchHistoryScope
 import crow.evilo.ui.EviloAnimatedText
@@ -378,6 +380,9 @@ private fun AggregatedPluginGroupCard(
     DisposableEffect(sessionImages) {
         onDispose { sessionImages?.close() }
     }
+    val active = enabled && LocalEviloPageActive.current
+    var fullText by remember(active, group.session, group.items) { mutableStateOf<Pair<String, Boolean>?>(null) }
+    fullText?.let { (text, author) -> MediaCatalogFullText(text, author) { fullText = null } }
 
     Surface(
         modifier = modifier.fillMaxWidth().animateContentSize(EviloMotion.componentSpec()),
@@ -501,8 +506,9 @@ private fun AggregatedPluginGroupCard(
                                             CoverlessMediaCatalogRow(
                                                 item = item,
                                                 onItem = { if (enabled) onOpenItem(item) },
-                                                onTitle = { if (enabled) onOpenItem(item) },
-                                                onAuthors = { if (enabled) onOpenItem(item) },
+                                                enabled = active,
+                                                onTitle = { fullText = item.title to false },
+                                                onAuthors = { fullText = item.authors.joinToString(", ") to true },
                                                 hideAuthors = display.cardTitleLayout == CatalogCardTitleLayout.OVERLAY,
                                             )
                                         }
@@ -521,8 +527,9 @@ private fun AggregatedPluginGroupCard(
                                                     shareCovers = false,
                                                     listLayout = false,
                                                     onItem = { if (enabled) onOpenItem(item) },
-                                                    onTitle = { if (enabled) onOpenItem(item) },
-                                                    onAuthors = { if (enabled) onOpenItem(item) },
+                                                    enabled = active,
+                                                    onTitle = { fullText = item.title to false },
+                                                    onAuthors = { fullText = item.authors.joinToString(", ") to true },
                                                     onPluginDetails = if (enabled) onManagePlugin else null,
                                                     cardTitleLayout = display.cardTitleLayout,
                                                     coverRadiusDp = display.coverRadiusDp,

@@ -198,10 +198,10 @@
 .ev-seg-btn:last-child { border-right: 0; }
 .ev-seg-btn:hover:not(.is-active) { background: var(--ev-surface-container-low); }
 .ev-seg-btn.is-active {
-  background: var(--ev-control);
-  box-shadow: 0 1px 3px var(--ev-hairline);
-  color: var(--ev-primary);
+  background: var(--ev-primary);
+  color: var(--ev-on-primary);
 }
+.ev-seg-btn.is-active:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 
 /* Anchored single choice: the popup is portalled to the body, not the clipping card. */
 .ev-choice-trigger, .ev-choice-popup [role="option"] {
@@ -272,7 +272,9 @@
   clip-path: inset(50%);
   accent-color: var(--ev-primary);
 }
-.ev-choice-option:has(input:checked) { background: var(--ev-secondary-container); color: var(--ev-on-secondary-container); }
+.ev-choice-option:has(input:checked) { background: var(--ev-primary); color: var(--ev-on-primary); }
+.ev-choice-set .ev-choice-option:has(input:checked:focus-visible) { outline-color: currentColor; }
+.ev-choice-option input:checked { accent-color: var(--ev-on-primary); }
 .ev-choice-option:hover:not(:has(input:checked, input:disabled)) { background: var(--ev-surface-container-low); }
 .ev-choice-option:has(input:focus-visible) { outline: 2px solid var(--ev-primary); outline-offset: -4px; }
 .ev-choice-option:has(input:disabled) { opacity: 0.38; cursor: not-allowed; }
@@ -286,13 +288,19 @@
 @media (forced-colors: active) { .ev-choice-option:has(input:checked) { outline: 2px solid Highlight; outline-offset: -4px; } }
 
 /* The half-extents of the wash end at transparent pixels on all four edges. */
-.ev-field-title {
-  margin: 0 0 var(--ev-sp-sm); display: flex; align-items: center; gap: var(--ev-sp-sm);
-  width: fit-content; max-width: 100%; overflow-wrap: anywhere; font-size: 1rem;
-  padding-block: var(--ev-sp-sm); padding-inline: var(--ev-sp-md) var(--ev-sp-xl);
-  color: var(--ev-on-surface);
-  background: radial-gradient(ellipse 50% 50%, color-mix(in srgb, var(--ev-primary) 17%, transparent), transparent 100%);
+.ev-field-title, .ev-label-count {
+  position: relative; isolation: isolate; width: fit-content; max-width: 100%; overflow-wrap: anywhere;
+  display: flex; align-items: center; gap: var(--ev-sp-sm); min-height: var(--ev-compact-action-h);
+  padding: var(--ev-sp-sm) var(--ev-sp-md); color: var(--ev-on-surface); font-size: 1rem; line-height: 1.5;
 }
+.ev-field-title { margin: 0 0 var(--ev-sp-sm); }
+/* Only feather the perimeter. The long, softly tinted center stays behind the whole label. */
+:is(.ev-field-title, .ev-label-count)::before {
+  content: ''; position: absolute; inset: 2px; z-index: -1; border-radius: var(--ev-r-pill);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ev-primary) 18%, transparent),
+    color-mix(in srgb, var(--ev-primary) 8%, transparent)); filter: blur(1.5px);
+}
+:is(.ev-field-title, .ev-label-count):dir(rtl)::before { transform: scaleX(-1); }
 .ev-field-title [data-ev-icon] { display: flex; color: var(--ev-primary); }
 .ev-filter-options {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.25rem), 1fr));
@@ -327,10 +335,20 @@
 
 .ev-filter-chip:active { transform: scale(0.96); }
 .ev-filter-chip.is-active {
-  background: var(--ev-primary-container);
-  color: var(--ev-on-primary-container);
+  background: var(--ev-primary);
+  color: var(--ev-on-primary);
   border-color: var(--ev-primary);
 }
+.ev-filter-chip.is-active:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.ev-seg.ev-group-track {
+  display: flex; gap: 0; flex-wrap: nowrap; padding: 0; border: 0; background: var(--ev-detail-fill);
+  overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; margin: var(--ev-sp-sm) var(--ev-sp-lg);
+}
+.ev-group-track .ev-seg-btn { flex: 1 0 max-content; min-width: var(--ev-touch-min); max-width: min(280px, 90%); }
+.ev-group-track .ev-seg-btn > span { overflow: hidden; text-overflow: ellipsis; }
+.ev-group-track:not(.has-overflow) .ev-seg-btn { flex: 1 0 0; max-width: none; }
+.ev-group-track .ev-seg-btn.is-active { background: var(--ev-primary); box-shadow: inset 0 0 0 4px var(--ev-detail-fill); border-radius: var(--ev-r-md); }
+.ev-group-track .ev-seg-btn:focus-visible { outline-offset: -6px; }
 
 .ev-chip-check {
   width: 16px;
@@ -1400,9 +1418,17 @@ html[data-tone="dark"] .ev-capsule-pill::after {
   border-top: 1px solid color-mix(in srgb, var(--ev-outline-variant) 60%, transparent);
 }
 
+.ev-sheet-scroll {
+  overflow-y: auto; max-height: min(32dvh, 300px); overscroll-behavior-y: contain; padding-block: var(--ev-sp-md);
+  mask-image: linear-gradient(transparent, black var(--top, 0px), black calc(100% - var(--bottom, 0px)), transparent);
+}
+.ev-sheet-scroll .ev-field-title:not(:first-child) { margin-top: var(--ev-sp-lg); }
+.ev-sheet-scroll .ev-section-sub { margin-block: var(--ev-sp-lg) 0; }
+.ev-sheet-scroll + .ev-btn-row { margin-top: var(--ev-sp-md); }
 .ev-sheet-card {
   width: 100%;
   max-width: var(--ev-sheet-max);
+  display: flex; flex-direction: column; max-height: 100dvh;
   border-radius: var(--ev-r-xl) var(--ev-r-xl) 0 0;
   padding: 12px 24px 28px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--ev-surface-container-lowest) 18%, transparent) 0%, transparent 40px),
@@ -1429,6 +1455,40 @@ html[data-tone="dark"] .ev-capsule-pill::after {
   background: color-mix(in srgb, var(--ev-on-surface-variant) 42%, transparent);
   margin: 0 auto 14px;
 }
+
+/* Artwork and caption hold samples, outside the clipping and scrolling layers. */
+:is(.ev-cover-card, #pane-coverless .ev-row-title)[role="button"] { cursor: pointer; user-select: none; -webkit-touch-callout: none; }
+:is(.ev-cover-card, #pane-coverless .ev-row-title):focus-visible { outline: 3px solid var(--ev-primary); outline-offset: -3px; }
+.ev-hold-tip {
+  position: fixed; z-index: 150; display: flex; align-items: start; gap: var(--ev-sp-sm);
+  max-width: min(26rem, 100vw - 16px); max-height: calc(100dvh - 16px); overflow: hidden; overflow-wrap: anywhere;
+  padding: var(--ev-sp-lg); border-radius: var(--ev-r-md); color: var(--ev-on-surface); font-size: .875rem;
+  pointer-events: none; opacity: 0; transform: scale(.96); transition: opacity var(--ev-dur-exit), transform var(--ev-dur-exit);
+}
+.ev-hold-tip.is-visible { opacity: 1; transform: scale(1); }
+.ev-hold-tip strong { padding: var(--ev-sp-xs) var(--ev-sp-sm); border-radius: var(--ev-r-sm); font-size: .75rem;
+  background: var(--ev-primary-container); color: var(--ev-on-primary-container); flex: none; max-width: 45%; font-variant-numeric: tabular-nums; }
+.ev-hold-sheet {
+  width: min(100%, var(--ev-sheet-max)); max-width: 100%; max-height: 90dvh; margin: auto auto 0; border: 0;
+  border-radius: var(--ev-r-xl) var(--ev-r-xl) 0 0; background: var(--ev-surface-container-low); color: var(--ev-on-surface);
+  padding: var(--ev-sp-lg) var(--ev-sp-lg) max(var(--ev-sp-lg), env(safe-area-inset-bottom));
+  transition: opacity var(--ev-dur-exit), transform var(--ev-dur-sheet) var(--ev-ease-standard),
+    overlay var(--ev-dur-sheet) allow-discrete, display var(--ev-dur-sheet) allow-discrete;
+}
+.ev-hold-sheet::backdrop { background: color-mix(in srgb, var(--ev-scrim) 24%, transparent); }
+.ev-hold-sheet:not([open]) { opacity: 0; transform: translateY(100%); pointer-events: none; }
+@starting-style { .ev-hold-sheet[open] { opacity: 0; transform: translateY(100%); } }
+.ev-hold-options { display: grid; gap: var(--ev-sp-sm); }
+.ev-hold-options button {
+  display: flex; align-items: center; gap: var(--ev-sp-md); min-height: var(--ev-touch-min); padding: var(--ev-sp-md);
+  border: 0; border-radius: var(--ev-r-sm); background: var(--ev-surface); color: var(--ev-on-surface); text-align: start;
+}
+.ev-hold-options button:first-child { background: var(--ev-primary-container); color: var(--ev-on-primary-container); }
+.ev-hold-options button:hover { background: var(--ev-surface-container-high); color: var(--ev-on-surface); }
+.ev-hold-options button [data-ev-icon] { display: flex; }
+#demo-cover-preview { margin: 0 auto var(--ev-sp-md); width: min(100%, 30dvh); }
+#demo-cover-note { margin-block: var(--ev-sp-md) 0; }
+:root[data-panel-effect="none"] :is(.ev-hold-sheet, .ev-hold-tip) { transition: none; }
 
 /* Long-Press Glass Tooltip (EviloFullTextTooltip) */
 .ev-tooltip-wrap { position: relative; }

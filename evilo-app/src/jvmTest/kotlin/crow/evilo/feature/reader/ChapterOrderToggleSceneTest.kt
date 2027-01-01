@@ -237,6 +237,11 @@ class ChapterOrderToggleSceneTest {
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Chapters" } == true
             }.boundsInRoot
             assertTrue(heading.right < downloadAll.boundsInRoot.left, "Header and buttons should fit at ${width}dp")
+            val headingSurface = nodes(scene).first { node ->
+                node.config.getOrNull(SemanticsProperties.Heading) != null && node.boundsInRoot.contains(heading.center)
+            }.boundsInRoot
+            assertEquals(search.boundsInRoot.left, headingSurface.left, 1f, "The heading surface and chapter tools must share a leading edge")
+            assertTrue(headingSurface.left < heading.left, "The leading icon belongs inside the heading")
             assertEquals(heading.center.y, selectChapters.boundsInRoot.center.y, 1f)
             assertEquals(heading.center.y, downloadAll.boundsInRoot.center.y, 1f,
                 "The chapter heading must center vertically with the actions")

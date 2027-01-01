@@ -10,6 +10,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -209,6 +210,64 @@ class PluginFilterInteractionTouchSceneTest {
             assertTrue(rows.zipWithNext().all { (a, b) -> a.maxOf { it.bottom } + 7.5f <= b.first().top })
             assertEquals(0, calls)
             capture(scene, "filter-cached-360")
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun providerFilterListStopsAtItsEdgesWithoutDraggingTheSheet() = runTest {
+        val options = (1..44).map { PluginFilterOption("g$it", PluginLabel("Genre $it")) }
+        val field = PluginFilterField("genres", PluginLabel("Category"), control = PluginFilterControl.CHOICE, options = options)
+        val config = PluginConfiguration(groups = listOf(PluginFilterGroup("catalog", PluginLabel("Catalog"), listOf(field))))
+        var dismissed = 0
+        val scene = ImageComposeScene(360, 580, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                PluginFilterSheet(config, emptyMap(), MediaCatalogSort.SOURCE, "", "", onApply = { _, _, _, _ -> },
+                    onDismiss = { dismissed++ }, providerOnly = true)
+            }
+        }
+        try {
+            settle(scene, 40)
+            fun top() = nodes(scene).first { n -> n.config.getOrNull(SemanticsProperties.Text)?.any {
+                it.text == "Filter works"
+            } == true }.boundsInWindow.top
+            val anchor = top()
+            val footer = sheetSceneTextButton(scene, "Show results").boundsInWindow
+            val axis = nodes(scene).firstNotNullOf { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) }
+            assertTrue(axis.maxValue() > 100f)
+            fun drag(dy: Float, pointer: PointerType) {
+                val start = Offset(180f, 285f)
+                fun touch(type: PointerEventType, point: Offset) = scene.sendPointerEvent(type, point,
+                    timeMillis = testScheduler.currentTime, type = pointer)
+                touch(PointerEventType.Press, start)
+                repeat(8) { i ->
+                    settle(scene, 1)
+                    touch(PointerEventType.Move, start + Offset(0f, dy * (i + 1) / 8f))
+                }
+                settle(scene, 1)
+                assertEquals(anchor, top(), 1f, "Leftover list drag must not move the header")
+                touch(PointerEventType.Release, start + Offset(0f, dy))
+                repeat(30) {
+                    settle(scene, 1)
+                    assertEquals(anchor, top(), 1f)
+                    assertEquals(footer.top, sheetSceneTextButton(scene, "Show results").boundsInWindow.top, 1f)
+                }
+            }
+            val pointers = listOf(PointerType.Touch, PointerType.Mouse)
+            for (pointer in pointers) {
+                drag(96f, pointer)
+                assertEquals(0f, axis.value(), 1f)
+            }
+            val scroll = nodes(scene).first { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null }
+            assertTrue(scroll.config[SemanticsActions.ScrollBy].action!!.invoke(0f, axis.maxValue()))
+            settle(scene, 45)
+            for (pointer in pointers) {
+                drag(-108f, pointer)
+                assertEquals(axis.maxValue(), axis.value(), 1f)
+            }
+            drag(108f, PointerType.Mouse)
+            assertTrue(axis.value() < axis.maxValue(), "An inward drag moves the list, not the sheet")
+            capture(scene, "filter-edges-360")
+            assertEquals(0, dismissed)
         } finally { scene.close() }
     }
 

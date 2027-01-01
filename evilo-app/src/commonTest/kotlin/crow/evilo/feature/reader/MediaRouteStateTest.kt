@@ -186,6 +186,21 @@ class MediaRouteStateTest {
     }
 
     @Test
+    fun latestTitleUsesAUniqueOriginalIndexAcrossGroupsWithoutSubstringGuesses() {
+        val id = MediaId("provider", MediaKind.MANGA, "book")
+        fun chapter(index: Int, title: String) = MediaChapter(id, "c$index", title, "https://example.invalid/$index",
+            group = crow.evilo.model.MediaChapterGroup("g$index", "Series $index"))
+        val list = listOf(chapter(1, "Chapter 11"), chapter(2, "2027年新年賀圖"), chapter(3, "Chapter 1"))
+        assertEquals(1, chapterGroups(list).latestChapterIndex("2027年新年贺图"))
+        assertEquals(2, chapterGroups(list).latestChapterIndex(" Chapter   1 "))
+        assertEquals(null, chapterGroups(list).latestChapterIndex("Chapter"))
+        assertEquals(null, chapterGroups(list + chapter(4, "CHAPTER 1")).latestChapterIndex("Chapter 1"))
+        val legacy = list.first().copy(group = null, title = "Main: Episode 9", extensions = mapOf(
+            "old.group_path_word" to "main", "old.group_name" to "Main", "old.name" to "Episode 9"))
+        assertEquals(0, chapterGroups(listOf(legacy)).latestChapterIndex("Episode 9"))
+    }
+
+    @Test
     fun workDetailsDisplayNamedProviderMetadataInsteadOfOperationExtensions() {
         val work = MediaItem(MediaId("provider", MediaKind.MANGA, "work"), "Title", "https://provider.invalid/work",
             extensions = mapOf(
@@ -236,6 +251,17 @@ class MediaRouteStateTest {
             extensions = mapOf("copymanga.alias" to "[\"Main title\",\"Other, Part One\",\" other,  part one \",\"Second\"]"))
         assertEquals(listOf(MediaDetailMetadata(MediaDetailField.ALIAS, "Other, Part One"),
             MediaDetailMetadata(MediaDetailField.ALIAS, "Second")), mediaDetailMetadata(work))
+    }
+
+    @Test
+    fun aliasesFoldScriptCaseAndWhitespaceWithoutChangingProviderSpelling() {
+        val work = MediaItem(MediaId("provider", MediaKind.MANGA, "aliases"), "風與雲", "https://provider.invalid/work",
+            aliases = listOf(" 风与云 ", "一擊男", "一击男", "Another, Part Two", "  another,  part two  ", "新篇"))
+        val expected = listOf("一擊男", "Another, Part Two", "新篇")
+        assertEquals(expected, mediaDetailMetadata(work).map { it.value })
+        assertEquals(expected, mediaDetailMetadata(work.copy(aliases = emptyList(), extensions = mapOf(
+            "copymanga.alias" to "[\"风与云\",\"一擊男\",\"Another, Part Two\"]",
+            "hotmanga.alias" to "[\"一击男\",\"another, PART TWO\",\"新篇\"]"))).map { it.value })
     }
 
     @Test

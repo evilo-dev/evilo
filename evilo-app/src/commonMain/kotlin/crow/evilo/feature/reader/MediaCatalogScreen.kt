@@ -191,7 +191,7 @@ internal fun MediaCatalog(state: MediaBrowserState, images: SessionImages, histo
     MediaCatalogAppend(state, gridState, visibleItems.size, columns,
         enabled = active && !projecting && (!searchOpen || state.searchSubmitted) && author.isBlank() && keyword.isBlank() && localValues.isEmpty(), onMore = onMore)
     val scope = rememberCoroutineScope()
-    var fullText by remember { mutableStateOf<String?>(null) }
+    var fullText by remember(images, active, state.accountGeneration, state.page, state.itemsIdentity) { mutableStateOf<String?>(null) }
     var fullTextAuthor by remember { mutableStateOf(false) }
     var controlsVisible by rememberSaveable { mutableStateOf(true) }
     var savedIndex by rememberSaveable { mutableStateOf(-1) }

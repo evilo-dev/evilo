@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -48,6 +49,7 @@ internal fun <T> EviloSingleChoice(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     labelStyle: TextStyle? = null,
+    choiceModifier: (T) -> Modifier = { Modifier },
 ) {
     if (choices.isEmpty()) return
     val density = LocalDensity.current
@@ -55,32 +57,35 @@ internal fun <T> EviloSingleChoice(
     val measurer = rememberTextMeasurer()
     val horizontalPadding = EviloSpacing.Medium
     val verticalPadding = EviloSpacing.Small
+    val scheme = MaterialTheme.colorScheme
+    val selectedFill = if (enabled) scheme.primary else scheme.primaryContainer
+    val selectedInk = if (enabled) scheme.onPrimary else scheme.onPrimaryContainer.copy(alpha = .55f)
+    val idleInk = if (enabled) scheme.onSurface else scheme.onSurface.copy(alpha = .38f)
     BoxWithConstraints(modifier.fillMaxWidth().semantics { contentDescription = title }) {
         val widestLabel = choices.maxOf { (_, label) ->
             measurer.measure(label, style = style, maxLines = 1, softWrap = false).size.width
         }
         val requiredWidth = with(density) { widestLabel.toDp() } + horizontalPadding * 2 + EviloLayout.BorderWidth * 2
         if (requiredWidth <= maxWidth / choices.size) {
-            val scheme = MaterialTheme.colorScheme
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 choices.forEachIndexed { index, (value, label) ->
                     val selected = current == value
                     // SegmentedButton reads one static color for its state; feed every slot the
                     // same animated value so the selected fill, label and outline ease instead of snapping.
                     val containerColor by animateColorAsState(
-                        if (selected) scheme.secondaryContainer else scheme.secondaryContainer.copy(alpha = 0f),
+                        if (selected) selectedFill else scheme.surface,
                         EviloMotion.componentSpec(), label = "single-choice-segment-container",
                     )
                     val contentColor by animateColorAsState(
-                        when {
-                            !enabled -> scheme.onSurface.copy(alpha = 0.38f)
-                            selected -> scheme.onSecondaryContainer
-                            else -> scheme.onSurface
-                        },
+                        if (selected) selectedInk else idleInk,
                         EviloMotion.componentSpec(), label = "single-choice-segment-content",
                     )
                     val borderColor by animateColorAsState(
-                        if (enabled) scheme.outline else scheme.outline.copy(alpha = 0.12f),
+                        when {
+                            !enabled -> scheme.outline.copy(alpha = 0.12f)
+                            selected -> scheme.primary
+                            else -> scheme.outlineVariant
+                        },
                         EviloMotion.componentSpec(), label = "single-choice-segment-border",
                     )
                     SegmentedButton(
@@ -105,7 +110,7 @@ internal fun <T> EviloSingleChoice(
                         contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
                         // A check appearing beside a long label changes its available width and alignment.
                         icon = {},
-                        modifier = Modifier.fillMaxHeight().heightIn(min = EviloLayout.MinimumTouchTarget),
+                        modifier = choiceModifier(value).fillMaxHeight().heightIn(min = EviloLayout.MinimumTouchTarget),
                     ) {
                         Text(label, style = style, maxLines = 1, softWrap = false)
                     }
@@ -125,13 +130,10 @@ internal fun <T> EviloSingleChoice(
                 choices.forEach { (value, label) ->
                     val selected = current == value
                     val color by animateColorAsState(
-                        if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-                        EviloMotion.componentSpec(), label = "single-choice-container",
+                        if (selected) selectedFill else scheme.surface, EviloMotion.componentSpec(), label = "single-choice-container",
                     )
                     val contentColor by animateColorAsState(
-                        (if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
-                            .let { if (enabled) it else it.copy(alpha = 0.38f) },
-                        EviloMotion.componentSpec(), label = "single-choice-content",
+                        if (selected) selectedInk else idleInk, EviloMotion.componentSpec(), label = "single-choice-content",
                     )
                     val borderColor by animateColorAsState(
                         (if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
@@ -139,7 +141,7 @@ internal fun <T> EviloSingleChoice(
                         EviloMotion.componentSpec(), label = "single-choice-border",
                     )
                     Surface(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = rowHeight)
+                        modifier = choiceModifier(value).fillMaxWidth().heightIn(min = rowHeight)
                             .selectable(selected, enabled = enabled, role = Role.RadioButton,
                                 onClick = { if (enabled && current != value) onSelect(value) }),
                         shape = MaterialTheme.shapes.medium,
@@ -151,7 +153,8 @@ internal fun <T> EviloSingleChoice(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                             Text(label, Modifier.weight(1f), style = style)
-                            RadioButton(selected, onClick = null, enabled = enabled, modifier = Modifier.size(EviloLayout.IconSize))
+                            RadioButton(selected, onClick = null, enabled = enabled, modifier = Modifier.size(EviloLayout.IconSize),
+                                colors = RadioButtonDefaults.colors(selectedColor = contentColor))
                         }
                     }
                 }

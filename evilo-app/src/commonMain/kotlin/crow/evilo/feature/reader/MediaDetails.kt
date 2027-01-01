@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -67,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -96,11 +98,12 @@ import crow.evilo.ui.EviloContentTransition
 import crow.evilo.ui.EviloEllipsisText
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIconButton
+import crow.evilo.ui.EviloIconButtonStyle
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSearchField
-import crow.evilo.ui.EviloSectionLabel
+import crow.evilo.ui.EviloSoftHeading
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.eviloTransitionInput
 import crow.evilo.ui.LocalEviloPageActive
@@ -221,6 +224,10 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
         val latest = if (state.chapterListComplete && visible.none { it.field == MediaDetailField.LATEST_CHAPTER })
             chapterProjection.latestNumberedTitle() else null
         if (latest == null) visible else visible + MediaDetailMetadata(MediaDetailField.LATEST_CHAPTER, latest)
+    }
+    val latestIndex = remember(facts, chapterProjection, state.chapterListComplete) {
+        if (!state.chapterListComplete) null else facts.firstOrNull { it.field == MediaDetailField.LATEST_CHAPTER }
+            ?.let { chapterProjection.latestChapterIndex(it.value) }
     }
     val categoryLabel = mediaDetailFieldLabel(MediaDetailField.CATEGORY)
     val genreTags = item.tags.map(String::trim).filter(String::isNotEmpty).distinct()
@@ -383,7 +390,6 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
     val toolbarHeight = if (effectiveHeaderMode == DetailHeaderMode.FULL_WIDTH)
         with(density) { topInset.toDp() } + EviloLayout.MinimumTouchTarget else 0.dp
     val separateLabels = scrollMode != DetailScrollMode.PAGE
-    val showLabels = separateLabels && (authors.isNotBlank() || sourceName.isNotBlank() || !sourceLanguage.isNullOrBlank())
     val pendingChapters = state.chapters.isEmpty() && !needsAccess &&
         !state.savedChapterMissing && !state.savedChapterListIncomplete
     // Counts are for the whole work, never just the current search result or group.
@@ -423,7 +429,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                             Column(contentWidth.fillMaxWidth()) {
                                 MediaDetailHeader(item, images, coverTransitions, shareCovers, onPluginDetails,
                                     mode, headerKey, authors, sourceName, sourceLanguage, pagePadding, bodyPadding, limit,
-                                    separateLabels = separateLabels, onCover = { if (showHeader) onCover(it) })
+                                    separateLabels = separateLabels, list = listState, onCover = { if (showHeader) onCover(it) })
                             }
                         }
                     }
@@ -432,10 +438,12 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
             metadata = {
                 Column(Modifier.fillMaxWidth().padding(horizontal = bodyPadding).animateContentSize(EviloMotion.spatialSpec()),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                    if (showLabels) {
+                    if (separateLabels) {
                         DetailAuthorSourceLabels(item, authors, sourceName, sourceLanguage)
                     }
-                    MediaDetailFacts(facts, state.kind, progress, lastChapter)
+                    MediaDetailFacts(facts, state.kind, progress, lastChapter,
+                        latestEnabled = toolsEnabled && !needsAccess && state.detailsLoaded,
+                        onLatest = latestIndex?.let { index -> { onChapter(index) } })
                     if (tags.isNotEmpty()) FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                         verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
@@ -520,7 +528,7 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                     showActions = canBatchDownload && !selectingDownloads, enabled = toolsEnabled,
                     onDownload = { enqueue(chapters.filterNot { it.chapter.id in downloadedIds }) },
                     onSelect = { selectedDownloadIds = emptySet(); selectingDownloads = true },
-                    modifier = Modifier.fillMaxWidth().padding(start = bodyPadding, end = bodyPadding, top = EviloSpacing.Small)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = bodyPadding)
                         .animateItem(fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
                             fadeOutSpec = EviloMotion.exitSpec()).animateContentSize(EviloMotion.componentSpec()),
                 )
@@ -554,13 +562,14 @@ internal fun MediaDetails(state: MediaBrowserState, images: SessionImages, onCha
                                 onValueChange = { chapterQuery = it },
                                 hint = stringResource(Res.string.reader_chapter_filter_hint),
                                 modifier = Modifier.weight(1f),
-                                enabled = toolsEnabled, showHistory = false,
+                                enabled = toolsEnabled, showHistory = false, filled = true,
                             )
                             EviloIconButton(
                                 icon = EviloIcons.Down, iconRotationDegrees = if (chaptersReversed) 180f else 0f,
                                 contentDescription = stringResource(if (chaptersReversed) Res.string.reader_chapter_order_desc
                                     else Res.string.reader_chapter_order_asc),
                                 onClick = { chaptersReversed = !chaptersReversed }, enabled = toolsEnabled,
+                                style = EviloIconButtonStyle.FILLED,
                             )
                         }
                     }
@@ -902,7 +911,7 @@ private fun ChapterPlaceholders(modifier: Modifier) {
 private fun MediaDetailHeader(item: MediaItem, images: SessionImages, coverTransitions: SharedTransitionScope,
     shareCovers: Boolean, onPluginDetails: (() -> Unit)?, mode: DetailHeaderMode, headerKey: Any,
     authors: String, sourceName: String, sourceLanguage: String?, pagePadding: Dp, bodyPadding: Dp, heightLimit: Dp, separateLabels: Boolean,
-    onCover: (MediaCoverPreviewTarget) -> Unit) {
+    list: LazyListState, onCover: (MediaCoverPreviewTarget) -> Unit) {
     val header = LocalMediaCoverHeader.current
     val active = LocalEviloPageActive.current && header?.retained != true
     val title = detailHeaderSharedBounds(coverTransitions, headerKey, DetailHeaderPart.TITLE, header?.visibility)
@@ -937,12 +946,30 @@ private fun MediaDetailHeader(item: MediaItem, images: SessionImages, coverTrans
                     val space = height - toolbar
                     val tight = space < line * 2 + pagePadding
                     val inset = if (tight) EviloSpacing.ExtraSmall else pagePadding
-                    // Very short landscape headers place the title between the two toolbar actions.
-                    val side = if (space < line + inset) bodyPadding + EviloLayout.MinimumTouchTarget else bodyPadding
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = side, end = side, bottom = inset)) {
+                    // The cover travels with the page; the toolbar is fixed. Ease the title between
+                    // the two controls before either its first or second line can reach them.
+                    val safe = WindowInsets.safeDrawing
+                    val direction = LocalLayoutDirection.current
+                    val cutout = maxOf(safe.getLeft(density, direction), safe.getRight(density, direction))
+                    val lines = if (tight) 1 else 2
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = inset).layout { text, constraints ->
+                        val scrolled = when {
+                            separateLabels -> 0
+                            list.firstVisibleItemIndex != 0 -> height.roundToPx()
+                            else -> list.firstVisibleItemScrollOffset
+                        }
+                        val clearance = (space - inset - line * lines).toPx() - scrolled
+                        val progress = (1f - clearance / EviloSpacing.Section.toPx()).coerceIn(0f, 1f)
+                        val edge = maxOf(bodyPadding.roundToPx(), cutout)
+                        val controlInset = cutout + (EviloLayout.MinimumTouchTarget + EviloSpacing.Large).roundToPx()
+                        val side = (edge + (controlInset - edge).coerceAtLeast(0) * progress).toInt()
+                            .coerceAtMost(constraints.maxWidth / 2)
+                        val placeable = text.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth - side * 2))
+                        layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(side, 0) }
+                    }) {
                         EviloEllipsisText(text = item.title, modifier = title,
                             color = Color.White, style = if (tight) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-                            maxLines = if (tight) 1 else 2, identity = item.id, enabled = active)
+                            maxLines = lines, identity = item.id, enabled = active)
                     }
                 }
             }
@@ -953,15 +980,17 @@ private fun MediaDetailHeader(item: MediaItem, images: SessionImages, coverTrans
         val available = heightLimit - topPadding
         val coverWidth = (available * (2f / 3f)).coerceIn(EviloLayout.MinimumTouchTarget, EviloLayout.DetailCoverWidth)
         val titleHeight = with(LocalDensity.current) { MaterialTheme.typography.titleLarge.lineHeight.toDp() }
-        Row(Modifier.fillMaxWidth().padding(start = pagePadding, end = pagePadding, top = topPadding),
-            horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large), verticalAlignment = Alignment.CenterVertically) {
-            MediaCover(item, images, coverTransitions, shareCovers,
-                Modifier.width(coverWidth).aspectRatio(2f / 3f), onPluginDetails, onPreview = onCover)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                EviloEllipsisText(text = item.title, modifier = title, style = MaterialTheme.typography.titleLarge,
+        Column(Modifier.fillMaxWidth().padding(start = pagePadding, end = pagePadding, top = topPadding),
+            verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large),
+                verticalAlignment = Alignment.CenterVertically) {
+                MediaCover(item, images, coverTransitions, shareCovers,
+                    Modifier.width(coverWidth).aspectRatio(2f / 3f), onPluginDetails, onPreview = onCover)
+                EviloEllipsisText(text = item.title, modifier = title.weight(1f), style = MaterialTheme.typography.titleLarge,
                     maxLines = if (available >= titleHeight * 2) 2 else 1, identity = item.id, enabled = active)
-                if (!separateLabels) DetailAuthorSourceLabels(item, authors, sourceName, sourceLanguage, authorModifier = authorLabel, sourceModifier = sourceLabel)
             }
+            if (!separateLabels) DetailAuthorSourceLabels(item, authors, sourceName, sourceLanguage,
+                authorModifier = authorLabel, sourceModifier = sourceLabel)
         }
     }
 }
@@ -1027,24 +1056,23 @@ private fun ChapterToolbar(title: String, count: String, icon: ImageVector, show
             }
             (heading + other).toDp()
         }
-        // Heading icon, count gap and insets, trailing gap, button insets and the gap between buttons.
-        val compactWidth = textWidth + iconSlot + EviloSpacing.Small * 3 + EviloSpacing.ExtraSmall + EviloSpacing.Small * 5
+        val headingSpace = EviloSpacing.Medium + iconSlot + EviloSpacing.ExtraSmall + EviloSpacing.Small * 3
+        val compactWidth = textWidth + headingSpace + EviloSpacing.Small * 5 + EviloSpacing.ExtraSmall
         val showIcons = maxWidth >= compactWidth + iconSlot * 2 || maxWidth < compactWidth
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall), itemVerticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.heightIn(min = EviloLayout.MinimumTouchTarget).padding(end = EviloSpacing.ExtraSmall),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                Icon(icon, null, Modifier.size(EviloLayout.InlineIconSize), tint = MaterialTheme.colorScheme.primary)
-                EviloSectionLabel(title, count, maxLines = 1)
+            Box(Modifier.heightIn(min = EviloLayout.MinimumTouchTarget).padding(end = EviloSpacing.ExtraSmall),
+                contentAlignment = Alignment.CenterStart) {
+                EviloSoftHeading(icon, title, count = count, maxLines = 1)
             }
             AnimatedVisibility(showActions, modifier = Modifier.eviloTransitionInput(showActions),
                 enter = fadeIn(EviloMotion.componentSpec()), exit = fadeOut(EviloMotion.exitSpec())) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall), itemVerticalAlignment = Alignment.CenterVertically) {
                     MediaDetailActionButton(download, if (showIcons) EviloIcons.Download else null, enabled,
-                        onDownload, size = EviloButtonSize.TOOLBAR)
+                        onDownload, tone = EviloButtonTone.FILLED, size = EviloButtonSize.TOOLBAR)
                     MediaDetailActionButton(select, if (showIcons) EviloIcons.CheckCircle else null, enabled,
-                        onSelect, size = EviloButtonSize.TOOLBAR, contentDescription = stringResource(Res.string.downloads_select_mode))
+                        onSelect, tone = EviloButtonTone.FILLED, size = EviloButtonSize.TOOLBAR, contentDescription = stringResource(Res.string.downloads_select_mode))
                 }
             }
         }

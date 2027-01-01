@@ -327,6 +327,22 @@ omits exception messages and all request data except a redacted HTTP(S) origin;
 copy uses only those safe fields. Cover headers still use an empty map. Any SDK
 cover-header extension requires a real failure sample and a protocol decision.
 
+`MediaCatalogCard` owns the selected cover menu, scoped to the live cell, item,
+URL and `SessionImages`. Catalog and global search open the same app-window
+`CoverPreviewContent` as details, without registering a nonexistent header endpoint.
+The owner dismisses only its own preview on disposal. The menu and both preview
+paths share `CoverExport`: fetching and decoding an approved original takes an
+explicit tap, and an additional tap rechecks approval before handing bytes to the
+platform. Dismissal, retry and disconnect invalidate that preparation. Outputs use
+fixed names and a verified image extension, never provider strings. Only Android
+exposes the wallpaper capability, when policy and the system cropper allow it.
+Android 10 and newer save through scoped MediaStore; older versions use the
+system Create Document picker without broad storage permissions. Shares and crop
+requests use temporary read access to a FileProvider URI. A
+successful handoff does not claim the user completed it. The bounded 32 MiB
+cache prunes entries older than an hour on subsequent exports rather than deleting
+an image while the receiving app still needs it.
+
 ## DataStore and synchronous plugin KV
 
 `EviloPreferences` is a typed Protobuf model. `EviloPreferencesCodec` validates

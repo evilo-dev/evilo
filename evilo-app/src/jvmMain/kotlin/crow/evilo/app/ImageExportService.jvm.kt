@@ -22,7 +22,7 @@ internal actual fun rememberImageExportService(): ImageExportService = remember 
     object : ImageExportService {
         override val capabilities = ImageExportCapabilities(!GraphicsEnvironment.isHeadless(), false)
         override suspend fun export(image: OriginalImage, filename: String, action: ImageExportAction): ImageExportResult {
-            if (action == ImageExportAction.SHARE || !capabilities.save) return ImageExportResult.UNSUPPORTED
+            if (!capabilities.supports(action)) return ImageExportResult.UNSUPPORTED
             var destination: java.nio.file.Path? = null
             withContext(Dispatchers.IO) {
                 SwingUtilities.invokeAndWait {

@@ -497,23 +497,34 @@ Dismiss/back, outside tap, close, and actions share the busy/disabled gating.
   display-settings action can select a 104dp-wide compact cover with vertically
   centered text. The full-width hero has no rounded corners and extends under the
   transparent status bar; Back and Settings stay on its upper fade even while
-  loading. Keep a small contrast circle under each toolbar glyph. The bottom gradient
-  and title stay visible as the artwork fades in behind them.
+  loading. Use quiet rounded-square backplates with 14dp corners and 48dp touch
+  targets. As the cover scrolls up, move its title inside the safe space between
+  the fixed controls before it reaches them. Keep the bottom gradient and title
+  visible as the artwork fades in behind them.
   On failure, place the plain title and retry/diagnostic controls below the
   toolbar, or between its hit targets in very short landscape headers.
-  Put the source first and authors below, each with a leading outline icon. Reserve
-  up to three lines for multiple authors. Show media type, status, region and a
-  single declared source language separately from the date/popularity/progress
-  strip. Never infer a work's language from region. Divide each strip row equally
+  A single borderless credit card gives the source and authors independent full-width
+  rows (up to two and three lines respectively). Use the full card width even for a
+  compact cover. Group language and media kind on a separate wrapping row. Keep
+  the explicit source language label in accessibility descriptions; never infer it
+  from a work's region. All four use an 18dp icon column, 8dp gap and 13sp/20sp
+  first line. Omit missing credits without empty slots. Keep status and region
+  only when present. Divide each date/popularity/progress strip row equally
   between the available values, centering each icon/label and number together.
   Allow labels to break at spaces and reserve the tallest label height per row.
   Short custom facts can join the strip. Long labels or prose stay in wrapping
   rows below it. Never insert blank columns. Count reads across the complete work, not the visible
   subset, and show the saved title only when it resolves. Give latest chapter a
-  distinct secondary-tint row above the primary-tint genre tags. Prefer provider
-  metadata; infer a highest-numbered chapter only for a complete single sequence
-  with comparable numbers and a unique maximum. The synopsis clips at the measured bottom of
-  its third line and masks only overflowing text; remove the mask when expanded.
+  distinct `primaryContainer` row with a filled bell and matching high-contrast
+  text above the genre tags. Prefer the provider's title. Infer a highest-numbered
+  chapter only for a complete single sequence with comparable numbers and a unique
+  maximum. Only an unambiguous match in the complete original list gets a chevron
+  and an Open action. Do not resolve a target by visual order or current filters.
+  Deduplicate aliases against the title and each other by whitespace, case and
+  simplified Chinese comparison keys. Keep the first spelling. One compact row
+  previews the names and opens the full scrollable list. The synopsis clips at the
+  measured bottom of its third line and masks only overflowing text; remove the
+  mask when expanded. Keep the same 8dp gap before the chapter tools in either state.
   Only pending chapters use shimmering row placeholders, with one accessible
   loading description and no secondary background or looping linear bar.
   The scroll range defaults to the entire page. The other options pin just the
@@ -528,9 +539,12 @@ Dismiss/back, outside tap, close, and actions share the busy/disabled gating.
   The header switch shares the cover, title, author and source labels, and Back and Settings
   actions. The full-width gradients fade on the same transition. Fullscreen preview reuses
   the decoded cover while the Fit image loads; opening and closing animate between the cover
-  and preview bounds, with any preview zoom easing out during the return. Original-byte
-  Save/Share remain explicit supported actions with 48dp outlined buttons, never automatic
-  exports. Narrow windows keep one plugin/settings column.
+  and preview bounds, with any preview zoom easing out during the return. Catalog and
+  global-search previews use the same Fit, zoom, retry and diagnostics in an app-window
+  overlay without a detail-header transition. 48dp controls offer supported original-byte
+  actions only. The first tap verifies the image; a second tap authorizes the handoff.
+  Android wallpaper always opens the system crop and confirmation UI. Never report
+  completion from opening a chooser. Narrow windows keep one plugin/settings column.
 - Long metadata and button groups wrap. Works metadata reserves a two-line title
   slot and one-line author slot; actual single-line text is vertically centered.
   Setting entrances use concise single-line 13.5sp subtitles with ellipsis rather
@@ -569,16 +583,24 @@ rows hides the group; reversing direction restores it after 8dp or a row crossin
 The top takes priority on short lists; the bottom otherwise hides the group.
 An open IME or multi-select suppresses the entire group.
 
-The Chapters/Episodes heading counts filtered rows. Its icon, text and count are
-vertically centered with Download all and Select. Drop the two decorative action
-icons before wrapping the pair onto a new line. The toolbar uses 8dp horizontal insets
+The Chapters/Episodes heading counts filtered rows. Its soft capsule shares the
+leading edge of the status track. Center the icon, text and contrasting count
+vertically with Download all and Select. Drop the two decorative action icons
+before wrapping the pair onto a new line. The toolbar uses 8dp horizontal insets
 and a 4dp icon gap, preserving compact 14dp corners, 40dp minimum visual height
 and separate touch targets. Standard buttons have 18dp corners and a 48dp
-minimum height. Chapter groups are scrollable, underlined tabs with no check slot.
-Read and watched statuses share three equal-width targets within one outlined
-track. Inset the sliding selected fill and its stroke by 4dp on all sides.
-Use the same inset and 14dp corners for ripples without shrinking the touch targets.
-Search and its rotating 48dp order button stay mounted. A reversal fades out the
+minimum height. Chapter groups occupy a single 18dp-rounded surface. If every
+name with its count fits, divide the available pixels equally. Otherwise use a
+horizontal list with content-sized, capped tabs and faded overflow edges. Keep
+the selected group visible when the list or viewport changes. Never add a check
+slot or a synthetic group, and omit the entire control for a single group.
+The value strip, chapter toolbar actions, status track, chapter search and rotating
+order button use borderless `surface` in light mode or `surfaceContainer` in dark
+mode. Only focused search shows its focus outline. The three read/watched targets
+are equal width. Inset the single sliding fill (primary container tinted 10% toward
+primary) by 4dp on all sides; text uses `onPrimaryContainer`. Use the same inset
+and 14dp corners for ripples without shrinking the 48dp targets.
+Search and the 48dp order button stay mounted. A reversal fades out the
 visible rows, swaps their source order and fades them in; it never flies each row
 across the viewport. Chapter rows use a transparent resting fill, rounded clipped
 ripples, an inset highlight for the saved position, ordinal badges, 48dp
@@ -634,7 +656,9 @@ between Bookshelf and Chapters with `EviloContentTransition`; the two saved-list
 tabs use the shared `EviloSingleChoice` segmented control (stacking as full-width
 rows on narrow screens or large text). Media types without chapter bookmarks keep
 the category filter as the first Favorites control with the same 12dp top breathing
-room below the app bar. Plugin release
+room below the app bar. The All chip has its own grid icon. Selected categories
+use primary fill and `onPrimary` text and icons. Category management stays a
+separate neutral action, not another choice. Plugin release
 checks remain in More → Plugin Updates / Plugin Management and installation
 still requires approval. Expandable release notes expose one `Role.Button` target
 with expand/collapse action label and expanded/collapsed state description; notes
@@ -674,8 +698,10 @@ that fit without overflow stay non-clickable.
   become full-width radio rows with complete labels and the same minimum height,
   calculated from the tallest label. Both forms expose single-choice semantics,
   retain selection while disabled, and ignore a repeated tap on the current value.
-  Selected fill, label and outline colors (including disabled changes) interpolate
-  over the 220ms component transition instead of snapping.
+  Enabled selected segments and rows use `primary` with `onPrimary` text against
+  an idle `surface`, including light, dark and custom themes. Preserve the chosen
+  value with a quieter `primaryContainer` when disabled. Fill, label and outline
+  colors interpolate over the 220ms component transition instead of snapping.
   Background, spread, layout, fit, crop and platform-orientation controls share this
   primitive; direction uses the shared anchored choice menu. The H5 reference
   demonstrates adaptive native radios and a separate custom listbox, visible
@@ -949,10 +975,16 @@ that fit without overflow stay non-clickable.
   after the first page, share pending lookups and paint cached results on the
   opening frame. Fade between placeholders, results and inline retry; keep search
   mounted for long lists. Compare simplified and traditional Chinese without
-  rewriting labels or submitted IDs. Successful empty fields disappear. Headings
-  use a rounded Outline icon on a radial wash transparent at every edge. Use
-  equal-width 14dp-rounded choices, including the last row, with 8dp gaps on both
-  axes. Prefer fewer columns over splitting words.
+  rewriting labels or submitted IDs. Successful empty fields disappear. Use the
+  sheet heading with a tinted 36dp Tune tile, title and a quiet inset Close button.
+  Keep the header and actions outside the scroll viewport. Fade only edges with
+  more content. Stop excess list drag and fling at the boundary, without stretch
+  or transferring it to the sheet; the handle remains draggable.
+  Field and chapter headings use rounded Outline icons on a capsule of primary tint
+  (18% at the leading end fading to 8%, with a 4dp feather on every edge). Keep
+  the text and icons sharp. Use equal-width 14dp-rounded choices, including the
+  last row, with 8dp gaps on both axes. Select with primary fill and `onPrimary`
+  text, as in the shared single-choice control. Prefer fewer columns over splitting words.
   Optional choices show Any. Small single-select sets with defaults use equal-width segments. Reset
   edits only the draft; Show results applies it. Closing without applying discards it.
   A draggable rounded edge scrollbar (without tick marks) tracks
@@ -973,7 +1005,15 @@ that fit without overflow stay non-clickable.
   glyph metrics can grow; metadata has independent 4dp bottom padding. Titles and authors
   ellipsize and expose full text on long press and through accessibility actions. One merged
   work activation includes the cover, title, and author; image retry/details remain
-  independent actions. Manga, novel and anime cards use the same 4:5 frame and list
+  independent actions. Hold a visible work title, including a fallback title, for its
+  unabridged text. A trailing 3, 2, 1 second countdown copies the source string once
+  and reports the actual result. Release, moving beyond touch slop, scroll, focus
+  loss, a changed title or an inactive route cancel it. Authors and other ellipsized
+  text do not auto-copy. Keep the full-title accessibility action and Ctrl/Cmd+C
+  path for manual copying. A separate hold on a covered card or Shift+F10 opens
+  its cover sheet (Preview, Save, Share, Set as wallpaper, as supported); text-only
+  results never expose image actions. This also applies in global search.
+  Manga, novel and anime cards use the same 4:5 frame and list
   thumbnail width. Only legacy film cards keep 16:9. The player is unchanged.
   Only the cover owns rounded clipping and shared bounds; the BELOW grid layout paints
   no enclosing Surface behind the title/author. Cover-to-title and title-to-author gaps are
@@ -1021,8 +1061,9 @@ that fit without overflow stay non-clickable.
   The corner search action in the app bar opens global plugin search. Global
   search result cards follow the same catalog title layout preference (on-cover
   title with authors hidden by default, or below-cover with authors shown).
-  Installed plugins and its count sit opposite the quieter current type, which
-  wraps below when space runs out. Keep the adaptive plugin list flat; source
+  Installed plugins and its count share the soft capsule heading, opposite the
+  quieter current type with a media-kind icon. Wrap the latter below as a unit
+  when space runs out. Keep the adaptive plugin list flat; source
   names are captions, not collapsible parents. Source management retains rounded
   initial avatars.
   Empty Browse, installed-plugin, settings-search, and open-source-library filter Clear
@@ -1051,14 +1092,16 @@ and the Installed Plugins updates banner entry is also 48dp.
 - `PluginRow` groups a 48dp avatar, name and wrapping version badge on a light
   glass surface. Compact Browse rows omit the introduction and redundant Installed
   badge. Center the avatar and independent Info target against the full text
-  column, including its badge row. Show the source only for multiple installed
+  column, including its badge row. In compact rows only, paint a quiet 36dp
+  secondary tint at 11% with 10dp corners inside Info's 48dp target. Keep the
+  card itself unchanged. Show the source only for multiple installed
   copies, or a source-choice prompt when required. Source catalog and
   installation cards use 16dp insets and 12dp between sections. In place of a
   source caption, show the installed (or available) version beneath the name,
   followed by a two-line description and a separate wrapping row of status badges.
   Activating the rest opens the work list, offers source choice or explains a
   block. Names can use two lines at larger text sizes; height is not fixed.
-- Search fields use a flat control surface (`surface` in light mode,
+- Except for the filled chapter tools above, search fields use a flat control surface (`surface` in light mode,
   `surfaceContainerLow` in dark mode), a 14dp rounded control shape, a restrained
   `outlineVariant` border that turns `primary` on focus, readable on-surface text,
   and space below the app bar; their fill is not a saturated primary container and
@@ -1146,7 +1189,8 @@ and the Installed Plugins updates banner entry is also 48dp.
   restarting animations under continuous input. `EviloEllipsisText` exposes
   long-press/full-text accessibility actions through a selectable translucent popup
   tooltip without a dialog scrim or Close button. Held popups keep the source pointer and
-  dismiss on release with retained enter/exit animation; text is centered. Accessibility-opened
+  dismiss on release with retained enter/exit animation. Center ordinary text. A
+  catalog title instead reserves room for the trailing copy countdown. Accessibility-opened
   popups retain recommended reading time and keyboard/Back dismissal. Outside/page/geometry
   changes also dismiss them.
 - Empty states and recoverable page failures use centered content on the open page

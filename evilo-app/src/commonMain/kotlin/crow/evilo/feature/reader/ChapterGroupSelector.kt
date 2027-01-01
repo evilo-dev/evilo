@@ -1,20 +1,18 @@
 package crow.evilo.feature.reader
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -23,19 +21,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.reader_chapter_group_ungrouped
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
+import crow.evilo.ui.eviloControlFill
+import crow.evilo.ui.eviloHorizontalEdgeFade
 import org.jetbrains.compose.resources.stringResource
 
 /** Keep a neighboring tab visible even when a provider supplies a long group name. */
@@ -64,62 +69,67 @@ internal fun ChapterGroupSelector(
     val effectiveGroup = effectiveChapterGroup(groups, selectedGroup) ?: return
     val colors = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
-    LaunchedEffect(effectiveGroup, groups) {
-        val index = groups.indexOfFirst { it.id == effectiveGroup }
-        val layout = listState.layoutInfo
-        val visible = layout.visibleItemsInfo.firstOrNull { it.index == index }
-        if (index >= 0 && (visible == null || visible.offset < layout.viewportStartOffset ||
-                visible.offset + visible.size > layout.viewportEndOffset)) {
-            if (layout.totalItemsCount == 0 || EviloMotion.spatialSpec<Float>().durationMillis == 0) listState.scrollToItem(index)
-            else listState.animateScrollToItem(index)
+    val style = MaterialTheme.typography.labelLarge
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val ungrouped = stringResource(Res.string.reader_chapter_group_ungrouped)
+    val labels = remember(groups, ungrouped) { groups.map { "${it.name ?: ungrouped} · ${it.chapterCount}" } }
+    val widths = remember(labels, measurer, style, density) {
+        labels.map { label ->
+            val text = measurer.measure(label, style, softWrap = false).size.width
+            with(density) { maxOf(EviloLayout.MinimumTouchTarget.roundToPx(), text + EviloSpacing.Medium.roundToPx() * 2) }
         }
     }
-    LazyRow(
-        state = listState,
-        modifier = modifier.fillMaxWidth().selectableGroup(),
-        contentPadding = PaddingValues(horizontal = horizontalPadding),
-        horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
-    ) {
-        // Length-prefix the namespace: different namespace/value pairs cannot alias a lazy key.
-        items(groups, key = { "${it.id.namespace.length}:${it.id.namespace}${it.id.value}" }) { group ->
-            val selected = group.id == effectiveGroup
-            val emphasis by animateFloatAsState(if (selected) 1f else 0f,
-                EviloMotion.componentSpec(), label = "chapter-group-tab")
-            val labelColor by animateColorAsState(
-                if (selected) colors.primary else colors.onSurfaceVariant,
-                EviloMotion.componentSpec(),
-                label = "chapter-group-fg",
-            )
-            Row(
-                modifier = Modifier
-                    .animateItem(
-                        fadeInSpec = EviloMotion.componentSpec(),
-                        placementSpec = EviloMotion.spatialSpec(),
-                        fadeOutSpec = EviloMotion.exitSpec(),
-                    )
-                    .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
-                    .widthIn(min = EviloLayout.MinimumTouchTarget, max = ChapterGroupMaxWidth)
-                    .heightIn(min = EviloLayout.MinimumTouchTarget)
-                    .clip(MaterialTheme.shapes.small)
-                    .drawBehind {
-                        val w = size.width * .54f * emphasis
-                        val h = 3.dp.toPx()
-                        drawRoundRect(colors.primary, Offset((size.width - w) / 2, size.height - h),
-                            Size(w, h), CornerRadius(h / 2), alpha = emphasis)
-                    }
-                    .selectable(selected, enabled = enabled, role = Role.Tab) { onSelect(group.id) }
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = horizontalPadding)) {
+        val viewport = constraints.maxWidth
+        val even = widths.max() <= viewport / labels.size
+        // Use integer boundaries so rounding cannot introduce a one-pixel scroll range.
+        val slots = remember(viewport, widths, density) {
+            val cap = with(density) { minOf(ChapterGroupMaxWidth.roundToPx(), (viewport * .9f).toInt()) }
+            val minimums = widths.map { if (even) 0 else minOf(it, cap) }
+            // A longer name and a short one may still fit together without equal widths.
+            val spare = (viewport - minimums.sum()).coerceAtLeast(0)
+            minimums.mapIndexed { index, minimum ->
+                val extra = spare * (index + 1) / widths.size - spare * index / widths.size
+                with(density) { (minimum + extra).toDp() }
+            }
+        }
+        LaunchedEffect(effectiveGroup, groups, slots) {
+            val index = groups.indexOfFirst { it.id == effectiveGroup }
+            val layout = listState.layoutInfo
+            val visible = layout.visibleItemsInfo.firstOrNull { it.index == index }
+            if (even) listState.scrollToItem(0)
+            else if (index >= 0 && (visible == null || visible.offset < layout.viewportStartOffset ||
+                    visible.offset + visible.size > layout.viewportEndOffset)) {
+                if (layout.totalItemsCount == 0 || EviloMotion.spatialSpec<Float>().durationMillis == 0) listState.scrollToItem(index)
+                else listState.animateScrollToItem(index)
+            }
+        }
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val start = if (listState.canScrollBackward) EviloSpacing.Medium else 0.dp
+        val end = if (listState.canScrollForward) EviloSpacing.Medium else 0.dp
+        LazyRow(state = listState, modifier = Modifier.fillMaxWidth().selectableGroup()
+            .graphicsLayer { alpha = if (enabled) 1f else .55f }
+            .clip(MaterialTheme.shapes.medium).background(eviloControlFill())
+            .eviloHorizontalEdgeFade(if (rtl) end else start, if (rtl) start else end)) {
+            items(groups.size, key = { i -> groups[i].id.run { "${namespace.length}:$namespace$value" } }) { i ->
+                val group = groups[i]
+                val selected = group.id == effectiveGroup
+                val fill by animateColorAsState(if (selected) colors.primary else colors.primary.copy(alpha = 0f),
+                    EviloMotion.componentSpec(), label = "chapter-group-fill")
+                val ink by animateColorAsState(if (selected) colors.onPrimary else colors.onSurfaceVariant,
+                    EviloMotion.componentSpec(), label = "chapter-group-ink")
+                val interaction = remember { MutableInteractionSource() }
+                Row(Modifier.animateItem(fadeInSpec = EviloMotion.componentSpec(), placementSpec = EviloMotion.spatialSpec(),
+                    fadeOutSpec = EviloMotion.exitSpec()).width(slots[i]).heightIn(min = EviloLayout.MinimumTouchTarget)
+                    .selectable(selected, interactionSource = interaction, indication = null, enabled = enabled,
+                        role = Role.Tab) { onSelect(group.id) }
+                    .padding(EviloSpacing.ExtraSmall).clip(MaterialTheme.shapes.small).background(fill)
+                    .indication(interaction, LocalIndication.current)
                     .padding(horizontal = EviloSpacing.Small, vertical = EviloSpacing.ExtraSmall),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    "${group.name ?: stringResource(Res.string.reader_chapter_group_ungrouped)} · ${group.chapterCount}",
-                    modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = labelColor,
-                )
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Text(labels[i], style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, color = ink)
+                }
             }
         }
     }

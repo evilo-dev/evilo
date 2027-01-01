@@ -12,6 +12,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.Role
@@ -31,6 +32,33 @@ import kotlinx.coroutines.test.runTest
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class EviloSingleChoiceMotionSceneTest {
+    @Test
+    fun selectedFillContrastsWithTheRestOfTheTrackInBothTones() = runTest {
+        for (dark in listOf(false, true)) {
+            val scene = ImageComposeScene(360, 104, coroutineContext = backgroundScope.coroutineContext) {
+                EviloTheme(darkTheme = dark) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        Box(Modifier.padding(16.dp)) {
+                            EviloSingleChoice("Layout", 0, listOf(0 to "Grid", 1 to "List"), true, {})
+                        }
+                    }
+                }
+            }
+            try {
+                repeat(18) {
+                    runCurrent(); scene.render(testScheduler.currentTime * 1_000_000L).close(); advanceTimeBy(24)
+                }
+                scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+                    val pixels = image.toComposeImageBitmap().toPixelMap()
+                    val selected = pixels[50, 40].luminance()
+                    val other = pixels[220, 40].luminance()
+                    val ratio = (maxOf(selected, other) + .05f) / (minOf(selected, other) + .05f)
+                    kotlin.test.assertTrue(ratio >= 3f, "Selected and idle segments need distinct fills: $ratio, dark=$dark")
+                }
+            } finally { scene.close() }
+        }
+    }
+
     @Test
     fun segmentedSelectionInterpolatesFillAndContentInsteadOfSnapping() = runTest {
         var selected by mutableStateOf(0)
