@@ -138,6 +138,7 @@ fun App(debugDiagnostics: Boolean = platformDebugDiagnostics(), contentReady: Bo
         val barsDark = readerSystemBarsDark(readerThemeOwner,
             homeState.takeIf { contentReady }, readerBackground, LocalEviloDarkTheme.current)
         val statusBarDark = barsDark ||
+            crow.evilo.ui.LocalEviloFullscreenOverlay.current.entry?.key == crow.evilo.feature.reader.CatalogPreviewKey ||
             crow.evilo.feature.reader.readerCoverStatusBar(readerThemeOwner, homeState.takeIf { contentReady })
         platformThemeApplied(barsDark, statusBarDark = statusBarDark)
         CompositionLocalProvider(LocalEviloStatusBarDark provides statusBarDark) {

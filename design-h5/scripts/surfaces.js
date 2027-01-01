@@ -211,6 +211,37 @@ export function setupCoverStyles() {
   return update;
 }
 
+// Use the same measured 12px side insets as the native group selector. A long
+// name must still leave room for a hint of the next group in a narrow viewport.
+export function setupGroupTrack(track) {
+  const labels = [...track.querySelectorAll('button span')];
+  const update = () => {
+    if (!track.clientWidth) return;
+    const widest = Math.max(...labels.map(label => label.scrollWidth));
+    track.classList.toggle('has-overflow', Math.max(48, widest + 24) * labels.length > track.clientWidth);
+  };
+  const observer = new ResizeObserver(update);
+  observer.observe(track);
+  labels.forEach(label => observer.observe(label));
+  track.addEventListener('click', event => event.target.closest('button')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  update();
+}
+
+export function setupSheetEdges(viewport) {
+  const edge = px => `${Math.min(16, Math.max(0, px))}px`;
+  const refresh = () => {
+    const remaining = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+    viewport.style.setProperty('--top', edge(viewport.scrollTop));
+    viewport.style.setProperty('--bottom', edge(remaining));
+  };
+  viewport.addEventListener('scroll', refresh, { passive: true });
+  const observer = new ResizeObserver(refresh);
+  observer.observe(viewport);
+  for (const element of viewport.children) observer.observe(element);
+  refresh();
+  return () => { viewport.scrollTop = 0; refresh(); };
+}
+
 export function setupScrollSample() {
   const list = $('demo-scroll'), floating = $('demo-float'), pinned = $('demo-pinned'), prefix = $('demo-prefix');
   let last = 0, distance = 0, mode = '0';
@@ -243,19 +274,26 @@ export function setupScrollSample() {
     list.scrollTop = 0;
     update();
   }
-  const filters = [...list.querySelectorAll('input')];
+  const filters = [...list.querySelectorAll('input[type="radio"]')];
+  const query = $('demo-line-search'), order = $('demo-line-order');
   function filter() {
     const value = filters.find(input => input.checked).value;
     let count = 0;
     for (const [index, item] of [...$('demo-lines').children].entries()) {
-      item.hidden = value !== 'all' && (index % 2 === 0) !== (value === 'read');
+      item.hidden = !String(index + 1).padStart(2, '0').includes(query.value.trim()) ||
+        (value !== 'all' && (index % 2 === 0) !== (value === 'read'));
       if (!item.hidden) count++;
     }
     $('demo-chapters-count').textContent = String(count);
-    list.scrollTop = 0;
     update();
   }
-  filters.forEach(input => { input.onchange = filter; });
+  filters.forEach(input => { input.onchange = () => { list.scrollTop = 0; filter(); }; });
+  query.oninput = filter;
+  order.onclick = () => {
+    const reversed = order.getAttribute('aria-pressed') !== 'true';
+    order.setAttribute('aria-pressed', String(reversed));
+    $('demo-lines').classList.toggle('is-reversed', reversed);
+  };
   $('demo-lines').innerHTML = Array.from({ length: 18 }, (_, n) =>
     `<div>${String(n + 1).padStart(2, '0')}<span style="--line:${48 + n * 23 % 42}%"></span>${iconSvg(n % 2 ? 'Circle' : 'CheckCircle', 18)}</div>`).join('');
   list.addEventListener('scroll', update, { passive: true });
@@ -300,6 +338,10 @@ export function setupScrollSample() {
   };
   return zh => {
     list.setAttribute('aria-label', zh ? '滚动示例' : 'Scroll sample');
+    query.placeholder = zh ? '搜索章节编号' : 'Find chapter number';
+    query.setAttribute('aria-label', query.placeholder);
+    order.setAttribute('aria-label', zh ? '倒序排列' : 'Newest first');
+    $('sheet-close-btn').setAttribute('aria-label', zh ? '关闭' : 'Close');
     favorite.setAttribute('aria-label', zh ? '收藏' : 'Favorite');
     $('demo-categories').setAttribute('aria-label', zh ? '设置分类' : 'Assign categories');
     bindChoice($('demo-pin'), {

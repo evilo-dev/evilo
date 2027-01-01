@@ -28,6 +28,7 @@ internal actual fun rememberImageExportService(): ImageExportService = remember 
         private var preparedFile: okio.Path? = null
         override val capabilities = ImageExportCapabilities(true, true)
         override suspend fun export(image: OriginalImage, filename: String, action: ImageExportAction): ImageExportResult = withContext(Dispatchers.Main) {
+            if (!capabilities.supports(action)) return@withContext ImageExportResult.UNSUPPORTED
             try {
                 val root = UIApplication.sharedApplication.keyWindow?.rootViewController
                     ?: return@withContext ImageExportResult.UNSUPPORTED

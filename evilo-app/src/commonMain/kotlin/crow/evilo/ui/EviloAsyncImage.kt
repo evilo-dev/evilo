@@ -89,6 +89,7 @@ internal fun EviloAsyncImage(
     coverPlaceholder: CatalogCoverArt? = null,
     titleWithCover: Boolean = true,
     onTitleReady: ((State<Float>) -> Unit)? = null,
+    fallbackCaption: (@Composable (androidx.compose.ui.text.TextStyle) -> Unit)? = null,
     coverCaption: (@Composable BoxScope.(height: Dp) -> Unit)? = null,
 ) {
     val progressFlow = remember(request) { runCatching { crow.evilo.app.imageRequestLoadState(request) }.getOrNull() }
@@ -256,7 +257,8 @@ internal fun EviloAsyncImage(
                         onRetry = { manualRetry?.invoke() }, onDetails = { showDetails = true })
                 }
                 val caption: @Composable () -> Unit = {
-                    Text(description, style = MaterialTheme.typography.labelMedium, maxLines = 2,
+                    if (fallbackCaption != null) fallbackCaption(MaterialTheme.typography.labelMedium)
+                    else Text(description, style = MaterialTheme.typography.labelMedium, maxLines = 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
                 }
                 if (captioned && (availableWidth >= 200.dp || availableHeight < EviloLayout.MinimumTouchTarget + 24.dp)) {
@@ -272,7 +274,8 @@ internal fun EviloAsyncImage(
             } else Column(failureArea.padding(EviloSpacing.Medium), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                 if (captioned && (failure != null || request == null)) {
-                    Text(description, style = MaterialTheme.typography.titleSmall, maxLines = 2,
+                    if (fallbackCaption != null) fallbackCaption(MaterialTheme.typography.titleSmall)
+                    else Text(description, style = MaterialTheme.typography.titleSmall, maxLines = 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurface)
                 }

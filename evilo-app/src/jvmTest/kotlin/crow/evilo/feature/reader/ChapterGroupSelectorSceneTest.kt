@@ -63,6 +63,12 @@ class ChapterGroupSelectorSceneTest {
                 assertTrue(tabs.all { it.boundsInRoot.height >= 47f },
                     "Chapter group pills must keep at least 48dp touch height.")
                 assertTrue(tabs.all { it.boundsInRoot.left >= 0f && it.boundsInRoot.right <= width + 1f })
+                if (scale == 1f) {
+                    assertEquals(16f, tabs.first().boundsInRoot.left, 1f)
+                    assertEquals(width - 16f, tabs.last().boundsInRoot.right, 1f,
+                        "Two short groups must divide the whole card rather than cluster at its leading edge")
+                    assertEquals(tabs.first().boundsInRoot.width, tabs.last().boundsInRoot.width, 1f)
+                }
                 assertEquals("Vol 1 · 2", label(tabs.first()))
                 assertEquals("Vol 2 · 3", label(tabs.last()))
                 assertTrue(tabs.first().config.getOrNull(SemanticsProperties.Selected) == true)

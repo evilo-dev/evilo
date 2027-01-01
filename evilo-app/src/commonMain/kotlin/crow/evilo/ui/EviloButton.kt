@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -32,7 +33,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-internal enum class EviloButtonTone { PRIMARY, TONAL, OUTLINED, TEXT, DANGER, ACCENT }
+internal enum class EviloButtonTone { PRIMARY, TONAL, FILLED, OUTLINED, TEXT, DANGER, ACCENT }
+internal enum class EviloIconButtonStyle { OUTLINED, PLAIN, FILLED, INSET }
+
+/** Borderless controls sit one light or dark surface above the page. */
+@Composable
+internal fun eviloControlFill(): Color = with(MaterialTheme.colorScheme) {
+    if (LocalEviloDarkTheme.current) surfaceContainer else surface
+}
 internal enum class EviloButtonSize { STANDARD, COMPACT, TOOLBAR, FLOATING }
 internal val StandardButtonHorizontalPadding = 18.dp
 
@@ -62,6 +70,7 @@ internal fun EviloButton(
         EviloButtonTone.PRIMARY -> colors.primary
         EviloButtonTone.ACCENT -> colors.primaryContainer
         EviloButtonTone.TONAL -> colors.secondaryContainer
+        EviloButtonTone.FILLED -> eviloControlFill()
         EviloButtonTone.OUTLINED -> if (dark) colors.surfaceContainerLow else colors.surface
         EviloButtonTone.TEXT -> Color.Transparent
         EviloButtonTone.DANGER -> colors.errorContainer
@@ -70,7 +79,7 @@ internal fun EviloButton(
         EviloButtonTone.PRIMARY -> colors.onPrimary
         EviloButtonTone.ACCENT -> colors.onPrimaryContainer
         EviloButtonTone.TONAL -> colors.onSecondaryContainer
-        EviloButtonTone.OUTLINED -> colors.onSurface
+        EviloButtonTone.OUTLINED, EviloButtonTone.FILLED -> colors.onSurface
         EviloButtonTone.TEXT -> colors.primary
         EviloButtonTone.DANGER -> colors.onErrorContainer
     }
@@ -155,7 +164,7 @@ internal fun EviloIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    tonal: Boolean = true,
+    style: EviloIconButtonStyle = EviloIconButtonStyle.OUTLINED,
     selected: Boolean = false,
     iconRotationDegrees: Float = 0f,
 ) {
@@ -168,13 +177,21 @@ internal fun EviloIconButton(
             .size(EviloLayout.MinimumTouchTarget)
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .semantics { role = Role.Button; this.contentDescription = contentDescription },
-        shape = if (tonal) MaterialTheme.shapes.small else CircleShape,
-        color = if (selected) colors.primaryContainer else if (tonal) colors.surfaceContainerLow else Color.Transparent,
+        shape = if (style == EviloIconButtonStyle.PLAIN) CircleShape else MaterialTheme.shapes.small,
+        color = when {
+            selected -> colors.primaryContainer
+            style == EviloIconButtonStyle.OUTLINED -> colors.surfaceContainerLow
+            style == EviloIconButtonStyle.FILLED -> eviloControlFill()
+            else -> Color.Transparent
+        },
         contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-        border = if (tonal) BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant) else null,
+        border = if (style == EviloIconButtonStyle.OUTLINED) BorderStroke(EviloLayout.BorderWidth, colors.outlineVariant) else null,
         shadowElevation = 0.dp,
     ) {
         Box(Modifier.size(EviloLayout.MinimumTouchTarget), contentAlignment = Alignment.Center) {
+            if (style == EviloIconButtonStyle.INSET && !selected) {
+                Box(Modifier.size(36.dp).background(colors.secondary.copy(alpha = .11f), MaterialTheme.shapes.extraSmall))
+            }
             EviloAnimatedIcon(icon, null, modifier = Modifier.size(EviloLayout.IconSize)
                 .graphicsLayer { rotationZ = rotation })
         }

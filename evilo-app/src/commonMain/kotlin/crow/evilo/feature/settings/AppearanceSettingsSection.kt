@@ -9,13 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -36,7 +31,7 @@ import crow.evilo.appearance.ThemeMode
 import crow.evilo.appearance.ThemePreset
 import crow.evilo.ui.EviloChoiceMenu
 import crow.evilo.ui.EviloGlassSwatch
-import crow.evilo.ui.EviloLayout
+import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSettingsGroup
 import crow.evilo.ui.EviloSpacing
@@ -142,29 +137,19 @@ private fun AppearanceSettingsGroup(itemId: String, title: String, tintContent: 
     SettingsSearchAnchor(itemId, tintContent) { EviloSettingsGroup(title, content = content) }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppearanceModeChoices(mode: ThemeMode, enabled: Boolean, onSelect: (ThemeMode, Offset?) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(EviloSpacing.Large)) {
-        ThemeMode.entries.forEachIndexed { index, choice ->
-            var origin by remember { mutableStateOf<Offset?>(null) }
-            SegmentedButton(
-                selected = mode == choice,
-                onClick = { onSelect(choice, origin) },
-                enabled = enabled,
-                shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
-                icon = {},
-                modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget)
-                    .onGloballyPositioned { origin = it.boundsInRoot().center },
-            ) {
-                Text(stringResource(when (choice) {
-                    ThemeMode.SYSTEM -> Res.string.appearance_mode_system
-                    ThemeMode.LIGHT -> Res.string.appearance_mode_light
-                    ThemeMode.DARK -> Res.string.appearance_mode_dark
-                }))
-            }
-        }
-    }
+    val origins = remember { mutableMapOf<ThemeMode, Offset>() }
+    EviloSingleChoice(
+        title = stringResource(Res.string.appearance_mode), current = mode, enabled = enabled,
+        choices = ThemeMode.entries.map { choice -> choice to stringResource(when (choice) {
+            ThemeMode.SYSTEM -> Res.string.appearance_mode_system
+            ThemeMode.LIGHT -> Res.string.appearance_mode_light
+            ThemeMode.DARK -> Res.string.appearance_mode_dark
+        }) },
+        onSelect = { onSelect(it, origins[it]) }, modifier = Modifier.padding(EviloSpacing.Large),
+        choiceModifier = { choice -> Modifier.onGloballyPositioned { origins[choice] = it.boundsInRoot().center } },
+    )
 }
 
 internal fun availableThemePresets(): List<ThemePreset> = buildList {

@@ -31,7 +31,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -41,7 +40,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -78,7 +76,8 @@ private val detailAddressOrCredential = Regex(
     "(?:[a-z][a-z0-9+.-]*://|www\\.|(?:token|secret|authorization|cookie|password)\\s*[:=])",
     RegexOption.IGNORE_CASE,
 )
-private val detailAliasWhitespace = Regex("\\s+")
+private val detailNameWhitespace = Regex("[\\s\u00a0\u3000]+")
+private fun detailNameKey(value: String) = value.trim().replace(detailNameWhitespace, " ").lowercase().simplifiedComparisonKey()
 private val legacyDetailDate = Regex("\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}(?::\\d{2})?(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?)?")
 
 /** Usable typed values take precedence per field. Legacy fallback only reads known presentation keys. */
@@ -103,12 +102,12 @@ internal fun mediaDetailMetadata(item: MediaItem): List<MediaDetailMetadata> {
         return legacyText(value)?.takeUnless { it.toDoubleOrNull() != null || it in setOf("null", "true", "false") }
     }
 
-    fun aliasIdentity(value: String) = value.trim().replace(detailAliasWhitespace, " ").lowercase()
-    val seenAliases = mutableSetOf(aliasIdentity(item.title))
+    val seenAliases = mutableSetOf(detailNameKey(item.title))
     val typedAliases = item.aliases.take(MediaMetadataLimits.ALIAS_COUNT).mapNotNull { typedText(it) }
-        .filter { seenAliases.add(aliasIdentity(it)) }
+        .filter { seenAliases.add(detailNameKey(it)) }
     fun legacyAliases(raw: String?): List<String> {
-        if (raw == null || raw.length > 8192 || raw.contains(detailAddressOrCredential)) return emptyList()
+        val remaining = MediaMetadataLimits.ALIAS_COUNT - (seenAliases.size - 1)
+        if (remaining <= 0 || raw == null || raw.length > 8192 || raw.contains(detailAddressOrCredential)) return emptyList()
         val json = try { Json.parseToJsonElement(raw) } catch (_: IllegalArgumentException) { null }
         val values = when (json) {
             is kotlinx.serialization.json.JsonArray -> json.mapNotNull { (it as? JsonPrimitive)?.takeIf { value -> value.isString }?.contentOrNull }
@@ -117,7 +116,8 @@ internal fun mediaDetailMetadata(item: MediaItem): List<MediaDetailMetadata> {
         }
         val splitValues = if (json is kotlinx.serialization.json.JsonArray) values
             else values.flatMap { it.split(',', '，', ';', '；', '|', '、', '\n', '\r') }
-        return splitValues.mapNotNull(::legacyText).filter { seenAliases.add(aliasIdentity(it)) }.take(32)
+        return splitValues.asSequence().mapNotNull(::legacyText).filter { seenAliases.add(detailNameKey(it)) }
+            .take(remaining).toList()
     }
 
     return buildList {
@@ -154,6 +154,16 @@ internal fun mediaDetailMetadata(item: MediaItem): List<MediaDetailMetadata> {
             MediaDetailMetadata(field = null, value = value, customLabel = label)
         }.distinct())
     }
+}
+
+/** Match within the original work, never the current group, search results or sort order. */
+internal fun ChapterGroups.latestChapterIndex(title: String): Int? {
+    val key = detailNameKey(title).takeIf { it.isNotBlank() } ?: return null
+    // Name collisions across editions are ambiguous even if only one uses this spelling.
+    return entries.singleOrNull { entry ->
+        detailNameKey(entry.displayTitle) == key ||
+            (entry.chapter.title != entry.displayTitle && detailNameKey(entry.chapter.title) == key)
+    }?.sourceIndex
 }
 
 /** Only a complete, unambiguous sequence can supply a missing latest title. */
@@ -293,20 +303,23 @@ internal fun MediaCatalogMetadata(text: String, style: TextStyle, lines: Int, on
         maxLines = lines, textAlign = TextAlign.Center, enabled = active, onClick = onClick)
 }
 
-@Suppress("DEPRECATION")
 @Composable
 internal fun MediaCatalogFullText(text: String, author: Boolean, onDismiss: () -> Unit) {
-    val clipboard = LocalClipboardManager.current
+    val copy = crow.evilo.ui.rememberEviloCopyText()
     val toasts = LocalEviloToastState.current
     val copiedMessage = stringResource(Res.string.media_catalog_copied)
+    val failedMessage = stringResource(Res.string.media_catalog_copy_failed)
+    val latestActive by rememberUpdatedState(LocalEviloPageActive.current)
     crow.evilo.ui.EviloFullTextTooltip(
         text = text,
         onDismiss = onDismiss,
         title = stringResource(if (author) Res.string.media_catalog_full_authors else Res.string.media_catalog_full_title),
         copyLabel = stringResource(Res.string.media_catalog_copy),
         onCopy = {
-            clipboard.setText(AnnotatedString(text))
-            toasts.show(copiedMessage)
+            if (latestActive) {
+                val copied = copy(text)
+                if (latestActive) toasts.show(if (copied) copiedMessage else failedMessage)
+            }
         },
     )
 }

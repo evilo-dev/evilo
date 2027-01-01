@@ -10,7 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -21,7 +23,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import coil3.PlatformContext
 import crow.evilo.app.EviloImages
+import crow.evilo.app.ImageExportAction
+import crow.evilo.app.ImageExportCapabilities
+import crow.evilo.app.ImageExportResult
+import crow.evilo.app.ImageExportService
 import crow.evilo.app.ImageLoadPhase
+import crow.evilo.app.OriginalImage
 import crow.evilo.app.SessionImages
 import crow.evilo.model.MediaChapter
 import crow.evilo.model.MediaId
@@ -301,6 +308,12 @@ class MediaCatalogCardTitleLayoutSceneTest {
             settle(scene)
             assertTrue(scene.hasText(item.value.title))
             assertFalse(hasTitleScrim(scene))
+            assertFalse(scene.semantics().any { it.config.getOrNull(SemanticsActions.OnLongClick) != null })
+            val title = scene.semantics().first { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == item.value.title } == true }
+            scene.sendPointerEvent(PointerEventType.Press, title.boundsInRoot.center)
+            advanceTimeBy(710); settle(scene)
+            assertTrue(scene.hasText("Copy in 3s"))
+            scene.sendPointerEvent(PointerEventType.Release, title.boundsInRoot.center); settle(scene)
             item.value = item.value.copy(coverUrl = COVER_URL)
             awaitCover(scene, sessionImages, ImageLoadPhase.FAILED)
             assertTrue(scene.hasText(item.value.title))
@@ -403,6 +416,79 @@ class MediaCatalogCardTitleLayoutSceneTest {
     }
 
     @Test
+    fun longPressRoutesTitleAndArtworkSeparatelyAcrossCatalogLayouts() = runTest {
+        val item = MediaItem(MediaId("demo.plugin", MediaKind.MANGA, "hold"), "Moonlit valley", "https://example.invalid/work",
+            coverUrl = COVER_URL, authors = listOf("Writer"))
+        val transport = offlineTransport()
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        val sessionImages = images.sessionImages(FakeSession("demo"))
+        var opens = 0
+        val list = mutableStateOf(false)
+        val layout = mutableStateOf(CatalogCardTitleLayout.OVERLAY)
+        val active = mutableStateOf(true)
+        val toasts = EviloToastState()
+        val scene = ImageComposeScene(360, 640, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(crow.evilo.ui.LocalEviloPageActive provides active.value, LocalEviloToastState provides toasts) {
+                EviloTheme(darkTheme = false) {
+                    crow.evilo.ui.EviloFullscreenOverlayHost {
+                        SharedTransitionLayout {
+                            MediaCatalogCard(item, sessionImages, this, false, list.value,
+                                onItem = { opens++ }, onTitle = {}, onAuthors = {}, onPluginDetails = null,
+                                cardTitleLayout = layout.value)
+                        }
+                    }
+                }
+            }
+        }
+        fun touch(point: Offset, hold: Boolean, title: Boolean = false) {
+            scene.sendPointerEvent(PointerEventType.Press, point)
+            advanceTimeBy(if (hold) 710 else 20)
+            if (hold) settle(scene)
+            if (title && hold) assertTrue(scene.hasText("Copy in 3s"), "Only a title hold should start the countdown")
+            scene.sendPointerEvent(PointerEventType.Release, point)
+            settle(scene, 32)
+        }
+        try {
+            awaitCover(scene, sessionImages)
+            val modes = listOf(false, true).flatMap { vertical -> CatalogCardTitleLayout.entries.map { vertical to it } }
+            for ((index, configuration) in modes.withIndex()) {
+                val (vertical, mode) = configuration
+                list.value = vertical; layout.value = mode; settle(scene)
+                val title = scene.semantics().first { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == item.title } == true }
+                val point = title.boundsInRoot.center
+                touch(point, hold = false)
+                assertEquals(index + 1, opens)
+                touch(point, hold = true, title = true)
+                if (!vertical && mode == CatalogCardTitleLayout.BELOW) {
+                    val author = scene.semantics().first { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Writer" } == true }
+                    val authorPoint = author.boundsInRoot.center
+                    scene.sendPointerEvent(PointerEventType.Press, authorPoint)
+                    advanceTimeBy(700); settle(scene)
+                    assertFalse(scene.hasText("Copy in 3s"))
+                    assertFalse(scene.hasText("Preview cover"))
+                    scene.sendPointerEvent(PointerEventType.Release, authorPoint); settle(scene)
+                }
+                assertFalse(scene.hasText("Preview cover"))
+                assertEquals(index + 1, opens)
+                touch(Offset(43f, 44f), hold = true)
+                assertTrue(scene.hasText("Preview cover"), "Expected cover actions for $mode / list=${list.value}")
+                assertFalse(scene.hasText("Set as wallpaper"), "Desktop must not misroute wallpaper to the save dialog")
+                assertEquals(index + 1, opens)
+                if (index == 0) {
+                    val view = scene.semantics().first { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Preview cover" } == true &&
+                        n.config.getOrNull(SemanticsActions.OnClick) != null }
+                    view.config[SemanticsActions.OnClick].action!!.invoke(); settle(scene, 48)
+                    val back = scene.semantics().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Back") == true &&
+                        it.config.getOrNull(SemanticsActions.OnClick) != null }
+                    back.config[SemanticsActions.OnClick].action!!.invoke(); settle(scene, 36)
+                }
+                active.value = false; settle(scene); active.value = true; settle(scene)
+                assertFalse(scene.hasText("Preview cover"))
+            }
+        } finally { scene.close(); sessionImages.close(); images.close(); transport.close() }
+    }
+
+    @Test
     fun detailStripCentersOnlyTheFieldsProvidedByTheSource() = runTest {
         val date = MediaDetailMetadata(MediaDetailField.UPDATED, "2026-12-31")
         val loaded = mutableStateOf(false)
@@ -439,6 +525,112 @@ class MediaCatalogCardTitleLayoutSceneTest {
     }
 
     @Test
+    fun coverSheetShowsOnlyAvailableActionsAndDoesNotFetchOnEntry() = runTest {
+        val item = MediaItem(MediaId("demo.plugin", MediaKind.MANGA, "menu"), "Star tides: beyond the moon",
+            "https://example.invalid/work", coverUrl = COVER_URL)
+        val transport = offlineTransport()
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        var downloads = 0
+        val session = images.sessionImages(FakeSession("demo") { downloads++; coverPng })
+        var dismissed = 0
+        val service = object : ImageExportService {
+            override val capabilities = ImageExportCapabilities(true, true, wallpaper = true)
+            override suspend fun export(image: OriginalImage, filename: String, action: ImageExportAction): ImageExportResult =
+                error("Showing the menu must never invoke a platform action")
+            override fun close() = Unit
+        }
+        val scene = ImageComposeScene(360, 620, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                CatalogCoverActions(item, session, onDismiss = { dismissed++ }, onPreview = {}, service = service)
+            }
+        }
+        try {
+            settle(scene, 40)
+            for (text in listOf("Preview cover", "Save cover", "Share cover", "Set as wallpaper")) {
+                val button = scene.semantics().single { n -> n.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true }
+                assertTrue(button.boundsInRoot.height >= 47.5f && button.boundsInRoot.right <= 360.5f, text)
+            }
+            capture(scene, "catalog-cover-actions-360")
+            session.close(); settle(scene)
+            assertEquals(1, dismissed)
+            assertEquals(0, downloads)
+        } finally { scene.close(); session.close(); images.close(); transport.close() }
+    }
+
+    @Test
+    fun exportRequiresAVerifiedOriginalAndAFreshAuthorizedTapForEachPlatformAction() = runTest {
+        val transport = offlineTransport()
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        val release = CompletableDeferred<Unit>()
+        var downloads = 0
+        val source = FakeSession("demo") { downloads++; release.await(); coverPng }
+        val session = images.sessionImages(source)
+        val request = checkNotNull(session.request(COVER_URL, emptyMap()))
+        val actions = mutableListOf<ImageExportAction>()
+        val exporter = object : ImageExportService {
+            override val capabilities = ImageExportCapabilities(true, true, wallpaper = true)
+            override suspend fun export(image: OriginalImage, filename: String, action: ImageExportAction): ImageExportResult {
+                assertTrue(image.bytes.contentEquals(coverPng))
+                assertEquals("evilo-cover.png", filename)
+                actions += action
+                return if (action == ImageExportAction.SAVE) ImageExportResult.COMPLETED else ImageExportResult.PRESENTED
+            }
+            override fun close() = Unit
+        }
+        val state = CoverExport(session, request, exporter, backgroundScope)
+        try {
+            assertEquals(0, downloads)
+            val preparation = checkNotNull(state.perform(ImageExportAction.WALLPAPER))
+            assertTrue(state.pending)
+            assertEquals(null, state.perform(ImageExportAction.SAVE), "Do not queue a tap during preparation")
+            release.complete(Unit); preparation.join()
+            assertTrue(state.prepared)
+            assertTrue(actions.isEmpty(), "Preparation is not consent to hand off the image")
+            for (action in ImageExportAction.entries) {
+                checkNotNull(state.perform(action)).join()
+                assertEquals(if (action == ImageExportAction.SAVE) ImageExportResult.COMPLETED else ImageExportResult.PRESENTED,
+                    state.result)
+            }
+            assertEquals(1, downloads)
+            source.permitted = false
+            checkNotNull(state.perform(ImageExportAction.SHARE)).join()
+            assertEquals(ImageExportResult.FAILED, state.result)
+            assertFalse(state.prepared)
+            assertEquals(ImageExportAction.entries.toList(), actions)
+            source.permitted = true
+            session.close()
+            assertEquals(null, state.perform(ImageExportAction.WALLPAPER))
+        } finally { state.close(); session.close(); images.close(); transport.close() }
+    }
+
+    @Test
+    fun dismissingTheCoverSheetReleasesTheTransferAndIgnoresLateTaps() = runTest {
+        val transport = offlineTransport()
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        val started = CompletableDeferred<Unit>(); val cancelled = CompletableDeferred<Unit>()
+        val session = images.sessionImages(FakeSession("demo") {
+            try { started.complete(Unit); kotlinx.coroutines.awaitCancellation() } finally { cancelled.complete(Unit) }
+        })
+        val service = object : ImageExportService {
+            override val capabilities = ImageExportCapabilities(true, false)
+            override suspend fun export(image: OriginalImage, filename: String, action: ImageExportAction): ImageExportResult =
+                error("A cancelled preparation cannot open a destination")
+            override fun close() = Unit
+        }
+        val state = CoverExport(session, session.request(COVER_URL, emptyMap()), service, backgroundScope)
+        try {
+            assertEquals(null, state.perform(ImageExportAction.WALLPAPER))
+            assertEquals(null, state.perform(ImageExportAction.SHARE))
+            val pending = checkNotNull(state.perform(ImageExportAction.SAVE))
+            started.await()
+            state.close(); pending.join(); cancelled.await()
+            assertFalse(state.prepared); assertFalse(state.pending)
+            assertEquals(null, state.perform(ImageExportAction.SAVE))
+        } finally { state.close(); session.close(); images.close(); transport.close() }
+    }
+
+    @Test
     fun wideLabelsCanWrapWithoutDisplacingAnotherValue() = runTest {
         val fields = listOf(MediaDetailMetadata(MediaDetailField.UPDATED, "2026-12-31"),
             MediaDetailMetadata(MediaDetailField.POPULARITY, "3241588"))
@@ -457,6 +649,153 @@ class MediaCatalogCardTitleLayoutSceneTest {
             assertTrue(cells.zipWithNext().all { (a, b) -> a.right < b.left && a.bottom == b.bottom }, cells.toString())
             assertTrue(scene.hasText("Chapters read"))
         } finally { scene.close() }
+    }
+
+    @Test
+    fun aliasesUseOneCompactEntryWithTheWholeSetAvailableOnDemand() = runTest {
+        val aliases = List(24) { MediaDetailMetadata(MediaDetailField.ALIAS, "Name ${it + 1}") }
+        val scene = ImageComposeScene(320, 480, coroutineContext = backgroundScope.coroutineContext) {
+            EviloTheme(darkTheme = false) {
+                androidx.compose.foundation.layout.Column {
+                    MediaDetailFacts(aliases, MediaKind.MANGA, null, null)
+                    androidx.compose.material3.Text("Following tags")
+                }
+            }
+        }
+        try {
+            settle(scene)
+            val after = scene.semantics().first { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "Following tags" } == true }
+            assertTrue(after.boundsInRoot.top <= 80f, "Aliases must not consume an entire viewport: ${after.boundsInRoot}")
+            val all = scene.semantics().single { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Show all names" }
+            assertTrue(all.boundsInRoot.height >= 47.5f)
+            assertTrue(all.config[SemanticsActions.OnClick].action!!.invoke()); settle(scene)
+            assertTrue(scene.hasText("Name 24"))
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun largeRtlCreditsKeepSourceAndWrappingAuthorsAlignedAndOmitMissingFields() = runTest {
+        val item = MediaItem(MediaId("demo.plugin", MediaKind.ANIME, "credits"), "Spring", "https://example.invalid/work")
+        val authors = "First Author, Another Author, Additional Creator"
+        val source = "A very long library name that needs its own line"
+        val credited = mutableStateOf(true)
+        val scene = ImageComposeScene(260, 460, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1.75f),
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
+                EviloTheme(darkTheme = true) {
+                    DetailAuthorSourceLabels(item, if (credited.value) authors else "", if (credited.value) source else "",
+                        if (credited.value) "zh" else null)
+                }
+            }
+        }
+        fun label(value: String) = scene.semantics().single { n ->
+            n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == value } == true
+        }.boundsInRoot
+        try {
+            settle(scene)
+            val byline = label("Author: $authors")
+            val first = label("Source: $source")
+            assertEquals(first.right, byline.right, 1f)
+            assertTrue(byline.height > first.height)
+            assertTrue(first.bottom <= byline.top && byline.bottom <= label("Chinese").top)
+            assertTrue(label("Chinese").bottom <= label("Anime").top || label("Chinese").left >= label("Anime").right)
+            assertTrue(label("Anime").left >= 0f && byline.bottom <= 460f)
+            credited.value = false; settle(scene)
+            assertFalse(scene.hasText("Chinese")); assertFalse(scene.hasText("Author: $authors"))
+            assertEquals(first.right, label("Anime").right, 1f)
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun compactChineseCreditsAndBorderlessChapterToolsShareTheirLeadingEdge() = runTest {
+        val item = MediaItem(MediaId("demo.plugin", MediaKind.MANGA, "spring"), "星海漂流：月影之后",
+            "https://example.invalid/work", coverUrl = COVER_URL, authors = listOf("林野", "秋白"),
+            // Explicit lines keep this an overflowing synopsis even on hosts without CJK fonts.
+            description = "月影掠过冰川。\n少年再次收到寄自群星的信。\n信里有一张熟悉的星图。\n这是跨越三年的约定。", tags = listOf("科幻", "冒险"),
+            aliases = listOf("晨星", "Moonlit Tides", "星の海"),
+            popularity = 148479, latestChapterTitle = "第 18 话 · 初雪", updatedAt = kotlin.time.Instant.parse("2027-01-01T02:00:00Z"))
+        val chapters = (1..18).map { MediaChapter(item.id, "ch-$it", if (it == 18) "第 18 话 · 初雪" else "第 $it 话", item.url) }
+        val transport = offlineTransport()
+        val images = EviloImages(PlatformContext.INSTANCE, transport)
+        val session = FakeSession("a".repeat(64))
+        val sessionImages = images.sessionImages(session)
+        val library = MemoryMediaLibraryStore()
+        val work = crow.evilo.feature.library.MediaLibraryWorkSnapshot(
+            crow.evilo.feature.library.MediaLibraryWorkKey("src", item.id, session.verifiedPublisherId), item.title, item.authors)
+        val manager = crow.evilo.feature.downloads.OfflineDownloadManager(crow.evilo.storage.MemoryOfflineDownloadStore(), backgroundScope)
+        val state = MediaBrowserState(kind = item.id.kind, page = MediaBrowserPage.DETAILS, selectedItem = item,
+            detailsLoaded = true, chapterListComplete = true, chapters = chapters)
+        val mode = mutableStateOf(DetailScrollMode.PAGE)
+        val previous = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.SIMPLIFIED_CHINESE)
+            val scene = ImageComposeScene(376, 880, coroutineContext = backgroundScope.coroutineContext) {
+                CompositionLocalProvider(LocalEviloToastState provides EviloToastState()) {
+                    EviloTheme(darkTheme = false) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            SharedTransitionLayout {
+                                MediaDetails(state, sessionImages, {}, 16.dp, null, {}, this, false,
+                                    configuration = PluginConfiguration(), onAccess = {}, onAccessInteraction = { _, _ -> },
+                                    onInteraction = {}, onResume = {}, library = library, work = work, scrollMode = mode.value,
+                                    sourceName = "SampleShelf", sourceLanguage = "zh", downloadManager = manager, downloadSession = session)
+                            }
+                        }
+                    }
+                }
+            }
+            try {
+                awaitCover(scene, sessionImages)
+                fun bounds(label: String) = scene.semantics().single { n ->
+                    n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+                }.boundsInRoot
+                for (scroll in listOf(DetailScrollMode.PAGE, DetailScrollMode.PIN_TAGS)) {
+                    mode.value = scroll; settle(scene, 36)
+                    val source = bounds("来源：SampleShelf")
+                    val author = bounds("作者：林野, 秋白")
+                    val language = bounds("中文")
+                    assertTrue(source.bottom <= author.top && author.bottom <= language.top)
+                    assertEquals(language.center.y, bounds("漫画").center.y, 1f)
+                    assertEquals(source.left, author.left, 1f)
+                    assertEquals(author.left, language.left, 1f)
+                    val left = scene.semantics().first { it.config.getOrNull(SemanticsProperties.Heading) != null &&
+                        it.boundsInRoot.contains(bounds("章节").center) }.boundsInRoot.left
+                    val track = scene.semantics().first { it.config.getOrNull(SemanticsProperties.SelectableGroup) != null }.boundsInRoot
+                    assertEquals(16f, left, 1f); assertEquals(left, track.left, 1f)
+                    if (scroll == DetailScrollMode.PAGE) {
+                        // The bar may initially be clipped by the bottom fade. Bring it fully into
+                        // view, with the cover title at the same height as the toolbar actions.
+                        val list = scene.semantics().first { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+                        val scrollBy = list.config[SemanticsActions.ScrollBy].action!!
+                        scrollBy(0f, 219f); settle(scene, 32)
+                        val title = bounds(item.title)
+                        assertTrue(title.top < 52f && title.bottom > 4f && title.left >= 56f && title.right <= 320f,
+                            "The moving title must clear both fixed toolbar buttons: $title")
+                        capture(scene, "details-compact-zh-376")
+                        val visibleTrack = scene.semantics().first { it.config.getOrNull(SemanticsProperties.SelectableGroup) != null }.boundsInRoot
+                        assertTrue(visibleTrack.height >= 47.5f)
+                        val px = pixels(scene)
+                        val y = visibleTrack.center.y.toInt()
+                        // The outside and inside of the straight edge are one fill, not a stroke.
+                        assertEquals(px[17, y], px[19, y])
+                        assertEquals(px[16, y], px[19, y])
+                        assertTrue(px[23, y] != px[19, y])
+                        fun checkDescriptionGap(label: String) {
+                            val toggle = scene.semantics().single { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
+                            val toolbar = scene.semantics().first { it.config.getOrNull(SemanticsProperties.Heading) != null &&
+                                it.boundsInRoot.contains(bounds("章节").center) }
+                            assertEquals(12f, toolbar.boundsInRoot.top - toggle.boundsInRoot.bottom, 1f,
+                                "Use the 8dp list gap and the centered 40dp heading's 4dp inset")
+                            toggle.config[SemanticsActions.OnClick].action!!.invoke(); settle(scene, 30)
+                        }
+                        checkDescriptionGap("展开简介"); checkDescriptionGap("收起简介")
+                        scrollBy(0f, -300f); settle(scene, 32)
+                    }
+                }
+            } finally { scene.close() }
+        } finally {
+            java.util.Locale.setDefault(previous)
+            manager.close(); sessionImages.close(); images.close(); transport.close()
+        }
     }
 
     @Test
@@ -512,11 +851,32 @@ class MediaCatalogCardTitleLayoutSceneTest {
             assertEquals(strip[1].center.x - strip[0].center.x, strip[2].center.x - strip[1].center.x, 1f,
                 "All three value centers must be equally spaced")
             assertEquals(180f, strip[1].center.x, 1f)
-            assertTrue(textNode("Source: Demo").boundsInRoot.bottom <= textNode("Author: 林野, 秋白").boundsInRoot.top)
-            assertTrue(scene.hasText("Source language: Chinese"))
+            val source = textNode("Source: Demo").boundsInRoot
+            val author = textNode("Author: 林野, 秋白").boundsInRoot
+            assertTrue(source.bottom <= author.top)
+            assertEquals(source.left, author.left, 1f, "First-line text must share the same inset as the byline")
+            val language = textNode("Chinese").boundsInRoot
+            assertTrue(author.bottom <= language.top)
+            assertEquals(source.left, language.left, 1f)
+            assertEquals(language.center.y, textNode("Manga").boundsInRoot.center.y, 1f,
+                "The language and media type form a shared row below the byline")
+            assertTrue(scene.semantics().any { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Source language: Chinese") == true })
             assertTrue(scene.hasText("连载中"))
             val editor = scene.semantics().single { it.config.getOrNull(SemanticsActions.SetText) != null }.boundsInRoot
+            fun openLatest() {
+                val latest = scene.semantics().singleOrNull { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open latest chapter" }
+                assertTrue(latest != null, "An unambiguous latest chapter should open from its card")
+                assertTrue(latest.boundsInRoot.height >= 47.5f)
+                val point = latest.boundsInRoot.center
+                scene.sendPointerEvent(PointerEventType.Press, point)
+                advanceTimeBy(20); runCurrent()
+                scene.sendPointerEvent(PointerEventType.Release, point)
+                runCurrent()
+            }
             capture(scene, "details-facts-360")
+            openLatest()
+            assertEquals(listOf(7), opened)
+            opened.clear()
             reverse("Oldest first")
             settle(scene, 3)
             reverse("Newest first")
@@ -528,6 +888,13 @@ class MediaCatalogCardTitleLayoutSceneTest {
             assertEquals("第 08 话", chapter().config[SemanticsProperties.ContentDescription].single())
             chapter().config[SemanticsActions.OnClick].action!!.invoke()
             assertEquals(listOf(7), opened)
+            scene.semantics().single { n -> n.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Tab &&
+                n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "番外 · 2" } == true }
+                .config[SemanticsActions.OnClick].action!!.invoke()
+            settle(scene, 30)
+            assertEquals("第 10 话", chapter().config[SemanticsProperties.ContentDescription].single())
+            openLatest()
+            assertEquals(listOf(7, 7), opened, "Latest must not use the selected group or its reversed indices")
         } finally {
             scene.close(); manager.close(); sessionImages.close(); images.close(); transport.close()
         }
@@ -784,7 +1151,11 @@ class MediaCatalogCardTitleLayoutSceneTest {
             override suspend fun execute(operation: PluginOperation): PluginResult = PluginResult()
             override suspend fun close() = Unit
         }
-        override fun approveImageRequest(url: String, headers: Map<String, String>) = SourceRequest(url, headers = headers)
+        var permitted = true
+        override fun approveImageRequest(url: String, headers: Map<String, String>): SourceRequest {
+            check(permitted)
+            return SourceRequest(url, headers = headers)
+        }
         override suspend fun imageBytes(url: String, headers: Map<String, String>) = read()
         override fun externalStreamUrl(stream: MediaStream) = stream.url
         override suspend fun close() = Unit

@@ -1,5 +1,6 @@
 package crow.evilo.ui
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,32 @@ internal fun Modifier.eviloVerticalEdgeFade(
         }
     }
 }
+
+/** Read the clipped distances at draw time. A one-pixel overflow gets a one-pixel fade,
+ * not a sudden full mask or a recomposition of the scrolling sheet. */
+internal fun Modifier.eviloVerticalEdgeFade(scroll: ScrollState, length: Dp): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
+        val limit = minOf(length.toPx(), size.height / 2f).coerceAtLeast(0f)
+        val top = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), endY = limit.coerceAtLeast(1f))
+        val bottom = Brush.verticalGradient(listOf(Color.Black, Color.Transparent), endY = limit.coerceAtLeast(1f))
+        onDrawWithContent {
+            drawContent()
+            val before = scroll.value.coerceAtLeast(0).toFloat().coerceAtMost(limit)
+            val after = (scroll.maxValue - scroll.value).coerceAtLeast(0).toFloat().coerceAtMost(limit)
+            if (before > 0f) {
+                withTransform({
+                    scale(1f, before / limit, Offset.Zero)
+                }) { drawRect(top, size = Size(size.width, limit), blendMode = BlendMode.DstIn) }
+            }
+            if (after > 0f) {
+                val offset = size.height - after
+                withTransform({
+                    translate(top = offset)
+                    scale(1f, after / limit, Offset.Zero)
+                }) { drawRect(bottom, size = Size(size.width, limit), blendMode = BlendMode.DstIn) }
+            }
+        }
+    }
 
 private const val RoundedFadeSteps = 16
 

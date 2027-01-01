@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { setupCoverStyles, setupProgressSample, setupScrollSample, setupSearchSample } from '../scripts/surfaces.js';
+import { setupCoverStyles, setupGroupTrack, setupProgressSample, setupScrollSample, setupSearchSample, setupSheetEdges } from '../scripts/surfaces.js';
 
 // Supply events and measurements, not a layout engine. Use the real choice, search and scroll handlers.
 class Control extends EventTarget {
@@ -304,10 +304,33 @@ test('the progress sample shares one count, ignores repeat starts and resets aft
   assert.ok(!progress.classes.has('is-complete'));
 });
 
+test('sheet fades are proportional to hidden content, clear at the edge and reset on reopen', t => {
+  const viewport = controls(t)('sheet-scroll');
+  const reset = setupSheetEdges(viewport);
+  const edges = () => [viewport.style['--top'], viewport.style['--bottom']];
+  assert.deepEqual(edges(), ['0px', '16px']);
+  viewport.scroll(2); assert.deepEqual(edges(), ['2px', '16px']);
+  viewport.scroll(699); assert.deepEqual(edges(), ['16px', '1px']);
+  viewport.scroll(701); assert.deepEqual(edges(), ['16px', '0px']);
+  reset(); assert.deepEqual(edges(), ['0px', '16px']);
+  viewport.scrollHeight = 280; viewport.resize();
+  assert.deepEqual(edges(), ['0px', '0px']);
+});
+
+test('group track changes between equal columns and horizontal overflow after label or width changes', t => {
+  const $ = controls(t), track = $('track'), first = $('first'), last = $('last');
+  track.querySelectorAll = () => [first, last];
+  first.scrollWidth = 55; last.scrollWidth = 102; track.clientWidth = 300;
+  setupGroupTrack(track);
+  assert.equal(track.classes.has('has-overflow'), false);
+  last.scrollWidth = 190; last.resize(); assert.equal(track.classes.has('has-overflow'), true);
+  track.clientWidth = 500; track.resize(); assert.equal(track.classes.has('has-overflow'), false);
+});
+
 function scrollSample(t) {
   const $ = controls(t), list = $('scroll'), floating = $('float');
   const filters = ['all', 'read', 'unread'].map(value => ({ value, checked: value === 'all' }));
-  list.querySelectorAll = selector => { assert.equal(selector, 'input'); return filters; };
+  list.querySelectorAll = selector => { assert.equal(selector, 'input[type="radio"]'); return filters; };
   $('region').append(list, floating);
   $('prefix').append(new Control('cover'), new Control('tags'), new Control('summary'));
   $('favorite').append(new Control());
@@ -359,6 +382,24 @@ test('the last edge hides actions, the top wins for a short list, and filtering 
   list.resize();
   assert.equal(floating.inert, false);
   assert.ok(!list.classes.has('can-up') && !list.classes.has('can-down'));
+});
+
+test('inset search and order preserve the read filter, count and input focus', t => {
+  const { $, filters, render } = scrollSample(t);
+  const input = $('line-search'), order = $('line-order');
+  input.focus(); input.value = '1'; input.oninput();
+  assert.equal($('chapters-count').textContent, '10');
+  filters.forEach(control => { control.checked = control.value === 'read'; });
+  filters[1].onchange();
+  assert.equal($('chapters-count').textContent, '5');
+  order.onclick(); render(false);
+  assert.equal(order.getAttribute('aria-pressed'), 'true');
+  assert.ok($('lines').classes.has('is-reversed'));
+  assert.equal(order.getAttribute('aria-label'), 'Newest first');
+  assert.equal(document.activeElement, input);
+  input.value = ''; input.oninput(); order.onclick();
+  assert.equal($('chapters-count').textContent, '9');
+  assert.ok(!$('lines').classes.has('is-reversed'));
 });
 
 test('keyboard choices move the same three sections and never reset the list on a language change', t => {

@@ -8,6 +8,8 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -65,6 +67,26 @@ class FavoritesTabsSceneTest {
                 settle(fixture.scene)
                 assertTrue(fixture.tab("Reading shelf").config.getOrNull(SemanticsProperties.Selected) == true)
                 assertFalse(fixture.hasText("Prologue"))
+            } finally { fixture.close() }
+        }
+    }
+
+    @Test
+    fun activeCategoryHasAVisibleFillDistinctFromTheManagementAction() = runTest {
+        for (dark in listOf(false, true)) {
+            val fixture = Fixture(this, 360, dark)
+            try {
+                fixture.populate(); settle(fixture.scene)
+                val all = fixture.action("All").boundsInRoot
+                val manage = fixture.action("Categories").boundsInRoot
+                if (dark) capture(fixture.scene, "favorites-contrast-360")
+                fixture.scene.render(testScheduler.currentTime * 1_000_000L).use { image ->
+                    val pixels = image.toComposeImageBitmap().toPixelMap()
+                    val active = pixels[all.left.toInt() + 6, all.center.y.toInt()]
+                    val idle = pixels[manage.left.toInt() + 6, manage.center.y.toInt()]
+                    assertTrue(crow.evilo.ui.themeContrast(active, idle) >= 3.0,
+                        "All needs stronger contrast than category management: $active / $idle, dark=$dark")
+                }
             } finally { fixture.close() }
         }
     }

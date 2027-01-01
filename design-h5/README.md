@@ -63,10 +63,18 @@ auto-increments if `8081` is occupied).
   speed and effects persist only in browser storage. Reduced motion and each
   channel's None option show the final state immediately. `#media-reader`
   demonstrates the 0–28dp cover radius, immediate and synchronized titles,
-  animated local artwork, independent preset/custom colors, centered metadata,
-  inset read-status selection, scroll ranges and live scrub feedback. `#actions-inputs`
-  also includes the edge-faded heading, equal-width filter tiles, two-line summary
-  and app identity primitives. These components have no catalog or plugin logic.
+  animated local artwork, independent preset/custom colors, wrapping credits,
+  borderless value and search surfaces, inset read-status selection, scroll ranges
+  and live scrub feedback. Hold the artwork for the action-sheet example or the
+  title for the three-second copy countdown. Only the local sample title can be
+  copied; save, share and wallpaper controls demonstrate presentation only.
+  `#actions-inputs` includes a soft capsule heading with a type icon, equal-width
+  filter tiles and high-contrast single choices. The media examples cover a
+  wrapping credit card, a bounded alias summary and adaptive group tabs; the
+  sheet example keeps its heading and actions outside the edge-faded scroller.
+  These are reusable primitives, not catalog or plugin logic.
+- `scripts/hold.js`: Pointer ownership, cancellation, title countdown and a local
+  preview sheet with keyboard access.
 - `scripts/components.js`: Structured metadata for reference views, surface
   tiers, radius scale, cross-platform breakpoints, and history chip palettes.
 - `scripts/app.js`: Shell & interactive component controller.

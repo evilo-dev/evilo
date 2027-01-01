@@ -50,6 +50,7 @@ import crow.evilo.feature.library.MediaLibraryStore
 import crow.evilo.feature.library.MediaLibraryWorkKey
 import crow.evilo.ui.EviloEmptyState
 import crow.evilo.ui.EviloIconButton
+import crow.evilo.ui.EviloIconButtonStyle
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
@@ -185,7 +186,7 @@ internal fun ReaderChapterPicker(
                             contentDescription = stringResource(Res.string.home_cancel),
                             onClick = onDismiss,
                             enabled = !selecting,
-                            tonal = false,
+                            style = EviloIconButtonStyle.PLAIN,
                         )
                     },
                     titleMaxLines = 1,
@@ -203,7 +204,7 @@ internal fun ReaderChapterPicker(
                             hint = stringResource(Res.string.reader_chapter_filter_hint),
                             modifier = Modifier.weight(1f),
                             enabled = !selecting,
-                            showHistory = false,
+                            showHistory = false, filled = true,
                         )
                         EviloIconButton(
                             icon = EviloIcons.Down, iconRotationDegrees = if (reversed) 180f else 0f,
@@ -211,7 +212,7 @@ internal fun ReaderChapterPicker(
                                 if (reversed) Res.string.reader_chapter_order_desc else Res.string.reader_chapter_order_asc,
                             ),
                             onClick = { reversed = !reversed },
-                            enabled = !selecting && !state.busy,
+                            enabled = !selecting && !state.busy, style = EviloIconButtonStyle.FILLED,
                         )
                     }
                 }

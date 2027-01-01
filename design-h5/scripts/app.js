@@ -14,9 +14,10 @@ import {
 } from './palettes.js';
 import { EVILO_ICONS, iconSvg } from './icons.js';
 import { createToastController } from './toast.js';
+import { setupCoverHolds } from './hold.js';
 import { bindRange, replaceGlyph, setupStudio, showPage, showPanel, showIcon, showText } from './studio.js';
 import { closeChoice } from './choice.js';
-import { renderGlass, setupCoverStyles, setupProgressSample, setupScrollSample, setupSearchSample } from './surfaces.js';
+import { renderGlass, setupCoverStyles, setupGroupTrack, setupProgressSample, setupScrollSample, setupSearchSample, setupSheetEdges } from './surfaces.js';
 import {
   MOTION_SPECS,
   prefersReducedMotion,
@@ -71,17 +72,12 @@ function showToast(message) {
 async function copyText(value) {
   try {
     await navigator.clipboard.writeText(value);
-  } catch (_) {
-    const ta = document.createElement('textarea');
-    ta.value = value;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    ta.remove();
+    showToast(state.locale === 'zh' ? `已复制：${value}` : `Copied: ${value}`);
+    return true;
+  } catch {
+    showToast(state.locale === 'zh' ? '复制失败，请检查剪贴板权限' : 'Copy failed. Check clipboard permissions.');
+    return false;
   }
-  showToast(state.locale === 'zh' ? `已复制：${value}` : `Copied: ${value}`);
 }
 
 /* ==========================================================================
@@ -694,6 +690,9 @@ function init() {
 
   renderScrollSample = setupScrollSample();
   const updateCoverStyles = setupCoverStyles();
+  const cancelCoverHold = setupCoverHolds(copyText);
+  $('demo-alias-open').onclick = () => $('demo-alias-dialog').showModal();
+  setupGroupTrack(document.querySelector('.ev-group-track'));
   let simSubpage = false;
   renderSimBar = () => {
     for (const [id, visible] of [['sim-back-btn', simSubpage], ['sim-refresh-btn', !simSubpage]]) {
@@ -1092,7 +1091,10 @@ function init() {
   document.querySelectorAll('[data-work-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('[data-work-mode]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      cancelCoverHold();
       const coverless = btn.dataset.workMode === 'coverless';
+      $('pane-coverless').inert = !coverless;
+      $('pane-cover').inert = coverless;
       $('pane-coverless').classList.toggle('is-active', coverless);
       $('pane-cover').classList.toggle('is-active', !coverless);
       $('pane-cover').dataset.placement = btn.dataset.workMode;
@@ -1150,7 +1152,11 @@ function init() {
   });
   $('demo-dialog').addEventListener('click', (e) => { if (e.target === $('demo-dialog')) setBackdropOpen($('demo-dialog'), false); });
 
-  $('open-sheet-btn').addEventListener('click', () => setBackdropOpen($('demo-sheet'), true));
+  const resetSheetEdges = setupSheetEdges($('demo-sheet-scroll'));
+  $('open-sheet-btn').addEventListener('click', () => {
+    setBackdropOpen($('demo-sheet'), true);
+    resetSheetEdges();
+  });
   $('sheet-close-btn').addEventListener('click', () => setBackdropOpen($('demo-sheet'), false));
   $('sheet-ok-btn').addEventListener('click', () => {
     setBackdropOpen($('demo-sheet'), false);

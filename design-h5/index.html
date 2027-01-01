@@ -294,6 +294,13 @@
                     <button class="ev-seg-btn" type="button" data-zh="列表模式" data-en="List">列表模式</button>
                   </div>
                 </div>
+                <div class="ev-btn-row" style="margin-block: 8px 16px">
+                  <div role="group" class="ev-seg" data-ev-seg aria-label="Category">
+                    <button class="ev-seg-btn is-active" type="button"><span data-ev-icon="Episodes" data-ev-size="18"></span><span data-zh="全部" data-en="All">全部</span></button>
+                    <button class="ev-seg-btn" type="button"><span data-ev-icon="Folder" data-ev-size="18"></span><span data-zh="推荐" data-en="Picks">推荐</span></button>
+                  </div>
+                  <button type="button" class="ev-btn ev-btn-outlined ev-btn-compact" data-toast-demo="Categories"><span data-ev-icon="Add" data-ev-size="18"></span><span data-zh="分类管理" data-en="Categories">分类管理</span></button>
+                </div>
                 <h3 class="ev-field-title" id="filter-options-title"><span data-ev-icon="Folder" data-ev-size="18"></span><span data-zh="分类" data-en="Genres">分类</span></h3>
                 <div class="ev-filter-options" role="group" aria-labelledby="filter-options-title">
                   <button class="ev-filter-chip is-active" type="button" data-ev-chip data-zh="校园" data-en="School">校园</button>
@@ -340,13 +347,17 @@
                 <div id="demo-history-chips" class="ev-history-chips"></div>
               </div>
 
+              <div class="ev-scope-heading">
+                <h3 class="ev-label-count"><span data-ev-icon="Episodes" data-ev-size="18"></span><span data-zh="已安装" data-en="Installed">已安装</span><span class="ev-badge ev-badge-primary">2</span></h3>
+                <span><span data-ev-icon="Book" data-ev-size="18"></span><span data-zh="当前类型：漫画" data-en="Current type: Manga">当前类型：漫画</span></span>
+              </div>
               <div class="ev-summary-row ev-surface-glass">
                 <button type="button" class="ev-summary-main" data-toast-demo="Open">
                   <span class="ev-state-emblem is-empty" data-ev-icon="Book"></span>
                   <span class="ev-row-title"><span data-zh="图文摘要行" data-en="Summary row">图文摘要行</span><span class="ev-badge ev-badge-neutral">v1.0.3</span></span>
                   <span class="ev-tag-flow"><span class="ev-badge ev-badge-tertiary" data-zh="海外" data-en="Overseas">海外</span><span class="ev-badge ev-badge-primary" data-zh="有更新" data-en="Update available">有更新</span></span>
                 </button>
-                <button id="demo-summary-info" class="ev-btn ev-btn-icon" type="button" data-toast-demo="Details" aria-label="View details"><span data-ev-icon="Info" data-ev-size="24"></span></button>
+                <button id="demo-summary-info" class="ev-btn ev-btn-icon ev-inset-tool" type="button" data-toast-demo="Details" aria-label="View details"><span data-ev-icon="Info" data-ev-size="24"></span></button>
               </div>
               <div class="ev-identity">
                 <span class="ev-identity-mark" data-ev-icon="Book" data-ev-size="32"></span>
@@ -510,31 +521,59 @@
                 <div class="ev-scroll-region">
                   <div id="demo-scroll" tabindex="0" role="region" aria-label="Scroll sample">
                     <div id="demo-prefix">
-                      <div class="ev-pin-art ev-peaks" aria-hidden="true"></div>
+                      <div class="ev-pin-art ev-peaks">
+                        <div class="ev-cover-tools">
+                          <button type="button" class="ev-btn ev-btn-icon" aria-label="Back" data-toast-demo="Back"><span data-ev-icon="Back"></span></button>
+                          <button type="button" class="ev-btn ev-btn-icon" aria-label="Settings" data-toast-demo="Settings"><span data-ev-icon="Settings"></span></button>
+                        </div>
+                      </div>
                       <div>
-                        <div class="ev-credit"><span><span data-ev-icon="Link" data-ev-size="18"></span><span data-zh="来源：示例书库" data-en="Source: Sample library">来源：示例书库</span></span><span class="ev-lang"><span data-ev-icon="Language" data-ev-size="16"></span><span data-zh="中文" data-en="Chinese">中文</span></span></div>
-                        <div class="ev-credit"><span><span data-ev-icon="Author" data-ev-size="18"></span><span data-zh="作者：林野、秋白" data-en="Authors: Lin Ye, Qiu Bai">作者：林野、秋白</span></span></div>
+                        <div class="ev-credit-card">
+                          <div class="ev-credit"><span><span data-ev-icon="Link" data-ev-size="18"></span><span data-zh="来源：示例书库" data-en="Source: Sample library">来源：示例书库</span></span></div>
+                          <div class="ev-credit"><span><span data-ev-icon="Author" data-ev-size="18"></span><span data-zh="作者：林野、秋白" data-en="Authors: Lin Ye, Qiu Bai">作者：林野、秋白</span></span></div>
+                          <div class="ev-credit ev-credit-pair">
+                            <span><span data-ev-icon="Language" data-ev-size="18"></span><span data-zh="中文" data-en="Chinese">中文</span></span>
+                            <span><span data-ev-icon="Book" data-ev-size="18"></span><span data-zh="漫画" data-en="Manga">漫画</span></span>
+                          </div>
+                        </div>
                         <dl class="ev-value-strip">
                           <div><dt><span data-ev-icon="History" data-ev-size="14"></span><span data-zh="更新日期" data-en="Updated">更新日期</span></dt><dd>2026-12-31</dd></div>
                           <div><dt><span data-ev-icon="BarChart" data-ev-size="14"></span><span data-zh="热度" data-en="Popularity">热度</span></dt><dd>24,806</dd></div>
                           <div><dt><span data-ev-icon="CheckCircle" data-ev-size="14"></span><span data-zh="阅读进度" data-en="Chapters read">阅读进度</span></dt><dd>7 / 18</dd></div>
                         </dl>
-                        <div class="ev-update-line"><span><span data-ev-icon="Updates" data-ev-size="16"></span><span data-zh="最新章节" data-en="Latest chapter">最新章节</span></span><span data-zh="第 18 话 · 初雪" data-en="18 · First snow">第 18 话 · 初雪</span></div>
+                        <button class="ev-update-line" type="button" data-toast-demo="18 · 初雪">
+                          <span><span data-ev-icon="Updates" data-ev-size="16"></span><span data-zh="最新章节" data-en="Latest chapter">最新章节</span></span>
+                          <span data-zh="第 18 话 · 初雪" data-en="18 · First snow">第 18 话 · 初雪</span><span data-ev-icon="ChevronRight" data-ev-size="18"></span>
+                        </button>
+                        <button class="ev-alias-line" id="demo-alias-open" type="button" aria-haspopup="dialog" aria-controls="demo-alias-dialog">
+                          <span data-ev-icon="Font" data-ev-size="18"></span>
+                          <span class="ev-alias-summary"><span data-zh="别名" data-en="Also known as">别名</span><span>星潮 · Moonlit Tides · 星の海</span></span>
+                          <span class="ev-badge ev-badge-primary">3</span>
+                          <span data-ev-icon="ChevronRight" data-ev-size="18"></span>
+                        </button>
                         <div class="ev-tag-flow"><span class="ev-meta-tag is-tag" data-zh="旅行" data-en="Travel">旅行</span><span class="ev-meta-tag is-tag" data-zh="冒险" data-en="Adventure">冒险</span></div>
                       </div>
                       <div class="ev-row-sub" data-zh="向下滚动隐藏操作组，向上滚动再次显示。" data-en="Scroll down to hide the actions or up to bring them back.">向下滚动隐藏操作组，向上滚动再次显示。</div>
                     </div>
                     <div class="ev-flat-tools">
-                      <div class="ev-label-count"><span data-ev-icon="Book" data-ev-size="18"></span><span data-zh="章节" data-en="Chapters">章节</span><span class="ev-badge ev-badge-primary" id="demo-chapters-count">18</span></div>
+                      <div class="ev-label-count" role="heading" aria-level="3"><span data-ev-icon="Book" data-ev-size="18"></span><span data-zh="章节" data-en="Chapters">章节</span><span class="ev-badge ev-badge-primary" id="demo-chapters-count">18</span></div>
                       <div class="ev-flat-actions">
                         <button type="button" class="ev-btn ev-btn-outlined ev-btn-compact" data-toast-demo="Download"><span data-ev-icon="Download" data-ev-size="18"></span><span data-zh="全部下载" data-en="Download all">全部下载</span></button>
                         <button type="button" class="ev-btn ev-btn-outlined ev-btn-compact" data-toast-demo="Select"><span data-ev-icon="CheckCircle" data-ev-size="18"></span><span data-zh="多选" data-en="Select">多选</span></button>
                       </div>
                     </div>
+                    <div class="ev-seg ev-group-track" role="group" data-ev-seg aria-label="Groups">
+                      <button class="ev-seg-btn is-active" type="button"><span data-zh="正篇 · 12" data-en="Main · 12">正篇 · 12</span></button>
+                      <button class="ev-seg-btn" type="button"><span data-zh="其他系列 · 6" data-en="Other stories · 6">其他系列 · 6</span></button>
+                    </div>
                     <div class="ev-flat-filters">
                       <label><input type="radio" name="flat" value="all" checked><span data-zh="全部" data-en="All">全部</span></label>
                       <label><input type="radio" name="flat" value="unread"><span data-zh="未读" data-en="Unread">未读</span></label>
                       <label><input type="radio" name="flat" value="read"><span data-zh="已读" data-en="Read">已读</span></label>
+                    </div>
+                    <div class="ev-search-tools ev-filled-tools">
+                      <label class="ev-search-field"><span data-ev-icon="Search" data-ev-size="24"></span><input type="search" inputmode="numeric" id="demo-line-search" aria-label="搜索章节编号" placeholder="搜索章节编号"></label>
+                      <button type="button" class="ev-btn ev-btn-icon" id="demo-line-order" aria-pressed="false" aria-label="倒序排列"><span data-ev-icon="Down" data-ev-size="24"></span></button>
                     </div>
                     <div id="demo-lines"></div>
                   </div>
@@ -555,17 +594,18 @@
                   <button class="ev-seg-btn" type="button" data-work-mode="coverless" data-zh="无封面" data-en="No cover">无封面</button>
                 </div>
               </div>
+              <p class="ev-section-sub" id="demo-hold-hint" data-zh="长按封面查看操作。按住标题，提示出现 3 秒后复制全文，松开即取消。" data-en="Hold a cover for actions. Keep holding the title for 3 seconds after the tip appears to copy it. Release to cancel.">长按封面查看操作。按住标题，提示出现 3 秒后复制全文，松开即取消。</p>
               <div class="ev-swap-stage is-inline">
-                <div id="pane-coverless" class="ev-swap-pane">
+                <div id="pane-coverless" class="ev-swap-pane" inert>
                   <div class="ev-coverless-row">
-                    <div class="ev-row-title" data-zh="群山以北" data-en="North of the peaks">群山以北</div>
+                    <div class="ev-row-title" role="button" tabindex="0" aria-describedby="demo-hold-hint" data-zh="群山以北" data-en="North of the peaks">群山以北</div>
                     <div class="ev-byline" data-zh="作者：林野" data-en="By Lin Ye">作者：林野</div>
                     <div class="ev-facts"><strong data-zh="已完结" data-en="Completed">已完结</strong><span data-zh="共 18 章" data-en="18 chapters">共 18 章</span></div>
                     <div class="ev-tag-flow"><span class="ev-meta-tag is-tag" data-zh="旅行" data-en="Travel">旅行</span></div>
                   </div>
                 </div>
                 <div id="pane-cover" class="ev-cover-grid ev-swap-pane is-active" data-placement="overlay">
-                  <div class="ev-cover-card">
+                  <div class="ev-cover-card" role="button" tabindex="0" aria-haspopup="dialog" aria-describedby="demo-hold-hint">
                     <div class="ev-cover-art ev-peaks" aria-hidden="true">
                       <svg viewBox="0 0 100 125" fill="currentColor">
                         <circle cx="67" cy="31" r="15" fill="var(--ev-surface)" opacity=".4"/>
@@ -581,7 +621,7 @@
                     <span class="ev-cover-caption" data-zh="群山以北" data-en="North of the peaks">群山以北</span>
                     <span class="ev-row-sub" data-zh="林野" data-en="Lin Ye">林野</span>
                   </div>
-                  <div class="ev-cover-card">
+                  <div class="ev-cover-card" role="button" tabindex="0" aria-haspopup="dialog" aria-describedby="demo-hold-hint">
                     <div class="ev-cover-art ev-orbit" aria-hidden="true">
                       <svg viewBox="0 0 100 125" fill="currentColor">
                         <path d="M21 23v8m-4-4h8 M76 68v6m-3-3h6 M73 22v4m-2-2h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
@@ -787,15 +827,57 @@
     </div>
   </div>
 
+  <dialog class="ev-names-dialog" id="demo-alias-dialog" aria-labelledby="demo-alias-title">
+    <form method="dialog" class="ev-sheet-heading">
+      <span class="ev-sheet-mark" data-ev-icon="Font" data-ev-size="22"></span>
+      <h3 id="demo-alias-title" data-zh="别名" data-en="Also known as">别名</h3>
+      <button class="ev-btn ev-btn-text" data-zh="关闭" data-en="Close">关闭</button>
+    </form>
+    <p>星潮</p><p>Moonlit Tides</p><p>星の海</p>
+  </dialog>
+  <div id="demo-title-hold" class="ev-surface-glass ev-hold-tip" role="tooltip" aria-hidden="true">
+    <span></span><strong></strong>
+  </div>
+  <dialog id="demo-cover-actions" class="ev-hold-sheet" aria-labelledby="demo-cover-name">
+    <div class="ev-sheet-heading">
+      <span class="ev-sheet-mark" data-ev-icon="Image" data-ev-size="22"></span>
+      <h3 id="demo-cover-name"></h3>
+      <button id="demo-cover-close" class="ev-btn ev-btn-icon ev-inset-tool" type="button" aria-label="Close"><span data-ev-icon="Close"></span></button>
+    </div>
+    <div id="demo-cover-preview"></div>
+    <div class="ev-hold-options">
+      <button type="button"><span data-ev-icon="Fullscreen"></span><span data-zh="预览封面" data-en="Preview cover">预览封面</span></button>
+      <button type="button"><span data-ev-icon="Save"></span><span data-zh="保存封面" data-en="Save cover">保存封面</span></button>
+      <button type="button"><span data-ev-icon="Share"></span><span data-zh="分享封面" data-en="Share cover">分享封面</span></button>
+      <button type="button"><span data-ev-icon="Image"></span><span data-zh="设为壁纸" data-en="Set as wallpaper">设为壁纸</span></button>
+    </div>
+    <p class="ev-section-sub" id="demo-cover-note" role="status"></p>
+  </dialog>
+
   <!-- Retained-Exit ModalBottomSheet (EviloSheetAppearance) -->
-  <div id="demo-sheet" inert class="ev-backdrop is-sheet" role="dialog" aria-modal="true" aria-hidden="true">
+  <div id="demo-sheet" inert class="ev-backdrop is-sheet" role="dialog" aria-modal="true" aria-labelledby="sample-sheet-title" aria-hidden="true">
     <div class="ev-sheet-card">
       <div class="ev-sheet-handle" aria-hidden="true"></div>
-      <div class="ev-section-head">
-        <h3 class="ev-section-title">EviloSheetAppearance · 400ms SheetScheme</h3>
-        <button id="sheet-close-btn" class="ev-btn ev-btn-text ev-btn-sm" type="button" data-zh="关闭" data-en="Close">关闭</button>
+      <div class="ev-sheet-heading">
+        <span class="ev-sheet-mark" data-ev-icon="Tune" data-ev-size="22"></span>
+        <h3 id="sample-sheet-title" data-zh="筛选条件" data-en="Filters">筛选条件</h3>
+        <button id="sheet-close-btn" class="ev-btn ev-btn-icon ev-inset-tool" type="button" aria-label="关闭"><span data-ev-icon="Close" data-ev-size="24"></span></button>
       </div>
-      <p class="ev-section-sub" style="margin:0 0 18px;" data-zh="94% surfaceContainerLow 容器、24% 遮罩、24% 内部组背景、18% 顶部拖柄高光与 28dp 顶圆角，进退场均使用 400ms 独立曲线。" data-en="94% surfaceContainerLow container, 24% scrim, 18% top handle highlight, 28dp top corners, bound to 400ms SheetScheme.">94% surfaceContainerLow 容器、24% 遮罩、24% 内部组背景、18% 顶部拖柄高光与 28dp 顶圆角，进退场均使用 400ms 独立曲线。</p>
+      <div class="ev-sheet-scroll" id="demo-sheet-scroll" tabindex="0" role="region" aria-labelledby="sample-sheet-title">
+        <h4 class="ev-field-title"><span data-ev-icon="Folder" data-ev-size="18"></span><span data-zh="分类" data-en="Category">分类</span></h4>
+        <div class="ev-filter-options">
+          <button class="ev-filter-chip is-active" data-ev-chip type="button" data-zh="旅行" data-en="Travel">旅行</button>
+          <button class="ev-filter-chip" data-ev-chip type="button" data-zh="历史" data-en="History">历史</button>
+          <button class="ev-filter-chip" data-ev-chip type="button" data-zh="科幻" data-en="Sci-fi">科幻</button>
+          <button class="ev-filter-chip" data-ev-chip type="button" data-zh="冒险" data-en="Adventure">冒险</button>
+        </div>
+        <h4 class="ev-field-title"><span data-ev-icon="Episodes" data-ev-size="18"></span><span data-zh="排序方式" data-en="Sort by">排序方式</span></h4>
+        <div class="ev-seg" role="group" data-ev-seg>
+          <button class="ev-seg-btn is-active" type="button" data-zh="更新" data-en="Updated">更新</button>
+          <button class="ev-seg-btn" type="button" data-zh="热度" data-en="Popularity">热度</button>
+        </div>
+        <p class="ev-section-sub" data-zh="上下边缘只在还有内容时渐隐。拖柄和操作区不跟随列表滚动。" data-en="Only clipped edges fade. The handle and actions stay outside the scroll area.">上下边缘只在还有内容时渐隐。拖柄和操作区不跟随列表滚动。</p>
+      </div>
       <div class="ev-btn-row" style="justify-content:flex-end;">
         <button id="sheet-ok-btn" class="ev-btn ev-btn-primary" type="button" data-zh="应用" data-en="Apply">应用</button>
       </div>

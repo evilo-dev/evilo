@@ -161,6 +161,34 @@ class GlobalSearchControlsSceneTest {
     }
 
     @Test
+    fun resultLongPressAndFullTextActionsRespectCoverAvailabilityAndPageActivation() = runTest {
+        for (coverless in listOf(false, true)) {
+            val fixture = Fixture(this, 360, dark = false, coverlessItems = coverless)
+            try {
+                fixture.initialize()
+                fixture.store.search(MediaKind.MANGA, "first")
+                fixture.store.awaitIdle(); settle(fixture.scene)
+                fun card() = fixture.nodes().single { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open work" }
+                val menu = card().config.getOrNull(SemanticsActions.OnLongClick)
+                assertEquals(!coverless, menu != null)
+                if (menu != null) {
+                    assertEquals("Cover actions", menu.label)
+                    assertTrue(menu.action!!.invoke()); settle(fixture.scene)
+                    assertTrue(fixture.hasText("Preview cover"))
+                    fixture.enabled = false; settle(fixture.scene)
+                    assertFalse(fixture.hasText("Preview cover"))
+                    fixture.enabled = true; settle(fixture.scene)
+                    assertFalse(fixture.hasText("Preview cover"))
+                }
+                val title = card().config[SemanticsActions.CustomActions].first { it.label == "Full title" }
+                assertTrue(title.action()); settle(fixture.scene)
+                assertTrue(fixture.hasText("Full title") && fixture.hasText("Copy"))
+                assertTrue(fixture.intents.none { it is PluginHomeIntent.OpenPluginItem })
+            } finally { fixture.close() }
+        }
+    }
+
+    @Test
     fun coverlessSearchResultsFollowCatalogTitleLayoutSetting() = runTest {
         val fixture = Fixture(this, 360, dark = false, coverlessItems = true)
         try {

@@ -3,7 +3,6 @@ package crow.evilo.feature.reader
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.LocalIndication
@@ -22,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +43,7 @@ import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloRadius
 import crow.evilo.ui.EviloSpacing
+import crow.evilo.ui.eviloControlFill
 import org.jetbrains.compose.resources.stringResource
 
 /** A single traveling fill, with the same hit areas for short and wrapped translations. */
@@ -67,8 +66,7 @@ internal fun ChapterReadFilterSelector(
         EviloMotion.componentSpec(), label = "read-status-segment")
     Row(modifier.fillMaxWidth().padding(horizontal = horizontalPadding).height(IntrinsicSize.Min)
         .selectableGroup().graphicsLayer { alpha = if (enabled) 1f else .55f }
-        .clip(MaterialTheme.shapes.medium).background(colors.surface)
-        .border(EviloLayout.BorderWidth, colors.outline, MaterialTheme.shapes.medium).drawBehind {
+        .clip(MaterialTheme.shapes.medium).background(eviloControlFill()).drawBehind {
             val segment = size.width / labels.size
             val center = segment * (indicator + .5f)
             val x = if (layoutDirection == LayoutDirection.Rtl) size.width - center else center
@@ -76,9 +74,8 @@ internal fun ChapterReadFilterSelector(
             val radius = EviloRadius.Small.toPx()
             val topLeft = Offset(x - segment / 2 + inset, inset)
             val bounds = Size(segment - 2 * inset, size.height - 2 * inset)
-            drawRoundRect(colors.primaryContainer, topLeft, bounds, CornerRadius(radius))
-            drawRoundRect(colors.primary, topLeft, bounds, CornerRadius(radius),
-                style = Stroke(EviloLayout.BorderWidth.toPx()))
+            drawRoundRect(androidx.compose.ui.graphics.lerp(colors.primaryContainer, colors.primary, .10f),
+                topLeft, bounds, CornerRadius(radius))
         }) {
         labels.forEach { (filter, label) ->
             val current = selected == filter

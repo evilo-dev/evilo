@@ -33,6 +33,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -469,19 +470,27 @@ private fun MyCategoryChips(
 ) {
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         val padding = if (maxWidth >= EviloLayout.ExpandedBreakpoint) EviloLayout.WidePagePadding else EviloLayout.PagePadding
+        val colors = MaterialTheme.colorScheme
+        val categoryColors = FilterChipDefaults.filterChipColors(
+            containerColor = colors.surface, labelColor = colors.onSurface, iconColor = colors.onSurfaceVariant,
+            selectedContainerColor = colors.primary, selectedLabelColor = colors.onPrimary,
+            selectedLeadingIconColor = colors.onPrimary,
+            disabledSelectedContainerColor = colors.primaryContainer,
+        )
         FlowRow(
             Modifier.widthIn(max = EviloLayout.ContentMaxWidth).fillMaxWidth().padding(horizontal = padding),
             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
         ) {
             FilterChip(
-                selected = selectedCategoryId == null,
+                selected = selectedCategoryId == null, colors = categoryColors,
+                leadingIcon = { Icon(EviloIcons.Episodes, null, Modifier.size(EviloLayout.InlineIconSize)) },
                 onClick = { onSelect(null) },
                 enabled = enabled,
                 label = { Text(stringResource(Res.string.category_all)) },
             )
             categories.forEach { category ->
                 FilterChip(
-                    selected = selectedCategoryId == category.id,
+                    selected = selectedCategoryId == category.id, colors = categoryColors,
                     onClick = { onSelect(if (selectedCategoryId == category.id) null else category.id) },
                     enabled = enabled,
                     modifier = Modifier.widthIn(max = CategoryFilterMaxWidth),
@@ -492,7 +501,7 @@ private fun MyCategoryChips(
                 )
             }
             FilterChip(
-                selected = false,
+                selected = false, colors = categoryColors,
                 onClick = onManage,
                 enabled = enabled,
                 label = { Text(stringResource(Res.string.category_manage)) },

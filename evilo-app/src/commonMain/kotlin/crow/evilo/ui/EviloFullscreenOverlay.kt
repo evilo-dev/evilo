@@ -49,10 +49,10 @@ internal class EviloFullscreenOverlayState {
     internal var contentHasFocus: Boolean = false
     val active: Boolean get() = entry != null
 
-    fun show(key: String, content: @Composable (dismiss: ((() -> Unit)?) -> Unit) -> Unit) {
+    fun show(key: String, owner: Any? = null, content: @Composable (dismiss: ((() -> Unit)?) -> Unit) -> Unit) {
         if (entry != null) return
         afterDismiss = null
-        entry = EviloFullscreenOverlayEntry(key, content).also {
+        entry = EviloFullscreenOverlayEntry(key, content, owner).also {
             it.restoreContentFocus = contentHasFocus
         }
     }
@@ -67,7 +67,7 @@ internal class EviloFullscreenOverlayState {
 }
 
 internal class EviloFullscreenOverlayEntry(val key: String,
-    val content: @Composable (dismiss: ((() -> Unit)?) -> Unit) -> Unit) {
+    val content: @Composable (dismiss: ((() -> Unit)?) -> Unit) -> Unit, val owner: Any? = null) {
     val visibility = MutableTransitionState(false)
     var closing by mutableStateOf(false)
     var restoreContentFocus: Boolean = false

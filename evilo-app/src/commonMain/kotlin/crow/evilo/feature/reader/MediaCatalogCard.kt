@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import crow.evilo.app.SessionImages
 import crow.evilo.app.resources.Res
+import crow.evilo.app.resources.catalog_cover_actions
 import crow.evilo.app.resources.media_catalog_full_authors
 import crow.evilo.app.resources.media_catalog_full_title
 import crow.evilo.app.resources.media_catalog_open_work
@@ -127,8 +128,9 @@ internal fun CoverlessMediaCatalogRow(
     onAuthors: () -> Unit,
     modifier: Modifier = Modifier,
     hideAuthors: Boolean = false,
+    enabled: Boolean = true,
 ) {
-    val active = LocalEviloPageActive.current
+    val active = enabled && LocalEviloPageActive.current
     val colors = MaterialTheme.colorScheme
     val authors = remember(item.authors) { item.authors.map(String::trim).filter(String::isNotEmpty).distinct().joinToString(", ") }
     val pills = remember(item, hideAuthors) {
@@ -141,6 +143,7 @@ internal fun CoverlessMediaCatalogRow(
     val openLabel = stringResource(Res.string.media_catalog_open_work)
     val activation = modifier
         .fillMaxWidth()
+        .catalogKeys(active, onTitle, null)
         .combinedClickable(
             enabled = active,
             onClickLabel = openLabel,
@@ -179,7 +182,7 @@ internal fun CoverlessMediaCatalogRow(
                 author = false,
                 textAlign = TextAlign.Start,
                 contentAlignment = Alignment.CenterStart,
-                identity = item.id,
+                identity = item.id, enabled = active, onItem = onItem,
             )
             if (pills.isNotEmpty()) {
                 FlowRow(
@@ -267,11 +270,12 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
     cardTitleLayout: CatalogCardTitleLayout = CatalogCardTitleLayout.OVERLAY,
     coverRadiusDp: Int = CatalogDisplaySettings.DefaultCoverRadiusDp,
     titleWithCover: Boolean = false,
-    coverPlaceholder: CatalogCoverArt = CatalogCoverArt()) {
+    coverPlaceholder: CatalogCoverArt = CatalogCoverArt(), enabled: Boolean = true) {
     val coverShape = RoundedCornerShape(coverRadiusDp.dp)
     val rim = MaterialTheme.colorScheme.outline.copy(alpha = 0.32f)
-    val active = LocalEviloPageActive.current
+    val active = enabled && LocalEviloPageActive.current
     val colors = MaterialTheme.colorScheme
+    val captionId = remember(images, item.id, item.coverUrl) { Any() }
     val landscape = item.id.kind == MediaKind.FILM
     val ratio = catalogCoverRatio(item.id.kind)
     // Use the painter's own fade, including its instant memory-hit path. A failed
@@ -288,8 +292,11 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
     val titleLabel = stringResource(Res.string.media_catalog_full_title)
     val authorLabel = stringResource(Res.string.media_catalog_full_authors)
     val openLabel = stringResource(Res.string.media_catalog_open_work)
-    val activation = modifier.fillMaxWidth().combinedClickable(enabled = active,
+    val showCover = if (item.coverUrl.isNullOrBlank()) null else rememberCoverActions(item, images, active, onPluginDetails)
+    val coverLabel = if (showCover != null) stringResource(Res.string.catalog_cover_actions) else null
+    val activation = modifier.fillMaxWidth().catalogKeys(active, onTitle, showCover).combinedClickable(enabled = active,
         onClickLabel = openLabel, role = Role.Button,
+        onLongClick = showCover, onLongClickLabel = coverLabel,
         interactionSource = remember { MutableInteractionSource() }, indication = null,
         onClick = { if (active) onItem() }).semantics(mergeDescendants = false) {
         customActions = buildList {
@@ -344,7 +351,7 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
                         author = false,
                         textAlign = TextAlign.Start,
                         contentAlignment = Alignment.CenterStart,
-                        identity = item.id,
+                        identity = captionId, onItem = onItem, enabled = active && (!syncTitle || arrival != null),
                     )
                     if (rowPills.isNotEmpty()) {
                         FlowRow(
@@ -369,7 +376,11 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
         Box(activation.border(EviloLayout.BorderWidth, rim, coverShape).clip(coverShape)) {
             MediaCover(item, images, transitions, shareCovers,
                 Modifier.fillMaxWidth().aspectRatio(ratio), onPluginDetails, shape = coverShape,
-                coverPlaceholder = coverPlaceholder, titleWithCover = titleWithCover) {
+                coverPlaceholder = coverPlaceholder, titleWithCover = titleWithCover,
+                fallbackCaption = { style ->
+                    EviloEllipsisText(item.title, style = style, maxLines = 2, color = colors.onSurface,
+                        identity = captionId, enabled = active, parentTap = onItem, copyOnHold = true)
+                }) {
                 Box(
                     Modifier.fillMaxWidth().align(Alignment.BottomStart)
                         .background(Brush.verticalGradient(
@@ -381,7 +392,8 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
                         .padding(top = EviloSpacing.Large),
                 ) {
                     EviloEllipsisText(item.title, Modifier.fillMaxWidth(), color = Color.White,
-                        style = MaterialTheme.typography.titleSmall, maxLines = 2, identity = item.id)
+                        style = MaterialTheme.typography.titleSmall, maxLines = 2, identity = captionId,
+                        enabled = active, parentTap = onItem, copyOnHold = true)
                 }
             }
         }
@@ -394,8 +406,11 @@ internal fun MediaCatalogCard(item: MediaItem, images: SessionImages, transition
             Column(captionLayer.fillMaxWidth().padding(bottom = EviloSpacing.ExtraSmall),
                 verticalArrangement = Arrangement.spacedBy(EviloLayout.CatalogTitleAuthorGap),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                CatalogText(item.title, MaterialTheme.typography.titleSmall, 2, author = false)
-                CatalogText(authors, MaterialTheme.typography.bodySmall, 1, author = true)
+                val captionEnabled = active && (!syncTitle || arrival != null)
+                CatalogText(item.title, MaterialTheme.typography.titleSmall, 2, author = false,
+                    identity = captionId, enabled = captionEnabled, onItem = onItem)
+                CatalogText(authors, MaterialTheme.typography.bodySmall, 1, author = true,
+                    identity = captionId, enabled = captionEnabled, onItem = onItem)
             }
         }
     }
@@ -411,6 +426,8 @@ internal fun CatalogText(
     textAlign: TextAlign = TextAlign.Center,
     contentAlignment: Alignment = Alignment.Center,
     identity: Any? = Unit,
+    enabled: Boolean = true,
+    onItem: (() -> Unit)? = null,
 ) {
     val slotHeight = with(LocalDensity.current) { style.lineHeight.toDp() * lines }
     Box(modifier.fillMaxWidth().heightIn(min = slotHeight), contentAlignment = contentAlignment) {
@@ -418,6 +435,7 @@ internal fun CatalogText(
             alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.None,
             mode = LineHeightStyle.Mode.Minimum)),
             color = if (author) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            maxLines = lines, textAlign = textAlign, identity = identity)
+            maxLines = lines, textAlign = textAlign, identity = identity, enabled = enabled,
+            parentTap = onItem, copyOnHold = !author && onItem != null)
     }
 }

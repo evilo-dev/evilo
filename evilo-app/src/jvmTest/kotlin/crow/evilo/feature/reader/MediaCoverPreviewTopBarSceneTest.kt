@@ -38,6 +38,7 @@ class MediaCoverPreviewTopBarSceneTest {
             var dismiss = 0
             var save = 0
             var share = 0
+            var wallpaper = 0
             val scene = ImageComposeScene(360, 160, coroutineContext = backgroundScope.coroutineContext) {
                 CompositionLocalProvider(LocalDensity provides Density(1f, 1.6f)) {
                     EviloTheme(darkTheme = false) {
@@ -51,6 +52,7 @@ class MediaCoverPreviewTopBarSceneTest {
                                 onDismiss = { dismiss++ },
                                 onSave = { save++ },
                                 onShare = { share++ },
+                                onWallpaper = { wallpaper++ },
                                 modifier = Modifier.requiredWidth(360.dp),
                             )
                         }
@@ -63,6 +65,7 @@ class MediaCoverPreviewTopBarSceneTest {
                     "Back",
                     if (prepared) "Save original image" else "Prepare for Save",
                     if (prepared) "Share original image" else "Prepare for Share",
+                    if (prepared) "Set as wallpaper" else "Prepare wallpaper",
                 )
                 val controls = labels.map { it to control(scene, it) }
                 controls.forEach { (label, node) ->
@@ -88,6 +91,7 @@ class MediaCoverPreviewTopBarSceneTest {
                 assertEquals(1, dismiss, "Back must fire once.")
                 assertEquals(1, save, "Save must fire once.")
                 assertEquals(1, share, "Share must fire once.")
+                assertEquals(1, wallpaper, "Wallpaper must not fall through to another export action.")
             } finally {
                 scene.close()
             }
