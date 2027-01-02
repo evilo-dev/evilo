@@ -41,7 +41,7 @@ import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloToastState
 import kotlinx.coroutines.CancellationException
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @Composable
 internal fun AnimeTheatreFallback(

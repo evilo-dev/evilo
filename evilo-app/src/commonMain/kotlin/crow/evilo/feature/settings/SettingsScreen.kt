@@ -51,7 +51,7 @@ import crow.evilo.ui.EviloSettingContent
 import crow.evilo.ui.EviloSettingsGroup
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloToastState
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @Composable
 internal fun settingsSectionTitle(section: SettingsSection): String = stringResource(when (section) {
@@ -138,6 +138,11 @@ internal fun SettingsScreen(state: PluginHomeState, section: SettingsSection, ho
                                 stringResource(Res.string.goal_settings_theme_summary)) {
                                 pageDispatch(PluginHomeIntent.ShowSettings(SettingsSection.THEMING))
                             }
+                        }
+                    } }
+                    item(key = "appearance.script") { SettingsSearchAnchor("appearance.script") {
+                        SettingsDetailGroup {
+                            ChineseScriptControl(org.koin.compose.koinInject(), Modifier.padding(EviloSpacing.Large))
                         }
                     } }
                     item(key = "appearance.fonts") { SettingsSearchAnchor("appearance.fonts") { SettingsDetailGroup {

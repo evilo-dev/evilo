@@ -69,10 +69,13 @@ auto-increments if `8081` is occupied).
   title for the full text and an explicit Copy action. Scroll, blur or an outside
   press dismisses the text. Save, share and wallpaper demonstrate presentation only.
   `#actions-inputs` includes a soft capsule heading with a type icon, equal-width
-  filter tiles and high-contrast single choices. The media examples cover a
+  filter tiles and high-contrast single choices. The media examples cover
   wrapping or centered credits, edge jumps with a return slot, a bounded alias
-  summary, adaptive group tabs and a saved-work thumbnail; the
-  sheet example keeps its heading and actions outside the edge-faded scroller.
+  summary, adaptive group tabs and a saved-work thumbnail. The language sample
+  switches between two local excerpts, scripts and a translation, without a
+  network request, key or language model. Switching excerpts clears the translation
+  while retaining the selected script. The sheet keeps its heading and actions outside
+  the edge-faded scroller.
   These are reusable primitives, not catalog or plugin logic.
 - `scripts/hold.js`: Pointer ownership, cancellation, manual clipboard action and a local
   preview sheet with keyboard access.

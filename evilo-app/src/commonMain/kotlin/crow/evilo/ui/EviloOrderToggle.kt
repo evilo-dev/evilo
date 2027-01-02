@@ -7,7 +7,7 @@ import androidx.compose.ui.Modifier
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.reader_chapter_order_asc
 import crow.evilo.app.resources.reader_chapter_order_desc
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** Compact chapter-order toggle matching the outlined actions beside it. */
 @Composable

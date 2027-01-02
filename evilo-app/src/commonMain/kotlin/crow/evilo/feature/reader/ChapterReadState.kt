@@ -25,7 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /**
  * One work's chapter read state. Pending writes overlay stored records so manual

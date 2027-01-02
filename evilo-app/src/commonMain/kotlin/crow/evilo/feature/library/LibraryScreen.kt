@@ -121,7 +121,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** [completed] and [total] describe the running check. Nullable counts describe the last completed check. */
 internal data class MyUpdatesPresentation(
@@ -485,7 +485,7 @@ private fun MyCategoryChips(
                     enabled = enabled,
                     modifier = Modifier.widthIn(max = CategoryFilterMaxWidth),
                     label = {
-                        Text(category.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(crow.evilo.ui.displayText(category.name), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
                     leadingIcon = { Icon(EviloIcons.Folder, null) },
                 )
@@ -994,12 +994,12 @@ private fun MyWorkCard(
                 horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
                 EviloWorkCover(work.key)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (work.authors.isNotEmpty()) MyCaption(work.authors.joinToString())
+                    Text(crow.evilo.ui.displayText(title), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (work.authors.isNotEmpty()) MyCaption(crow.evilo.ui.displayText(work.authors.joinToString()))
                     val source = work.pluginName ?: work.key.mediaId.pluginId.substringAfterLast('.')
-                    Text(source, color = colors.primary, style = MaterialTheme.typography.labelMedium,
+                    Text(crow.evilo.ui.displayText(source), color = colors.primary, style = MaterialTheme.typography.labelMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+                    if (subtitle != null) Text(crow.evilo.ui.displayText(subtitle), style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val kindLabel = mediaKindLabel(kind)
                     MyCaption(if (timestamp == null) kindLabel else stringResource(Res.string.my_kind_and_time, kindLabel, timestamp))

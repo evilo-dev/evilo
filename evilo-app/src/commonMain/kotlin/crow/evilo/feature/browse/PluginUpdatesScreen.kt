@@ -63,7 +63,7 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import org.koin.compose.koinInject
 
 /** Batch update summary with a dismiss action; long text wraps beside the button. */
@@ -412,13 +412,13 @@ internal fun PluginUpdateCard(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = candidate.pluginName,
+                        text = crow.evilo.ui.displayText(candidate.pluginName),
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${candidate.sourceName} · ${stringResource(Res.string.plugin_updates_version_transition, candidate.fromVersion, candidate.toVersion)}",
+                        text = "${crow.evilo.ui.displayText(candidate.sourceName)} · ${stringResource(Res.string.plugin_updates_version_transition, candidate.fromVersion, candidate.toVersion)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )

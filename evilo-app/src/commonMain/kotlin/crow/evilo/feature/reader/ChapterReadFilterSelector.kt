@@ -44,7 +44,7 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloRadius
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.eviloControlFill
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** A single traveling fill, with the same hit areas for short and wrapped translations. */
 @Composable

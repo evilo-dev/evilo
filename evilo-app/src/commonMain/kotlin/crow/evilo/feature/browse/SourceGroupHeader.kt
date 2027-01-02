@@ -30,7 +30,7 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal fun sourceInitial(name: String): String {
     val trimmed = name.trim()
@@ -46,7 +46,7 @@ internal fun SourceAvatar(name: String, modifier: Modifier = Modifier) {
     Surface(modifier = modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
         Box(Modifier.size(avatarSize), contentAlignment = Alignment.Center) {
-            Text(sourceInitial(name), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            Text(sourceInitial(crow.evilo.ui.displayText(name)), style = MaterialTheme.typography.titleLarge, maxLines = 1)
         }
     }
 }
@@ -65,7 +65,7 @@ internal fun SourceGroupHeader(name: String, count: Int, expanded: Boolean, enab
             horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
             SourceAvatar(name)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(crow.evilo.ui.displayText(name), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(Res.string.source_installed_count, count), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

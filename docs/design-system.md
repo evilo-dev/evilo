@@ -389,6 +389,8 @@ Category management keeps creation and its plus button centered on the same line
 Returning to assignment retains unsaved choices; creating a category selects it.
 Only Save commits the assignment. Confirm removal separately from the list.
 Dismiss/back, outside tap, close, and actions share the busy/disabled gating.
+Dialog windows apply their own keyboard insets to the centered panel, keeping
+its footer usable while a field is focused. The scrim still fills the window.
 `design-h5/` demonstrates the same layout and scrim.
 
 ## Startup
@@ -722,9 +724,10 @@ that fit without overflow stay non-clickable.
   scrim, nested group and interior-highlight opacity; this is translucency, not a captured blur.
   The effective reader palette covers the page,
   toolbar, bottom controls, safe navigation area, and settings sheet, including the
-  LocalEviloDarkTheme value used for sheet icon appearance. Home supplies IME padding
-  once; reader bottom controls hide with the shared bar transition while IME is
-  visible, without a second keyboard gap. Browser routes omit the home capsule
+  LocalEviloDarkTheme value used for sheet icon appearance. Reader bottom controls
+  hide with the shared bar transition while the keyboard is visible. The active
+  reader opts out of home IME padding: the page-jump dialog's keyboard must not
+  repaginate the chapter, change the target or clear a draft. Browser routes omit the home capsule
   clearance and width cap; reader content still respects its 900dp viewport bound.
   The root alone applies Android system-bar icon mode from the exact active
   online or offline work registration; exiting/disconnecting restores application
@@ -734,13 +737,25 @@ that fit without overflow stay non-clickable.
   viewport. Paged text has no inner chunk scroll; continuous text reports the visible
   source character. Font/viewport changes preserve logical anchors. The SDK order is
   text, streams, then images; no arbitrary inline-image placement is claimed.
+- **Chinese script** in Appearance and the novel typography sheet controls the same
+  global display choice. It changes strings after formatting, not the locale,
+  original plugin metadata, editable queries or image pixels. Long-press previews
+  match the displayed script; the explicit Copy button preserves the original value.
+- The novel panel uses a quiet raised surface, chapter title, measured page progress,
+  and rounded chapter buttons. On narrow screens place **Translate** between
+  the chapter arrows. On wider screens use the inset language action. An active
+  translation has a selected treatment and switches back without resubmission.
+  The dialog names the chosen provider and language pair before any request. Never
+  hide a local failure behind a remote fallback. Busy replaces the form with progress
+  and Stop; errors return to the editable form with a visible explanation and Retry.
+  See [translation providers and privacy](translation-platforms.md).
 - Novel text chapters expose a Search (Search icon) action in the novel reader controls;
   chapters without source text omit it. Opening it replaces the top reader toolbar with
   a rounded top search panel containing the shared neutral search field, a live match
   count (no-match label, or a trailing `+` when the bounded match/scan limit truncates
   the result), 48dp Previous match (Up) and Next match (Down) icon buttons, and the
   field's 48dp Close search action. Queries are non-blank, case-insensitive, non-overlapping
-  UTF-16 source ranges; the current match adds an underline with a primary-tinted
+  UTF-16 ranges in the displayed version; the current match adds an underline with a primary-tinted
   background while other matches use the tertiary container, clipped per rendered fragment.
   Previous/Next wrap around the matches. Paged mode jumps to the match page; continuous
   vertical mode scrolls to the match line, and the reported position and visible text
@@ -1329,7 +1344,8 @@ and the Installed Plugins updates banner entry is also 48dp.
   Popup focus and Back/Escape interception stay disabled. Source-check errors,
   image failures, blocked installs, and empty-content Retry states remain persistent;
   hiding a notification must not turn a failed request into a successful empty result.
-  Apply IME padding once around the home layout. Home and media browsing/search
+  Apply IME padding once around the home layout, except for the active reading
+  viewport described above. Home and media browsing/search
   app bars remain mounted at their normal height, position, surface and elevation
   while the keyboard opens/closes; do not animate their visibility from IME state.
   The home capsule and reader bottom controls may hide for the keyboard.

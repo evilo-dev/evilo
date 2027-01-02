@@ -52,7 +52,7 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloScrubber
 import crow.evilo.ui.EviloSpacing
 import kotlinx.coroutines.flow.collect
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import kotlin.math.roundToInt
 
 private val PreviewImageWidth = 80.dp

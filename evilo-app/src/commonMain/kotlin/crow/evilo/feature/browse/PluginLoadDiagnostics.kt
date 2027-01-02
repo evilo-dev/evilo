@@ -26,7 +26,7 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloToastState
 import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal fun formatPluginLoadDiagnostics(title: String, lines: List<String>, totalLine: String? = null): String =
     buildList {

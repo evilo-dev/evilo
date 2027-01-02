@@ -1,8 +1,9 @@
 Open Chinese Convert (OpenCC) 1.4.2 — https://github.com/BYVoid/OpenCC
 Copyright The OpenCC Authors. Licensed under the Apache License, Version 2.0.
 
-Modifications: only single BMP character substitutions from t2s and s2t are
-retained as sorted lookup strings for matching filter labels and search terms.
+Modifications: single BMP substitutions from t2s and s2t are kept as sorted lookup
+strings. Length-preserving phrase exceptions from STPhrases and TSPhrases are
+used for display. This subset is not a replacement for the full conversion pipeline.
 The OpenCC engine is not included.
 
 Apache License

@@ -61,7 +61,7 @@ import crow.evilo.app.resources.*
 import crow.evilo.feature.reader.ImageFailure
 import crow.evilo.feature.reader.ImageFailureKind
 import crow.evilo.feature.reader.imageFailure
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
 internal enum class ImagePresentation { ICON, COVER, PAGE }

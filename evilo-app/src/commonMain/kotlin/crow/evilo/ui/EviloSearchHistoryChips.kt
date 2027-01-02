@@ -65,7 +65,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import kotlin.math.roundToInt
 import crow.evilo.app.resources.*
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** Keep removed labels mounted at their previous positions until their exit completes. */
 internal fun historyWithExitingTerms(history: List<String>, previous: List<String>): List<String> {

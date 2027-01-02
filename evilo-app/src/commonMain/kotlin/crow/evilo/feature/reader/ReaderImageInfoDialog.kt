@@ -11,7 +11,7 @@ import coil3.request.ImageRequest
 import crow.evilo.app.*
 import crow.evilo.app.resources.*
 import crow.evilo.ui.*
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal fun formatReaderImageBytes(bytes: Long): String {
     val safe = bytes.coerceAtLeast(0L)
@@ -50,7 +50,7 @@ internal fun ReaderImageInfoDialog(images: SessionImages, request: ImageRequest?
                 Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                     Text(stringResource(Res.string.image_info_page, pageNumber), style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface)
-                    if (chapterTitle.isNotBlank()) Text(chapterTitle.take(512), style = MaterialTheme.typography.bodyMedium)
+                    if (chapterTitle.isNotBlank()) Text(crow.evilo.ui.displayText(chapterTitle.take(512)), style = MaterialTheme.typography.bodyMedium)
                     Text(stringResource(Res.string.image_info_load_state, stringResource(when (state?.phase) {
                         ImageLoadPhase.QUEUED -> Res.string.image_phase_queued
                         ImageLoadPhase.DOWNLOADING -> Res.string.image_phase_downloading

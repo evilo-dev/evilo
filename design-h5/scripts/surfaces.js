@@ -402,3 +402,27 @@ export function setupScrollSample() {
     update();
   };
 }
+
+// Local strings only; the reference never sends text or asks for a credential.
+export function setupReadingSample() {
+  const buttons = $('demo-script').querySelectorAll('button');
+  const sample = $('demo-passage'), translate = $('demo-translate');
+  const previous = $('demo-reading-prev'), next = $('demo-reading-next');
+  const passages = [
+    [sample.textContent, '书架上的故事，随风翻开了下一页。', '書架上的故事，隨風翻開了下一頁。', 'A breeze turned the next page of the story on the shelf.'],
+    ['书頁之间，夾着一张旧车票。', '书页之间，夹着一张旧车票。', '書頁之間，夾着一張舊車票。', 'An old train ticket was tucked between the pages.'],
+  ];
+  let selected = 0, translated = false, page = 0;
+  function display() {
+    sample.lang = translated ? 'en' : ['zh', 'zh-Hans', 'zh-Hant'][selected];
+    sample.textContent = passages[page][translated ? 3 : selected];
+    translate.setAttribute('aria-pressed', String(translated));
+    previous.disabled = page === 0;
+    next.disabled = page === passages.length - 1;
+  }
+  buttons.forEach((button, i) => button.addEventListener('click', () => { selected = i; display(); }));
+  translate.addEventListener('click', () => { translated = !translated; display(); });
+  previous.addEventListener('click', () => { if (page > 0) { page--; translated = false; display(); } });
+  next.addEventListener('click', () => { if (!next.disabled) { page++; translated = false; display(); } });
+  display();
+}

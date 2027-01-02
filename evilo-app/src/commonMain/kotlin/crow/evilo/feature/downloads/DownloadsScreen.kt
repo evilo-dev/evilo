@@ -87,7 +87,7 @@ import crow.evilo.ui.EviloSortMenu
 import crow.evilo.ui.LocalEviloToastState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import org.koin.compose.koinInject
 
 internal const val DOWNLOADS_FILTER_THRESHOLD = 4
@@ -464,7 +464,7 @@ internal fun DownloadsScreen(
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
             ) {
                 Text(
-                    text = managing.title,
+                    text = crow.evilo.ui.displayText(managing.title),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -489,7 +489,7 @@ internal fun DownloadsScreen(
                                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
                             ) {
                                 Text(
-                                    text = chapter.title,
+                                    text = crow.evilo.ui.displayText(chapter.title),
                                     style = MaterialTheme.typography.titleSmall,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
@@ -814,10 +814,10 @@ internal fun DownloadTaskCard(
                 EviloWorkCover(task.workKey, revision = Triple(task.status, hasDownload, preview), small = true,
                     local = { preview ?: cover?.invoke() })
                 Column(Modifier.weight(1f)) {
-                    Text(task.workTitle, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(listOf(task.pluginName, task.authors.joinToString()).filter { it.isNotBlank() }.joinToString(" · "),
+                    Text(crow.evilo.ui.displayText(task.workTitle), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(crow.evilo.ui.displayText(listOf(task.pluginName, task.authors.joinToString()).filter { it.isNotBlank() }.joinToString(" · ")),
                         style = MaterialTheme.typography.labelMedium, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(task.chapterTitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(crow.evilo.ui.displayText(task.chapterTitle), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 AnimatedVisibility(
                     visible = retryable,
@@ -958,10 +958,10 @@ private fun DownloadedWorkCard(
                     horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
                     EviloWorkCover(work.workKey, work.updatedAtEpochMillis, local = cover)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
-                        Text(work.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (work.authors.isNotEmpty()) Text(work.authors.joinToString(), style = MaterialTheme.typography.bodySmall,
+                        Text(crow.evilo.ui.displayText(work.title), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (work.authors.isNotEmpty()) Text(crow.evilo.ui.displayText(work.authors.joinToString()), style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("${mediaKindLabel(work.kind)} · ${work.pluginName}", style = MaterialTheme.typography.labelMedium,
+                        Text(crow.evilo.ui.displayText("${mediaKindLabel(work.kind)} · ${work.pluginName}"), style = MaterialTheme.typography.labelMedium,
                             color = colors.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(stringResource(Res.string.downloads_chapter_count, work.chapterCount, formatDownloadBytes(work.totalBytes)),
                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)

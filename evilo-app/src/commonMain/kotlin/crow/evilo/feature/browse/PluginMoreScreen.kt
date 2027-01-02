@@ -20,7 +20,7 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloSettingContent
 import crow.evilo.ui.EviloSpacing
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @Composable
 internal fun PluginMoreScreen(state: PluginHomeState, dispatch: (PluginHomeIntent) -> Unit) {

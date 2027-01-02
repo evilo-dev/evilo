@@ -72,7 +72,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import org.koin.compose.KoinIsolatedContext
 
 @Composable
@@ -132,6 +132,7 @@ fun App(debugDiagnostics: Boolean = platformDebugDiagnostics(), contentReady: Bo
     EviloTheme(fontFamily = family, fontWeight = FontWeight(fontState?.selectedFont?.weight ?: 400), appearance = appearance) {
     EviloThemeRevealHost(appearance, appearanceState?.revision ?: 0L, appearanceState?.saving == true) {
     CompositionLocalProvider(LocalEviloSearchHistory provides currentEnvironment?.searchHistory,
+        crow.evilo.feature.settings.LocalScriptSettings provides currentEnvironment?.appearance,
         LocalReaderThemeOwner provides readerThemeOwner) {
     EviloFullscreenOverlayHost {
         // Resolve the current route, not animated outgoing page effects, and restore app mode on leave.

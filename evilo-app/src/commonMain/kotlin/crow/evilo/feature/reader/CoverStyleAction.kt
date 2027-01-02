@@ -57,7 +57,7 @@ import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.eviloTransitionInput
 import crow.evilo.ui.presetThemeColors
 import crow.evilo.ui.themeForeground
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** Quick choices save immediately. The larger preview edits only a draft until Apply. */
 @Composable

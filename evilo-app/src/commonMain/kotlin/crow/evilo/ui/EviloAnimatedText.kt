@@ -65,7 +65,7 @@ internal fun EviloAnimatedText(
     autoSize: TextAutoSize? = null,
 ) {
     EviloAnimatedText(
-        text = AnnotatedString(text), modifier = modifier, color = color, style = style,
+        text = AnnotatedString(displayText(text)), modifier = modifier, color = color, style = style,
         textAlign = textAlign, maxLines = maxLines, overflow = overflow, label = label,
         fontSize = fontSize, fontStyle = fontStyle, fontWeight = fontWeight,
         fontFamily = fontFamily, letterSpacing = letterSpacing, textDecoration = textDecoration,

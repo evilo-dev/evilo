@@ -25,7 +25,24 @@ Use JDK 21. Android builds also need the Android SDK level in the version catalo
 | iOS simulator framework (on macOS) | `./gradlew :evilo-app:linkDebugFrameworkIosSimulatorArm64` |
 | Core JVM tests | `./gradlew :evilo-core:jvmTest` |
 | App JVM tests | `./gradlew :evilo-app:jvmTest` |
+| Web bridges and H5 primitives | `node --test evilo-web/src/test/js/*.test.mjs design-h5/tests/*.test.mjs` |
 | Plugin SDK JVM tests (in `evilo-library`) | `./gradlew :jvmTest` |
+
+### Optional runtime checks
+
+For the desktop playback scene, install a compatible VLC runtime and set
+`EVILO_TEST_VIDEO_FILE` to a **local** silent color clip longer than five seconds.
+For example, generate a disposable clip outside the repository with
+`ffmpeg -f lavfi -i testsrc2=size=320x180:rate=24:duration=8 -an -c:v mpeg4 preview.mp4`.
+`DesktopVideoPlaybackSceneTest` checks real frames, time, pause, seek and release.
+
+`WasmlineLivePluginsVerificationTest` accepts matching `EVILO_TEST_<PROVIDER>_MANIFEST`
+and `EVILO_TEST_<PROVIDER>_PUBLIC_KEY` file paths for `AO3`, `HOTMANGA` and `COPYMANGA`.
+Use the signed manifest with its adjacent release files and the publisher's **public**
+key. No private key is needed. AO3 and HotManga have deterministic response fixtures.
+Setting `EVILO_TEST_HOTMANGA_LIVE=true` also exercises the live catalog. The CopyManga
+test makes live upstream requests when configured. Unconfigured tests are skipped.
+The JS tests use simulated browser APIs; they do not download or evaluate real models.
 
 ## Automated verification
 

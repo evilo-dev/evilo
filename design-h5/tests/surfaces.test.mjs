@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { setupCoverStyles, setupGroupTrack, setupProgressSample, setupScrollSample, setupSearchSample, setupSheetEdges } from '../scripts/surfaces.js';
+import { setupReadingSample, setupCoverStyles, setupGroupTrack, setupProgressSample, setupScrollSample, setupSearchSample, setupSheetEdges } from '../scripts/surfaces.js';
 
 // Supply events and measurements, not a layout engine. Use the real choice, search and scroll handlers.
 class Control extends EventTarget {
@@ -527,4 +527,31 @@ test('history is inert while browsing forward and returns on reversal before the
   list.scroll(98); assert.equal(panel.inert, false); assert.equal(host.hidden, false);
   list.scroll(130); assert.equal(panel.inert, true);
   type(''); assert.equal(panel.inert, false);
+});
+
+test('translation preview returns to the selected script without modifying the sample', t => {
+  const $ = controls(t), buttons = [new Control(), new Control(), new Control()];
+  $('script').querySelectorAll = () => buttons;
+  $('passage').textContent = 'Original';
+  setupReadingSample();
+  assert.equal($('reading-prev').disabled, true);
+  assert.equal($('reading-next').disabled, false);
+  buttons[2].dispatchEvent(new Event('click'));
+  const previous = $('passage').textContent;
+  assert.match(previous, /下一頁/);
+  $('translate').dispatchEvent(new Event('click'));
+  assert.equal($('passage').lang, 'en');
+  $('translate').dispatchEvent(new Event('click'));
+  assert.equal($('passage').textContent, previous);
+  $('translate').dispatchEvent(new Event('click'));
+  buttons[1].dispatchEvent(new Event('click'));
+  assert.equal($('passage').lang, 'en');
+  $('reading-next').dispatchEvent(new Event('click'));
+  assert.equal($('translate').getAttribute('aria-pressed'), 'false');
+  assert.match($('passage').textContent, /旧车票/);
+  assert.equal($('reading-next').disabled, true);
+  assert.equal($('reading-prev').disabled, false);
+  $('reading-prev').dispatchEvent(new Event('click'));
+  buttons[0].dispatchEvent(new Event('click'));
+  assert.equal($('passage').textContent, 'Original');
 });

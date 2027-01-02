@@ -145,6 +145,7 @@ fun EviloTheme(darkTheme: Boolean = isSystemInDarkTheme(), fontFamily: FontFamil
             LocalEviloPageTransitionStyle provides appearance.pageTransition,
             LocalEviloMotionScale provides motionScale,
             LocalEviloGlassStyle provides appearance.glass,
+            LocalChineseScript provides appearance.chineseScript,
             LocalEviloMotionSettings provides appearance.motion, content = content) },
     )
 }

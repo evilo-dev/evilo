@@ -34,7 +34,7 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.eviloVerticalEdgeFade
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import kotlin.math.roundToInt
 
 /** Text stays measured at full length while only the visible height changes. */
@@ -55,7 +55,7 @@ internal fun ExpandableMediaDescription(description: String, workKey: String,
         val fade = (1f - progress).coerceIn(0f, 1f)
         Layout(content = {
             SelectionContainer {
-                Text(description, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
+                Text(crow.evilo.ui.displayText(description), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
                     onTextLayout = { result ->
                         overflow = result.lineCount > 3
                         collapsedHeight = if (result.lineCount > 3) kotlin.math.ceil(result.getLineBottom(2)).toInt() else result.size.height

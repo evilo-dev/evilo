@@ -42,7 +42,7 @@ import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloThemeReveal
 import crow.evilo.ui.eviloSheetProperties
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** A temporary selector, not a second fullscreen navigation owner. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)

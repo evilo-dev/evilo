@@ -28,12 +28,13 @@ internal actual fun browserSpeechSpeak(text: String, rate: Double, onDone: () ->
 })()
 """)
 
-internal actual fun browserSpeechPause(): Unit = js("try { window.speechSynthesis && window.speechSynthesis.pause(); } catch (_) {}")
-internal actual fun browserSpeechResume(): Unit = js("try { window.speechSynthesis && window.speechSynthesis.resume(); } catch (_) {}")
-internal actual fun browserSpeechCancel(): Unit = js("""
-try {
-    globalThis.__eviloSpeechSeq = (globalThis.__eviloSpeechSeq || 0) + 1;
-    globalThis.__eviloSpeechUtterance = null;
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
-} catch (_) {}
-""")
+// Wasm embeds each js() literal after `=>`; statements need a function body, not a bare try.
+internal actual fun browserSpeechPause(): Unit = js("{ try { window.speechSynthesis?.pause(); } catch (_) {} }")
+internal actual fun browserSpeechResume(): Unit = js("{ try { window.speechSynthesis?.resume(); } catch (_) {} }")
+internal actual fun browserSpeechCancel(): Unit = js("""{
+    try {
+        globalThis.__eviloSpeechSeq = (globalThis.__eviloSpeechSeq || 0) + 1;
+        globalThis.__eviloSpeechUtterance = null;
+        window.speechSynthesis?.cancel();
+    } catch (_) {}
+}""")

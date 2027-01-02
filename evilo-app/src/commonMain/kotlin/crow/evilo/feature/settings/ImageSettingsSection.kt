@@ -25,7 +25,7 @@ import crow.evilo.ui.EviloSettingsGroup
 import crow.evilo.ui.EviloAnimatedText
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloToastState
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import org.koin.compose.koinInject
 
 @Composable

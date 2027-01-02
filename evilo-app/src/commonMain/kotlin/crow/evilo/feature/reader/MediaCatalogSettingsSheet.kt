@@ -61,7 +61,7 @@ import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.EviloValueSlider
 import crow.evilo.ui.LocalEviloDarkTheme
 import crow.evilo.ui.eviloSheetProperties
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable

@@ -25,7 +25,7 @@ import crow.evilo.ui.EviloBarTransition
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloSpacing
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** Reveals the notice with the shared expand/fade pattern and retains its last count while exiting. */
 @Composable

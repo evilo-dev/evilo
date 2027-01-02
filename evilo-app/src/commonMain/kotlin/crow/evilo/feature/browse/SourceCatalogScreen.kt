@@ -58,7 +58,7 @@ import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloSearchHistory
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @Composable
 internal fun SourceCatalogScreen(state: PluginHomeState, id: String, images: EviloImages, dispatch: (PluginHomeIntent) -> Unit) {

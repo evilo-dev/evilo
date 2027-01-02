@@ -40,7 +40,7 @@ import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** A scroll request for one matched source character; revisions re-trigger the same match. */
 internal data class NovelReaderSearchTarget(val revision: Int, val character: Int)

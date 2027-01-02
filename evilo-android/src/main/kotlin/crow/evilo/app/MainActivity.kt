@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             CompositionLocalProvider(LocalEviloPlatformBackDelegate provides platformBack) {
-                if (appReady.value) App() else AppStartup()
+                if (appReady.value) crow.evilo.feature.reader.AndroidTranslationHost { App() } else AppStartup()
             }
         }
         if (!appReady.value && !localNetworkPermissionPending) {

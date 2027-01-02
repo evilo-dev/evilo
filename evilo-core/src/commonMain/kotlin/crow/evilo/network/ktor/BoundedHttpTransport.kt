@@ -74,6 +74,15 @@ class BoundedHttpTransport(
         return HttpByteResponse(status.statusCode, status.headers, buffer.readByteArray())
     }
 
+    /** Do not create a trace: both the POST body and error/response samples may contain private text. */
+    internal suspend fun fetchPrivate(request: SourceRequest, maxBytes: Int): HttpByteResponse {
+        val buffer = Buffer()
+        val status = stream(request, maxBytes.toLong(), traceEnabled = false) { bytes, offset, size ->
+            buffer.write(bytes, offset, size)
+        }
+        return HttpByteResponse(status.statusCode, status.headers, buffer.readByteArray())
+    }
+
     suspend fun stream(
         url: String,
         headers: Map<String, String>,
@@ -150,12 +159,13 @@ class BoundedHttpTransport(
         allowRedirect: Boolean = false,
         returnRedirectStatus: Boolean = false,
         assetTimeoutMillis: Long? = null,
+        traceEnabled: Boolean = true,
         onProgress: suspend (HttpTransferProgress) -> Unit = {},
         sink: (ByteArray, Int, Int) -> Unit,
     ): HttpStreamResponse {
         require(maxBytes > 0) { "The HTTP response byte limit must be positive." }
         val requestHeaders = request.headers.toMap()
-        val trace = debug?.begin(request)
+        val trace = if (traceEnabled) debug?.begin(request) else null
         val started = TimeSource.Monotonic.markNow()
         var sinkFailure: Throwable? = null
         try {

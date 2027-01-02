@@ -32,7 +32,8 @@ import crow.evilo.app.resources.*
 import crow.evilo.feature.browse.mediaKindLabel
 import crow.evilo.model.MediaItem
 import crow.evilo.ui.*
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
+import org.jetbrains.compose.resources.stringResource as rawStringResource
 
 internal fun mediaCoverPreviewRetained(current: Boolean, target: Boolean, running: Boolean): Boolean =
     current || target || running
@@ -102,9 +103,10 @@ internal fun DetailAuthorSourceLabels(item: MediaItem, authors: String, source: 
         val spacing = if (compact) Arrangement.spacedBy(EviloSpacing.Medium, Alignment.CenterHorizontally)
             else Arrangement.spacedBy(EviloSpacing.Medium)
         val lines = Arrangement.spacedBy(EviloSpacing.ExtraSmall)
-        if (source.isNotBlank()) DetailCredit(EviloIcons.Link, stringResource(Res.string.detail_settings_source, source),
+        // EviloEllipsisText converts the formatted credits once. A second pass can corrupt surnames.
+        if (source.isNotBlank()) DetailCredit(EviloIcons.Link, rawStringResource(Res.string.detail_settings_source, source),
             sourceModifier.fillMaxWidth(), lines = if (compact) 1 else 2, compact = compact, value = source)
-        if (authors.isNotBlank()) DetailCredit(EviloIcons.Author, stringResource(Res.string.detail_cover_authors, authors),
+        if (authors.isNotBlank()) DetailCredit(EviloIcons.Author, rawStringResource(Res.string.detail_cover_authors, authors),
             authorModifier.fillMaxWidth(), lines = if (compact) 2 else 3, compact = compact, value = authors)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = spacing, verticalArrangement = lines,
             itemVerticalAlignment = Alignment.CenterVertically) {
@@ -215,7 +217,7 @@ internal fun CoverPreviewContent(item: MediaItem, images: SessionImages, visible
         Box(Modifier.matchParentSize().graphicsLayer { alpha = progress }.background(Color.Black))
         ReaderImageGestures(item.id to item.coverUrl, enabled && connected, Modifier.fillMaxSize()) { zoom ->
             Box(Modifier.fillMaxSize().then(shared).graphicsLayer { clip = true }) {
-                EviloAsyncImage(request, images.loader, item.title, Modifier.fillMaxSize().graphicsLayer {
+                EviloAsyncImage(request, images.loader, crow.evilo.ui.displayText(item.title), Modifier.fillMaxSize().graphicsLayer {
                     val current = zoom.value
                     val scale = 1f + (current.scale - 1f) * progress
                     scaleX = scale; scaleY = scale

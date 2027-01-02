@@ -18,7 +18,7 @@ import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.navigation_back_again_exit
 import crow.evilo.app.resources.navigation_close_window
 import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlin.time.Duration.Companion.seconds

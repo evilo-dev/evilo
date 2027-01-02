@@ -60,7 +60,7 @@ import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloToastState
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal enum class MediaCatalogSort { SOURCE, TITLE_ASCENDING, TITLE_DESCENDING }
 

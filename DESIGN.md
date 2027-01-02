@@ -21,6 +21,13 @@ Support narrow windows, larger text, dark themes, reduced motion, keyboard focus
 ## Decisions log
 - 2027-01-02 — Offer explicit jumps with a return position. History yields to results while moving forward and returns on reverse scroll. A long press reveals the full value; only an explicit action copies it.
 - 2027-01-02 — Keep category selection available during creation. Use quiet rounded rectangular tools for secondary actions and a distinct danger treatment for removal.
+- 2027-01-02 — The end action targets the loaded range, not every remaining remote page. A jump dialog must not change the page count when the keyboard appears.
+- 2027-01-02 — Chinese script is a global display preference. Translation is a separate action for the current novel chapter. Keep private text local unless the reader chooses a service and explicitly requests translation.
 
-## Open questions
-- Pagination assumption: the end action means the end of the loaded range, not a request for every remaining page.
+## Next interface passes
+
+1. **Installed plugins, sources and updates.** Compare provider, installed and available versions side by side. Use the existing Browse headings and inset secondary tools. Make hidden or incompatible entries explain their filter; never shorten the publisher or permission review to a generic install prompt.
+2. **Reading statistics and saved-work management.** Reuse the saved-work row and localized date groups. Keep bulk deletion visually distinct from filtering, edits and navigation. Review empty, unavailable-source and partial-download states with and without artwork.
+3. **Video and reader overlays.** Group stream, subtitle and playback choices by task. Match the novel toolbar's spacing and tap targets. Exercise portrait, landscape, desktop keyboard, fullscreen exit and recovery after a player error.
+
+For each pass update the reusable H5 example first, then compare Compose at 360dp, large font scale and desktop widths in both themes with reduced motion. Keep the Browse, catalog, details and settings foundations; avoid a parallel set of components.

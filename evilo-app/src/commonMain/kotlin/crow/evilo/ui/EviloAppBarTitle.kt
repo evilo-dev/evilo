@@ -137,7 +137,7 @@ internal fun EviloMorphText(
     }
     // Preserve the title-specific roll, including the per-character handover on media pages.
     if (LocalEviloMotionSettings.current.text != crow.evilo.appearance.TextTransitionStyle.ROLL) {
-        EviloAnimatedText(text, modifier, color = color, style = renderStyle, maxLines = maxLines, overflow = overflow, label = label)
+        EviloAnimatedText(AnnotatedString(text), modifier, color = color, style = renderStyle, maxLines = maxLines, overflow = overflow, label = label)
         return
     }
     // Every text that has not finished its wave stays composed until the transition settles.
@@ -242,7 +242,7 @@ internal fun EviloAppBarTitle(
 
     Column(modifier) {
         Box(Modifier.graphicsLayer { translationY = (1f - subtitleProgress) * settlingPx }) {
-            EviloMorphText(title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            EviloMorphText(displayText(title), style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 label = titleLabel, wave = titleWave)
         }
         Box(Modifier.height(slotHeight).graphicsLayer {

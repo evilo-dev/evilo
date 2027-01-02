@@ -32,7 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import crow.evilo.app.resources.*
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import kotlin.math.abs
 
 internal enum class ListJump { TOP, BOTTOM, RETURN }

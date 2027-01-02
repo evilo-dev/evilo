@@ -42,7 +42,7 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloMotionScale
 import crow.evilo.ui.LocalEviloMotionSettings
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** Retain the last observation during the exit instead of flashing the preparation label. */
 @Composable

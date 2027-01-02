@@ -498,6 +498,10 @@ build, deploy the complete output, including this relative asset layout:
 ```text
 index.html
 app.js
+translation.js
+styles.css
+*.wasm
+composeResources/
 sqlite-worker/
   worker.js
   NOTICE.txt
@@ -523,13 +527,10 @@ module cannot bypass them.
 
 ## Implementation status
 
-These are source/configuration and API usage rules, not execution results.
-Dependency resolution, schema generation, APK/desktop/web/iOS compilation,
-installation, rendering, and runtime persistence have not been verified for
-these changes. Test sources cover persistence failures, staged KV cancellation
-and serialization, pending-deletion retry, same-release records, and existing
-catalog/network/controller behavior; they have not been run. Manual commands and
-platform prerequisites are in [the build guide](building.md#manual-commands).
+This document describes ownership and API contracts, not the runtime coverage
+of a particular build. Manual commands and platform prerequisites are in
+[the build guide](building.md#manual-commands). Test a target's native services
+and device permissions separately from shared compilation.
 
 ## Content routing and playback
 
@@ -544,6 +545,34 @@ chapters with embedded video. Only anime and film save video positions.
 `VideoPlaybackSession` owns the episode and replaces the native controller on
 stream changes and retries. Both players request external playback permission
 separately. A rejected external URL or a stream with headers disables handoff.
+
+## Reading languages
+
+`AppearanceSettings.chineseScript` (preference field 31) defaults to `ORIGINAL` and
+is part of appearance backup/restore. The shared theme provides `LocalChineseScript`.
+Use `eviloStringResource` for UI labels and `displayText` for dynamic display strings.
+Text entry, search submissions, plugin IDs, URLs, stored metadata and exported files
+stay source values. This is separate from the alternate-script filter lookup above.
+`ChineseScript` applies longest-first phrase exceptions and character maps that
+preserve UTF-16 length. The phrase data comes from OpenCC 1.4.2 `STPhrases` and
+`TSPhrases` via `scripts/generate-display-chinese.py`; keep the license with it.
+A long chapter converts in cancellable chunks before pagination; a phrase may
+cross a chunk boundary. No native dictionary or network request is required.
+
+`NovelTranslationDialog` owns each request, its model and cancellation. The user
+chooses a device translator or a [LibreTranslate-compatible service](translation-platforms.md).
+Neither is a guest capability. The host uses the bounded transport without HTTP
+tracing. Only the endpoint, language choices and optional key for this reading
+session are used, never a plugin's account. Translation processes sequential batches
+of at most 16 parts and 3,000 UTF-16 units, preserving whitespace between parts.
+The reader publishes only a complete result (at most 2,000,000 UTF-16 units).
+
+`TranslatedChapter` maps source and display offsets in both directions. The reader
+keeps an exact source anchor for an in-place switch, converts subsequent visible
+positions back to source coordinates, then uses the usual `ReaderExperienceStore`.
+Image and stream indices remain relative to the trailing units. The home shell
+receives the active browser's reading state so a dialog's soft keyboard cannot
+resize the underlying Android reader and change the requested page.
 
 ## Paging and retries
 

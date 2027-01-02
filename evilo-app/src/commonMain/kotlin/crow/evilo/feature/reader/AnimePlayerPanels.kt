@@ -65,7 +65,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal data class AnimeCommentItem(
     val author: String,
@@ -197,7 +197,7 @@ internal fun AnimeEpisodesPanel(
                                         onClick = { onSelectStream(idx) },
                                         enabled = enabled,
                                         modifier = Modifier.heightIn(min = EviloLayout.MinimumTouchTarget),
-                                        label = { Text(stream.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        label = { Text(crow.evilo.ui.displayText(stream.title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                         leadingIcon = if (selected) {
                                             { Icon(EviloIcons.Check, null, Modifier.size(16.dp)) }
                                         } else null,
@@ -247,7 +247,7 @@ internal fun AnimeEpisodesPanel(
                         animationSpec = EviloMotion.componentSpec(),
                         label = "episode-border",
                     )
-                    val label = if (effectiveGroup == null) entry.chapter.title else entry.displayTitle
+                    val label = crow.evilo.ui.displayText(if (effectiveGroup == null) entry.chapter.title else entry.displayTitle)
                     val isRead = readState?.isRead(entry.chapter.id) == true
                     val cellModifier = Modifier
                         .fillMaxWidth()

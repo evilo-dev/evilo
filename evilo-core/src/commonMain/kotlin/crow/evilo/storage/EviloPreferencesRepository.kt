@@ -67,7 +67,7 @@ class EviloPreferencesRepository(private val dataStore: DataStore<EviloPreferenc
     }
 
     private fun EviloPreferences.appearance() = AppearanceSettings(
-        themeMode, themePreset, customThemeColors, pageTransition, motionPace, themeReveal, motion, glass,
+        themeMode, themePreset, customThemeColors, pageTransition, motionPace, themeReveal, motion, glass, chineseScript,
     )
 
     override val appearanceSettings = dataStore.data.map { it.appearance() }.distinctUntilChanged()
@@ -78,7 +78,7 @@ class EviloPreferencesRepository(private val dataStore: DataStore<EviloPreferenc
             require(next.isValid()) { next.validationError() ?: "Invalid appearance settings." }
             current.copy(themeMode = next.mode, themePreset = next.preset, customThemeColors = next.customColors,
                 pageTransition = next.pageTransition, motionPace = next.motionPace, themeReveal = next.themeReveal,
-                motion = next.motion, glass = next.glass)
+                motion = next.motion, glass = next.glass, chineseScript = next.chineseScript)
         }
         return saved.appearance()
     }
@@ -129,6 +129,7 @@ class EviloPreferencesRepository(private val dataStore: DataStore<EviloPreferenc
                 themeReveal = appearance.themeReveal,
                 motion = appearance.motion,
                 glass = appearance.glass,
+                chineseScript = appearance.chineseScript,
                 imageSettings = imageSettings,
                 catalogDisplaySettings = catalogDisplay.global,
                 catalogDisplayOverrides = catalogDisplay.overrides,

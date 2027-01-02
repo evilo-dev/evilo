@@ -66,7 +66,7 @@ import crow.evilo.ui.LocalEviloToastState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 private data class LibrariesLoad(val libraries: Libs? = null, val failed: Boolean = false)
 

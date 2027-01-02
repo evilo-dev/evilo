@@ -69,7 +69,7 @@ import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloToastState
 import crow.evilo.ui.EviloSettingsGroup
 import crow.evilo.ui.EviloSpacing
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @Suppress("DEPRECATION")
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -133,7 +133,7 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
                             PluginAvatar(plugin.name, plugin.iconUrl, entry.allowHttp, images, iconAttempt) { iconFailure = it }
                             SelectionContainer(Modifier.weight(1f)) {
                                 Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                    Text(plugin.name, style = MaterialTheme.typography.titleLarge)
+                                    Text(crow.evilo.ui.displayText(plugin.name), style = MaterialTheme.typography.titleLarge)
                                     PluginMetadata(stringResource(Res.string.plugin_authors, plugin.authors.joinToString { it.name }), EviloIcons.Info)
                                 }
                             }
@@ -159,7 +159,7 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
                 EviloSettingsGroup(stringResource(Res.string.plugin_description_heading), Modifier.padding(bottom = EviloSpacing.Large)) {
                     Column(Modifier.padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
                         SelectionContainer {
-                            Text(plugin.description, style = MaterialTheme.typography.bodyMedium)
+                            Text(crow.evilo.ui.displayText(plugin.description), style = MaterialTheme.typography.bodyMedium)
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -207,7 +207,7 @@ internal fun PluginDetailScreen(state: PluginHomeState, entry: PluginEntry, imag
                             SourceAvatar(sourceName(state, entry.sourceId))
                             SelectionContainer(Modifier.weight(1f)) {
                                 Column(verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                                    Text(sourceName(state, entry.sourceId), style = MaterialTheme.typography.titleSmall)
+                                    Text(crow.evilo.ui.displayText(sourceName(state, entry.sourceId)), style = MaterialTheme.typography.titleSmall)
                                     PluginMetadata(sourceUrl)
                                 }
                             }
@@ -391,7 +391,7 @@ internal fun PluginSourceCopy(state: PluginHomeState, entry: PluginEntry, dispat
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
             SourceAvatar(sourceName(state, entry.sourceId))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                Text(sourceName(state, entry.sourceId), style = MaterialTheme.typography.titleSmall)
+                Text(crow.evilo.ui.displayText(sourceName(state, entry.sourceId)), style = MaterialTheme.typography.titleSmall)
                 PluginBadge(if (installed == null) stringResource(Res.string.plugin_not_installed)
                     else stringResource(Res.string.plugin_installed_version, installed.release.version), success = installed != null)
                 if (preferred && installed != null) PluginBadge(stringResource(Res.string.plugin_primary_source))
@@ -437,7 +437,7 @@ internal fun ChoosePluginSourceScreen(state: PluginHomeState, id: String, images
                     Column(Modifier.padding(EviloSpacing.Large), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Large)) {
                             PluginAvatar(copy.plugin.name, copy.plugin.iconUrl, copy.allowHttp, images)
-                            Text(copy.plugin.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Text(crow.evilo.ui.displayText(copy.plugin.name), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         }
                         PluginMetadata(stringResource(Res.string.plugin_installed_version, checkNotNull(copy.installation).release.version))
                         PluginSourceCopy(state, copy, dispatch)

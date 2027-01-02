@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.sp
 import crow.evilo.app.resources.*
 import crow.evilo.ui.EviloMotion
 import kotlinx.coroutines.flow.collect
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /**
  * One chapter only. The parent owns chapter navigation, chrome, persistence and image actions.

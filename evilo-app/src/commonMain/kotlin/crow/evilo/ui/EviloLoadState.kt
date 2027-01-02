@@ -26,7 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.source_reload
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** In-page progress, without replacing navigation or drawing a blocking card. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

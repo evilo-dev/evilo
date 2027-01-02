@@ -31,7 +31,7 @@ import crow.evilo.ui.EviloDialog
 import crow.evilo.ui.EviloDialogButton
 import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloSpacing
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal sealed interface ReaderPageJumpValidation {
     data object Empty : ReaderPageJumpValidation
@@ -65,7 +65,8 @@ internal fun ReaderPageJumpDialog(
     val initialPage = currentPage.coerceIn(1, safeCount)
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
-    var input by remember(initialPage, pageCount) {
+    // Keep an in-progress edit on resize or catalog append. Validation uses the latest count.
+    var input by remember {
         val initialText = initialPage.toString()
         mutableStateOf(TextFieldValue(initialText, selection = TextRange(0, initialText.length)))
     }

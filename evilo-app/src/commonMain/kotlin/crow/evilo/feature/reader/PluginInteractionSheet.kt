@@ -62,7 +62,7 @@ import crow.evilo.ui.EviloSheetAppearance
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloDarkTheme
 import crow.evilo.ui.eviloSheetProperties
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @Composable
 internal fun PluginInteractionMenu(entries: List<PluginInteractionEntry>, enabled: Boolean, onOpen: (String) -> Unit,

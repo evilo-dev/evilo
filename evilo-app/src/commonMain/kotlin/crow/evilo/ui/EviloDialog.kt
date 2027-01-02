@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -49,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.dialog_close
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal enum class EviloDialogTone { PRIMARY, DANGER }
 
@@ -105,7 +106,9 @@ internal fun EviloDialog(
                 modifier = Modifier.fillMaxSize().background(scrim)
                     .pointerInput(dismissEnabled) {
                         if (dismissEnabled) detectTapGestures { onDismissRequest() }
-                    },
+                    }
+                    // This separate window owns the editor's insets. Keep the footer above the keyboard.
+                    .imePadding(),
                 contentAlignment = Alignment.Center,
             ) {
                 EviloDialogPanel(

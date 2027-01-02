@@ -160,7 +160,7 @@ import crow.evilo.ui.eviloImeVisible
 import crow.evilo.ui.eviloOrdinaryAppBarSpace
 import crow.evilo.ui.eviloTransitionInput
 import crow.evilo.ui.rememberEviloNavigationBackdrop
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import org.koin.compose.koinInject
 
 @Composable
@@ -171,7 +171,14 @@ internal fun PluginHome() {
     val images = koinInject<EviloImages>()
     val library = koinInject<MediaLibraryStore>()
     val artwork = remember(images, library) { crow.evilo.ui.SavedArtwork(images, library) }
-    CompositionLocalProvider(LocalEviloToastState provides toasts, crow.evilo.ui.LocalSavedArtwork provides artwork) {
+    val transport = koinInject<crow.evilo.network.ktor.BoundedHttpTransport>()
+    val translation = remember(transport) {
+        crow.evilo.feature.reader.TranslationService { endpoint, source, target, key ->
+            crow.evilo.feature.reader.LibreTranslateClient(transport, endpoint, source, target, key)
+        }
+    }
+    CompositionLocalProvider(LocalEviloToastState provides toasts, crow.evilo.ui.LocalSavedArtwork provides artwork,
+        crow.evilo.feature.reader.LocalTranslationService provides translation) {
         PluginHomeScreen(state, images, koinInject(), store::dispatch)
     }
 }
@@ -301,8 +308,11 @@ internal fun PluginHomeScreen(state: PluginHomeState, images: EviloImages, host:
                 val capsuleVisibility = remember { MutableTransitionState(showCapsule) }
                 capsuleVisibility.targetState = showCapsule
                 val drawingCapsule = showCapsule || capsuleVisibility.currentState || !capsuleVisibility.isIdle
+                // A dialog's keyboard must not repaginate the reader behind it or renumber a jump target.
+                val reading = browserPage && barHost.entry(homeTransitionKey(state))?.reading == true
+                val homeInsets = if (reading) Modifier else Modifier.imePadding()
                 // One focus target also receives Escape from controls outside the moving pages.
-                Box(Modifier.fillMaxSize().imePadding().onPreviewKeyEvent {
+                Box(Modifier.fillMaxSize().then(homeInsets).onPreviewKeyEvent {
                     val browserOwnsEscape = browserPage && state.overlay == null &&
                         (active != null || barHost.entry(homeTransitionKey(state)) != null)
                     if ((!imeVisible || page == HomePage.SettingsSearch) &&
@@ -1184,11 +1194,11 @@ internal fun PluginRow(entry: PluginEntry, images: EviloImages, enabled: Boolean
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                         verticalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall),
                         itemVerticalAlignment = Alignment.CenterVertically) {
-                        Text(plugin.name, style = MaterialTheme.typography.titleMedium, maxLines = nameLines, overflow = TextOverflow.Ellipsis)
+                        Text(crow.evilo.ui.displayText(plugin.name), style = MaterialTheme.typography.titleMedium, maxLines = nameLines, overflow = TextOverflow.Ellipsis)
                         if (compact) entry.installation?.let { PluginBadge(stringResource(Res.string.source_plugin_version, it.release.version)) }
                     }
                     if (status != null || sourceCaption != null) {
-                        Text(status ?: sourceCaption.orEmpty(), style = MaterialTheme.typography.bodySmall,
+                        Text(status ?: crow.evilo.ui.displayText(sourceCaption.orEmpty()), style = MaterialTheme.typography.bodySmall,
                             color = if (status != null) colors.primary else colors.onSurfaceVariant,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                     } else if (versionUnderName) {
@@ -1206,7 +1216,7 @@ internal fun PluginRow(entry: PluginEntry, images: EviloImages, enabled: Boolean
                 EviloIconButton(EviloIcons.Info, stringResource(Res.string.plugin_about_for, plugin.name),
                     onSettings, enabled = interactive, style = if (compact) EviloIconButtonStyle.INSET else EviloIconButtonStyle.PLAIN)
             }
-            if (!compact && plugin.description.isNotBlank()) Text(plugin.description, style = MaterialTheme.typography.bodyMedium,
+            if (!compact && plugin.description.isNotBlank()) Text(crow.evilo.ui.displayText(plugin.description), style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!compact) badges()
             if (!compact && status == null) pluginBlockLabel(entry.openBlock)?.let {
@@ -1219,8 +1229,9 @@ internal fun PluginRow(entry: PluginEntry, images: EviloImages, enabled: Boolean
 @Composable
 internal fun PluginAvatar(name: String, url: String, allowHttp: Boolean, images: EviloImages, attempt: Int = 0, onFailure: ((ImageFailure?) -> Unit)? = null) {
     val request = remember(url, allowHttp, images, attempt) { if (url.isBlank()) null else images.iconRequest(url, allowHttp, attempt) }
-    EviloAsyncImage(request, images.loader, name, Modifier.size(EviloLayout.AvatarSize).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Fit,
-        placeholder = { Text(name.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary) },
+    val displayedName = crow.evilo.ui.displayText(name)
+    EviloAsyncImage(request, images.loader, displayedName, Modifier.size(EviloLayout.AvatarSize).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Fit,
+        placeholder = { Text(displayedName.take(1).uppercase(), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary) },
         presentation = ImagePresentation.ICON, address = url, onFailure = onFailure)
 }
 

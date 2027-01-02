@@ -111,7 +111,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import kotlin.math.round
 
 /** Project only working controls. Older plugins exposed transport page size as their only
@@ -405,7 +405,7 @@ internal fun PluginLabel.resolveText(language: String, script: String = "", regi
 @Composable
 internal fun PluginLabel.text(): String {
     val locale = Locale.current
-    return resolveText(locale.language, locale.script, locale.region)
+    return crow.evilo.ui.displayText(resolveText(locale.language, locale.script, locale.region))
 }
 
 /** Incomplete required values are allowed while editing; strict validation belongs to Apply. */

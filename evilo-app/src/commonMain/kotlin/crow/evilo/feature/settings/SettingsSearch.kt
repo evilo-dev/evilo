@@ -44,7 +44,7 @@ import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloSearchHistory
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** Results follow the draft immediately; explicit submission only commits history and hides the IME. */
 @Composable

@@ -33,3 +33,12 @@ kotlin.sourceSets.named("jsMain") { resources.srcDir(jsSqliteRuntime) }
 kotlin.sourceSets.named("wasmJsMain") { resources.srcDir(wasmSqliteRuntime) }
 tasks.matching { it.name == "jsProcessResources" }.configureEach { dependsOn(jsSqliteRuntime) }
 tasks.matching { it.name == "wasmJsProcessResources" }.configureEach { dependsOn(wasmSqliteRuntime) }
+
+// A js() body can change the import module without changing the Wasm binary. The optimizer
+// copies those modules too; don't reuse a stale optimized copy after an interop-only edit.
+val wasmInterop = layout.buildDirectory.dir("compileSync/wasmJs/main/productionExecutable/kotlin").map {
+    it.asFileTree.matching { include("*.mjs") }
+}
+tasks.matching { it.name == "compileProductionExecutableKotlinWasmJsOptimize" }.configureEach {
+    inputs.files(wasmInterop).withPropertyName("wasmInteropModules").withPathSensitivity(PathSensitivity.RELATIVE)
+}

@@ -26,7 +26,7 @@ import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSortMenu
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.WindowQuery
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @Composable
 internal fun LibrarySortControl(

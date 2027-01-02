@@ -38,7 +38,7 @@ import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloThemeReveal
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.platformSupportsDynamicColors
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import org.koin.compose.koinInject
 
 @Composable

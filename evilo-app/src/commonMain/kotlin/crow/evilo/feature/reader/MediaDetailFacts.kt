@@ -51,7 +51,7 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.eviloControlFill
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** Source languages are not necessarily the language of a particular work. */
 @Composable
@@ -95,12 +95,14 @@ internal fun MediaDetailFacts(metadata: List<MediaDetailMetadata>, kind: MediaKi
     // Provider-defined short facts use the same layout, not a hard-coded fourth slot.
     // Leave long labels and prose in the wrapping text area below.
     val compactFacts = metadata.filter { it.customLabel != null && it.customLabel.length <= 12 && it.value.length <= 16 }
-    for (entry in compactFacts) stats += DetailValue(EviloIcons.Info, checkNotNull(entry.customLabel), entry.value)
+    for (entry in compactFacts) stats += DetailValue(EviloIcons.Info,
+        crow.evilo.ui.displayText(checkNotNull(entry.customLabel)), entry.value)
     if (stats.isNotEmpty()) DetailValues(stats)
     if (!lastChapter.isNullOrBlank()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
             Icon(EviloIcons.Bookmark, null, Modifier.size(EviloLayout.InlineIconSize), tint = colors.primary)
-            EviloEllipsisText(stringResource(Res.string.detail_last_position, lastChapter),
+            // The ellipsis renderer converts the entire formatted value once, including the provider title.
+            EviloEllipsisText(org.jetbrains.compose.resources.stringResource(Res.string.detail_last_position, lastChapter),
                 style = MaterialTheme.typography.bodyMedium, color = colors.onSurface, maxLines = 1, identity = lastChapter, copyText = lastChapter)
         }
     }
@@ -162,7 +164,7 @@ private fun DetailAliases(aliases: List<String>) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(summary, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface,
+            Text(crow.evilo.ui.displayText(summary), style = MaterialTheme.typography.bodyMedium, color = colors.onSurface,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (aliases.size > 1) EviloCountBadge(aliases.size.toString())
@@ -171,7 +173,7 @@ private fun DetailAliases(aliases: List<String>) {
     if (showing && active) EviloDialog(onDismissRequest = { showing = false }, title = label, icon = EviloIcons.Font) {
         SelectionContainer {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
-                for (name in aliases) Text(name, Modifier.fillMaxWidth()
+                for (name in aliases) Text(crow.evilo.ui.displayText(name), Modifier.fillMaxWidth()
                     .background(colors.surfaceContainer, MaterialTheme.shapes.extraSmall).padding(EviloSpacing.Medium),
                     color = colors.onSurface, style = MaterialTheme.typography.bodyMedium)
             }

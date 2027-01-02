@@ -105,7 +105,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CancellationException
 import crow.evilo.feature.library.MAX_LIBRARY_COVER_BYTES
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 
@@ -169,6 +169,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     val legacyAccessAvailable = configuration.actions.any { it.kind == PluginAccessActionKind.SESSION_TOKEN }
     val readerWork = remember(installationKey, state.selectedItem?.id) { readerWorkKey(installationKey, state) }
     val effectiveReaderSettings = readerSettings.forWork(readerWork)
+    val translationOptions = rememberTranslationOptions(rawState, browserSession, installationKey)
     val experienceStore = koinInject<ReaderExperienceStore>()
     val library = koinInject<MediaLibraryStore>()
     val guideSession = remember(experienceStore) { ReaderGuideSession() }
@@ -327,7 +328,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
         catalogDisplay, installationKey, catalogDisplayStore::dispatch, onDismiss = { catalogSettingsOpen = false },
         detailsOnly = state.page == MediaBrowserPage.DETAILS, coverless = coverlessSettings)
     if (settingsOpen && contentActive && connected && state.page == MediaBrowserPage.READER) ReaderTheme(effectiveReaderSettings.background) {
-        ReaderSettingsSheet(readerSettings,
+        ReaderSettingsSheet(readerSettings, kind = state.kind,
             hasImages = !state.content?.images.isNullOrEmpty(), hasText = !state.content?.text.isNullOrEmpty(),
             onIntent = readerSettingsStore::dispatch, onDismiss = { settingsOpen = false },
             work = readerWork.takeIf { it.isValid() && readerSettingsStore.supportsWorkSettings },
@@ -476,7 +477,7 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
     DisposableEffect(host, barOwner) { onDispose { host?.remove(barOwner) } }
     SideEffect {
         if (host != null && chromeKey != null && routeActive) {
-            host.publish(chromeKey, barOwner, if (useShellBar) barSpec else null)
+            host.publish(chromeKey, barOwner, if (useShellBar) barSpec else null, reading = readerHasPage(state, connected))
         } else host?.remove(barOwner)
     }
     val shellBarPublished = hosted &&
@@ -627,7 +628,8 @@ fun MediaBrowserRoute(session: MediaSourceSession?, kind: MediaKind, onClose: ()
                                         onRetry = retry, installationKey = installationKey,
                                         onAccess = openAccess, guideSession = guideSession, onAccessInteraction = openAccessInteraction,
                                         guideEnabled = !settingsOpen && !accessOpen && !interactionOpen, libraryWork = work,
-                                        downloadedChapterIds = downloadedChapterIds, library = library)
+                                        downloadedChapterIds = downloadedChapterIds, library = library,
+                                        translationOptions = translationOptions.takeIf { displayed.selectedItem?.id == rawState.selectedItem?.id })
                                 }
                             }
                         }

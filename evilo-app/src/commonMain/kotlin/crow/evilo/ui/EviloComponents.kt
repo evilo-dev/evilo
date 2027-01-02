@@ -113,7 +113,7 @@ import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.home_clear_search
 import crow.evilo.app.resources.plan_visual_search_close
 import crow.evilo.app.resources.plan_visual_search_submit
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @Composable
 internal fun EviloSearchField(
@@ -522,12 +522,13 @@ internal fun EviloFullTextTooltip(
                     verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                     if (title != null) Text(title, Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
-                    // Keep the action in reach even when the full name needs its own scroll area.
+                    // Match the visible script; explicit Copy still uses the unmodified provider value.
+                    val displayed = displayText(text)
                     Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                        if (held) Text(text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
+                        if (held) Text(displayed, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center)
                         else SelectionContainer {
-                            Text(text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
+                            Text(displayed, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center)
                         }
                     }

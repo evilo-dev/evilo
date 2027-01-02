@@ -28,7 +28,7 @@ import crow.evilo.model.MediaItem
 import crow.evilo.ui.EviloAsyncImage
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.LocalEviloPageActive
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** A media page, not a child loading/search visibility transition, owns both endpoints. */
 internal data class MediaCoverTransitionContext(val visibility: AnimatedVisibilityScope?,
@@ -73,7 +73,7 @@ internal fun MediaCover(item: MediaItem, images: SessionImages, transitions: Sha
         onPreview?.invoke(MediaCoverPreviewTarget(item, key, target.mode, decoded))
     }
     // Size the endpoint first; the image then draws inside the animated bounds.
-    MediaImage(item.coverUrl, emptyMap(), images, item.title,
+    MediaImage(item.coverUrl, emptyMap(), images, crow.evilo.ui.displayText(item.title),
         modifier.then(shared).clip(shape).then(previewModifier),
         onPluginDetails = onPluginDetails, onDecodedImage = if (previewEligible) ({ decoded = it }) else null,
         toolbarHeight = toolbarHeight, coverPlaceholder = coverPlaceholder, titleWithCover = titleWithCover,

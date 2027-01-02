@@ -57,6 +57,7 @@ data class EviloPreferences(
     @ProtoNumber(28) val themeReveal: Boolean = true,
     @ProtoNumber(29) val motion: crow.evilo.appearance.MotionSettings = crow.evilo.appearance.MotionSettings(),
     @ProtoNumber(30) val glass: crow.evilo.appearance.GlassStyle = crow.evilo.appearance.GlassStyle.SATIN,
+    @ProtoNumber(31) val chineseScript: crow.evilo.feature.reader.ChineseScript = crow.evilo.feature.reader.ChineseScript.ORIGINAL,
 )
 
 data class EviloSettings(

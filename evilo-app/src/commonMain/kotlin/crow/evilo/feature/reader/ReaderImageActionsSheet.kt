@@ -25,7 +25,7 @@ import crow.evilo.ui.eviloSheetProperties
 import crow.evilo.ui.imageFailureLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** Menu entry never fetches. The first Save/Share tap prepares verified original bytes;
  * the second explicit tap invokes the platform operation with browser user activation intact.

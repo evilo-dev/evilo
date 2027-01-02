@@ -67,7 +67,7 @@ import kotlin.math.abs
 import kotlin.math.sign
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal class EviloToastMessage(
     val id: Long,

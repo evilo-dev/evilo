@@ -51,6 +51,7 @@ data class AppearanceSettings(
     val themeReveal: Boolean = true,
     val motion: MotionSettings = MotionSettings(),
     val glass: GlassStyle = GlassStyle.SATIN,
+    val chineseScript: crow.evilo.feature.reader.ChineseScript = crow.evilo.feature.reader.ChineseScript.ORIGINAL,
 ) {
     fun usesDarkTheme(systemDark: Boolean): Boolean = when (mode) {
         ThemeMode.SYSTEM -> systemDark

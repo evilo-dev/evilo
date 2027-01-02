@@ -1,12 +1,12 @@
 <resources>
     <string name="settings_experience_about">About</string>
     <string name="settings_about_intro">Browse manga, read novels and watch anime with plugins.</string>
-    <string name="settings_about_dictionary">Chinese search dictionary</string>
-    <string name="settings_about_dictionary_credit">Single-character mappings derived from OpenCC for matching filter options.</string>
+    <string name="settings_about_dictionary">Chinese script dictionary</string>
+    <string name="settings_about_dictionary_credit">OpenCC character and phrase data for offline display and search.</string>
     <string name="settings_experience_browse_summary">Display, filters and media type</string>
     <string name="settings_experience_plugins_summary">Sources, installations and updates</string>
     <string name="settings_experience_images_summary">Image fit, previews and cache</string>
-    <string name="settings_experience_appearance_summary">Theme, colors, fonts and motion</string>
+    <string name="settings_experience_appearance_summary">Theme, Chinese script, fonts and motion</string>
     <string name="settings_experience_fonts_summary">Download and choose application fonts</string>
     <string name="settings_experience_security_summary">Signatures and network permissions</string>
     <string name="settings_experience_signature_title">Installation approval</string>

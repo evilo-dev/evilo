@@ -74,7 +74,7 @@ import crow.evilo.ui.LocalEviloToastState
 import crow.evilo.ui.eviloColorScheme
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import org.koin.compose.koinInject
 
 @Composable

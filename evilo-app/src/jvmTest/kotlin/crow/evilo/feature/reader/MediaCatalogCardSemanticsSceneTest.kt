@@ -142,6 +142,31 @@ class MediaCatalogCardSemanticsSceneTest {
     }
 
     @Test
+    fun authorCreditAndPopupApplyScriptOnceButCopyUsesTheOriginal() = runTest {
+        val item = MediaItem(MediaId("demo.plugin", MediaKind.NOVEL, "credits"), "Test", "https://example.invalid/credits")
+        val writes = mutableListOf<String>()
+        val scene = ImageComposeScene(360, 420, coroutineContext = backgroundScope.coroutineContext) {
+            CompositionLocalProvider(crow.evilo.ui.LocalEviloClipboardWriter provides { writes += it }) {
+                EviloTheme(appearance = crow.evilo.appearance.AppearanceSettings(chineseScript = ChineseScript.TRADITIONAL)) {
+                    DetailAuthorSourceLabels(item, "于谦", "万里", "zh")
+                }
+            }
+        }
+        try {
+            settle(scene)
+            assertTrue(hasText(scene, "Source: 萬里"))
+            val author = nodes(scene).first { it.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Author: 于謙" } == true }
+            val point = author.boundsInRoot.center
+            scene.sendPointerEvent(PointerEventType.Press, point)
+            advanceTimeBy(800); settle(scene)
+            scene.sendPointerEvent(PointerEventType.Release, point); settle(scene)
+            assertTrue(hasText(scene, "于謙"))
+            copyButton(scene).invoke(); settle(scene)
+            assertEquals(listOf("于谦"), writes)
+        } finally { scene.close() }
+    }
+
+    @Test
     fun deniedClipboardShowsFailureAndAnInactiveOwnerCancelsPendingWrites() = runTest {
         val item = MediaItem(MediaId("demo.plugin", MediaKind.MANGA, "denied"), "Full title", "https://example.invalid/work")
         var writes = 0

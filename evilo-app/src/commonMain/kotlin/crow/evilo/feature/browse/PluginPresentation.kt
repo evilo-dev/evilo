@@ -33,7 +33,7 @@ import crow.evilo.ui.EviloStatusColors
 import kotlinx.coroutines.delay
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal const val SourceCheckMinimumMillis = 600L
 

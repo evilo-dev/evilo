@@ -36,7 +36,7 @@ import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.reader_image_actions
 import crow.evilo.app.resources.reader_toggle_controls
 import crow.evilo.ui.EviloMotion
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 

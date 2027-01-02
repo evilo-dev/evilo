@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -177,11 +179,15 @@ class PluginSourceTouchSceneTest {
     @Test
     fun addSourceSubmitMeets48dpAndDispatchesOnce() = runTest {
         val dispatched = mutableListOf<PluginHomeIntent>()
+        val visible = mutableStateOf(true)
         val scene = ImageComposeScene(360, 480, coroutineContext = backgroundScope.coroutineContext) {
             CompositionLocalProvider(LocalEviloToastState provides EviloToastState()) {
                 EviloTheme(darkTheme = false) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        AddPluginSourceScreen(PluginHomeState(), dispatch = { dispatched += it })
+                        val pages = rememberSaveableStateHolder()
+                        if (visible.value) pages.SaveableStateProvider("add-source") {
+                            AddPluginSourceScreen(PluginHomeState(), dispatch = { dispatched += it })
+                        }
                     }
                 }
             }
@@ -203,6 +209,15 @@ class PluginSourceTouchSceneTest {
             assertEquals(listOf<PluginHomeIntent>(
                 PluginHomeIntent.AddSource("https://plugins.example.com/catalog.json", false),
             ), dispatched, "Subscribe must dispatch AddSource once.")
+            assertEquals("https://plugins.example.com/catalog.json",
+                textField(scene).config.getOrNull(SemanticsProperties.EditableText)?.text,
+                "Keep the URL available while waiting or retrying.")
+            visible.value = false
+            settle(scene)
+            visible.value = true
+            settle(scene)
+            assertEquals("", textField(scene).config.getOrNull(SemanticsProperties.EditableText)?.text,
+                "Adding the next source must not append its address to the last one.")
         } finally {
             scene.close()
         }

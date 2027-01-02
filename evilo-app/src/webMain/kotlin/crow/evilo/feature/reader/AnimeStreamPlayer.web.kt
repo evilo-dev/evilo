@@ -18,7 +18,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.video_web_headers_unsupported
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal expect fun browserVideoMount(
     id: String,

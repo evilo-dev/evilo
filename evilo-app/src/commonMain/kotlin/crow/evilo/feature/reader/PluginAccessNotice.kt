@@ -32,7 +32,7 @@ import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** Shows only actions declared for the reported requirement. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

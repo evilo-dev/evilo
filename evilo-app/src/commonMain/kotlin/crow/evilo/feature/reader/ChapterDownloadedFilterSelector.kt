@@ -34,7 +34,7 @@ import crow.evilo.ui.EviloIcons
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** Compact single-choice toggle that limits the chapter list to chapters already downloaded on this device. */
 @OptIn(ExperimentalLayoutApi::class)

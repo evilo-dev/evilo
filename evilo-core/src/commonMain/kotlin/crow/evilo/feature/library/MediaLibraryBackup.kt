@@ -233,6 +233,7 @@ data class BackupAppearanceSettings(
     val themeReveal: Boolean = true,
     val motion: crow.evilo.appearance.MotionSettings = crow.evilo.appearance.MotionSettings(),
     val glass: crow.evilo.appearance.GlassStyle = crow.evilo.appearance.GlassStyle.SATIN,
+    val chineseScript: crow.evilo.feature.reader.ChineseScript = crow.evilo.feature.reader.ChineseScript.ORIGINAL,
 ) {
     fun toDomain(): AppearanceSettings {
         require(customColors.isValid()) {
@@ -248,6 +249,7 @@ data class BackupAppearanceSettings(
             themeReveal = themeReveal,
             motion = motion,
             glass = glass,
+            chineseScript = chineseScript,
         )
     }
 
@@ -261,6 +263,7 @@ data class BackupAppearanceSettings(
             themeReveal = settings.themeReveal,
             motion = settings.motion,
             glass = settings.glass,
+            chineseScript = settings.chineseScript,
         )
     }
 }

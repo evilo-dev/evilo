@@ -308,3 +308,9 @@
 .ev-text-sample p { font-size: .875rem; color: var(--ev-on-surface-variant); }
 .ev-text-sample::after { content: ''; display: block; height: 20rem; opacity: .22;
   background: repeating-linear-gradient(to bottom, var(--ev-on-surface-variant) 0 4px, transparent 4px 26px); }
+
+.ev-reading-sample { display: grid; gap: var(--ev-sp-lg); align-content: start; min-width: 0; }
+.ev-reading-passage { font-size: 1.125rem; line-height: 1.65; min-block-size: 5em; color: var(--ev-on-surface); margin: 0; user-select: text; }
+.ev-reading-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--ev-sp-sm);
+  background: var(--ev-surface-container-low); padding: var(--ev-sp-sm); border-radius: var(--ev-r-lg); }
+.ev-reading-tools [aria-pressed=true] { background: var(--ev-primary); color: var(--ev-on-primary); }

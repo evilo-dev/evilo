@@ -21,7 +21,7 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloRetryState
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal enum class MediaLoadPhase { LOADING, ERROR, EMPTY, CONTENT }
 internal fun mediaLoadPhase(busy: Boolean, error: String?, hasContent: Boolean): MediaLoadPhase = when {

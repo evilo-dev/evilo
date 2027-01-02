@@ -17,7 +17,7 @@ import { createToastController } from './toast.js';
 import { setupCoverHolds } from './hold.js';
 import { bindRange, replaceGlyph, setupStudio, showPage, showPanel, showIcon, showText } from './studio.js';
 import { closeChoice } from './choice.js';
-import { renderGlass, setupCoverStyles, setupGroupTrack, setupProgressSample, setupScrollSample, setupSearchSample, setupSheetEdges } from './surfaces.js';
+import { setupReadingSample, renderGlass, setupCoverStyles, setupGroupTrack, setupProgressSample, setupScrollSample, setupSearchSample, setupSheetEdges } from './surfaces.js';
 import {
   MOTION_SPECS,
   prefersReducedMotion,
@@ -135,6 +135,9 @@ function applyLocale() {
   renderMotionTable();
   renderStudio();
   $('demo-summary-info').setAttribute('aria-label', zh ? '查看详情' : 'View details');
+  $('demo-script').setAttribute('aria-label', zh ? '简繁转换' : 'Chinese script');
+  $('demo-reading-prev').setAttribute('aria-label', zh ? '上一段' : 'Previous passage');
+  $('demo-reading-next').setAttribute('aria-label', zh ? '下一段' : 'Next passage');
   $('demo-bookmark').setAttribute('aria-label', state.locale === 'zh' ? '书签' : 'Bookmark');
   updateBreakpointMeta();
   syncAppearanceUI();
@@ -689,6 +692,7 @@ function init() {
   });
 
   renderScrollSample = setupScrollSample();
+  setupReadingSample();
   const updateCoverStyles = setupCoverStyles();
   const cancelCoverHold = setupCoverHolds(copyText);
   $('demo-alias-open').onclick = () => $('demo-alias-dialog').showModal();

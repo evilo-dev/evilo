@@ -68,7 +68,7 @@ import crow.evilo.ui.eviloPanelTransform
 import crow.evilo.ui.eviloTransitionInput
 import crow.evilo.ui.eviloVerticalEdgeFade
 import kotlinx.coroutines.flow.collect
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal class DetailFavoriteAction(
     val selected: Boolean,

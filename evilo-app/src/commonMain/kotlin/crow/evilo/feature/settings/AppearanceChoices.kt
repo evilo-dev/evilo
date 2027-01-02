@@ -9,7 +9,7 @@ import crow.evilo.appearance.PageTransitionStyle
 import crow.evilo.appearance.PanelTransitionStyle
 import crow.evilo.appearance.TextTransitionStyle
 import crow.evilo.appearance.ThemeTransitionStyle
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 // Menus and search share the same localized choices. Presentation order is independent of wire ordinals.
 @Composable

@@ -3,6 +3,7 @@ package crow.evilo.feature.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import crow.evilo.feature.reader.simplifiedComparisonKey
 import crow.evilo.font.FontSettingsStore
 import org.koin.compose.koinInject
 import crow.evilo.app.currentFontLanguageTags
@@ -11,7 +12,7 @@ import crow.evilo.feature.browse.PluginHomeState
 import crow.evilo.feature.browse.SettingsSection
 import crow.evilo.feature.browse.HomePage
 import crow.evilo.plugin.api.HostDescriptor
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** Stable navigation IDs, with displayed titles and descriptions resolved in the current locale. */
 internal data class SettingsSearchItem(
@@ -24,8 +25,8 @@ internal data class SettingsSearchItem(
     val destination: HomePage = HomePage.Settings(section),
 ) {
     fun matches(query: String): Boolean {
-        val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
-        val text = (listOf(title, description) + terms).joinToString(" ").lowercase()
+        val words = query.trim().simplifiedComparisonKey().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val text = (listOf(title, description) + terms).joinToString(" ").simplifiedComparisonKey().lowercase()
         return words.isNotEmpty() && words.all { it in text }
     }
 }
@@ -57,6 +58,9 @@ internal fun settingsSearchIndex(state: PluginHomeState, host: HostDescriptor): 
     SettingsSearchItem("appearance.custom_colors", SettingsSection.THEMING, "appearance.theming", stringResource(Res.string.appearance_custom_colors), stringResource(Res.string.appearance_custom_hint), listOf(
         stringResource(Res.string.appearance_primary), stringResource(Res.string.appearance_secondary), stringResource(Res.string.appearance_tertiary),
         stringResource(Res.string.appearance_hue), stringResource(Res.string.appearance_saturation), stringResource(Res.string.appearance_brightness), stringResource(Res.string.appearance_apply_custom))),
+    SettingsSearchItem("appearance.script", SettingsSection.APPEARANCE, "appearance.script",
+        stringResource(Res.string.script_title), stringResource(Res.string.script_description),
+        listOf("OpenCC", "简繁转换", "繁简转换", "简转繁", "繁转简", "繁体中文", "简体中文", "Chinese", "Simplified", "Traditional")),
     SettingsSearchItem("appearance.fonts", SettingsSection.APPEARANCE, "appearance.fonts", stringResource(Res.string.goal_settings_font_title), stringResource(Res.string.goal_settings_font_summary)),
     SettingsSearchItem("appearance.motion", SettingsSection.APPEARANCE, "appearance.motion", stringResource(Res.string.motion_settings_title), stringResource(Res.string.motion_settings_summary),
         listOf(stringResource(Res.string.motion_pace_title), stringResource(Res.string.motion_page_title), stringResource(Res.string.motion_theme_title))),

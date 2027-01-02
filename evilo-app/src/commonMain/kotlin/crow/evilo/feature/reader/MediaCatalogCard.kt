@@ -58,7 +58,7 @@ import crow.evilo.ui.EviloEllipsisText
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloPageActive
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal const val CoverlessCatalogExtensionKey = "evilo.catalog.coverless"
 internal const val CoverlessCatalogMaxAuthors = 3
@@ -202,7 +202,7 @@ internal fun CoverlessMediaCatalogRow(
             }
             if (summary != null) {
                 Text(
-                    text = summary,
+                    text = crow.evilo.ui.displayText(summary),
                     modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,

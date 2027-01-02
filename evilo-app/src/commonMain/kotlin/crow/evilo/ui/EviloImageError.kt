@@ -19,7 +19,7 @@ import crow.evilo.network.ktor.NetworkPolicyViolation
 import crow.evilo.feature.reader.ImageFailure
 import crow.evilo.feature.reader.ImageFailureKind
 import crow.evilo.feature.reader.formatReaderImageBytes
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @Composable
 internal fun imageFailureLabel(failure: ImageFailure): String = when (failure.kind) {

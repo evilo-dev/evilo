@@ -52,7 +52,7 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @Composable
 internal fun CategoryManagementDialog(
@@ -376,7 +376,7 @@ internal fun WorkCategoriesDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Medium)) {
                     Checkbox(checked = checked, enabled = !busy && synced, onCheckedChange = null)
-                    Text(category.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+                    Text(crow.evilo.ui.displayText(category.name), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
                         color = if (checked) colors.onPrimaryContainer else colors.onSurface,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

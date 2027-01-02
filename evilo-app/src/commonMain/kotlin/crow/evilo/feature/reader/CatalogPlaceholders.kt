@@ -31,7 +31,7 @@ import crow.evilo.ui.rememberEviloShimmer
 @Composable
 internal fun CatalogPlaceholders(display: CatalogDisplaySettings, kind: MediaKind, coverless: Boolean) {
     val shape = RoundedCornerShape(display.coverRadiusDp.dp)
-    val loading = org.jetbrains.compose.resources.stringResource(Res.string.source_loading_content)
+    val loading = crow.evilo.ui.eviloStringResource(Res.string.source_loading_content)
     val list = display.layout == CatalogLayout.LIST || coverless
     val art = display.coverArt
     val coverPhase = rememberCoverMotion(art, loading = !coverless)

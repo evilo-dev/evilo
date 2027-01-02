@@ -110,6 +110,7 @@ class NovelReaderControlsSceneTest {
         )
         val selected = mutableListOf<Int>()
         var jumps = 0
+        var translations = 0
         val scene = ImageComposeScene(640, 220, coroutineContext = backgroundScope.coroutineContext) {
             EviloTheme(darkTheme = false) {
                 val pos = remember { mutableIntStateOf(3) }
@@ -127,6 +128,8 @@ class NovelReaderControlsSceneTest {
                     ttsActive = false,
                     onToggleTts = {},
                     onJump = { jumps++ },
+                    searchAvailable = true,
+                    onTranslate = { translations++ },
                 )
             }
         }
@@ -142,9 +145,10 @@ class NovelReaderControlsSceneTest {
             val iconActions = nodes(scene).filter { node ->
                 node.config.getOrNull(SemanticsActions.OnClick) != null &&
                     node.config.getOrNull(SemanticsProperties.ContentDescription)
-                        ?.any { it in setOf("Chapters", "Read aloud", "Appearance", "Jump to page") } == true
+                        ?.any { it in setOf("Chapters", "Read aloud", "Appearance", "Jump to page",
+                            "Search in chapter", "Translation options") } == true
             }
-            assertEquals(4, iconActions.size)
+            assertEquals(6, iconActions.size)
             val rowActions = listOf(prev, next) + iconActions
             for (i in rowActions.indices) for (j in i + 1 until rowActions.size) {
                 val a = rowActions[i].boundsInRoot
@@ -161,7 +165,11 @@ class NovelReaderControlsSceneTest {
             iconActions.first { node ->
                 node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Jump to page" } == true
             }.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+            iconActions.first { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == "Translation options" } == true
+            }.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
             settle(scene)
+            assertEquals(1, translations)
             assertEquals(listOf(1, 3), selected, "Previous and Next must each fire once.")
             assertEquals(1, jumps, "Jump to page must fire once.")
         } finally {

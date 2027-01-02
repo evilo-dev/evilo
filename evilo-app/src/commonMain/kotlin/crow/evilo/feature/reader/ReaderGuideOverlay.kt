@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import crow.evilo.app.resources.*
 import crow.evilo.ui.EviloSpacing
 import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal const val READER_GUIDE_DURATION_MILLIS = 3_000L
 

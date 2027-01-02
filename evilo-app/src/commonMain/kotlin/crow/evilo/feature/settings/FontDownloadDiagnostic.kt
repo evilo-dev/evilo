@@ -5,7 +5,7 @@ import crow.evilo.app.resources.*
 import crow.evilo.network.ktor.FontDownloadException
 import crow.evilo.network.ktor.FontDownloadOperation
 import crow.evilo.network.ktor.FontDownloadRule
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @Composable
 internal fun fontDownloadDiagnostic(failure: FontDownloadException): String = stringResource(

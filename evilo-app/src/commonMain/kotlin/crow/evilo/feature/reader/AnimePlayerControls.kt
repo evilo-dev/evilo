@@ -81,7 +81,7 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @Composable
 internal fun AnimePlayerOverlay(

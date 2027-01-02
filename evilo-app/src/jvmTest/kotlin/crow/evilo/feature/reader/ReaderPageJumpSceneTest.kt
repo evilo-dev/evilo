@@ -43,6 +43,7 @@ class ReaderPageJumpSceneTest {
     @Test
     fun dialogValidatesInputAndDismissalsNeverConfirm() = runTest {
         var currentPage by mutableIntStateOf(3)
+        var pageCount by mutableIntStateOf(12)
         var dialogOpen by mutableStateOf(true)
         var dismissed = 0
         val confirmed = mutableListOf<Int>()
@@ -53,7 +54,7 @@ class ReaderPageJumpSceneTest {
                         if (dialogOpen) {
                             ReaderPageJumpDialog(
                                 currentPage = currentPage,
-                                pageCount = 12,
+                                pageCount = pageCount,
                                 onDismiss = { dismissed++; dialogOpen = false },
                                 onConfirm = { page -> confirmed += page; currentPage = page; dialogOpen = false },
                             )
@@ -107,6 +108,13 @@ class ReaderPageJumpSceneTest {
             }
 
             setInput(scene, " 07 ")
+            settle(scene)
+            pageCount = 6
+            settle(scene)
+            assertEquals(" 07 ", textField(scene).config.getOrNull(SemanticsProperties.EditableText)?.text)
+            assertTrue(hasText(scene, "Enter a page from 1 to 6."))
+            assertJumpDisabled(scene)
+            pageCount = 12
             settle(scene)
             assertTrue(!hasTextContaining(scene, "Enter a") && !hasTextContaining(scene, "page from"),
                 "A valid trimmed integer must clear the error.")

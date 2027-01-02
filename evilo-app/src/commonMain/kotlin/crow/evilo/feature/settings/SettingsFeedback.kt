@@ -18,7 +18,7 @@ import crow.evilo.app.resources.Res
 import crow.evilo.app.resources.app_retry
 import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloSpacing
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** Shared readable settings error banner with an explicit retry action. */
 @Composable

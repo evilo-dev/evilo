@@ -64,7 +64,7 @@ import crow.evilo.ui.eviloColorScheme
 import crow.evilo.ui.eviloNavigationGlass
 import crow.evilo.ui.eviloNavigationSelection
 import crow.evilo.ui.platformDynamicColorScheme
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @Composable
 internal fun AppearanceThemeCard(

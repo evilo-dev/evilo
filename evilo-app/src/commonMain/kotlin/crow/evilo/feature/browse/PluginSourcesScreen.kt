@@ -63,7 +63,7 @@ import crow.evilo.ui.EviloSettingContent
 import crow.evilo.ui.EviloSettingsGroup
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.LocalEviloToastState
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal fun sourceName(state: PluginHomeState, id: String): String =
     state.catalog.sourceDisplayName(id)
@@ -150,7 +150,7 @@ internal fun PluginSourcesScreen(state: PluginHomeState, dispatch: (PluginHomeIn
                                             SourceAvatar(displayName)
                                             Column(Modifier.weight(1f)) {
                                                 Text(
-                                                    displayName,
+                                                    crow.evilo.ui.displayText(displayName),
                                                     style = MaterialTheme.typography.titleMedium,
                                                     maxLines = 2,
                                                     overflow = TextOverflow.Ellipsis,
@@ -217,7 +217,8 @@ internal fun sourceAllowsHttp(url: String): Boolean = url.trim().startsWith("htt
 
 @Composable
 internal fun AddPluginSourceScreen(state: PluginHomeState, dispatch: (PluginHomeIntent) -> Unit) {
-    var url by rememberSaveable { mutableStateOf("") }
+    // Keep an unsuccessful draft editable, but never restore the previous subscription into a new form.
+    var url by remember { mutableStateOf("") }
     val subscriptions = state.catalog.subscriptions
     val validator = remember(subscriptions) { SourceAddressValidator(subscriptions.map { it.url }) }
     val allowsHttp = sourceAllowsHttp(url)

@@ -75,7 +75,7 @@ import crow.evilo.ui.EviloSearchField
 import crow.evilo.ui.EviloSettingSwitch
 import crow.evilo.ui.EviloSingleChoice
 import crow.evilo.ui.EviloSpacing
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalSharedTransitionApi::class)

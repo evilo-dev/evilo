@@ -41,7 +41,7 @@ import crow.evilo.ui.EviloMotion
 import crow.evilo.ui.EviloSpacing
 import crow.evilo.ui.eviloControlFill
 import crow.evilo.ui.eviloHorizontalEdgeFade
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** Keep a neighboring tab visible even when a provider supplies a long group name. */
 private val ChapterGroupMaxWidth = 280.dp
@@ -73,7 +73,8 @@ internal fun ChapterGroupSelector(
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val ungrouped = stringResource(Res.string.reader_chapter_group_ungrouped)
-    val labels = remember(groups, ungrouped) { groups.map { "${it.name ?: ungrouped} · ${it.chapterCount}" } }
+    val script = crow.evilo.ui.LocalChineseScript.current
+    val labels = remember(groups, ungrouped, script) { groups.map { "${script.display(it.name ?: ungrouped)} · ${it.chapterCount}" } }
     val widths = remember(labels, measurer, style, density) {
         labels.map { label ->
             val text = measurer.measure(label, style, softWrap = false).size.width

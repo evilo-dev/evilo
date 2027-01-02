@@ -59,7 +59,7 @@ import crow.evilo.app.resources.*
 import crow.evilo.model.MediaItem
 import crow.evilo.ui.*
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 /** Only the card has keyboard focus. A normal Enter/Space remains Open work. */
 internal fun Modifier.catalogKeys(active: Boolean, title: () -> Unit, cover: (() -> Unit)?) = onKeyEvent { event ->
@@ -147,7 +147,7 @@ internal fun CatalogCoverActions(item: MediaItem, images: SessionImages, onDismi
                 verticalArrangement = Arrangement.spacedBy(EviloSpacing.Small)) {
                 EviloSheetHeading(EviloIcons.Image, stringResource(Res.string.catalog_cover_actions),
                     stringResource(Res.string.image_actions_close), { close(false) }, enabled = !closing)
-                if (item.title.isNotBlank()) Text(item.title, style = MaterialTheme.typography.bodyMedium,
+                if (item.title.isNotBlank()) Text(crow.evilo.ui.displayText(item.title), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 CoverAction(EviloIcons.Fullscreen, stringResource(Res.string.media_cover_preview), enabled && !export.pending,
                     highlighted = true) { close(true) }

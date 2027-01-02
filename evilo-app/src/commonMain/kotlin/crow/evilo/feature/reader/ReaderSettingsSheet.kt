@@ -55,7 +55,7 @@ import crow.evilo.ui.LocalEviloPageActive
 import crow.evilo.ui.LocalEviloToastState
 import crow.evilo.ui.eviloSheetProperties
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -227,6 +227,9 @@ internal fun ReaderSettingsSheet(
                 if (isNovel) {
                     // Novel: typography & display first, then reading mode and TTS; manga-only image controls hidden when hasImages == false.
                     textGroup()
+                    crow.evilo.feature.settings.LocalScriptSettings.current?.let { store ->
+                        crow.evilo.feature.settings.ChineseScriptControl(store)
+                    }
                     ttsGroup()
                     displayGroup()
                     readingGroup()

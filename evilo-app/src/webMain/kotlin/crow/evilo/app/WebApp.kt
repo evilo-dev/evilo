@@ -22,7 +22,8 @@ private suspend fun writeClipboard(text: String) {
 
 @Composable
 fun WebApp(debugDiagnostics: Boolean = false) {
-    CompositionLocalProvider(LocalEviloClipboardWriter provides ::writeClipboard) {
+    CompositionLocalProvider(LocalEviloClipboardWriter provides ::writeClipboard,
+        crow.evilo.feature.reader.LocalDeviceTranslation provides crow.evilo.feature.reader.browserTranslation) {
         WithEviloFont { ready -> App(debugDiagnostics, contentReady = ready) }
     }
 }

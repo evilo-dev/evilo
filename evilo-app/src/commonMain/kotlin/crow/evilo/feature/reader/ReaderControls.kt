@@ -1,6 +1,5 @@
 package crow.evilo.feature.reader
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,7 +50,7 @@ import crow.evilo.ui.EviloLayout
 import crow.evilo.ui.EviloSpacing
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,8 +63,8 @@ internal fun ReaderToolbar(title: String, chapter: String, visible: Boolean, onB
         EviloBarTransition(visible) {
         TopAppBar(title = {
             Column {
-                EviloEllipsisText(title, maxLines = 1, style = MaterialTheme.typography.titleMedium)
-                EviloEllipsisText(chapter, maxLines = 1, style = MaterialTheme.typography.labelMedium,
+                EviloEllipsisText(title, maxLines = 1, copyText = title, style = MaterialTheme.typography.titleMedium)
+                EviloEllipsisText(chapter, maxLines = 1, copyText = chapter, style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }, navigationIcon = {
@@ -118,6 +116,8 @@ internal fun NovelReaderControls(
     onSearch: () -> Unit = {},
     onJump: () -> Unit = {},
     jumpEnabled: Boolean = true,
+    onTranslate: (() -> Unit)? = null,
+    translated: Boolean = false,
 ) {
     val chapter = state.chapterIndex ?: return
     val adjacent = remember(state.chapters, chapter) {
@@ -156,9 +156,8 @@ internal fun NovelReaderControls(
                 .widthIn(max = EviloLayout.ReaderMaxWidth)
                 .fillMaxWidth()
                 .padding(horizontal = EviloSpacing.Medium, vertical = EviloSpacing.Small),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-            color = scheme.surfaceContainerHigh.copy(alpha = 0.96f),
-            border = BorderStroke(EviloLayout.BorderWidth, scheme.outlineVariant.copy(alpha = 0.55f)),
+            shape = MaterialTheme.shapes.large,
+            color = scheme.surfaceContainerLow.copy(alpha = 0.98f),
         ) {
             Column(
                 modifier = Modifier
@@ -173,7 +172,7 @@ internal fun NovelReaderControls(
                 ) {
                     Column(Modifier.weight(1f)) {
                         EviloEllipsisText(
-                            chapterTitle,
+                            chapterTitle, copyText = chapterTitle,
                             maxLines = 1,
                             style = MaterialTheme.typography.titleSmall,
                         )
@@ -213,7 +212,8 @@ internal fun NovelReaderControls(
                     )
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val compactActions = maxWidth < 480.dp
+                    val compactActions = maxWidth < (if (onTranslate == null) 510.dp else 560.dp) ||
+                        androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
                     if (compactActions) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -221,7 +221,7 @@ internal fun NovelReaderControls(
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(EviloSpacing.Small),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 ReaderChapterButton(
@@ -229,6 +229,15 @@ internal fun NovelReaderControls(
                                     enabled = prevEnabled,
                                 ) {
                                     Icon(EviloIcons.PreviousChapter, stringResource(Res.string.source_previous_chapter))
+                                }
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    if (onTranslate != null) {
+                                        val label = stringResource(if (translated) Res.string.translate_result else Res.string.translate_action)
+                                        crow.evilo.ui.EviloButton(label, onTranslate,
+                                            icon = EviloIcons.Language, enabled = enabled, maxLines = 2,
+                                            contentDescription = stringResource(Res.string.translate_open),
+                                            tone = if (translated) crow.evilo.ui.EviloButtonTone.PRIMARY else crow.evilo.ui.EviloButtonTone.TONAL)
+                                    }
                                 }
                                 ReaderChapterButton(
                                     onClick = { adjacent.second?.let(onChapter) },
@@ -279,6 +288,9 @@ internal fun NovelReaderControls(
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(EviloSpacing.ExtraSmall)) {
+                                if (onTranslate != null) crow.evilo.ui.EviloIconButton(EviloIcons.Language,
+                                    stringResource(Res.string.translate_open), onTranslate, selected = translated,
+                                    enabled = enabled, style = crow.evilo.ui.EviloIconButtonStyle.INSET)
                                 NovelReaderActionIcons(
                                     enabled = enabled,
                                     searchAvailable = searchAvailable,
@@ -471,8 +483,7 @@ internal fun ReaderControls(state: MediaBrowserState, position: State<Int>, coun
 @Composable
 private fun ReaderChapterButton(onClick: () -> Unit, enabled: Boolean, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(shape = CircleShape, color = scheme.surfaceContainerHigh.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.45f))) {
+    Surface(shape = MaterialTheme.shapes.small, color = scheme.surfaceContainerHigh) {
         IconButton(
             onClick = onClick,
             enabled = enabled,

@@ -61,7 +61,7 @@ import crow.evilo.ui.LocalEviloDarkTheme
 import crow.evilo.ui.LocalEviloToastState
 import crow.evilo.ui.eviloSheetProperties
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
+import crow.evilo.ui.eviloStringResource as stringResource
 
 internal fun chapterDisplayNumber(entry: ChapterEntry): String =
     entry.chapter.number?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() }
@@ -335,7 +335,7 @@ internal fun ReaderChapterPicker(
                                     Spacer(Modifier.width(EviloSpacing.Medium))
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
-                                            displayTitle,
+                                            crow.evilo.ui.displayText(displayTitle),
                                             modifier = Modifier.fillMaxWidth(),
                                             style = MaterialTheme.typography.bodyMedium,
                                             maxLines = 2,
